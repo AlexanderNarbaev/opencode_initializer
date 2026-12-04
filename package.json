@@ -1,7 +1,7 @@
 {
   "name": "opencode-initializer",
   "version": "16.1.0",
-  "description": "Universal Dev Machine Bootstrap \u2014 one-command AI-enhanced dev machine setup",
+  "description": "Universal Dev Machine Bootstrap — one-command AI-enhanced dev machine setup",
   "scripts": {
     "build:gui": "bun build src/gui/server.js --compile --outfile dist/opencode-gui",
     "build": "bun build src/gui/server.js --compile --outfile dist/opencode-gui",
@@ -55,6 +55,7 @@
     "node-gyp": {
       "undici": "6.29.1"
     },
-    "effect": "4.0.0-beta.103"
+    "effect": "4.0.0-beta.103",
+    "cross-spawn": "7.1.0"
   }
 }
