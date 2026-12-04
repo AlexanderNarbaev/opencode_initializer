@@ -116,7 +116,7 @@ bash setup.sh --dry-run           # preview full bootstrap, no changes
 
 ### OpenCode v2 agentic stack (2026-10-26)
 
-The machine is configured for **OpenCode 2.3.2**. The canonical global config is
+The machine is configured for **OpenCode 2.4.4**. The canonical global config is
 `src/data/opencode.global.template.json` (rendered to `~/.config/opencode/opencode.json`
 by `scripts/install-agentic-stack.sh`). V2 rules that differ from V1:
 
@@ -154,8 +154,9 @@ by `scripts/install-agentic-stack.sh`). V2 rules that differ from V1:
   (keyless multi-engine search), `@yolk_vat-y/dsh-project-memory` (persistent
   project memory), `dsh-lsp-actions` (LSP: diagnostics/format/rename/symbols over
   10 language servers), `dsh-plugin-codegraph` (tree-sitter code graph),
-  `dsh-mcp-context7` (Context7 MCP, HTTP transport), `@deepseek-ai/dsh-subagent-codex`
-  (Codex subagent bridge, version-locked to the DSH runtime).
+  `dsh-mcp-context7` (Context7 MCP, HTTP transport), `@deepseek-ai/dsh-subagent-codex` and
+  `@deepseek-ai/dsh-subagent-claude-code` (Codex/Claude Code subagent bridges,
+  version-locked to the DSH runtime).
 - DSH 0.2.2-rc.5 requires **Node >= 24.9**; this machine keeps Node 24 in
   `~/.local/node24` with a systemd drop-in PATH for the web service (Ubuntu's
   apt Node stays 22 for the system).

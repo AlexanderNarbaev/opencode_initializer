@@ -34,3 +34,7 @@ dsh-plugin-codegraph
 # Official Codex subagent bridge (child agent runs Codex CLI); keep in lockstep
 # with the DSH runtime version.
 @deepseek-ai/dsh-subagent-codex
+
+# Official Claude Code subagent bridge; like the Codex bridge it must track the
+# DSH runtime version.
+@deepseek-ai/dsh-subagent-claude-code

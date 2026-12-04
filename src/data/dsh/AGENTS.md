@@ -22,12 +22,11 @@ This file is loaded for every DSH session on this machine as the user-global
   exported into DSH's environment at launch.
 - Main repositories live under `~/Projects`; `~/Projects/opencode_initializer`
   is the bootstrap/automation repo (`setup.sh`, `dev.sh`, `scripts/`).
-- Default route: `minimax/MiniMax-M3.1-Flash` (prepaid MiniMax token plan, reasoning
-  `max`); alternate `xiaomi-token-plan-sgp` (MiMo-V2.6) and the metered
-  `deepseek-official` routes (`deepseek-v4-pro` / `deepseek-flash`). DeepSeek is
-  pay-as-you-go with a $10/month budget and is never the default. The `opencode-go`
-  route is present in the selector but its API key is expired — renew it or remove
-  the provider.
+- Default route (live profile, user-selected in the UI): `deepseek-official/deepseek-flash`
+  with reasoning `max`. This is **metered** pay-as-you-go (the $10/month budget), so
+  switch the selector to `minimax/MiniMax-M3.1-Flash` (prepaid MiniMax token plan) for
+  routine work to stay inside the budget. The Xiaomi MiMo key is rejected upstream
+  (`401 invalid_key`) and `opencode-go` was removed from the patch.
 
 ## Work discipline
 

@@ -459,7 +459,13 @@ YAML, JSON, CSS, HTML, Dockerfile, Markdown. The plugin never installs servers;
 files are routed by `fileGlobs` → `projectMarkers` → extension. Writes
 (`lsp_format`, `lsp_rename`, code actions) pass through the fs/sandbox policy.
 
-### OpenCode (v2.3.2) runs as the systemd user unit **`opencode-serve.service`**
+### Grafana 13.3.x must start without reaching grafana.com: the container runs with
+`GF_INSTALL_PLUGINS=` and `GF_PLUGINS_PREINSTALL_DISABLED=true` (the legacy
+`grafana-piechart-panel` is already in the data volume; Angular plugins are
+rejected by Grafana 13 anyway). Without these overrides the new image hangs on
+the plugin download and never opens :3001.
+
+OpenCode (v2.4.4) runs as the systemd user unit **`opencode-serve.service`**
 (`opencode service start`), enabled at boot next to `deepseek-harness.service`
 and the Node 24 drop-in; Docker containers use `restart: unless-stopped`.
 
@@ -480,9 +486,11 @@ needs the fresh token URL once after it.
 
 ### Model routes
 
-- `minimax/MiniMax-M3.1-Flash` — default (prepaid MiniMax token plan, reasoning `max`).
-- `llm-pi-ai` alternates: `xiaomi-token-plan-sgp` (MiMo-V2.6) and `minimax` M3; the
-  `opencode-go` provider is listed but its API key is expired (renew or remove).
+- `deepseek-official/deepseek-flash` — current default selected in the live profile UI
+  (reasoning `max`), **metered**: watch the $10/month budget.
+- `minimax/MiniMax-M3.1-Flash` — prepaid MiniMax token plan; switch the model selector
+  here for routine work. `xiaomi-token-plan-sgp` returns `401 invalid_key`; the
+  `opencode-go` provider was removed from the patch.
 - DeepSeek remains selectable (`deepseek-official/deepseek-v4-pro` / `deepseek-flash`)
   but is **not** the default: pay-as-you-go with a $10/month budget.
 - DeepSeek discovery reads `DEEPSEEK_API_KEY` from the launch environment, so start
