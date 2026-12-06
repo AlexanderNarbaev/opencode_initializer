@@ -31,7 +31,7 @@ git checkout --detach 79dd020e6d32dc8e8db83acc8bfc1379c06e2519
 git submodule status
 less setup.sh
 bash -n setup.sh
-bash setup.sh --help
+sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 ```
 
 The selected mode determines which tools and services are installed. See [Inventory and verification](docs/portfolio-inventory.md) for the scope of published counts.

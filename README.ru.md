@@ -5,7 +5,7 @@
 > **Рабочая модель:** Multi-Agent Framework v3.0 | **Волна:** [current_wave.md](./current_wave.md) | **Чекпоинт:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
   <b>AI-Native SDD Harness — среда разработки с ИИ-усилением в одну команду для WSL2, Linux и macOS. 4 профиля развёртывания.</b><br>
-  <sub>Platform tooling · OpenCode configuration · deployment profiles · CI</sub>
+  <sub>Среда разработки · конфигурация OpenCode · профили развёртывания · CI</sub>
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@ git checkout --detach 79dd020e6d32dc8e8db83acc8bfc1379c06e2519
 git submodule status
 less setup.sh
 bash -n setup.sh
-bash setup.sh --help
+sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 ```
 
 Состав установки определяется выбранным режимом. См. [инвентаризацию](docs/portfolio-inventory.md).
