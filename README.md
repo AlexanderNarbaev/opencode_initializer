@@ -5,7 +5,7 @@
 > **Operating Model:** Multi-Agent Framework v3.0 | **Wave:** [current_wave.md](./current_wave.md) | **Checkpoint:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
   <b>AI-Native SDD Harness — one-command AI-enhanced development environment for WSL2, Linux, and macOS. 4 deployment profiles.</b><br>
-  <sub>1324-line orchestrator · 97 modules (+64 quarantined) · 12 modes · 7 MCPs · 7 plugins · 10 LSP servers · 22 providers · air-gap · governance · PII guard · audit trail · offline bundle · APM · SBOM · cosign</sub>
+  <sub>Platform tooling · OpenCode configuration · deployment profiles · CI</sub>
 </p>
 
 <p align="center">
@@ -22,26 +22,33 @@
 
 ## Quick Start
 
+Inspect the pinned checkout and review the selected mode and dependency sources before running the installer. The commands below check syntax and display options without installing. The pin fixes this repository revision. Review submodule pins and the versions fetched by the selected mode separately.
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AlexanderNarbaev/opencode_initializer/main/setup.sh | bash -s -- --full
+git clone --no-checkout https://github.com/AlexanderNarbaev/opencode_initializer.git
+cd opencode_initializer
+git checkout --detach 79dd020e6d32dc8e8db83acc8bfc1379c06e2519
+git submodule status
+less setup.sh
+bash -n setup.sh
+bash setup.sh --help
 ```
 
-One command installs everything: 6 languages, 146 shell modules, 24 MCP servers, 21 OpenCode plugins, 10 LSP servers, 22 AI providers, infrastructure as code (PostgreSQL + Qdrant + Redis + Prometheus + Grafana + Node Exporter + MemoryLayer), Cockpit TUI (8 tabs), Web GUI, Isolated Circuit Mode, hardware auto-detection, Lynis CIS scanner, auditd kernel rules, and SearXNG web search.
+The selected mode determines which tools and services are installed. See [Inventory and verification](docs/portfolio-inventory.md) for the scope of published counts.
 
 [Full Documentation](https://alexandernarbaev.github.io/opencode_initializer/)
 
 > **macOS users:** Requires `bash>=4` and `grep` with `-E` support (GNU grep). Install via `brew install bash grep`.
 > Associative arrays (`declare -A`) require bash>=4; macOS stock bash 3.2 needs `brew install bash`.
 
+See [inventory and verification](docs/portfolio-inventory.md) for source definitions and commands.
+
 ## Feature Grid
 
 | Category | Count | Details |
 |----------|-------|---------|
 | Languages | 6 | Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10 |
-| Modules | 146 | System, Docker, Chrome, ZSH, 6 languages, OpenCode, MCP/LSP, ChromaDB, LLM, RAG, SearXNG, providers, dotfiles, Devbox, Infra, Cockpit, Isolated Circuit, Services, Observability, GUI, Model Router, WAL, Best Practices, Upstream Sync, Linux Platform, Lynis, auditd, DeepSeek Harness, Sandcastle, OpenCode Desktop, Parallel Engine, Cache Manager, APM Integration, Multi-Agent, Mirrors, Auto-Sync, Security Scanner, Benchmark, Skill Registry, Skill Manager, Skill Security, Skill Eval, Agent Orchestrator, Agent Pipeline, Agent Mesh, Agent Protocol, Context Engine, Memory Layer, RBAC, Governance, Compliance, Security Posture, Analytics, Observability, Marketplace, Plugin Manager, Templates, Integrations, Connectors, Context Engineering, Learning, Automation, Sandbox, CI/CD, Workflow Engine, Security Policies, Secrets Manager, Harness Core, Harness Tools, Harness Memory, Harness Context, Harness Prompt, Harness State, Harness Errors, Harness Guardrails, Harness Verify, Harness Subagents, PLA Orchestrator, PLA Extract, PLA Analyze, PLA Verify, PLA Synthesize, PLA Coordinate, RAG Hybrid, RAG BM25, RAG Vector, RAG Fusion, Performance Optimizer, Cache Manager, Security Hardening, Vulnerability Scan, Scalability, Load Balancer |
-| MCP Servers | 24 | GitHub, GitLab, Filesystem, Playwright, Chrome DevTools, Postgres, SQLite, Memory, Excalidraw, Brave Search, Context7, Google Maps, and more |
 | LSP Servers | 12 | gopls, rust-analyzer, typescript, pyright, yaml, marksman, taplo, bash, dockerfile, css, html, json |
-| Plugins | 21 | codegraph, dcp, auto-fallback, goal-mode, swarm, vibeguard, devcontainers, worktree, scheduler, background-agents, goal-plugin, conductor, zellij-namer, morph-plugin, supermemory, websearch-cited, firecrawl, plugin-otel, token-tracker, orchestrator, daytona |
 | AI Providers | 22 | DeepSeek, OpenCode (Go), **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, MiMo, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras + 3 local (Ollama, vLLM, SGLang) |
 | Model Router | 9 profiles | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
 | CLI Modes | 12 | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
@@ -131,7 +138,7 @@ opencode_initializer/
 ├── dev.sh                    # CLI: dev install|remove|update|health|metrics|observability|isolated|...
 ├── opencode.json             # Generated OpenCode multi-provider config (22 providers)
 ├── src/
-│   ├── lib/                  # 64 modules (61 numbered + 3 helpers)
+│   ├── lib/                  # shell libraries
 │   │   ├── helpers.sh        # _curl, _retry, _npm_install infrastructure
 │   │   ├── 00-core.sh        # OS/PKG/ARCH detection, mirrors, progress, ISOLATED_CIRCUIT, port resolution
 │   │   ├── 01-system.sh      # System packages (cross-distro: apt/dnf/pacman/apk/zypper/brew)
@@ -185,7 +192,7 @@ opencode_initializer/
 ### Full Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AlexanderNarbaev/opencode_initializer/main/setup.sh | bash -s -- --full
+bash setup.sh --full
 ```
 
 ### With API Keys
