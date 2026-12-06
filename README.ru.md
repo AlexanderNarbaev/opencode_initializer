@@ -34,14 +34,14 @@ bash -n setup.sh
 sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 ```
 
-Состав установки определяется выбранным режимом. См. [инвентаризацию](docs/portfolio-inventory.md).
+Состав установки определяется выбранным режимом. См. [инвентаризацию](docs/portfolio-inventory.ru.md).
 
 [Полная документация](https://alexandernarbaev.github.io/opencode_initializer/)
 
 > **Пользователям macOS:** Требуется `bash>=4` и `grep` с поддержкой `-E` (GNU grep). Установка: `brew install bash grep`.
 > Ассоциативные массивы (`declare -A`) требуют bash>=4; стандартный bash 3.2 в macOS требует `brew install bash`.
 
-Состав и способ подсчёта описаны в [инвентаризации](docs/portfolio-inventory.md).
+Состав и способ подсчёта описаны в [инвентаризации](docs/portfolio-inventory.ru.md).
 
 ## Матрица возможностей
 

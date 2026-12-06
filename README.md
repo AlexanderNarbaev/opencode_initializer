@@ -34,14 +34,14 @@ bash -n setup.sh
 sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 ```
 
-The selected mode determines which tools and services are installed. See [Inventory and verification](docs/portfolio-inventory.md) for the scope of published counts.
+The selected mode determines which tools and services are installed. See [Inventory and verification](docs/portfolio-inventory.en.md) for the scope of published counts.
 
 [Full Documentation](https://alexandernarbaev.github.io/opencode_initializer/)
 
 > **macOS users:** Requires `bash>=4` and `grep` with `-E` support (GNU grep). Install via `brew install bash grep`.
 > Associative arrays (`declare -A`) require bash>=4; macOS stock bash 3.2 needs `brew install bash`.
 
-See [inventory and verification](docs/portfolio-inventory.md) for source definitions and commands.
+See [inventory and verification](docs/portfolio-inventory.en.md) for source definitions and commands.
 
 ## Feature Grid
 
