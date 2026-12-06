@@ -5,7 +5,7 @@
 > **Operating Model:** Multi-Agent Framework v3.0 | **Wave:** [current_wave.md](./current_wave.md) | **Checkpoint:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
   <b>AI-Native SDD Harness — one-command AI-enhanced development environment for WSL2, Linux, and macOS. 4 deployment profiles.</b><br>
-  <sub>Platform tooling · OpenCode configuration · deployment profiles · CI</sub>
+  <sub>1324-line orchestrator · Platform tooling · OpenCode configuration · deployment profiles · CI</sub>
 </p>
 
 <p align="center">

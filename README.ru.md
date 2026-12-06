@@ -5,7 +5,7 @@
 > **Рабочая модель:** Multi-Agent Framework v3.0 | **Волна:** [current_wave.md](./current_wave.md) | **Чекпоинт:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
   <b>AI-Native SDD Harness — среда разработки с ИИ-усилением в одну команду для WSL2, Linux и macOS. 4 профиля развёртывания.</b><br>
-  <sub>Среда разработки · конфигурация OpenCode · профили развёртывания · CI</sub>
+  <sub>Оркестратор на 1324 строк · Среда разработки · конфигурация OpenCode · профили развёртывания · CI</sub>
 </p>
 
 <p align="center">
