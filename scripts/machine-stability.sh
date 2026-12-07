@@ -208,6 +208,12 @@ EOF
     || warn "could not reload amdgpu now — the mask applies on the next boot"
 
   # 3b. ufw must not drop the docker bridges.
+  #
+  # The rules belong in "ufw-after-input" and "ufw-after-forward".
+  # "ufw-user-input" is a red herring: ufw owns that chain for the rules in
+  # /etc/ufw/user.rules and never calls it from the INPUT chain, so rules
+  # written there are silently ignored - which is exactly what happened:
+  # the file looked correct and the containers still had no egress.
   if have ufw; then
     if [ -f /etc/ufw/after.rules ]; then
       if grep -q 'opencode-initializer docker bridges' /etc/ufw/after.rules; then
@@ -217,9 +223,14 @@ EOF
 
 # opencode-initializer docker bridges
 *filter
-:ufw-user-input - [0:0]
--A ufw-user-input -i docker0 -j ACCEPT
--A ufw-user-input -i br-* -j ACCEPT
+:ufw-after-input - [0:0]
+:ufw-after-forward - [0:0]
+-A ufw-after-input -i docker0 -j ACCEPT
+-A ufw-after-input -i br-* -j ACCEPT
+-A ufw-after-forward -i docker0 -j ACCEPT
+-A ufw-after-forward -i br-* -j ACCEPT
+-A ufw-after-forward -o docker0 -j ACCEPT
+-A ufw-after-forward -o br-* -j ACCEPT
 COMMIT
 # opencode-initializer end
 EOF
