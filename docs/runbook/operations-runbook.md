@@ -397,6 +397,99 @@ docker compose -f ~/.local/share/opencode-init/infra/docker-compose.yml up -d po
 
 ---
 
+## Machine freezes and container egress
+
+`bash scripts/machine-stability.sh` (or `bash dev.sh stability`) diagnoses the
+three causes that were observed on this host in December 2026 and repairs the
+ones that need no root.
+
+### 1. Frozen screen: amdgpu PSR/DMCUB stall
+
+**Signature in the journal** (previous boots):
+
+```bash
+journalctl -k -b -1 | grep -E 'DMCUB error|flip_done timed out|gfxhub. page fault'
+```
+
+```text
+amdgpu 0000:06:00.0: [drm] *ERROR* dc_dmub_srv_log_diagnostic_data: DMCUB error
+amdgpu 0000:06:00.0: [drm] *ERROR* [CRTC:364:crtc-0] flip_done timed out
+```
+
+The AMD iGPU (Granite Ridge) drives the internal eDP panel; the dGPU (RTX 5070
+Ti) only has the discrete DP connectors. When the panel enters Panel Self
+Refresh, the DMUB firmware wedges, the page flip never completes, and the
+screen freezes until a forced reboot. Upstream treats this as a class of
+failures with the same signature — see the [amd-gfx PSR recovery RFC](https://lists.freedesktop.org/archives/amd-gfx/2026-August/149970.html)
+and the [CachyOS mitigation guide](https://discuss.cachyos.org/t/tutorial-mitigate-gfx-crash-lockup-apparent-freeze-with-amdgpu/10842).
+
+**Fix** — keep the panel out of self-refresh:
+
+```bash
+sudo bash scripts/machine-stability.sh --apply-root   # writes the modprobe file
+```
+
+It creates `/etc/modprobe.d/amdgpu-stability.conf`:
+
+```text
+options amdgpu dcdebugmask=0x12   # DC_DISABLE_PSR (0x10) | DC_DISABLE_STUTTER (0x2)
+```
+
+then rebuilds the initramfs and reloads the module. The mask survives driver
+reloads and reboots. Cost: the panel no longer idles in self-refresh, so the
+internal screen refreshes continuously (a few percent more GPU time).
+
+Check the live value: `cat /sys/module/amdgpu/parameters/dcdebugmask`.
+
+### 2. Container network: no egress from the docker bridges
+
+**Symptom:** everything inside a container times out — `docker exec` cannot
+resolve a name, `curl` inside the container hangs, and the docker daemon logs
+
+```text
+level=error msg="[resolver] failed to query external DNS server" ... i/o timeout
+```
+
+**Cause on this host:** `ufw` keeps `DEFAULT_FORWARD_POLICY="DROP"`, so the
+`docker0` and `br-*` interfaces are dropped in the forward path. The host
+itself is fine — `docker run --network host` reaches the internet, only the
+bridged networks are cut off.
+
+**Fix:**
+
+```bash
+sudo bash scripts/machine-stability.sh --apply-root
+```
+
+It appends accept rules for `docker0` and `br-*` to `/etc/ufw/after.rules`,
+runs `ufw default allow routed`, and reloads ufw.
+
+A second, independent cause is a split-route VPN: the browsec/Amnezia tunnel
+installs `ip rule` entries that send the docker subnets into the tunnel
+(`ip route get 172.17.0.2` shows `via … dev browbox-tun`). The script adds a
+higher-priority `ip rule … lookup main` so the docker subnets keep using the
+main table.
+
+### 3. Storage and journal bloat
+
+`journalctl --disk-usage` reported 3.3 GB of journal, and the docker build
+cache held ~37 GB. The no-root repairs run automatically:
+
+```bash
+bash scripts/machine-stability.sh --apply   # prune build cache, networks, volumes, images
+```
+
+The root mode additionally caps the journal at 500 MB via
+`/etc/systemd/journald.conf.d/opencode-initializer.conf`.
+
+### What is *not* a cause
+
+- **Not OOM.** No `oom-kill` in any of the last six boots; 59 GiB RAM with
+  42 GiB free and a 30 GiB zram device active.
+- **Not the DSH or OpenCode services.** Both stayed up through the freezes;
+  the last journal entry before each freeze is the amdgpu error.
+- **Not disk exhaustion.** 150 GB free.
+
 ## DeepSeek Harness (DSH) profile
 
 The machine runs **DSH 0.2.2-rc.5** as the primary agent harness (`dsh web` on

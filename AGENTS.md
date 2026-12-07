@@ -36,7 +36,7 @@ opencode_initializer/
 │   └── systemd/        ← opencode-metrics.service unit
 ├── scripts/            ← utilities: har (meta-harness CLI), ai-router.sh, embed-proxy.py, pii-guard.py,
 │                         provider-check.sh, oc-{json,rpc,sdk,tui,metrics}, sync-{agents,providers,projects}, check-setup-lines.sh, deploy-pages.sh
-├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (116 files), integration/ (11), e2e/ (6)
+├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (117 files), integration/ (11), e2e/ (6)
 ├── migrations/         ← timestamped, idempotent migration scripts
 ├── upstream/           ← git submodules: opencode, mcp-servers, searxng, superpowers, skill-conductor
 ├── docs/               ← MkDocs source (EN + RU), plans/, research/, architecture/adr/
@@ -162,6 +162,13 @@ by `scripts/install-agentic-stack.sh`). V2 rules that differ from V1:
   apt Node stays 22 for the system).
 
 Verify with `bash scripts/install-agentic-stack.sh --check`.
+
+Stability diagnosis: `bash dev.sh stability --check` (read-only) inspects the
+amdgpu PSR/DMCUB display-hang signature, container egress through the docker
+bridges, and storage/journal bloat; `--apply` prunes docker, `--apply-root`
+applies the kernel/ufw/routing repairs (needs sudo). See
+`scripts/machine-stability.sh` and the runbook section "Machine freezes and
+container egress".
 
 Dead-code ratchet: `scripts/audit-module-reachability.sh` walks the real reference graph
 (`setup.sh`, `dev.sh`, `src/modes/*`, `scripts/*` → transitive `src/lib` references). Current state:

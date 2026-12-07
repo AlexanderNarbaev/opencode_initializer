@@ -99,6 +99,7 @@ usage() {
   echo "  dev docs [out.md]       Generate module documentation table (RU/EN)"
   echo "  dev skills [--json|--strict|--since N]  Audit installed skills vs auto-skills registration"
   echo "  dev context <models|status|check>  Report context-window usage vs model limits"
+  echo "  dev stability [--check|--apply|--apply-root]  Diagnose/repair freezes, container egress, storage"
   echo "  dev maintainability [report|json|dashboard|ci|history] [root]"
   echo "                              Maintainability score (weights: tests/docs/complexity/debt/specs)"
   echo "  dev spec [init|list|register|get|resolve|parse|check|catalog]"
@@ -803,6 +804,14 @@ cmd_skills() {
   bash "$SCRIPTS_DIR/scripts/skill-audit.sh" "${@}"
 }
 
+cmd_stability() {
+  # Dispatch passes the subcommand name as $1 - strip it before delegating.
+  [ "$#" -gt 0 ] && shift
+  # Freeze diagnosis and repair for display hangs, container egress and
+  # storage bloat. Repo-relative delegation - no install dependency.
+  bash "$SCRIPTS_DIR/scripts/machine-stability.sh" "${@:---check}"
+}
+
 cmd_context() {
   # dispatch passes the subcommand name as $1 - strip it before delegating
   [ "$#" -gt 0 ] && shift
@@ -1241,6 +1250,7 @@ case "${1:-}" in
   stack) cmd_stack "${@}" ;;
   marketplace|market) cmd_marketplace "${@}" ;;
   context) cmd_context "${@}" ;;
+  stability) cmd_stability "${@}" ;;
   maintainability)
     _sf_bootstrap_logging
     source "$SCRIPTS_DIR/src/lib/45-maintainability-score.sh"
@@ -1262,5 +1272,5 @@ case "${1:-}" in
     cmd_intent "${@}"
     ;;
   -h | --help | help | "") usage ;;
-  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|maintainability|spec|debt|intent" ;;
+  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|stability|maintainability|spec|debt|intent" ;;
 esac

@@ -140,7 +140,7 @@ opencode_initializer/
 │   ├── oc-sdk.py              # Python SDK
 │   ├── embed-proxy.py         # Мост Ollama → MemoryLayer embedding
 │   └── ai-router.sh           # Интеллектуальная маршрутизация моделей (+ конфиг ai-router.json)
-├── tests/                     # Unit (116), интеграционные (11), E2E (6) — 133 файла
+├── tests/                     # Unit (117), интеграционные (11), E2E (6) — 134 файла
 ├── migrations/                # Временные метки, идемпотентные миграции
 ├── docs/                      # Сайт документации MkDocs Material (EN/RU)
 ├── .github/                   # CI воркфлоу (test, shellcheck, build, security, docs)
@@ -219,6 +219,7 @@ dev provider-check      # Проверка связи с AI-провайдера
 dev autoupdate          # Запуск полного обновления системы через topgrade
 dev remove java         # Удаление компонента
 dev plugins list        # Показать установленные плагины
+dev stability           # Диагностика зависаний: GPU, egress контейнеров, хранилище
 
 # Наблюдаемость
 dev observability status    # Статус Prometheus + Grafana
