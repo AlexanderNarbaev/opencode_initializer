@@ -163,7 +163,7 @@ opencode_initializer/
 │   ├── oc-sdk.py              # Python SDK
 │   ├── embed-proxy.py         # Ollama → MemoryLayer embedding bridge
 │   └── ai-router.sh           # Model routing intelligence (+ ai-router.json config)
-├── tests/                     # Unit (118), integration (11), E2E (6) — 135 files
+├── tests/                     # Unit (119), integration (11), E2E (6) — 136 files
 ├── migrations/                # Timestamped, idempotent migrations
 ├── docs/                      # MkDocs Material documentation site (EN/RU)
 ├── .github/                   # CI workflows (test, shellcheck, build, security, docs)
@@ -243,6 +243,7 @@ dev autoupdate          # Run topgrade full system update
 dev remove java         # Remove a component
 dev plugins list        # Show installed plugins
 dev stability           # Diagnose freezes: GPU hang, container egress, storage
+dev credentials         # Verify provider keys across the credential stores
 
 # Observability
 dev observability status    # Prometheus + Grafana status

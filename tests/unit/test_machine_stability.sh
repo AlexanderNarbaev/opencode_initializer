@@ -55,10 +55,18 @@ if [ "$(id -u)" != "0" ]; then
   else
     fail "--apply-root refuses to run unprivileged"
   fi
-  if [ ! -f /etc/modprobe.d/amdgpu-stability.conf ]; then
-    pass "--apply-root wrote no system file while unprivileged"
+  # The file may legitimately exist (the root repair was applied before).
+  # What must not happen is that an unprivileged run modifies it.
+  conf=/etc/modprobe.d/amdgpu-stability.conf
+  before=""
+  [ -f "$conf" ] && before="$(sha256sum "$conf" | cut -c1-32)"
+  "$SCRIPT" --apply-root >/dev/null 2>&1 || true
+  after=""
+  [ -f "$conf" ] && after="$(sha256sum "$conf" | cut -c1-32)"
+  if [ "$before" = "$after" ]; then
+    pass "--apply-root left the system files untouched while unprivileged"
   else
-    fail "--apply-root wrote a system file while unprivileged"
+    fail "--apply-root modified a system file while unprivileged"
   fi
 else
   pass "--apply-root root gate skipped (running as root)"

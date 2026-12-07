@@ -36,7 +36,7 @@ opencode_initializer/
 │   └── systemd/        ← opencode-metrics.service unit
 ├── scripts/            ← utilities: har (meta-harness CLI), ai-router.sh, embed-proxy.py, pii-guard.py,
 │                         provider-check.sh, oc-{json,rpc,sdk,tui,metrics}, sync-{agents,providers,projects}, check-setup-lines.sh, deploy-pages.sh
-├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (118 files), integration/ (11), e2e/ (6)
+├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (119 files), integration/ (11), e2e/ (6)
 ├── migrations/         ← timestamped, idempotent migration scripts
 ├── upstream/           ← git submodules: opencode, mcp-servers, searxng, superpowers, skill-conductor
 ├── docs/               ← MkDocs source (EN + RU), plans/, research/, architecture/adr/
@@ -162,6 +162,14 @@ by `scripts/install-agentic-stack.sh`). V2 rules that differ from V1:
   apt Node stays 22 for the system).
 
 Verify with `bash scripts/install-agentic-stack.sh --check`.
+
+Provider keys: OpenCode v2 stores them in the `credential` table of
+`~/.local/share/opencode/opencode.db`; the legacy `~/.local/share/opencode/auth.json`
+can hold a stale key. DSH keeps its own copy in `~/.dsh/.credentials.yaml`.
+`bash dev.sh credentials` compares the three stores (fingerprints only, never a
+key) and probes every provider endpoint. MiniMax token-plan keys start with
+`sk-cp-`, pay-as-you-go keys with `sk-api-` and answer `402 insufficient balance`
+when the prepaid balance is empty.
 
 Stability diagnosis: `bash dev.sh stability --check` (read-only) inspects the
 amdgpu PSR/DMCUB display-hang signature, container egress through the docker

@@ -454,6 +454,65 @@ curl -s -H "Authorization: Bearer $GITVERSE_TOKEN" \
   "https://api.gitverse.ru/repos/AlexandrNarbaev/opencode_initializer/actions/jobs/<job-id>/logs"
 ```
 
+## Provider keys live in two places (OpenCode v2)
+
+**Symptom:** OpenCode answers normally, but a direct API call with the "same"
+key returns `402 insufficient balance (1008)` or `401 invalid_key`.
+
+**Cause:** OpenCode v2 does not read the keys from
+`~/.local/share/opencode/auth.json` any more. It stores them in the
+`credential` table of `~/.local/share/opencode/opencode.db`:
+
+```bash
+python3 - <<'PY'
+import json, sqlite3
+con = sqlite3.connect("file:$HOME/.local/share/opencode/opencode.db?mode=ro", uri=True)
+for integ, val in con.execute("select integration_id, value from credential;"):
+    key = json.loads(val).get("key", "") if val.startswith("{") else val
+    print(integ, len(key))
+PY
+```
+
+DSH keeps its own copy in `~/.dsh/.credentials.yaml`. The legacy `auth.json`
+can still hold an **older** key. On this machine the MiniMax entry differed
+between the two stores, which is exactly the confusing case:
+
+| Store | Fingerprint | Length | Result |
+|---|---|---|---|
+| `opencode.db` (`credential`) | `c7796ac114f5` | 125 | works — token-plan key |
+| `~/.dsh/.credentials.yaml` | `c7796ac114f5` | 125 | works — same key |
+| `auth.json` (legacy) | `b68bfea2f246` | 126 | `402` — pay-as-you-go, no balance |
+
+**Diagnose it:**
+
+```bash
+bash scripts/credential-check.sh     # or: bash dev.sh credentials
+```
+
+The script prints only a SHA-256 fingerprint and the length of every key, never
+the key itself, compares the three stores and sends one real request per
+provider endpoint.
+
+**Two MiniMax key families** — the prefix tells them apart:
+
+- `sk-cp-…` — a **token-plan** key (prepaid subscription). Works against
+  `https://api.minimax.io/anthropic/v1/messages` with an `x-api-key` header.
+- `sk-api-…` — a **pay-as-you-go** key. Returns `402 insufficient balance`
+  when the prepaid balance is empty.
+
+Both families are accepted by the same URL, so a wrong-family key is only
+visible in the API response.
+
+**MiniMax GroupId:** the Chinese platform routes answer `1004 token not match
+group` when a `?GroupId=` query parameter is present but wrong, and
+`402 insufficient balance` when it is absent. The international token-plan
+route (`api.minimax.io`) does not need the parameter.
+
+**Xiaomi MiMo:** the `tp-…` key returns `401 invalid_key` on
+`https://token-plan-sgp.xiaomimimo.com/v1/chat/completions` for every model
+(`mimo-v2.6-flash`, `mimo-v2.6-pro`). The key itself is rejected upstream —
+it has to be renewed, no endpoint change fixes it.
+
 ## Machine freezes and container egress
 
 `bash scripts/machine-stability.sh` (or `bash dev.sh stability`) diagnoses the
