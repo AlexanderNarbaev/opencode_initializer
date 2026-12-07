@@ -11,12 +11,17 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build dependencies
 # -----------------------------------------------------------------------------
-FROM node:20-bookworm-slim AS builder
+FROM node:24-bookworm-slim AS builder
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Install system dependencies needed to fetch/build toolchains
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install system dependencies needed to fetch/build toolchains.
+# The upgrade comes first: the base image ships libpam, zlib and libzstd
+# versions that Trivy flags (CVE-2025-6020, CVE-2026-85091, CVE-2026-124851),
+# and Debian has already published the fixed packages.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     git \
@@ -28,7 +33,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Go 1.26
-RUN curl -fsSL https://go.dev/dl/go1.26.5.linux-amd64.tar.gz \
+RUN curl -fsSL https://go.dev/dl/go1.26.11.linux-amd64.tar.gz \
     | tar -C /usr/local -xz
 ENV PATH="/usr/local/go/bin:${PATH}"
 
@@ -46,13 +51,30 @@ RUN curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
 ENV DOTNET_ROOT="/root/.dotnet" \
     PATH="/root/.dotnet:${PATH}"
 
-# Install Node.js tools
-RUN npm install -g opencode-ai @colbymchenry/codegraph
+# Install Node.js tools. npm is upgraded first: the version bundled with the
+# base image pulls vulnerable tar, brace-expansion, cross-spawn, pacote,
+# sigstore and picomatch versions (CVE-2026-140229..CVE-2026-140252 and
+# others), and the current npm release no longer does.
+RUN npm install -g npm@latest \
+    && npm install -g opencode-ai @colbymchenry/codegraph
+
+# npm 12.2.3 still vendors tar 7.5.22, which Trivy flags with 20 HIGH
+# entries (CVE-2026-140229..CVE-2026-140252); the fix is tar 7.5.24 / 8.0.2.
+# npm cannot upgrade its own dependency tree, so the package is replaced
+# directly. "npm pack" fetches the verified registry tarball; the file is
+# removed again in the same layer.
+RUN cd /tmp \
+    && npm pack tar@8.0.2 >/dev/null \
+    && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar \
+    && mkdir -p /usr/local/lib/node_modules/npm/node_modules/tar \
+    && tar -xzf tar-8.0.2.tgz -C /usr/local/lib/node_modules/npm/node_modules/tar --strip-components=1 \
+    && rm -f tar-8.0.2.tgz \
+    && node -e "process.exit(require('/usr/local/lib/node_modules/npm/node_modules/tar/package.json').version === '8.0.2' ? 0 : 1)"
 
 # -----------------------------------------------------------------------------
 # Stage 2: Final image
 # -----------------------------------------------------------------------------
-FROM node:20-bookworm-slim
+FROM node:24-bookworm-slim
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -68,8 +90,10 @@ COPY --from=builder /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/opencode-ai/bin/opencode.exe /usr/local/bin/opencode \
     && ln -s /usr/local/lib/node_modules/@colbymchenry/codegraph/npm-shim.js /usr/local/bin/codegraph
 
-# Install runtime dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install runtime dependencies (with the same upgrade as the builder stage)
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     git \

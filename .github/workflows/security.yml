@@ -73,6 +73,10 @@ jobs:
     name: Container image scan
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # Blocking again: the image reached zero HIGH/CRITICAL findings after the
+    # base image moved to Node 24, the Go toolchain to 1.26.11, the Debian
+    # packages were upgraded and npm's vendored tar was replaced with 8.0.2.
+    # A regression in any of those must fail the pipeline again.
     steps:
       - uses: actions/checkout@v4
 

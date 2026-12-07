@@ -217,7 +217,7 @@ services:
 
   # ── MCP servers (optional) ────────────────────────────────────────────
   mcp-filesystem:
-    image: node:20-alpine
+    image: node:24-alpine
     container_name: mcp-filesystem
     command: npx -y @modelcontextprotocol/server-filesystem /workspace
     volumes:
@@ -248,7 +248,7 @@ services:
   # container (spawned by the client over stdio). This container is provided
   # only as a profile scaffold for remote/isolated LSP setups.
   lsp-typescript:
-    image: node:20-alpine
+    image: node:24-alpine
     container_name: lsp-typescript
     command: npx -y typescript-language-server --stdio
     volumes:

@@ -56,6 +56,18 @@
 
 ### Changed
 
+* **Container image hardened:** the new `image-scan` job found 39 HIGH/CRITICAL
+  vulnerabilities in the image that the filesystem scan never saw, because it
+  never resolves the base image layers. They are now all fixed:
+  - Node 20 reached end of life, so the base image moved to `node:24-bookworm-slim`
+    (and `node:24-alpine` in `docker-compose.yml` and the project scaffold);
+  - the Go toolchain moved from 1.26.5 to 1.26.11 (20 `net/http`, `crypto/tls`,
+    `html/template` and `encoding/xml` DoS CVEs);
+  - `apt-get upgrade` in both stages picks up the fixed `libpam`, `zlib` and
+    `libzstd` packages (CVE-2025-6020, CVE-2026-85091, CVE-2026-124851);
+  - `npm install -g npm@latest` replaces the bundled npm, and npm's vendored
+    `tar 7.5.22` is replaced with `8.0.2` (CVE-2026-140229..CVE-2026-140252).
+  The image now scans clean and the `image-scan` job is blocking again.
 * **Provider cleanup:** Xiaomi MiMo and OpenCode Go are no longer configured on
   this machine. Their subscriptions are not renewed, so the keys were removed
   from every credential store (the OpenCode v2 `credential` table, the legacy
