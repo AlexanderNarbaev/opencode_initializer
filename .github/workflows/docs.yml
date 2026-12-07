@@ -42,7 +42,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The act-based GitVerse runner downloads the Python toolchain from an
+      # external CDN and that download takes 14 minutes, which consumes the
+      # whole job budget before mkdocs even starts. The mirror uses the
+      # interpreter that is already in the image; GitHub gets the pinned
+      # version from setup-python.
       - name: Set up Python
+        if: github.server_url == 'https://github.com'
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -50,17 +56,10 @@ jobs:
       - name: Install dependencies
         run: |
           set -euo pipefail
-          # setup-python downloads the toolchain from an external CDN. On the
-          # act-based GitVerse runner that download takes 14 minutes, so fall
-          # back to the interpreter that is already in the image when the
-          # toolcache is empty.
-          if [ -x "${RUNNER_TOOL_CACHE:-}/bin/python" ] || command -v python3 >/dev/null 2>&1; then
-            python3 -m pip install --quiet --upgrade pip || true
-            python3 -m pip install --quiet -r requirements.txt
-          else
-            echo "::error::No usable Python interpreter"
-            exit 1
-          fi
+          python3 -m pip install --quiet --upgrade pip || true
+          # PEP 668: an externally managed environment refuses a plain install.
+          # The flag is harmless where the environment is not managed.
+          python3 -m pip install --quiet --break-system-packages -r requirements.txt
 
       - name: Build docs
         run: mkdocs build --strict
