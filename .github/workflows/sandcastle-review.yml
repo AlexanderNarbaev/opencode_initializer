@@ -7,19 +7,28 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
-  review:
+  contract:
+    name: Check Sandcastle CLI wiring
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - run: bash tests/unit/test_sandcastle_review.sh
+
+  review:
+    name: Run Sandcastle agent review
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      
+      - run: npm ci --ignore-scripts
       - name: Run Sandcastle review
-        run: |
-          dev sandcastle review
+        env:
+          SANDCASTLE_REQUIRE_REVIEW: 'true'
+        run: bash ./dev.sh sandcastle review
