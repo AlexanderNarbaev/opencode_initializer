@@ -397,6 +397,63 @@ docker compose -f ~/.local/share/opencode-init/infra/docker-compose.yml up -d po
 
 ---
 
+## GitVerse security.yml failure (Trivy install step)
+
+**Symptom:** on GitVerse the `Security Scan` workflow fails in both jobs
+(`trivy`, `trivy-advisory`) with
+
+```text
+fatal: could not read Username for 'https://github.com': terminal prompts disabled
+The process '/usr/bin/git' failed with exit code 128
+```
+
+**Cause:** `aquasecurity/trivy-action` does not ship the scanner as a binary. Its
+install step clones `aquasecurity/trivy` from **github.com** with
+`actions/checkout`. The GitVerse runner injects its own token into every
+`actions/checkout`, so github.com answers 401, git falls back to an interactive
+username prompt, the prompt is disabled in CI and the job dies with exit 128.
+The failure is in the *installer*, not in the scan: no vulnerability is ever
+reported.
+
+**Fix (2026-12-07):** `security.yml` no longer uses the upstream action. It
+downloads the pinned release asset directly, verifies it against the published
+`checksums.txt` and runs `trivy fs` itself:
+
+```bash
+version='0.77.0'
+base="https://github.com/aquasecurity/trivy/releases/download/v${version}"
+curl -fsSL -o "${RUNNER_TEMP}/${tarball}" "${base}/${tarball}"
+curl -fsSL -o "${RUNNER_TEMP}/checksums.txt" "${base}/trivy_${version}_checksums.txt"
+# sha256 comparison, then: tar -xzf ... trivy
+```
+
+The gate itself is unchanged: the blocking job still fails on `CRITICAL,HIGH`
+with `--ignore-unfixed`, the advisory job stays `continue-on-error: true`.
+`--skip-dirs upstream` is added because the git submodules under `upstream/`
+are not checked out by the CI runner, and the local checkout carries advisories
+in the submodules' own lockfiles that are outside this repository's scope.
+
+GitHub release assets stay reachable from the GitVerse runner — the successful
+`docs.yml` run downloads `python-versions/releases/download/...` from
+github.com in the same job.
+
+**Check the result:**
+
+```bash
+curl -s -H "Authorization: Bearer $GITVERSE_TOKEN" \
+  -H "Accept: application/vnd.gitverse.object+json;version=1" \
+  "https://api.gitverse.ru/repos/AlexandrNarbaev/opencode_initializer/actions/runs?per_page=10" \
+  | jq -r '.workflow_runs[] | "\(.name) | \(.status) | \(.conclusion // "-")"'
+```
+
+Per-job logs (the run list does not expose the failing step):
+
+```bash
+curl -s -H "Authorization: Bearer $GITVERSE_TOKEN" \
+  -H "Accept: application/vnd.gitverse.object+json;version=1" \
+  "https://api.gitverse.ru/repos/AlexandrNarbaev/opencode_initializer/actions/jobs/<job-id>/logs"
+```
+
 ## Machine freezes and container egress
 
 `bash scripts/machine-stability.sh` (or `bash dev.sh stability`) diagnoses the

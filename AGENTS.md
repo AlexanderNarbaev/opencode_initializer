@@ -36,7 +36,7 @@ opencode_initializer/
 │   └── systemd/        ← opencode-metrics.service unit
 ├── scripts/            ← utilities: har (meta-harness CLI), ai-router.sh, embed-proxy.py, pii-guard.py,
 │                         provider-check.sh, oc-{json,rpc,sdk,tui,metrics}, sync-{agents,providers,projects}, check-setup-lines.sh, deploy-pages.sh
-├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (117 files), integration/ (11), e2e/ (6)
+├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (118 files), integration/ (11), e2e/ (6)
 ├── migrations/         ← timestamped, idempotent migration scripts
 ├── upstream/           ← git submodules: opencode, mcp-servers, searxng, superpowers, skill-conductor
 ├── docs/               ← MkDocs source (EN + RU), plans/, research/, architecture/adr/
@@ -208,7 +208,10 @@ Single entrypoint unifying `opencode` + `dsh` (DeepSeek Harness) + `sandcastle` 
   `timeout-minutes` on every job; push/PR to main.
 - `lint.yml` / `shellcheck.yml` — ShellCheck at **severity=error**; the install step falls back
   from a preinstalled binary to apt, `pip --break-system-packages`, then a venv (PEP 668 images).
-- `security.yml` — Trivy (blocking on CRITICAL/HIGH, `ignore-unfixed`) + Qodana (advisory).
+- `security.yml` — Trivy (blocking on CRITICAL/HIGH, `ignore-unfixed`) + Qodana (advisory). The workflow
+  installs Trivy from the pinned GitHub release asset with a SHA-256 check instead of using
+  `aquasecurity/trivy-action`: that action clones github.com, which fails on the GitVerse runner
+  (401 → `could not read Username` → exit 128).
 - `docs.yml` — MkDocs build + GitHub Pages deploy; `build.yml` — GUI binary; `sandcastle-review.yml` — automated PR review.
 - Pre-commit (`.pre-commit-config.yaml`): bash syntax, ShellCheck, secret scan, no-`grep -P` guard (macOS), README line-count check, Trivy CRITICAL.
 - GitVerse mirror runs the same workflows on an act-based container (no shellcheck in apt,

@@ -14,26 +14,88 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The upstream aquasecurity/trivy-action clones aquasecurity/trivy from
+      # github.com during its install step. On the GitVerse runner that clone
+      # is attempted with the GitVerse token, github.com answers 401, git asks
+      # for a username interactively and the job dies with exit code 128.
+      # Downloading the pinned release asset ourselves removes that clone and
+      # keeps the same scanner and the same severity gate.
+      - name: Install Trivy
+        run: |
+          set -euo pipefail
+          version='0.77.0'
+          base="https://github.com/aquasecurity/trivy/releases/download/v${version}"
+          tarball="trivy_${version}_Linux-64bit.tar.gz"
+          dir="${RUNNER_TEMP}/trivy-bin"
+          mkdir -p "$dir"
+
+          curl -fsSL --retry 3 --retry-delay 5 -o "${RUNNER_TEMP}/${tarball}" "${base}/${tarball}"
+          curl -fsSL --retry 3 --retry-delay 5 -o "${RUNNER_TEMP}/checksums.txt" "${base}/trivy_${version}_checksums.txt"
+
+          expected="$(grep " ${tarball}\$" "${RUNNER_TEMP}/checksums.txt" | awk '{print $1}')"
+          if [ -z "$expected" ]; then
+            echo "::error::No checksum for ${tarball} in the published checksums file"
+            exit 1
+          fi
+          actual="$(sha256sum "${RUNNER_TEMP}/${tarball}" | awk '{print $1}')"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::Checksum mismatch for ${tarball}: expected ${expected}, got ${actual}"
+            exit 1
+          fi
+
+          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "$dir" trivy
+          chmod +x "$dir/trivy"
+          echo "${dir}" >> "$GITHUB_PATH"
+          "$dir/trivy" --version
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          severity: 'CRITICAL,HIGH'
-          ignore-unfixed: true
-          exit-code: '1'
-          format: 'table'
+        run: |
+          trivy fs \
+            --scanners vuln \
+            --severity CRITICAL,HIGH \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --skip-dirs upstream \
+            --format table \
+            .
   trivy-advisory:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - name: Install Trivy
+        run: |
+          set -euo pipefail
+          version='0.77.0'
+          base="https://github.com/aquasecurity/trivy/releases/download/v${version}"
+          tarball="trivy_${version}_Linux-64bit.tar.gz"
+          dir="${RUNNER_TEMP}/trivy-bin"
+          mkdir -p "$dir"
+
+          curl -fsSL --retry 3 --retry-delay 5 -o "${RUNNER_TEMP}/${tarball}" "${base}/${tarball}"
+          curl -fsSL --retry 3 --retry-delay 5 -o "${RUNNER_TEMP}/checksums.txt" "${base}/trivy_${version}_checksums.txt"
+
+          expected="$(grep " ${tarball}\$" "${RUNNER_TEMP}/checksums.txt" | awk '{print $1}')"
+          if [ -z "$expected" ]; then
+            echo "::error::No checksum for ${tarball} in the published checksums file"
+            exit 1
+          fi
+          actual="$(sha256sum "${RUNNER_TEMP}/${tarball}" | awk '{print $1}')"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::Checksum mismatch for ${tarball}: expected ${expected}, got ${actual}"
+            exit 1
+          fi
+
+          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "$dir" trivy
+          chmod +x "$dir/trivy"
+          echo "${dir}" >> "$GITHUB_PATH"
+          "$dir/trivy" --version
       - name: Trivy advisory scan (non-blocking)
-        uses: aquasecurity/trivy-action@master
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          severity: 'CRITICAL,HIGH'
-          ignore-unfixed: true
-          exit-code: '0'
-          format: 'table'
+        run: |
+          trivy fs \
+            --scanners vuln,secret \
+            --severity CRITICAL,HIGH,MEDIUM \
+            --ignore-unfixed \
+            --exit-code 0 \
+            --skip-dirs upstream \
+            --format table \
+            .
