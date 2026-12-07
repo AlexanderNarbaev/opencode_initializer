@@ -56,6 +56,21 @@
 
 ### Changed
 
+* **The split-route VPN repair no longer breaks the VPN.** The old rule was a
+  global `ip rule add priority 8999 lookup main`. Priority 8999 outranks the
+  VPN's own rules, which start at 9000, so every packet would have been sent
+  around the tunnel: the VPN would silently stop working while the container
+  egress check reported green. The rule is now scoped to the source range -
+  `ip rule add priority 8999 from 172.16.0.0/12 lookup main` - so only
+  traffic that originates from a docker bridge bypasses the tunnel table.
+  A helper (`src/systemd/opencode-docker-egress-rule`), a systemd unit and a
+  NetworkManager dispatcher hook re-apply it after a reboot and whenever the
+  VPN reconnects. `scripts/machine-stability.sh --fix-egress` performs only
+  this repair, without reloading the amdgpu module.
+  The diagnosis also names the real cause now: the egress check reports a
+  split-route VPN table instead of blaming the ufw forward policy, and the
+  route query carries `iif docker0` - without the input interface the kernel
+  answers "Network is unreachable" and the cause stays invisible.
 * **SIGPIPE race removed from every remaining assertion.** `printf '%s' "$x" | grep -q PAT`
   lets grep exit on the first match, which kills the producer with SIGPIPE (status
   141); under `set -o pipefail` the pipeline then fails even though the match is

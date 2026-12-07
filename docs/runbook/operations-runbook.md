@@ -671,10 +671,45 @@ It appends accept rules for `docker0` and `br-*` to `/etc/ufw/after.rules`,
 runs `ufw default allow routed`, and reloads ufw.
 
 A second, independent cause is a split-route VPN: the browsec/Amnezia tunnel
-installs `ip rule` entries that send the docker subnets into the tunnel
-(`ip route get 172.17.0.2` shows `via … dev browbox-tun`). The script adds a
-higher-priority `ip rule … lookup main` so the docker subnets keep using the
-main table.
+installs `ip rule` entries that claim `0.0.0.0/0` in its own table, so the
+container traffic is routed into the tunnel instead of the default gateway:
+
+```bash
+ip route get 8.8.8.8 from 172.17.0.2 iif docker0
+# 8.8.8.8 from 172.17.0.2 via 172.19.0.2 dev browbox-tun table 2022
+```
+
+The `iif docker0` matters: without the input interface the kernel rejects the
+query with "Network is unreachable", because the source address is not bound to
+a local interface.
+
+**Fix** — one policy routing rule that sends traffic *originating* from a
+docker bridge back to the main table:
+
+```bash
+ip rule add priority 8999 from 172.16.0.0/12 lookup main
+```
+
+The rule is **scoped to the source range on purpose**. A global
+`ip rule add priority 8999 lookup main` would outrank the VPN's own rules
+(which start at priority 9000) and would send every packet around the tunnel:
+the VPN would silently stop working while the container egress check reported
+green — the worse failure.
+
+The rule lives in the policy database, not in a routing table, so it survives
+the VPN reconnecting. The repair also installs a helper and a systemd unit so
+the rule is re-applied after a reboot and whenever the VPN comes up:
+
+| File | Role |
+|---|---|
+| `src/systemd/opencode-docker-egress-rule` | `apply` / `check` / `remove` the rule |
+| `src/systemd/opencode-docker-egress.service` | applies the rule at boot |
+| `src/systemd/opencode-docker-egress.nm` | NetworkManager dispatcher hook, re-applies it when a VPN tunnel comes up |
+
+```bash
+sudo bash scripts/machine-stability.sh --apply-root   # installs all three and applies the rule
+bash src/systemd/opencode-docker-egress-rule check    # read-only state check
+```
 
 ### 3. Storage and journal bloat
 

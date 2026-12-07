@@ -8,6 +8,7 @@
 #   machine-stability.sh --check         # same as above, exit 1 on findings
 #   machine-stability.sh --apply         # safe repairs that need no root
 #   machine-stability.sh --apply-root    # root-only repairs (needs sudo)
+#   machine-stability.sh --fix-egress    # only the docker egress repair (needs sudo)
 #
 # Findings covered:
 #   1. amdgpu PSR/DMCUB display hang  -> kernel freeze with a frozen screen
@@ -88,7 +89,15 @@ check_docker_egress() {
   case "$probe" in
     OK) ok "container egress works (bridge network)" ;;
     *) bad "containers have no egress — DNS/HTTP from containers times out"
-       info "cause: ufw INPUT/FORWARD policies drop the docker bridges"
+       # Name the actual cause: a split-route VPN claims 0.0.0.0/0 in its own
+       # table and swallows the container traffic. ufw only does it when the
+       # FORWARD policy is DROP, which the check below reports separately.
+       if have ip && ip route get 8.8.8.8 from 172.17.0.2 iif docker0 2>/dev/null | grep -q 'browbox-tun\|lookup 2022'; then
+         info "cause: a split-route VPN table is swallowing the container traffic"
+         info "     check: ip route get 8.8.8.8 from 172.17.0.2 iif docker0"
+       else
+         info "cause: ufw INPUT/FORWARD policies drop the docker bridges"
+       fi
        info "     run: sudo bash scripts/machine-stability.sh --apply-root"
        ;;
   esac
@@ -103,10 +112,16 @@ check_docker_egress() {
     warn "container DNS does not resolve (dockerd resolver errors in the journal)"
   fi
 
-  # A VPN with split routes can swallow the docker subnets.
+  # A VPN with split routes can swallow the docker subnets: the tunnel table
+  # claims 0.0.0.0/0, so container traffic is routed into the tunnel instead
+  # of the default gateway. The symptom is exactly the failure above.
   if have ip && grep -q 'lookup 2022' <<< "$(ip rule show 2>/dev/null)"; then
     warn "policy routing table 2022 (VPN) is active — it may swallow the docker subnets"
-    info "     check: ip route get 172.17.0.2"
+    info "     check: ip route get 8.8.8.8 from 172.17.0.2 iif docker0"
+    if ip route get 8.8.8.8 from 172.17.0.2 iif docker0 2>/dev/null | grep -q 'browbox-tun\|lookup 2022'; then
+      bad "container traffic is routed into the VPN tunnel"
+      info "     fix:  sudo bash scripts/machine-stability.sh --apply-root"
+    fi
   fi
 }
 
@@ -216,13 +231,50 @@ EOF
   fi
 
   # 3c. A split-route VPN must not swallow the docker subnets.
+  #
+  # The rule is scoped to the source address. A global "lookup main" rule
+  # would outrank the VPN's own rules (which start at priority 9000) and
+  # send every packet around the tunnel - the VPN would silently stop
+  # working. Only traffic that originates from a docker bridge may bypass
+  # the tunnel table.
+  #
+  # The helper script and its systemd unit are installed as well, so the rule
+  # is re-applied after a reboot and whenever the VPN reconnects.
+  local SRC_DIR=""
+  local SCRIPT_DIR=""
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+  SRC_DIR="$(dirname "$SCRIPT_DIR")/src/systemd"
+
+  if [ -x "$SRC_DIR/opencode-docker-egress-rule" ]; then
+    install -m 0755 "$SRC_DIR/opencode-docker-egress-rule" /usr/local/sbin/opencode-docker-egress-rule \
+      && ok "installed /usr/local/sbin/opencode-docker-egress-rule" \
+      || warn "could not install the egress helper"
+    install -m 0644 "$SRC_DIR/opencode-docker-egress.service" /etc/systemd/system/opencode-docker-egress.service \
+      && ok "installed opencode-docker-egress.service" \
+      || warn "could not install the egress unit"
+    # NetworkManager re-applies the rule whenever a VPN tunnel comes up.
+    if [ -d /etc/NetworkManager/dispatcher.d ]; then
+      install -m 0755 "$SRC_DIR/opencode-docker-egress.nm" /etc/NetworkManager/dispatcher.d/10-opencode-docker-egress \
+        && ok "installed the NetworkManager dispatcher hook" \
+        || warn "could not install the dispatcher hook"
+    fi
+    systemctl daemon-reload >/dev/null 2>&1
+    systemctl enable opencode-docker-egress.service >/dev/null 2>&1 \
+      && ok "enabled opencode-docker-egress.service" \
+      || warn "could not enable the egress unit"
+  else
+    warn "opencode-docker-egress-rule not found next to this script"
+  fi
+
   if have ip; then
-    if grep -q 'lookup main.*preference 8999' <<< "$(ip rule show 2>/dev/null)"; then
-      ok "docker subnet policy rule already present"
+    local DOCKER_RULE_PRIORITY=8999
+    local DOCKER_SOURCE="172.16.0.0/12"
+    if ip rule show 2>/dev/null | grep -q "from ${DOCKER_SOURCE} lookup main"; then
+      ok "docker source rule already present (priority ${DOCKER_RULE_PRIORITY})"
     else
-      ip rule add priority 8999 lookup main >/dev/null 2>&1 \
-        && ok "added ip rule priority 8999 (main) for the docker subnets" \
-        || warn "could not add the ip rule"
+      ip rule add priority "$DOCKER_RULE_PRIORITY" from "$DOCKER_SOURCE" lookup main >/dev/null 2>&1 \
+        && ok "added ip rule priority ${DOCKER_RULE_PRIORITY} from ${DOCKER_SOURCE} lookup main" \
+        || warn "could not add the docker source rule"
     fi
   fi
 
@@ -237,11 +289,58 @@ EOF
   fi
 }
 
+# ── Only the docker egress repair ────────────────────────────────────────
+# Split out from --apply-root because that mode also reloads the amdgpu
+# module, which can blank the panel. The egress repair touches only the
+# routing policy and three files under /usr/local and /etc.
+fix_egress_root() {
+  if [ "$(id -u)" != "0" ]; then
+    printf "This mode must run as root: sudo bash %s --fix-egress\n" "$0" >&2
+    return 1
+  fi
+  head1 "Repairing the docker bridge egress"
+
+  local SCRIPT_DIR=""
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+  local SRC_DIR=""
+  SRC_DIR="$(dirname "$SCRIPT_DIR")/src/systemd"
+
+  if [ -x "$SRC_DIR/opencode-docker-egress-rule" ]; then
+    install -m 0755 "$SRC_DIR/opencode-docker-egress-rule" /usr/local/sbin/opencode-docker-egress-rule \
+      && ok "installed /usr/local/sbin/opencode-docker-egress-rule" \
+      || warn "could not install the egress helper"
+    install -m 0644 "$SRC_DIR/opencode-docker-egress.service" /etc/systemd/system/opencode-docker-egress.service \
+      && ok "installed opencode-docker-egress.service" \
+      || warn "could not install the egress unit"
+    if [ -d /etc/NetworkManager/dispatcher.d ]; then
+      install -m 0755 "$SRC_DIR/opencode-docker-egress.nm" /etc/NetworkManager/dispatcher.d/10-opencode-docker-egress \
+        && ok "installed the NetworkManager dispatcher hook" \
+        || warn "could not install the dispatcher hook"
+    fi
+    systemctl daemon-reload >/dev/null 2>&1
+    systemctl enable opencode-docker-egress.service >/dev/null 2>&1 \
+      && ok "enabled opencode-docker-egress.service" \
+      || warn "could not enable the egress unit"
+  else
+    warn "opencode-docker-egress-rule not found next to this script"
+  fi
+
+  if have ip; then
+    ip rule add priority 8999 from 172.16.0.0/12 lookup main >/dev/null 2>&1
+    if ip rule show 2>/dev/null | grep -q "from 172.16.0.0/12 lookup main"; then
+      ok "docker egress rule in place (priority 8999 from 172.16.0.0/12 lookup main)"
+    else
+      warn "could not add the docker egress rule"
+    fi
+  fi
+}
+
 case "$MODE" in
   --check|"") check_gpu_hang; check_docker_egress; check_storage ;;
   --apply)   check_gpu_hang; check_docker_egress; apply_safe; check_storage ;;
   --apply-root) apply_root ;;
-  *) printf "Usage: %s [--check|--apply|--apply-root]\n" "$0" >&2; exit 2 ;;
+  --fix-egress) fix_egress_root ;;
+  *) printf "Usage: %s [--check|--apply|--apply-root|--fix-egress]\n" "$0" >&2; exit 2 ;;
 esac
 
 printf "\n"

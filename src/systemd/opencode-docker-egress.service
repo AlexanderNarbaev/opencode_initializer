@@ -1,0 +1,23 @@
+[Unit]
+Description=Keep the docker bridge subnets out of a split-route VPN table
+Documentation=file:///usr/share/doc/opencode-initializer/README.md
+# The rule only matters once the network is up: a VPN that installs its own
+# policy routing rules does so when its tunnel comes up.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The VPN (Browsec/xray) claims 0.0.0.0/0 in its own table, so container
+# traffic is routed into the tunnel instead of the default gateway and the
+# containers lose DNS and HTTP egress.
+#
+# The rule is scoped to the source address on purpose. A global
+# "priority 8999 lookup main" rule would outrank the VPN's own rules, which
+# start at priority 9000, and would send every packet around the tunnel - the
+# VPN would silently stop working.
+ExecStart=/usr/local/sbin/opencode-docker-egress-rule apply
+
+[Install]
+WantedBy=multi-user.target

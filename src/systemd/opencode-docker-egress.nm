@@ -1,0 +1,17 @@
+#!/bin/sh
+# NetworkManager dispatcher hook: re-apply the docker egress rule whenever a
+# VPN tunnel comes up.
+#
+# A split-tunnel VPN installs its own policy routing rules when the tunnel
+# connects. The docker egress rule lives in the policy database and normally
+# survives that, but the VPN can also flush policy rules it does not own.
+# Re-applying is idempotent and cheap.
+#
+# The hook is best-effort: a failure here must never break a VPN connection.
+[ "$1" = "up" ] || [ "$1" = "pre-up" ] || exit 0
+[ "$2" = "tun" ] || [ "$2" = "vpn" ] || exit 0
+
+if [ -x /usr/local/sbin/opencode-docker-egress-rule ]; then
+  /usr/local/sbin/opencode-docker-egress-rule apply >/dev/null 2>&1 || true
+fi
+exit 0
