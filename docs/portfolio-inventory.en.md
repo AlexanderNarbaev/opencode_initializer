@@ -2,7 +2,7 @@
 
 OpenCode Initializer bootstraps development environments for engineers and platform teams. The shell entry point selects a setup mode and draws on shell libraries, configuration templates, and provider catalogues. The deployment profiles are personal, corporate, airgapped, and hybrid. See `src/lib/33-services.sh` for profile handling.
 
-At revision `79dd020e6d32dc8e8db83acc8bfc1379c06e2519`, these checks count different things.
+At revision `a0d86bb75bc5c4871f5073003afb0b697c2ad8dc`, these checks count different things.
 
 | Surface | Count | Scope |
 | --- | ---: | --- |

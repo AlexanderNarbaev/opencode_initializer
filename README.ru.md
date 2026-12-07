@@ -27,7 +27,7 @@
 ```bash
 git clone --no-checkout https://github.com/AlexanderNarbaev/opencode_initializer.git
 cd opencode_initializer
-git checkout --detach 79dd020e6d32dc8e8db83acc8bfc1379c06e2519
+git checkout --detach a0d86bb75bc5c4871f5073003afb0b697c2ad8dc
 git submodule status
 less setup.sh
 bash -n setup.sh
