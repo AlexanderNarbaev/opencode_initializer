@@ -5,7 +5,7 @@
 > **Operating Model:** Multi-Agent Framework v3.0 | **Wave:** [current_wave.md](./current_wave.md) | **Checkpoint:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
   <b>AI-Native SDD Harness — one-command AI-enhanced development environment for WSL2, Linux, and macOS. 4 deployment profiles.</b><br>
-  <sub>1324-line orchestrator · Platform tooling · OpenCode configuration · deployment profiles · CI</sub>
+  <sub>1422-line orchestrator · Platform tooling · OpenCode configuration · deployment profiles · CI</sub>
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ See [inventory and verification](docs/portfolio-inventory.en.md) for source defi
 | Model Router | 9 profiles | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
 | CLI Modes | 12 | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
 | Infrastructure | 7 | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
-| Tests | 138 | 121 unit + 11 integration + 6 e2e |
+| Tests | 139 | 122 unit + 11 integration + 6 e2e |
 | TOML Config | ✅ | Declarative config via setup.toml (precedence: CLI > env > toml > defaults) |
 | Fault Tolerance | ✅ | Per-step error recovery with PARTIAL state tracking |
 | WAL Race Fix | ✅ | Atomic writes via flock with mkdir fallback |
@@ -134,7 +134,7 @@ Comprehensive architecture documentation covering LLM fundamentals, AIPDLC metho
 
 ```
 opencode_initializer/
-├── setup.sh                  # Orchestrator (1324 lines)
+├── setup.sh                  # Orchestrator (1422 lines)
 ├── dev.sh                    # CLI: dev install|remove|update|health|metrics|observability|isolated|...
 ├── opencode.json             # Generated OpenCode multi-provider config (23 providers)
 ├── src/
@@ -163,7 +163,7 @@ opencode_initializer/
 │   ├── oc-sdk.py              # Python SDK
 │   ├── embed-proxy.py         # Ollama → MemoryLayer embedding bridge
 │   └── ai-router.sh           # Model routing intelligence (+ ai-router.json config)
-├── tests/                     # Unit (121), integration (11), E2E (6) — 138 files
+├── tests/                     # Unit (122), integration (11), E2E (6) — 139 files
 ├── migrations/                # Timestamped, idempotent migrations
 ├── docs/                      # MkDocs Material documentation site (EN/RU)
 ├── .github/                   # CI workflows (test, shellcheck, build, security, docs)

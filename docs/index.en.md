@@ -18,7 +18,7 @@
 |--------|-------|
 | Modules | 97 |
 | New in v3.2 | Lynis CIS scanner + auditd kernel rules + AI Gateway proxy + pre-commit hook |
-| Orchestrator | 1324 lines of Bash |
+| Orchestrator | 1422 lines of Bash |
 | CLI modes | 12 (full, health, interactive, ci, airgap, and more) |
 | Languages | 6 |
 | MCP servers | 18 |
@@ -28,7 +28,7 @@
 | Model Router | 9 task profiles (coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing) |
 | Infrastructure | 7 services (PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer) |
 | Web GUI | 9 management sections (port 4200) |
-| Test suite | 138 files (121 unit + 11 integration + 6 e2e) |
+| Test suite | 139 files (122 unit + 11 integration + 6 e2e) |
 | Package managers | apt, dnf, pacman, apk, zypper, brew |
 | Architectures | amd64, arm64 |
 

@@ -454,6 +454,35 @@ curl -s -H "Authorization: Bearer $GITVERSE_TOKEN" \
   "https://api.gitverse.ru/repos/AlexandrNarbaev/opencode_initializer/actions/jobs/<job-id>/logs"
 ```
 
+## Container image vulnerabilities
+
+`trivy fs` reads the lock files and the Dockerfile, but it never resolves the
+base image layers, so a vulnerable base image passes the filesystem scan. The
+`image-scan` job in `security.yml` builds the image and scans it with
+`trivy image`; that job is blocking.
+
+The first run reported 39 HIGH/CRITICAL findings. All of them were closed:
+
+| Source | Findings | Fix |
+|---|---|---|
+| Go toolchain 1.26.5 | 20 (`net/http`, `crypto/tls`, `html/template`, `encoding/xml` DoS) | Go 1.26.11 |
+| Node 20 base image (EOL) | 11 (`brace-expansion`, `cross-spawn`, `pacote`, `sigstore`, `picomatch`, `ip-address`) | `node:24-bookworm-slim`, `npm@latest` |
+| npm's vendored `tar 7.5.22` | 20 (`CVE-2026-140229`..`CVE-2026-140252`) | `tar 8.0.2` installed into npm's `node_modules` |
+| Debian packages | 6 (`libpam`, `zlib`, `libzstd`) | `apt-get upgrade` in both build stages |
+
+Reproduce locally:
+
+```bash
+docker build -t opencode-initializer:ci .
+trivy image --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed \
+  --format table opencode-initializer:ci
+```
+
+**Note on npm:** `npm install -g npm@latest` replaces the bundled npm, but npm
+cannot upgrade its own dependency tree, so the vendored `tar` is replaced
+directly with `npm pack tar@8.0.2`. The Dockerfile verifies the result with a
+`node -e` check so a silent regression fails the build.
+
 ## Provider keys live in two places (OpenCode v2)
 
 **Symptom:** OpenCode answers normally, but a direct API call with the "same"

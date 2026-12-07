@@ -56,6 +56,12 @@
 
 ### Changed
 
+* **`setup.sh --help` no longer depends on the network.** 00-core.sh resolves eight
+  package mirrors while it loads, so the help output made eight HTTP requests and
+  took 17 seconds on a healthy link - and the act-based GitVerse runner timed the
+  test out. The flag is now handled before any module is sourced: 17.5 s -> 6 ms.
+  `tests/unit/test_setup_help_fast.sh` (12 assertions) locks the behaviour in with
+  a bogus proxy, so a mirror probe can no longer succeed silently.
 * **Container image hardened:** the new `image-scan` job found 39 HIGH/CRITICAL
   vulnerabilities in the image that the filesystem scan never saw, because it
   never resolves the base image layers. They are now all fixed:

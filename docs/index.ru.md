@@ -18,7 +18,7 @@
 |---------|----------|
 | Модулей | 97 |
 | Новое в v3.2 | Lynis CIS-сканер + auditd kernel-правила + AI Gateway proxy + pre-commit hook |
-| Оркестратор | 1324 строк Bash |
+| Оркестратор | 1422 строк Bash |
 | Режимов CLI | 12 (full, health, interactive, ci, airgap и другие) |
 | Языков | 6 |
 | MCP-серверов | 18 |
@@ -28,7 +28,7 @@
 | Model Router | 9 профилей (coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing) |
 | Инфраструктура | 7 сервисов (PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer) |
 | Web GUI | 9 разделов управления (порт 4200) |
-| Тестов | 138 файла (121 unit + 11 integration + 6 e2e) |
+| Тестов | 139 файла (122 unit + 11 integration + 6 e2e) |
 | Пакетных менеджеров | apt, dnf, pacman, apk, zypper, brew |
 | Архитектур | amd64, arm64 |
 

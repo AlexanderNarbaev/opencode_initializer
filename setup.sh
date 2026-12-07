@@ -55,6 +55,183 @@ else
 fi
 export SCRIPT_DIR
 
+# `--help` must not depend on the network: 00-core.sh resolves eight package
+# mirrors while it loads. Handle the flag before any module is sourced.
+for _arg in "$@"; do
+  if [ "$_arg" = "-h" ] || [ "$_arg" = "--help" ]; then
+    cat <<'USAGE'
+Usage: bash setup.sh [MODE] [OPTIONS]
+
+Modes:
+  --full              Complete bootstrap (default)
+  --reinit            Reinstall tools, regenerate configs, keep project data
+  --new <dir>         Initialize a new project directory only
+  --health            Diagnostic: check all tools, MCPs, configs — no changes
+  --update            Update tools only (opencode, npm pkgs, uv, apt)
+  --upgrade           Full system upgrade: apt+snap+sdkman+omz+rustup+npm+pip
+  --fix-config        Regenerate ~/.config/opencode/opencode.json with all MCPs
+  --fix-zshrc         Repair ~/.zshrc: deduplicate, fix quotes, fix P10k
+  --interactive       Interactive component-by-component selection
+  --ci                Headless CI/CD mode: OpenCode CLI + essential MCPs only
+
+Options:
+  --airgap            Air-gap mode: set ISOLATED_CIRCUIT, bootstrap from offline bundle
+  --config FILE       Load configuration from TOML file (precedence: CLI > env > toml > defaults)
+  --print-config      Print resolved configuration and exit
+  --isolated          Enable Isolated Circuit Mode (local LLM only, no cloud)
+  --no-isolated       Disable Isolated Circuit Mode
+  -p, --project-dir   Project directory (default: ~/projects)
+  -k, --api-key       OpenCode Go API key
+  --deepseek-key      DeepSeek API key
+  --zai-key           z.ai GLM API key
+  --openrouter-key    OpenRouter API key
+  --xai-key           xAI Grok API key
+  --mimo-key          Xiaomi MiMo API key
+  --minimax-key       MiniMax M3 API key
+  --openai-key        OpenAI API key
+  --anthropic-key     Anthropic Claude API key
+  --google-key        Google Gemini API key
+  --mistral-key       Mistral API key
+  --groq-key          Groq Cloud API key
+  --together-key      Together AI API key
+  --cohere-key        Cohere API key
+  --fireworks-key     Fireworks AI API key
+  --cerebras-key      Cerebras API key
+  --perplexity-key    Perplexity API key
+  --alibaba-key       Alibaba Qwen API key
+  --deepinfra-key     DeepInfra API key
+  --github-token      GitHub personal access token (for MCP, gh CLI, etc.)
+  --gitlab-token      GitLab personal access token (for GitLab MCP)
+  --gitverse-token    GitVerse personal access token (for GitVerse Pages)
+  --google-maps-key   Google Maps API key (for location-aware MCP)
+  -n, --git-name      Git user name
+  -e, --git-email     Git user email
+  --fzf-key           FZF key binding for zsh (default: ^T)
+  --devbox-skip       Skip Devbox (Nix-based isolated dev environments)
+  --skip-caching      Skip Prompt Caching Stack (opencode-cache-* plugins)
+  --dotfiles-skip     Skip chezmoi dotfiles manager installation
+  --agentic           Install/verify the OpenCode v2 agentic stack (scripts/install-agentic-stack.sh)
+  --agentic-check     Verify the v2 agentic stack only (no changes)
+  --software-factory    Full Software Factory wave (registries + governance + design + scoring)
+  --no-software-factory Skip every Software Factory step (modules stay sourced for `dev`)
+  --software-factory-registry    Only spec / debt+intent / token-cache registries
+  --software-factory-governance  Only model policy + PII guard + audit chain
+  --software-factory-design      Only product-review / architecture-doc / program-design dirs
+  --software-factory-score       Only the maintainability score step
+  --with-postgres     Enable PostgreSQL 18 in Docker (needed for memory/plugins)
+  --with-qdrant       Enable Qdrant vector DB (needed for code search / RAG)
+  --with-redis        Enable Redis 7 cache (needed for sessions / PubSub)
+  --with-kafka        Enable Kafka message broker (needed for event streaming)
+  --with-neo4j        Enable Neo4j graph DB (needed for knowledge graph)
+  --with-minio        Enable MinIO S3 storage (needed for artifacts)
+  --with-all-infra    Enable all Docker infrastructure services
+  --dry-run           Preview mode: show what would be installed, make no changes
+  -s, --sudo-pass     [DEPRECATED] Sudo password (use SUDO_PASS env or read -s instead)
+  -h, --help          Show this help
+
+Examples:
+  bash setup.sh                        # Full bootstrap
+  bash setup.sh --reinit               # Reinstall tools, keep project
+  bash setup.sh --new ~/my-project     # Init new project
+  bash setup.sh --health               # Diagnostics only
+  bash setup.sh --fix-zshrc            # Repair .zshrc only
+  bash setup.sh --fix-config           # Regenerate opencode.json
+  bash setup.sh --interactive          # Interactive component selection
+  bash setup.sh --upgrade              # Full system update chain
+USAGE
+    exit 0
+  fi
+done
+unset _arg
+
+# ── Help output ─────────────────────────────────────────────────────────────
+# The help text must be printable without any network access: 00-core.sh
+# resolves eight package mirrors at load time, which takes 17 seconds when
+# the network is slow and turns `setup.sh --help` into a network operation.
+# The function is therefore defined and called before the modules are loaded.
+_setup_print_help() {
+  cat <<'USAGE'
+Usage: bash setup.sh [MODE] [OPTIONS]
+
+Modes:
+  --full              Complete bootstrap (default)
+  --reinit            Reinstall tools, regenerate configs, keep project data
+  --new <dir>         Initialize a new project directory only
+  --health            Diagnostic: check all tools, MCPs, configs — no changes
+  --update            Update tools only (opencode, npm pkgs, uv, apt)
+  --upgrade           Full system upgrade: apt+snap+sdkman+omz+rustup+npm+pip
+  --fix-config        Regenerate ~/.config/opencode/opencode.json with all MCPs
+  --fix-zshrc         Repair ~/.zshrc: deduplicate, fix quotes, fix P10k
+  --interactive       Interactive component-by-component selection
+  --ci                Headless CI/CD mode: OpenCode CLI + essential MCPs only
+
+Options:
+  --airgap            Air-gap mode: set ISOLATED_CIRCUIT, bootstrap from offline bundle
+  --config FILE       Load configuration from TOML file (precedence: CLI > env > toml > defaults)
+  --print-config      Print resolved configuration and exit
+  --isolated          Enable Isolated Circuit Mode (local LLM only, no cloud)
+  --no-isolated       Disable Isolated Circuit Mode
+  -p, --project-dir   Project directory (default: ~/projects)
+  -k, --api-key       OpenCode Go API key
+  --deepseek-key      DeepSeek API key
+  --zai-key           z.ai GLM API key
+  --openrouter-key    OpenRouter API key
+  --xai-key           xAI Grok API key
+  --mimo-key          Xiaomi MiMo API key
+  --minimax-key       MiniMax M3 API key
+  --openai-key        OpenAI API key
+  --anthropic-key     Anthropic Claude API key
+  --google-key        Google Gemini API key
+  --mistral-key       Mistral API key
+  --groq-key          Groq Cloud API key
+  --together-key      Together AI API key
+  --cohere-key        Cohere API key
+  --fireworks-key     Fireworks AI API key
+  --cerebras-key      Cerebras API key
+  --perplexity-key    Perplexity API key
+  --alibaba-key       Alibaba Qwen API key
+  --deepinfra-key     DeepInfra API key
+  --github-token      GitHub personal access token (for MCP, gh CLI, etc.)
+  --gitlab-token      GitLab personal access token (for GitLab MCP)
+  --gitverse-token    GitVerse personal access token (for GitVerse Pages)
+  --google-maps-key   Google Maps API key (for location-aware MCP)
+  -n, --git-name      Git user name
+  -e, --git-email     Git user email
+  --fzf-key           FZF key binding for zsh (default: ^T)
+  --devbox-skip       Skip Devbox (Nix-based isolated dev environments)
+  --skip-caching      Skip Prompt Caching Stack (opencode-cache-* plugins)
+  --dotfiles-skip     Skip chezmoi dotfiles manager installation
+  --agentic           Install/verify the OpenCode v2 agentic stack (scripts/install-agentic-stack.sh)
+  --agentic-check     Verify the v2 agentic stack only (no changes)
+  --software-factory    Full Software Factory wave (registries + governance + design + scoring)
+  --no-software-factory Skip every Software Factory step (modules stay sourced for `dev`)
+  --software-factory-registry    Only spec / debt+intent / token-cache registries
+  --software-factory-governance  Only model policy + PII guard + audit chain
+  --software-factory-design      Only product-review / architecture-doc / program-design dirs
+  --software-factory-score       Only the maintainability score step
+  --with-postgres     Enable PostgreSQL 18 in Docker (needed for memory/plugins)
+  --with-qdrant       Enable Qdrant vector DB (needed for code search / RAG)
+  --with-redis        Enable Redis 7 cache (needed for sessions / PubSub)
+  --with-kafka        Enable Kafka message broker (needed for event streaming)
+  --with-neo4j        Enable Neo4j graph DB (needed for knowledge graph)
+  --with-minio        Enable MinIO S3 storage (needed for artifacts)
+  --with-all-infra    Enable all Docker infrastructure services
+  --dry-run           Preview mode: show what would be installed, make no changes
+  -s, --sudo-pass     [DEPRECATED] Sudo password (use SUDO_PASS env or read -s instead)
+  -h, --help          Show this help
+
+Examples:
+  bash setup.sh                        # Full bootstrap
+  bash setup.sh --reinit               # Reinstall tools, keep project
+  bash setup.sh --new ~/my-project     # Init new project
+  bash setup.sh --health               # Diagnostics only
+  bash setup.sh --fix-zshrc            # Repair .zshrc only
+  bash setup.sh --fix-config           # Regenerate opencode.json
+  bash setup.sh --interactive          # Interactive component selection
+  bash setup.sh --upgrade              # Full system update chain
+USAGE
+}
+
 # ── Source infrastructure (must be first) ────────────────────────────────────
 source "$SCRIPT_DIR/src/lib/helpers.sh"
 source "$SCRIPT_DIR/src/lib/00-core.sh"
@@ -499,86 +676,7 @@ while [[ $# -gt 0 ]]; do case $1 in
     shift 2
     ;;
   -h | --help)
-    cat <<'USAGE'
-Usage: bash setup.sh [MODE] [OPTIONS]
-
-Modes:
-  --full              Complete bootstrap (default)
-  --reinit            Reinstall tools, regenerate configs, keep project data
-  --new <dir>         Initialize a new project directory only
-  --health            Diagnostic: check all tools, MCPs, configs — no changes
-  --update            Update tools only (opencode, npm pkgs, uv, apt)
-  --upgrade           Full system upgrade: apt+snap+sdkman+omz+rustup+npm+pip
-  --fix-config        Regenerate ~/.config/opencode/opencode.json with all MCPs
-  --fix-zshrc         Repair ~/.zshrc: deduplicate, fix quotes, fix P10k
-  --interactive       Interactive component-by-component selection
-  --ci                Headless CI/CD mode: OpenCode CLI + essential MCPs only
-
-Options:
-  --airgap            Air-gap mode: set ISOLATED_CIRCUIT, bootstrap from offline bundle
-  --config FILE       Load configuration from TOML file (precedence: CLI > env > toml > defaults)
-  --print-config      Print resolved configuration and exit
-  --isolated          Enable Isolated Circuit Mode (local LLM only, no cloud)
-  --no-isolated       Disable Isolated Circuit Mode
-  -p, --project-dir   Project directory (default: ~/projects)
-  -k, --api-key       OpenCode Go API key
-  --deepseek-key      DeepSeek API key
-  --zai-key           z.ai GLM API key
-  --openrouter-key    OpenRouter API key
-  --xai-key           xAI Grok API key
-  --mimo-key          Xiaomi MiMo API key
-  --minimax-key       MiniMax M3 API key
-  --openai-key        OpenAI API key
-  --anthropic-key     Anthropic Claude API key
-  --google-key        Google Gemini API key
-  --mistral-key       Mistral API key
-  --groq-key          Groq Cloud API key
-  --together-key      Together AI API key
-  --cohere-key        Cohere API key
-  --fireworks-key     Fireworks AI API key
-  --cerebras-key      Cerebras API key
-  --perplexity-key    Perplexity API key
-  --alibaba-key       Alibaba Qwen API key
-  --deepinfra-key     DeepInfra API key
-  --github-token      GitHub personal access token (for MCP, gh CLI, etc.)
-  --gitlab-token      GitLab personal access token (for GitLab MCP)
-  --gitverse-token    GitVerse personal access token (for GitVerse Pages)
-  --google-maps-key   Google Maps API key (for location-aware MCP)
-  -n, --git-name      Git user name
-  -e, --git-email     Git user email
-  --fzf-key           FZF key binding for zsh (default: ^T)
-  --devbox-skip       Skip Devbox (Nix-based isolated dev environments)
-  --skip-caching      Skip Prompt Caching Stack (opencode-cache-* plugins)
-  --dotfiles-skip     Skip chezmoi dotfiles manager installation
-  --agentic           Install/verify the OpenCode v2 agentic stack (scripts/install-agentic-stack.sh)
-  --agentic-check     Verify the v2 agentic stack only (no changes)
-  --software-factory    Full Software Factory wave (registries + governance + design + scoring)
-  --no-software-factory Skip every Software Factory step (modules stay sourced for `dev`)
-  --software-factory-registry    Only spec / debt+intent / token-cache registries
-  --software-factory-governance  Only model policy + PII guard + audit chain
-  --software-factory-design      Only product-review / architecture-doc / program-design dirs
-  --software-factory-score       Only the maintainability score step
-  --with-postgres     Enable PostgreSQL 18 in Docker (needed for memory/plugins)
-  --with-qdrant       Enable Qdrant vector DB (needed for code search / RAG)
-  --with-redis        Enable Redis 7 cache (needed for sessions / PubSub)
-  --with-kafka        Enable Kafka message broker (needed for event streaming)
-  --with-neo4j        Enable Neo4j graph DB (needed for knowledge graph)
-  --with-minio        Enable MinIO S3 storage (needed for artifacts)
-  --with-all-infra    Enable all Docker infrastructure services
-  --dry-run           Preview mode: show what would be installed, make no changes
-  -s, --sudo-pass     [DEPRECATED] Sudo password (use SUDO_PASS env or read -s instead)
-  -h, --help          Show this help
-
-Examples:
-  bash setup.sh                        # Full bootstrap
-  bash setup.sh --reinit               # Reinstall tools, keep project
-  bash setup.sh --new ~/my-project     # Init new project
-  bash setup.sh --health               # Diagnostics only
-  bash setup.sh --fix-zshrc            # Repair .zshrc only
-  bash setup.sh --fix-config           # Regenerate opencode.json
-  bash setup.sh --interactive          # Interactive component selection
-  bash setup.sh --upgrade              # Full system update chain
-USAGE
+    _setup_print_help
     exit 0
     ;;
   *) err "Unknown: $1. Use -h for help." ;;

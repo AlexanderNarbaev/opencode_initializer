@@ -19,7 +19,7 @@ Current status: **v16.1.0** (canonical version — README, CHANGELOG, `package.j
 
 ```
 opencode_initializer/
-├── setup.sh            ← orchestrator (1324 lines, 71 `_run_step` calls): parses CLI, sources modules, dispatches modes
+├── setup.sh            ← orchestrator (1422 lines, 71 `_run_step` calls): parses CLI, sources modules, dispatches modes
 ├── dev.sh              ← post-install CLI (`dev install|health|update|infra|models|bundle|backup|...`)
 ├── opencode.json       ← generated OpenCode config template (23 providers, MCP registry)
 ├── package.json        ← only builds the GUI binary; dep: @opencode-ai/plugin
@@ -36,7 +36,7 @@ opencode_initializer/
 │   └── systemd/        ← opencode-metrics.service unit
 ├── scripts/            ← utilities: har (meta-harness CLI), ai-router.sh, embed-proxy.py, pii-guard.py,
 │                         provider-check.sh, oc-{json,rpc,sdk,tui,metrics}, sync-{agents,providers,projects}, check-setup-lines.sh, deploy-pages.sh
-├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (121 files), integration/ (11), e2e/ (6)
+├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (122 files), integration/ (11), e2e/ (6)
 ├── migrations/         ← timestamped, idempotent migration scripts
 ├── upstream/           ← git submodules: opencode, mcp-servers, searxng, superpowers, skill-conductor
 ├── docs/               ← MkDocs source (EN + RU), plans/, research/, architecture/adr/

@@ -5,7 +5,7 @@
 > **Рабочая модель:** Multi-Agent Framework v3.0 | **Волна:** [current_wave.md](./current_wave.md) | **Чекпоинт:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
   <b>AI-Native SDD Harness — среда разработки с ИИ-усилением в одну команду для WSL2, Linux и macOS. 4 профиля развёртывания.</b><br>
-  <sub>Оркестратор на 1324 строк · Среда разработки · конфигурация OpenCode · профили развёртывания · CI</sub>
+  <sub>Оркестратор на 1422 строк · Среда разработки · конфигурация OpenCode · профили развёртывания · CI</sub>
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 | Model Router | 9 профилей | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
 | Режимы CLI | 12 | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
 | Инфраструктура | 7 | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
-| Тесты | 138 | 121 unit + 11 integration + 6 e2e |
+| Тесты | 139 | 122 unit + 11 integration + 6 e2e |
 | TOML конфиг | ✅ | Декларативный конфиг через setup.toml (приоритет: CLI > env > toml > defaults) |
 | Отказоустойчивость | ✅ | Пошаговое восстановление ошибок с PARTIAL state tracking |
 | WAL Race Fix | ✅ | Атомарные записи через flock с mkdir fallback |
@@ -111,7 +111,7 @@ sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 
 ```
 opencode_initializer/
-├── setup.sh                  # Оркестратор (1324 строк)
+├── setup.sh                  # Оркестратор (1422 строк)
 ├── dev.sh                    # CLI: dev install|remove|update|health|metrics|observability|isolated|...
 ├── opencode.json             # Генерируемый мульти-провайдерный конфиг OpenCode (23 провайдера)
 ├── src/
@@ -140,7 +140,7 @@ opencode_initializer/
 │   ├── oc-sdk.py              # Python SDK
 │   ├── embed-proxy.py         # Мост Ollama → MemoryLayer embedding
 │   └── ai-router.sh           # Интеллектуальная маршрутизация моделей (+ конфиг ai-router.json)
-├── tests/                     # Unit (121), интеграционные (11), E2E (6) — 138 файла
+├── tests/                     # Unit (122), интеграционные (11), E2E (6) — 139 файла
 ├── migrations/                # Временные метки, идемпотентные миграции
 ├── docs/                      # Сайт документации MkDocs Material (EN/RU)
 ├── .github/                   # CI воркфлоу (test, shellcheck, build, security, docs)

@@ -36,9 +36,9 @@
     "count": 97
   },
   "tests": {
-    "test_files": "138",
+    "test_files": "139",
     "suites": {
-      "unit": "121",
+      "unit": "122",
       "integration": 11,
       "e2e": 6
     }
@@ -52,5 +52,5 @@
   "mcp_servers_active": 10,
   "lsp_servers": 10,
   "plugins": 7,
-  "orchestrator_lines": 1324
+  "orchestrator_lines": 1422
 }
