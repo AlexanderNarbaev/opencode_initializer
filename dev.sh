@@ -934,25 +934,30 @@ _sandcastle_status() {
 _sandcastle_review() {
   section "Sandcastle Review (implement → review)"
 
-  # ── Defensive guards: never hard-fail when a dependency is absent ────────
+  local failure_status=0
+  if [[ "${SANDCASTLE_REQUIRE_REVIEW:-false}" == "true" ]]; then
+    failure_status=1
+  fi
+
+  # Local review may skip missing prerequisites. Explicit CI runs fail.
   if ! command -v node &>/dev/null; then
     warn "Node.js not found — Sandcastle review requires Node.js. Skipping."
-    return 0
+    return "$failure_status"
   fi
   if ! command -v git &>/dev/null; then
     warn "git not found — Sandcastle review requires git. Skipping."
-    return 0
+    return "$failure_status"
   fi
   if ! grep -q '"@ai-hero/sandcastle"' package.json 2>/dev/null && [ ! -d "node_modules/@ai-hero/sandcastle" ]; then
     warn "@ai-hero/sandcastle not installed — run 'npm install --save-dev @ai-hero/sandcastle' first. Skipping."
-    return 0
+    return "$failure_status"
   fi
 
   local provider
   provider="$(_sandcastle_provider_detect)"
   if [ "$provider" = "no-sandbox" ]; then
     warn "Neither Docker nor Podman available — Sandcastle review skipped (container isolation required)."
-    return 0
+    return "$failure_status"
   fi
 
   local branch
@@ -1014,7 +1019,7 @@ TS
 
   if ! SANDCASTLE_PROVIDER="$provider" SANDCASTLE_BRANCH="$branch" npx --yes tsx ".sandcastle/review-main.ts"; then
     warn "Sandcastle review failed — check .sandcastle/logs/ and credentials in .sandcastle/.env."
-    return 0
+    return "$failure_status"
   fi
   log "Sandcastle review complete — review the worktree and merge when satisfied."
 }
