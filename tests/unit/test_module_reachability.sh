@@ -36,9 +36,13 @@ echo "=== Test 3: known modules land on the right side ==="
   && pass "removed-modules.json records what was deleted" || fail "removed-modules manifest missing"
 [ "$(jq -r '.modules | length' "$PROJECT_DIR/src/data/removed-modules.json")" -eq 64 ] \
   && pass "manifest lists 64 removed modules" || fail "manifest count is wrong"
-echo "$json" | jq -r '.dead_modules[]' | grep -qx '00-core.sh' \
+# The list is written to a file first: a "jq | grep -q" pipeline can kill
+# the producer with SIGPIPE when grep exits early, and pipefail then turns
+# the whole pipeline into a failure.
+dead_list="$(printf '%s' "$json" | jq -r '.dead_modules[]')"
+grep -qx '00-core.sh' <<<"$dead_list" \
   && fail "00-core.sh wrongly reported dead" || pass "00-core.sh not in dead list"
-echo "$json" | jq -r '.dead_modules[]' | grep -qx 'helpers.sh' \
+grep -qx 'helpers.sh' <<<"$dead_list" \
   && fail "helpers.sh wrongly reported dead" || pass "helpers.sh not in dead list"
 
 echo

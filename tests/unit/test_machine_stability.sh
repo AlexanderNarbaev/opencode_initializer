@@ -50,7 +50,7 @@ if [ "$rc" -eq 2 ]; then pass "unknown mode exits 2"; else fail "unknown mode ex
 # ── --apply-root without root refuses to touch system files ──────────────
 if [ "$(id -u)" != "0" ]; then
   out="$("$SCRIPT" --apply-root 2>&1)"
-  if printf '%s' "$out" | grep -q 'must run as root'; then
+  if grep -q <<<"$out" 'must run as root'; then
     pass "--apply-root refuses to run unprivileged"
   else
     fail "--apply-root refuses to run unprivileged"
@@ -75,17 +75,17 @@ fi
 # ── The script runs and reports sections ─────────────────────────────────
 out="$("$SCRIPT" --check 2>&1)"
 rc=$?
-if printf '%s' "$out" | grep -q 'Display hang (amdgpu PSR/DMCUB)'; then
+if grep -q <<<"$out" 'Display hang (amdgpu PSR/DMCUB)'; then
   pass "reports the display-hang section"
 else
   fail "reports the display-hang section"
 fi
-if printf '%s' "$out" | grep -q 'Docker bridge egress'; then
+if grep -q <<<"$out" 'Docker bridge egress'; then
   pass "reports the docker-egress section"
 else
   fail "reports the docker-egress section"
 fi
-if printf '%s' "$out" | grep -q 'Storage and journal bloat'; then
+if grep -q <<<"$out" 'Storage and journal bloat'; then
   pass "reports the storage section"
 else
   fail "reports the storage section"

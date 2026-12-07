@@ -10,6 +10,12 @@
 #
 # The guard is behavioural: the help output must appear quickly and it must
 # not contain the progress lines that the module loading prints.
+#
+# Every match uses a herestring, never "printf ... | grep -q": under
+# `set -o pipefail` the early exit of grep can kill the producer with SIGPIPE
+# (status 141), which makes the assertion fail even though the match is
+# present. The race is timing dependent, so it only shows up on a loaded
+# runner - exactly where this test matters most.
 # ============================================================================
 set -uo pipefail
 
@@ -25,6 +31,11 @@ assert() {
     TESTS_FAIL=$((TESTS_FAIL + 1))
     echo "    FAIL: $desc" >&2
   fi
+}
+
+# Does the captured output contain the needle?
+has() {
+  grep -qF -- "$2" <<<"$1"
 }
 
 echo "=== Testing the setup.sh --help path ==="
@@ -43,29 +54,34 @@ end=$(date +%s%N)
 elapsed_ms=$(( (end - start) / 1000000 ))
 
 assert "the help exits 0" "[ $rc -eq 0 ]"
-assert "the help prints the usage line" "printf '%s' \"\$out\" | grep -q 'Usage: bash setup.sh'"
-assert "the help documents --dry-run" "printf '%s' \"\$out\" | grep -q -- '--dry-run'"
-assert "the help documents --health" "printf '%s' \"\$out\" | grep -q -- '--health'"
+assert "the help prints the usage line" "has \"\$out\" 'Usage: bash setup.sh'"
+assert "the help documents --dry-run" "has \"\$out\" '--dry-run'"
+assert "the help documents --health" "has \"\$out\" '--health'"
 
 # The module loading prints an OS banner and a log line. Their absence proves
 # that the help was served before the modules were sourced.
-assert "the help skips the module banner" "! printf '%s' \"\$out\" | grep -q 'Package manager:'"
-assert "the help skips the setup log line" "! printf '%s' \"\$out\" | grep -q 'Setup log:'"
+assert "the help skips the module banner" "! has \"\$out\" 'Package manager:'"
+assert "the help skips the setup log line" "! has \"\$out\" 'Setup log:'"
 
 # ── It must be fast ────────────────────────────────────────────────────────
 # The mirror resolution alone took 17 s; the whole help must stay well below.
 assert "the help is served in under 5 seconds (took ${elapsed_ms}ms)" "[ $elapsed_ms -lt 5000 ]"
 
 # ── -h must behave like --help ─────────────────────────────────────────────
+# The exit code is captured immediately: reading "$?" inside the assert
+# would report the status of the assert call itself, not of the help.
 out_short="$(env http_proxy="http://127.0.0.1:9" https_proxy="http://127.0.0.1:9" \
   timeout 30 bash "$SETUP" -h 2>&1)"
-assert "-h exits 0" "[ $? -eq 0 ]"
-assert "-h prints the usage line" "printf '%s' \"\$out_short\" | grep -q 'Usage: bash setup.sh'"
+rc_short=$?
+assert "-h exits 0" "[ $rc_short -eq 0 ]"
+assert "-h prints the usage line" "has \"\$out_short\" 'Usage: bash setup.sh'"
 
 # ── A flag after --help must not be swallowed ───────────────────────────────
 out2="$(env http_proxy="http://127.0.0.1:9" https_proxy="http://127.0.0.1:9" \
   timeout 30 bash "$SETUP" --dry-run --help 2>&1)"
-assert "the help wins over a mode flag" "printf '%s' \"\$out2\" | grep -q 'Usage: bash setup.sh'"
+rc2=$?
+assert "the help wins over a mode flag" "has \"\$out2\" 'Usage: bash setup.sh'"
+assert "the help wins over a mode flag without an error" "[ $rc2 -eq 0 ]"
 
 echo "test_setup_help_fast: $TESTS_PASS passed, $TESTS_FAIL failed"
 [ "$TESTS_FAIL" -eq 0 ] || exit 1

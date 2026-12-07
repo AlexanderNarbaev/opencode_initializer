@@ -56,6 +56,14 @@
 
 ### Changed
 
+* **SIGPIPE race removed from every remaining assertion.** `printf '%s' "$x" | grep -q PAT`
+  lets grep exit on the first match, which kills the producer with SIGPIPE (status
+  141); under `set -o pipefail` the pipeline then fails even though the match is
+  present. The race is timing dependent, so it only shows up on a loaded runner -
+  the GitVerse act container timed out on it. All 20 remaining occurrences across
+  the unit, integration and e2e suites now use a herestring
+  (`grep -q PAT <<<"$x"`), which never closes the pipe early. Each affected test
+  was run eight times to confirm the stability.
 * **`setup.sh --help` no longer depends on the network.** 00-core.sh resolves eight
   package mirrors while it loads, so the help output made eight HTTP requests and
   took 17 seconds on a healthy link - and the act-based GitVerse runner timed the

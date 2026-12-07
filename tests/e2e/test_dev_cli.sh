@@ -28,13 +28,13 @@ assert "dev.sh passes bash -n" "[ $? -eq 0 ]"
 
 # ── Help output ────────────────────────────────────────────────────────
 HELP=$(bash "$D" --help 2>&1) || true
-assert "dev help includes install"    'echo "'"$HELP"'" | grep -q "install"'
-assert "dev help includes remove"     'echo "'"$HELP"'" | grep -q "remove"'
-assert "dev help includes update"     'echo "'"$HELP"'" | grep -q "update"'
-assert "dev help includes health"     'echo "'"$HELP"'" | grep -q "health"'
-assert "dev help includes list"       'echo "'"$HELP"'" | grep -q "list"'
-assert "dev help includes config"     'echo "'"$HELP"'" | grep -q "config"'
-assert "dev help includes self-update" 'echo "'"$HELP"'" | grep -q "self-update"'
+assert "dev help includes install"    'grep -q "install" <<<"$HELP"'
+assert "dev help includes remove"     'grep -q "remove" <<<"$HELP"'
+assert "dev help includes update"     'grep -q "update" <<<"$HELP"'
+assert "dev help includes health"     'grep -q "health" <<<"$HELP"'
+assert "dev help includes list"       'grep -q "list" <<<"$HELP"'
+assert "dev help includes config"     'grep -q "config" <<<"$HELP"'
+assert "dev help includes self-update" 'grep -q "self-update" <<<"$HELP"'
 
 # ── Unknown subcommand errors (doesn't hang) ──────────────────────────
 # Skip interactive test — dev.sh sources helpers.sh which triggers cleanup trap

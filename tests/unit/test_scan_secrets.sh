@@ -40,7 +40,7 @@ AWS_KEY="AKIAIOSF""ODNN7EXAMPLE"
 printf 'MINIMAX_API_KEY=%s\n' "$MM_KEY" > "$TMP/real.env"
 out="$(bash "$SCRIPT" "$TMP/real.env" 2>&1)"; rc=$?
 assert "a token-plan key is detected" "[ $rc -ne 0 ]"
-assert "the report names the file" "printf '%s' \"\$out\" | grep -q 'real.env'"
+assert "the report names the file" "grep -q 'real.env' <<<\"\$out\""
 
 printf 'TOKEN=%s\n' "$GH_KEY" > "$TMP/gh.env"
 bash "$SCRIPT" "$TMP/gh.env" >/dev/null 2>&1
@@ -74,8 +74,8 @@ assert "the fixture marker opts the line out" "[ $? -eq 0 ]"
 
 # ── The secret must never be printed in full ───────────────────────────────
 out="$(bash "$SCRIPT" "$TMP/real.env" 2>&1)"
-assert "the key body is not printed" "! printf '%s' \"\$out\" | grep -qF \"\$MM_KEY\""
-assert "the key prefix is shown" "printf '%s' \"\$out\" | grep -qF 'sk-cp-'"
+assert "the key body is not printed" "! grep -qF \"\$MM_KEY\" <<<\"\$out\""
+assert "the key prefix is shown" "grep -qF 'sk-cp-' <<<\"\$out\""
 
 # ── The repository itself must be clean ────────────────────────────────────
 bash "$SCRIPT" "$PROJECT_DIR/package.json" "$PROJECT_DIR/package-lock.json" \

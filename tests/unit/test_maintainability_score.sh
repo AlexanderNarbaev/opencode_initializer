@@ -85,13 +85,13 @@ for metric in calculate_test_coverage calculate_documentation_score \
               calculate_complexity_score calculate_debt_ratio_score \
               calculate_spec_citation_score; do
   out="$($metric "$PROJ" 2>/dev/null | tail -1)"
-  assert "$metric returns an integer" "printf '%s' '$out' | grep -qE '^[0-9]+$'"
+  assert "$metric returns an integer" "grep -qE '^[0-9]+$' <<<'$out'"
   assert "$metric stays within 0..100" "[ '$out' -ge 0 ] && [ '$out' -le 100 ]"
 done
 
 # ── Debt registry with zero open entries (the '0\\n0' regression) ────────────
 debt_score="$(calculate_debt_ratio_score "$PROJ" 2>/dev/null | tail -1)"
-assert "debt score with 0/6 open entries is numeric" "printf '%s' '$debt_score' | grep -qE '^[0-9]+$'"
+assert "debt score with 0/6 open entries is numeric" "grep -qE '^[0-9]+$' <<<'$debt_score'"
 assert "debt score with 0/6 open entries equals 100" "[ '$debt_score' = '100' ]"
 
 # ── calculate_maintainability_score: numeric banner, exit 0 on success ────────
@@ -102,9 +102,9 @@ banner_plain="$(printf '%s' "$banner" | sed -e 's/\x1b\[[0-9;]*m//g')"
 score="$(printf '%s\n' "$banner_plain" | grep -oE 'MAINTAINABILITY SCORE: [0-9]+' | head -1 | grep -oE '[0-9]+')"
 
 assert "calculate_maintainability_score exits 0"    "[ '$rc' -eq 0 ]"
-assert "banner prints MAINTAINABILITY SCORE: N/100" "printf '%s\n' \"\$banner_plain\" | grep -qE 'MAINTAINABILITY SCORE: [0-9]+/100'"
-assert "banner never prints an empty score"        "! printf '%s\n' \"\$banner_plain\" | grep -q 'SCORE: /100'"
-assert "banner prints a STATUS band"               "printf '%s\n' \"\$banner_plain\" | grep -qE 'STATUS: (EXCELLENT|GOOD|NEEDS IMPROVEMENT|CRITICAL)'"
+assert "banner prints MAINTAINABILITY SCORE: N/100" "grep -qE 'MAINTAINABILITY SCORE: [0-9]+/100' <<<\"\\$banner_plain\""
+assert "banner never prints an empty score"        "! grep -q 'SCORE: /100' <<<\"\\$banner_plain\""
+assert "banner prints a STATUS band"               "grep -qE 'STATUS: (EXCELLENT|GOOD|NEEDS IMPROVEMENT|CRITICAL)' <<<\"\\$banner_plain\""
 assert "score was extracted"                       "grep -qE '^[0-9]+$' <<< \"\$score\""
 assert "score is inside 0..100"                    "[ '$score' -ge 0 ] && [ '$score' -le 100 ]"
 
@@ -114,7 +114,7 @@ assert "no arithmetic syntax error"        "! grep -qi 'arithmetic syntax error'
 assert "no integer-expression diagnostic" "! grep -qi 'integer expression expected' <<< \"\$err_out\""
 
 # A well-covered fixture must not be scored as CRITICAL.
-assert "fixture project is not CRITICAL" "! printf '%s\n' \"\$banner_plain\" | grep -q 'STATUS: CRITICAL'"
+assert "fixture project is not CRITICAL" "! grep -q <<<"\\$banner_plain" 'STATUS: CRITICAL'"
 
 # ── JSON output is machine-readable ──────────────────────────────────────────
 json="$(calculate_maintainability_score "$PROJ" json 2>/dev/null)"

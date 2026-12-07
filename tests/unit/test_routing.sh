@@ -62,7 +62,7 @@ assert "ai-router.sh has jq fallback (never hard-fail)" "grep -q 'Fallback heuri
 # it emits a model without crashing (bash -n already guarantees syntax).
 OUT=$(bash "$AROUTER" task "fix a small typo in the login module" 2>&1 || true)
 assert "cmd_task runs without crash" "[ -n \"\$OUT\" ]"
-assert "cmd_task emits a model" "echo \"\$OUT\" | grep -q '/model '"
+assert "cmd_task emits a model" "grep -q '/model ' <<<\"\$OUT\""
 
 echo "test_routing: $TESTS_PASS passed, $TESTS_FAIL failed"
 [ "$TESTS_FAIL" -eq 0 ] || exit 1

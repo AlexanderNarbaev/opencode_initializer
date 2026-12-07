@@ -84,12 +84,12 @@ if [ "$rc" -eq 0 ]; then
 else
   TESTS_FAIL=$((TESTS_FAIL + 1)); echo "    FAIL: exits 0 without any key store (got $rc)" >&2
 fi
-if printf '%s' "$out" | grep -q 'no DSH credential file'; then
+if grep -q <<<"$out" 'no DSH credential file'; then
   TESTS_PASS=$((TESTS_PASS + 1))
 else
   TESTS_FAIL=$((TESTS_FAIL + 1)); echo "    FAIL: reports the missing DSH credential file" >&2
 fi
-if printf '%s' "$out" | grep -q 'no OpenCode credential database'; then
+if grep -q <<<"$out" 'no OpenCode credential database'; then
   TESTS_PASS=$((TESTS_PASS + 1))
 else
   TESTS_FAIL=$((TESTS_FAIL + 1)); echo "    FAIL: reports the missing OpenCode credential database" >&2

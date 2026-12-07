@@ -53,7 +53,7 @@ assert "GITHUB_MIRROR set" [ -n "${GITHUB_MIRROR:-}" ]
 assert "NPM_REGISTRY set" [ -n "${NPM_REGISTRY:-}" ]
 assert "PYPI_MIRROR set" [ -n "${PYPI_MIRROR:-}" ]
 assert "GO_MIRROR set" [ -n "${GO_MIRROR:-}" ]
-assert "GOPROXY uses goproxy" bash -c 'echo "${GOPROXY:-}" | grep -q goproxy'
+assert "GOPROXY uses goproxy" bash -c 'grep -q goproxy <<<"${GOPROXY:-}"'
 
 # ── Help output ──
 section "CLI help"

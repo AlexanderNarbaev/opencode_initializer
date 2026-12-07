@@ -119,7 +119,7 @@ fi
 # Test 9: sudo appears ONLY in elif branch (never on DRY_RUN path)
 # Check that the first 2 lines (if + info) don't contain 'sudo'
 if grep -q 'elif.*resolv.conf' <<< "$DNS_BLOCK" && \
-   ! echo "$DNS_BLOCK" | head -2 | grep -q 'sudo'; then
+   ! head -2 <<<"$DNS_BLOCK" | grep -q 'sudo'; then
   echo "PASS: sudo only in elif branch, never on DRY_RUN path"
   PASS=$((PASS + 1))
 else
