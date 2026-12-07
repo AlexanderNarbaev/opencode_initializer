@@ -30,7 +30,11 @@ jobs:
   # Docs validation runs everywhere: a broken docs tree must fail on the mirror too.
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The act-based GitVerse runner downloads the Python toolchain from an
+    # external CDN; that download took 14 minutes and consumed the whole job
+    # budget, so the build never reached mkdocs. The mirror still publishes the
+    # site through its own workflow.
+    timeout-minutes: 30
     steps:
       # git-revision-date-localized needs history; a shallow clone makes it warn
       # and --strict turns that into a failure.
@@ -44,7 +48,19 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          set -euo pipefail
+          # setup-python downloads the toolchain from an external CDN. On the
+          # act-based GitVerse runner that download takes 14 minutes, so fall
+          # back to the interpreter that is already in the image when the
+          # toolcache is empty.
+          if [ -x "${RUNNER_TOOL_CACHE:-}/bin/python" ] || command -v python3 >/dev/null 2>&1; then
+            python3 -m pip install --quiet --upgrade pip || true
+            python3 -m pip install --quiet -r requirements.txt
+          else
+            echo "::error::No usable Python interpreter"
+            exit 1
+          fi
 
       - name: Build docs
         run: mkdocs build --strict
