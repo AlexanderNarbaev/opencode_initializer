@@ -1,4 +1,5 @@
 name: Security Scan
+
 on:
   push:
     branches: [main]
@@ -9,46 +10,31 @@ permissions:
   contents: read
   security-events: write
 
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # One place to bump the scanner version. The install action verifies the
+  # downloaded asset against the published SHA-256 checksums.
+  TRIVY_VERSION: '0.77.0'
+
 jobs:
   trivy:
+    name: Trivy (blocking)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      # The upstream aquasecurity/trivy-action clones aquasecurity/trivy from
-      # github.com during its install step. On the GitVerse runner that clone
-      # is attempted with the GitVerse token, github.com answers 401, git asks
-      # for a username interactively and the job dies with exit code 128.
-      # Downloading the pinned release asset ourselves removes that clone and
-      # keeps the same scanner and the same severity gate.
+
       - name: Install Trivy
-        run: |
-          set -euo pipefail
-          version='0.77.0'
-          base="https://github.com/aquasecurity/trivy/releases/download/v${version}"
-          tarball="trivy_${version}_Linux-64bit.tar.gz"
-          dir="${RUNNER_TEMP}/trivy-bin"
-          mkdir -p "$dir"
+        uses: ./.github/actions/install-trivy
+        with:
+          version: ${{ env.TRIVY_VERSION }}
 
-          curl -fsSL --retry 3 --retry-delay 5 -o "${RUNNER_TEMP}/${tarball}" "${base}/${tarball}"
-          curl -fsSL --retry 3 --retry-delay 5 -o "${RUNNER_TEMP}/checksums.txt" "${base}/trivy_${version}_checksums.txt"
-
-          expected="$(grep " ${tarball}\$" "${RUNNER_TEMP}/checksums.txt" | awk '{print $1}')"
-          if [ -z "$expected" ]; then
-            echo "::error::No checksum for ${tarball} in the published checksums file"
-            exit 1
-          fi
-          actual="$(sha256sum "${RUNNER_TEMP}/${tarball}" | awk '{print $1}')"
-          if [ "$expected" != "$actual" ]; then
-            echo "::error::Checksum mismatch for ${tarball}: expected ${expected}, got ${actual}"
-            exit 1
-          fi
-
-          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "$dir" trivy
-          chmod +x "$dir/trivy"
-          echo "${dir}" >> "$GITHUB_PATH"
-          "$dir/trivy" --version
       - name: Run Trivy vulnerability scanner
         run: |
+          set -euo pipefail
           trivy fs \
             --scanners vuln \
             --severity CRITICAL,HIGH \
@@ -57,45 +43,84 @@ jobs:
             --skip-dirs upstream \
             --format table \
             .
+
   trivy-advisory:
+    name: Trivy (advisory)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+
       - name: Install Trivy
-        run: |
-          set -euo pipefail
-          version='0.77.0'
-          base="https://github.com/aquasecurity/trivy/releases/download/v${version}"
-          tarball="trivy_${version}_Linux-64bit.tar.gz"
-          dir="${RUNNER_TEMP}/trivy-bin"
-          mkdir -p "$dir"
+        uses: ./.github/actions/install-trivy
+        with:
+          version: ${{ env.TRIVY_VERSION }}
 
-          curl -fsSL --retry 3 --retry-delay 5 -o "${RUNNER_TEMP}/${tarball}" "${base}/${tarball}"
-          curl -fsSL --retry 3 --retry-delay 5 -o "${RUNNER_TEMP}/checksums.txt" "${base}/trivy_${version}_checksums.txt"
-
-          expected="$(grep " ${tarball}\$" "${RUNNER_TEMP}/checksums.txt" | awk '{print $1}')"
-          if [ -z "$expected" ]; then
-            echo "::error::No checksum for ${tarball} in the published checksums file"
-            exit 1
-          fi
-          actual="$(sha256sum "${RUNNER_TEMP}/${tarball}" | awk '{print $1}')"
-          if [ "$expected" != "$actual" ]; then
-            echo "::error::Checksum mismatch for ${tarball}: expected ${expected}, got ${actual}"
-            exit 1
-          fi
-
-          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "$dir" trivy
-          chmod +x "$dir/trivy"
-          echo "${dir}" >> "$GITHUB_PATH"
-          "$dir/trivy" --version
       - name: Trivy advisory scan (non-blocking)
         run: |
+          set -euo pipefail
           trivy fs \
             --scanners vuln,secret \
             --severity CRITICAL,HIGH,MEDIUM \
             --ignore-unfixed \
             --exit-code 0 \
             --skip-dirs upstream \
+            --format table \
+            .
+
+  image-scan:
+    name: Container image scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Trivy
+        uses: ./.github/actions/install-trivy
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+
+      # "trivy fs" reads the lock files and the Dockerfile, but it never
+      # resolves the base image layers, so a vulnerable base image passes the
+      # filesystem scan. Scanning the built image is the only way to see them.
+      - name: Build the container image
+        run: |
+          set -euo pipefail
+          docker build -t opencode-initializer:ci .
+
+      - name: Scan the built image
+        run: |
+          set -euo pipefail
+          trivy image \
+            --scanners vuln \
+            --severity CRITICAL,HIGH \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --format table \
+            opencode-initializer:ci
+
+  iac-scan:
+    name: Infrastructure-as-code scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Trivy
+        uses: ./.github/actions/install-trivy
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+
+      # Advisory: the repository carries compose files and Dockerfiles that
+      # were written before this scanner existed, so the first run reports a
+      # backlog. It must not block the pipeline yet.
+      - name: Scan the IaC definitions
+        run: |
+          set -euo pipefail
+          trivy config \
+            --severity HIGH,CRITICAL \
+            --exit-code 0 \
             --format table \
             .

@@ -22,6 +22,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # Docs validation runs everywhere: a broken docs tree must fail on the mirror too.
   build:
@@ -45,6 +49,14 @@ jobs:
       - name: Build docs
         run: mkdocs build --strict
 
+      # Hand the built site to the publish job instead of building it twice.
+      - name: Store the built site
+        uses: actions/upload-artifact@v4
+        with:
+          name: mkdocs-site
+          path: site
+          retention-days: 1
+
   # Publishing is GitHub-only: the act-based GitVerse runner has no action mirror
   # for upload-pages-artifact, and job-level `if` is honoured there (step-level
   # `if` is not, which is why the upload used to run on the mirror anyway).
@@ -54,22 +66,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # git-revision-date-localized needs history; a shallow clone makes it warn
-      # and --strict turns that into a failure.
-      - uses: actions/checkout@v4
+      - name: Download the built site
+        uses: actions/download-artifact@v4
         with:
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-
-      - name: Build docs
-        run: mkdocs build --strict
+          name: mkdocs-site
+          path: site
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

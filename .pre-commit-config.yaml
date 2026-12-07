@@ -1,6 +1,13 @@
 # Pre-commit hooks for opencode_initializer
 # Run: pre-commit install
 # Skip: SKIP=bash-syntax,shellcheck,secrets git commit -m "..."
+#
+# Every hook here must actually fail when it should. The previous version had
+# three hooks that could not fail:
+#   - the secret scan matched the base64 integrity hashes in package-lock.json
+#   - the grep -P guard matched its own documentation comment
+#   - the Trivy hook used "cmd && trivy || echo", so a failing Trivy was
+#     swallowed by the echo branch
 repos:
   - repo: local
     hooks:
@@ -19,16 +26,22 @@ repos:
         files: \.sh$
         types: [shell]
 
+      # A real secret looks like a provider key: a known prefix followed by a
+      # long opaque body. A generic "32+ word characters" rule matches every
+      # integrity hash in package-lock.json, so it is not used.
       - id: secrets
-        name: Secret scan (API keys, tokens)
-        entry: bash -c 'grep -rnE "sk-[a-zA-Z0-9]{20,}|[a-zA-Z0-9_-]{32,}" "$@" | grep -v ".pre-commit-config.yaml" | grep -v "tests/" && exit 1 || exit 0' --
-        language: system
-        files: \.sh$|\.py$|\.json$|\.yaml$|\.yml$|\.env$
-        exclude: tests/|\.pre-commit-config\.yaml|\.example$
+        name: Secret scan (provider keys and tokens)
+        entry: bash scripts/scan-secrets.sh
+        language: script
+        files: \.(sh|py|json|ya?ml|env|conf|toml)$
+        exclude: ^(tests/|package-lock\.json$|\.pre-commit-config\.yaml$|\.env\.example$)
 
+      # macOS ships BSD grep, which has no -P. Only real code is checked:
+      # comment lines are excluded, otherwise the guard trips on its own
+      # documentation.
       - id: grep-p-macos
         name: No grep -P (macOS compat)
-        entry: bash -c '! grep -rPn "grep\s+-[A-Za-z]*P" "$@"' --
+        entry: bash -c '! grep -rnP --include="*.sh" "grep[[:space:]]+-[A-Za-z]*P" "$@" | grep -v ":[[:space:]]*#" | grep -v "^[^:]*:[0-9]*:[[:space:]]*#"' --
         language: system
         files: \.sh$
         exclude: tests/
@@ -40,7 +53,6 @@ repos:
         pass_filenames: false
         always_run: true
 
-
       - id: version-consistency
         name: Version consistency
         entry: bash scripts/check-version-consistency.sh
@@ -48,9 +60,32 @@ repos:
         pass_filenames: false
         always_run: true
 
+      - id: doc-counts
+        name: Documentation counts match code
+        entry: bash scripts/check-doc-counts.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
+      - id: docs-parity
+        name: Documentation i18n parity
+        entry: bash scripts/check-docs-parity.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
+      - id: doc-links
+        name: Documentation links resolve
+        entry: bash scripts/check-doc-links.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
+      # The scanner is optional locally, but when it is present its verdict is
+      # the verdict: a failing Trivy must fail the commit.
       - id: trivy-critical
         name: Trivy CRITICAL check
-        entry: bash -c 'command -v trivy >/dev/null && trivy fs --severity CRITICAL --exit-code 1 --skip-dirs tests . || echo "[pre-commit] Trivy not installed — skipping"'
+        entry: bash -c 'if command -v trivy >/dev/null 2>&1; then trivy fs --severity CRITICAL --exit-code 1 --skip-dirs tests --skip-dirs upstream .; else echo "[pre-commit] Trivy is not installed - skipping the vulnerability check"; fi'
         language: system
         always_run: true
         pass_filenames: false

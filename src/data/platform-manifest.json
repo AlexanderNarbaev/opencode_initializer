@@ -1,36 +1,56 @@
 {
   "name": "OpenCode Initializer",
-  "version": "15.0.0",
-  "description": "AI-native development platform with 141 modules",
+  "version": "16.1.0",
+  "description": "AI-native development platform with 97 shell modules",
   "modules": {
-    "core": {"range": "00-61", "count": 62, "description": "Core infrastructure"},
-    "skill_management": {"range": "62-65", "count": 4, "description": "Skill registry, manager, security, eval"},
-    "agent_orchestration": {"range": "66-71", "count": 6, "description": "Orchestrator, pipeline, mesh, protocol, context, memory"},
-    "enterprise": {"range": "72-77", "count": 6, "description": "RBAC, governance, compliance, security, analytics, observability"},
-    "ecosystem": {"range": "78-82", "count": 5, "description": "Marketplace, plugins, templates, integrations, connectors"},
-    "agent_harness_advanced": {"range": "83-90", "count": 8, "description": "Context engineering, learning, automation, sandbox, CI/CD, workflow, security, secrets"},
-    "agent_harness_core": {"range": "91-100", "count": 10, "description": "TAO loop, tools, memory, prompt, state, errors, guardrails, verify, subagents"},
-    "pla_rag": {"range": "101-110", "count": 10, "description": "Pipeline orchestration, extract, analyze, verify, synthesize, coordinate, hybrid RAG, BM25, vector, fusion"},
-    "production": {"range": "111-116", "count": 6, "description": "Performance, cache, security hardening, vulnerability scan, scalability, load balancer"}
+    "core": {
+      "range": "00-30",
+      "count": 31,
+      "description": "Core infrastructure, toolchains, OpenCode config generation"
+    },
+    "infra": {
+      "range": "30-40",
+      "count": 11,
+      "description": "Docker infra, Cockpit TUI, observability, GUI, model router"
+    },
+    "harness": {
+      "range": "41-51",
+      "count": 11,
+      "description": "Governance, PII guard, audit trail, Lynis, auditd, DSH, Sandcastle"
+    },
+    "context": {
+      "range": "52-61",
+      "count": 10,
+      "description": "Context-aware MCP/LSP selection, skills, task routing, caching"
+    },
+    "upstream": {
+      "range": "99",
+      "count": 1,
+      "description": "Provider/MCP/LSP/plugin sync from the upstream submodules"
+    },
+    "helpers": {
+      "range": "helpers, version-check, pre-session-check",
+      "count": 3,
+      "description": "Shared helpers consumed by setup.sh and dev.sh"
+    },
+    "count": 97
   },
   "tests": {
-    "total_assertions": 444,
-    "test_files": 167,
+    "test_files": "138",
     "suites": {
-      "skill_registry": 15,
-      "skill_security": 8,
-      "skill_eval": 5,
-      "agent_orchestration": 11,
-      "enterprise": 12,
-      "ecosystem": 10,
-      "agent_harness": 16,
-      "harness_core": 20,
-      "pla_rag": 20,
-      "production": 12
+      "unit": "121",
+      "integration": 11,
+      "e2e": 6
     }
   },
-  "providers": {"total": 22, "cloud": 19, "local": 3},
-  "mcp_servers": 24,
-  "lsp_servers": 12,
-  "plugins": 21
+  "providers": {
+    "total": 23,
+    "cloud": 20,
+    "local": 3
+  },
+  "mcp_servers": 18,
+  "mcp_servers_active": 10,
+  "lsp_servers": 10,
+  "plugins": 7,
+  "orchestrator_lines": 1324
 }

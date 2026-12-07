@@ -1,6 +1,6 @@
 [EN](README.md) | [RU](README.ru.md)
 
-# OpenCode Initializer v4.0.0
+# OpenCode Initializer v16.1.0
 
 > **Рабочая модель:** Multi-Agent Framework v3.0 | **Волна:** [current_wave.md](./current_wave.md) | **Чекпоинт:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
@@ -48,12 +48,12 @@ sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 | Категория | Кол-во | Состав |
 |-----------|--------|--------|
 | Языки | 6 | Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10 |
-| LSP-серверы | 12 | gopls, rust-analyzer, typescript, pyright, yaml, marksman, taplo, bash, dockerfile, css, html, json |
-| AI-провайдеры | 22 | DeepSeek, OpenCode (Go), **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, MiMo, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras + 3 локальных (Ollama, vLLM, SGLang) |
+| LSP-серверы | 10 | typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown |
+| AI-провайдеры | 23 | DeepSeek, **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, Moonshot Kimi, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras, OpenCode (Go), MiMo + 3 локальных (Ollama, vLLM, SGLang) — **включены: MiniMax + DeepSeek** |
 | Model Router | 9 профилей | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
 | Режимы CLI | 12 | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
 | Инфраструктура | 7 | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
-| Тесты | 140 | 121 unit + 13 integration + 6 e2e |
+| Тесты | 138 | 121 unit + 11 integration + 6 e2e |
 | TOML конфиг | ✅ | Декларативный конфиг через setup.toml (приоритет: CLI > env > toml > defaults) |
 | Отказоустойчивость | ✅ | Пошаговое восстановление ошибок с PARTIAL state tracking |
 | WAL Race Fix | ✅ | Атомарные записи через flock с mkdir fallback |
@@ -111,9 +111,9 @@ sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 
 ```
 opencode_initializer/
-├── setup.sh                  # Оркестратор (726 строк)
+├── setup.sh                  # Оркестратор (1324 строк)
 ├── dev.sh                    # CLI: dev install|remove|update|health|metrics|observability|isolated|...
-├── opencode.json             # Генерируемый мульти-провайдерный конфиг OpenCode (22 провайдера)
+├── opencode.json             # Генерируемый мульти-провайдерный конфиг OpenCode (23 провайдера)
 ├── src/
 │   ├── lib/                  # библиотеки shell
 │   │   ├── helpers.sh        # Инфраструктура: _curl, _retry, _npm_install
@@ -140,7 +140,7 @@ opencode_initializer/
 │   ├── oc-sdk.py              # Python SDK
 │   ├── embed-proxy.py         # Мост Ollama → MemoryLayer embedding
 │   └── ai-router.sh           # Интеллектуальная маршрутизация моделей (+ конфиг ai-router.json)
-├── tests/                     # Unit (119), интеграционные (11), E2E (6) — 136 файла
+├── tests/                     # Unit (121), интеграционные (11), E2E (6) — 138 файла
 ├── migrations/                # Временные метки, идемпотентные миграции
 ├── docs/                      # Сайт документации MkDocs Material (EN/RU)
 ├── .github/                   # CI воркфлоу (test, shellcheck, build, security, docs)
@@ -366,7 +366,7 @@ REDIS_MODE=disabled
 ## Документация
 
 - [Полное руководство](https://alexandernarbaev.github.io/opencode_initializer/) — Сайт MkDocs Material (EN/RU)
-- [Руководство по командной настройке](docs/guides/team-setup.md) — онбординг коллег
+- [Руководство по командной настройке](docs/guides/team-setup.ru.md) — онбординг коллег
 - [Архитектура](https://alexandernarbaev.github.io/opencode_initializer/architecture/) — C4 диаграммы, справочник модулей
 - [AGENTS.md](AGENTS.md) — Документация для AI-агентов
 - [Руководство по участию](CONTRIBUTING.md)

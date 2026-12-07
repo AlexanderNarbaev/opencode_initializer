@@ -508,10 +508,11 @@ group` when a `?GroupId=` query parameter is present but wrong, and
 `402 insufficient balance` when it is absent. The international token-plan
 route (`api.minimax.io`) does not need the parameter.
 
-**Xiaomi MiMo:** the `tp-…` key returns `401 invalid_key` on
+**Xiaomi MiMo:** the `tp-…` key returned `401 invalid_key` on
 `https://token-plan-sgp.xiaomimimo.com/v1/chat/completions` for every model
-(`mimo-v2.6-flash`, `mimo-v2.6-pro`). The key itself is rejected upstream —
-it has to be renewed, no endpoint change fixes it.
+(`mimo-v2.6-flash`, `mimo-v2.6-pro`). The key was rejected upstream, so the
+subscription was dropped and the key removed from every store on 2026-12-07.
+No endpoint change would have fixed it.
 
 ## Machine freezes and container egress
 
@@ -635,7 +636,7 @@ What the script manages under `$DSH_HOME` (default `~/.dsh`):
 
 | Path | Content |
 |---|---|
-| `profiles/web/cordis.patch.yml` | rendered from `src/data/dsh/cordis.patch.web.yml`: DeepSeek/MiMo routes, MCP servers, LSP servers, dark theme |
+| `profiles/web/cordis.patch.yml` | rendered from `src/data/dsh/cordis.patch.web.yml`: DeepSeek/MiniMax routes, MCP servers, LSP servers, dark theme |
 | `AGENTS.md` | user-global instructions, rendered from `src/data/dsh/AGENTS.md` |
 | `skills` → `~/.config/opencode/skills` | shared skill library (43 skills) |
 | `mcp/memory.json` | knowledge-graph storage for the `memory` MCP server |
@@ -698,8 +699,10 @@ needs the fresh token URL once after it.
 - `deepseek-official/deepseek-flash` — current default selected in the live profile UI
   (reasoning `max`), **metered**: watch the $10/month budget.
 - `minimax/MiniMax-M3.1-Flash` — prepaid MiniMax token plan; switch the model selector
-  here for routine work. `xiaomi-token-plan-sgp` returns `401 invalid_key`; the
-  `opencode-go` provider was removed from the patch.
+  here for routine work. **Xiaomi MiMo and OpenCode Go are not configured on this
+  machine**: the subscriptions are not renewed, so their keys are removed from every
+  credential store. Both stay in the provider catalog, so renewing a subscription and
+  adding the key restores the route.
 - DeepSeek remains selectable (`deepseek-official/deepseek-v4-pro` / `deepseek-flash`)
   but is **not** the default: pay-as-you-go with a $10/month budget.
 - DeepSeek discovery reads `DEEPSEEK_API_KEY` from the launch environment, so start
@@ -714,26 +717,35 @@ bash scripts/dsh-setup.sh --check
 
 ## Cost policy and model routing
 
-The machine runs on two **prepaid token plans**; DeepSeek is the only metered
-provider and is capped at **$10/month** (pay-as-you-go).
+The machine runs on one **prepaid token plan** (MiniMax coding plan); DeepSeek is the
+only metered provider and is capped at **$10/month** (pay-as-you-go).
 
 | Route | Role | Marginal cost |
 |---|---|---|
 | `minimax-coding-plan/MiniMax-M3.1-Flash` | default: coding, agentic work, fast/compaction | 0 (prepaid) |
 | `minimax-coding-plan/MiniMax-M3` | deep reasoning, reviews, architecture, debugging | 0 (prepaid) |
-| `xiaomi-token-plan-sgp/mimo-v2.6-*` | selectable, but the key returns `401 invalid_key` until renewed | — |
 | `deepseek/deepseek-flash` | last-resort fallback only | metered (budgeted) |
 | `deepseek/deepseek-v4-pro` | deliberate escalation only | metered (budgeted) |
 
-OpenCode enforces this with `enabled_providers` (`xiaomi-token-plan-sgp`,
-`minimax-coding-plan`, `deepseek`) plus `policies` that **deny** `opencode-go`
-(expired key), `opencode` and `minimax` (metered routes). Per-agent models are set
-in `~/.config/opencode/opencode.json` (`build` → MiMo Pro, `plan`/`reviewer` →
-MiniMax-M3, `explore`/`compaction`/`docs` → MiMo Flash). `src/data/routing.json`
-mirrors the same matrix for `ai-router.sh` and `dev models`.
+OpenCode enforces this with `enabled_providers` (`minimax-coding-plan`, `deepseek`)
+plus `policies` that **deny** `opencode`, `opencode-go` and `minimax` (metered or
+unconfigured routes). Per-agent models are set in `~/.config/opencode/opencode.json`
+(`build`/`general`/`explore`/`compaction`/`docs` → MiniMax-M3.1-Flash,
+`plan`/`code-reviewer`/`reviewer` → MiniMax-M3). `src/data/routing.json` mirrors the
+same matrix for `ai-router.sh` and `dev models`, and `scripts/check-doc-counts.sh`
+fails the build when a task route names a model of a different provider.
 
-DSH defaults to MiMo Pro; DeepSeek stays available in the model selector but is
-never the default.
+DSH defaults to MiniMax-M3.1-Flash on the prepaid plan; DeepSeek stays available in
+the model selector but is never the default.
+
+**Restoring a removed provider** (Xiaomi MiMo or OpenCode Go):
+
+1. Renew the subscription and put the new key into the store the client reads:
+   OpenCode v2 → the `credential` table of `~/.local/share/opencode/opencode.db`,
+   DSH → `~/.dsh/.credentials.yaml`, both plus `~/.config/opencode/secrets.env`.
+2. Add the provider id to `enabled_providers` in
+   `src/data/opencode.global.template.json` and `opencode.json`.
+3. `bash dev.sh credentials` must report the probe as `HTTP 200` for that provider.
 
 Spend tracking:
 

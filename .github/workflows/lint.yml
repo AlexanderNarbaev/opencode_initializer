@@ -9,60 +9,17 @@ on:
 permissions:
   contents: read
 
-jobs:
-  shellcheck:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Install ShellCheck
-        run: |
-          if command -v shellcheck >/dev/null 2>&1; then
-            shellcheck --version
-            exit 0
-          fi
-          # GitHub runners ship it; other runners (act-based) may not have the
-          # package in their apt lists — fall back to the PyPI wheel.
-          if sudo -n apt-get install -y shellcheck 2>/dev/null; then exit 0; fi
-          # PEP 668 images refuse --user installs; try it, then fall back to a venv.
-          if python3 -m pip install --user --break-system-packages shellcheck-py 2>/dev/null; then
-            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-            exit 0
-          fi
-          python3 -m venv "$HOME/.shellcheck-venv"
-          "$HOME/.shellcheck-venv/bin/pip" install --quiet shellcheck-py
-          echo "$HOME/.shellcheck-venv/bin" >> "$GITHUB_PATH"
-      
-      - name: Run ShellCheck on modules
-        run: |
-          errors=0
-          for module in src/lib/*.sh; do
-            echo "Checking: $module"
-            if ! shellcheck -S error "$module" 2>/dev/null; then
-              ((errors++))
-            fi
-          done
-          if [ "$errors" -gt 0 ]; then
-            echo "Found $errors files with errors"
-            exit 1
-          fi
-      
-      - name: Run ShellCheck on tests
-        run: |
-          errors=0
-          for test in tests/unit/*.sh tests/integration/*.sh; do
-            echo "Checking: $test"
-            if ! shellcheck -S error "$test" 2>/dev/null; then
-              ((errors++))
-            fi
-          done
-          if [ "$errors" -gt 0 ]; then
-            echo "Found $errors files with errors"
-            exit 1
-          fi
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
+  # ShellCheck runs over every shell file in the repository - see
+  # shellcheck.yml. This workflow owns the consistency gates only, so the
+  # duplicated shellcheck job that used to live here is gone.
   consistency:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -75,8 +32,78 @@ jobs:
       - name: Documentation i18n parity
         run: bash scripts/check-docs-parity.sh
 
+      - name: Documentation links resolve
+        run: bash scripts/check-doc-links.sh
+
       - name: setup.sh line count matches README
         run: bash scripts/check-setup-lines.sh
 
       - name: No new unreachable modules (dead-code ratchet)
         run: bash scripts/audit-module-reachability.sh --baseline src/data/dead-modules.baseline
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # The pre-commit secret hook only runs on a developer machine. This job
+      # makes the same check part of the pipeline, so a secret cannot reach
+      # main through a clone without the hook being installed.
+      - name: Scan the tracked files for provider keys
+        run: |
+          set -euo pipefail
+          files=$(git ls-files '*.sh' '*.py' '*.json' '*.yml' '*.yaml' '*.env' '*.conf' '*.toml')
+          # shellcheck disable=SC2086
+          bash scripts/scan-secrets.sh $files
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile every Python script
+        run: |
+          set -euo pipefail
+          failed=0
+          for f in scripts/*.py tests/unit/*.py; do
+            [ -f "$f" ] || continue
+            if ! python3 -m py_compile "$f"; then
+              echo "FAIL: $f"
+              failed=$((failed + 1))
+            fi
+          done
+          [ "$failed" -eq 0 ] || { echo "$failed Python file(s) failed to compile"; exit 1; }
+          echo "All Python scripts compile"
+
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+
+      - name: gofmt
+        run: |
+          set -euo pipefail
+          unformatted="$(gofmt -l src/cockpit/*.go)"
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: |
+          set -euo pipefail
+          cd src/cockpit
+          go vet ./...
+
+      # go test is intentionally absent: src/cockpit has no _test.go file yet,
+      # so the job would report success without checking anything. Add it
+      # together with the first real Go test.

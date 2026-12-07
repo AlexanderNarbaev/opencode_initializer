@@ -17,6 +17,9 @@ set -uo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 TESTS_PASS=0; TESTS_FAIL=0
 WF="$PROJECT_DIR/.github/workflows/security.yml"
+# The Trivy installation moved into a reusable composite action, so the
+# installer checks belong to the action, not to the workflow.
+ACTION="$PROJECT_DIR/.github/actions/install-trivy/action.yml"
 
 assert() {
   local d="$1" c="$2"
@@ -44,8 +47,9 @@ echo "=== Testing security workflow (Trivy) ==="
 assert "security.yml exists" "[ -f '$WF' ]"
 
 # ── Workflow structure ──────────────────────────────────────────────────────
-assert_grep "workflow pins the trivy version" "version='0" "$WF"
-assert_grep "workflow installs trivy inline" "name: Install Trivy" "$WF"
+assert_grep "workflow pins the trivy version in one place" "TRIVY_VERSION:" "$WF"
+assert_grep "workflow uses the reusable installer" "actions/install-trivy" "$WF"
+assert "the reusable installer exists" "[ -f '$ACTION' ]"
 assert_grep "workflow calls trivy directly" "trivy fs" "$WF"
 assert_grep "blocking job exits 1 on findings" "--exit-code 1" "$WF"
 assert_grep "blocking job keeps CRITICAL,HIGH" "--severity CRITICAL,HIGH" "$WF"
@@ -65,15 +69,22 @@ else
   TESTS_PASS=$((TESTS_PASS + 1))
 fi
 
-# ── Inline installer structure ─────────────────────────────────────────────
-assert_grep "installer verifies the checksum" "sha256sum" "$WF"
-assert_grep "installer fails on a checksum mismatch" "Checksum mismatch" "$WF"
-assert_grep "installer fails on a missing checksum" "No checksum for" "$WF"
-assert_grep "installer downloads the release asset" "releases/download" "$WF"
-assert_grep "installer uses the published checksums file" "checksums.txt" "$WF"
-assert_grep "installer exports the binary path" "GITHUB_PATH" "$WF"
-assert_grep "installer extracts the binary" "tar -xzf" "$WF"
-assert_grep "installer prints the version" "--version" "$WF"
+# ── The reusable installer structure ───────────────────────────────────────
+assert_grep "installer verifies the checksum" "sha256sum" "$ACTION"
+assert_grep "installer fails on a checksum mismatch" "Checksum mismatch" "$ACTION"
+assert_grep "installer fails on a missing checksum" "No checksum for" "$ACTION"
+assert_grep "installer downloads the release asset" "releases/download" "$ACTION"
+assert_grep "installer uses the published checksums file" "checksums.txt" "$ACTION"
+assert_grep "installer exports the binary path" "GITHUB_PATH" "$ACTION"
+assert_grep "installer extracts the binary" "tar -xzf" "$ACTION"
+assert_grep "installer prints the version" "--version" "$ACTION"
+assert_grep "installer takes the version as an input" "inputs:" "$ACTION"
+
+# ── The image scan closes the gap a filesystem scan cannot ────────────────
+assert_grep "the container image is scanned" "image-scan:" "$WF"
+assert_grep "the image scan builds the image" "docker build -t" "$WF"
+assert_grep "the image scan uses trivy image" "trivy image" "$WF"
+assert_grep "the image scan is blocking" "--exit-code 1" "$WF"
 
 # ── YAML sanity (python yaml if available) ─────────────────────────────────
 YAML_CHECK="$(mktemp)"
@@ -85,6 +96,7 @@ with open(sys.argv[1]) as fh:
 PYEOF_CHECK
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
   assert "security.yml parses as YAML" "python3 $YAML_CHECK $WF"
+  assert "the install-trivy action parses as YAML" "python3 $YAML_CHECK $ACTION"
 else
   echo "    SKIP: PyYAML not available, YAML parse check skipped"
 fi

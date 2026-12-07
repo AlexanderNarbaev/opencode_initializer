@@ -25,8 +25,10 @@ This file is loaded for every DSH session on this machine as the user-global
 - Default route (live profile, user-selected in the UI): `deepseek-official/deepseek-flash`
   with reasoning `max`. This is **metered** pay-as-you-go (the $10/month budget), so
   switch the selector to `minimax/MiniMax-M3.1-Flash` (prepaid MiniMax token plan) for
-  routine work to stay inside the budget. The Xiaomi MiMo key is rejected upstream
-  (`401 invalid_key`) and `opencode-go` was removed from the patch.
+  routine work to stay inside the budget. **Xiaomi MiMo and OpenCode Go are not
+  configured**: the subscriptions are not renewed, so their keys are removed from every
+  credential store. Both stay in the provider catalog, so renewing a subscription and
+  adding the key restores the route.
 
 ## Work discipline
 

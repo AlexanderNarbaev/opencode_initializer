@@ -16,19 +16,19 @@
 
 | Метрика | Значение |
 |---------|----------|
-| Модулей | 64 |
+| Модулей | 97 |
 | Новое в v3.2 | Lynis CIS-сканер + auditd kernel-правила + AI Gateway proxy + pre-commit hook |
-| Оркестратор | 726 строк Bash |
+| Оркестратор | 1324 строк Bash |
 | Режимов CLI | 12 (full, health, interactive, ci, airgap и другие) |
 | Языков | 6 |
-| MCP-серверов | 24 |
+| MCP-серверов | 18 |
 | LSP-серверов | 10 |
-| Плагинов OpenCode | 21 |
-| AI-провайдеров | 22 (19 облачных + 3 локальных) |
+| Плагинов OpenCode | 7 |
+| AI-провайдеров | 23 (20 облачных + 3 локальных) |
 | Model Router | 9 профилей (coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing) |
 | Инфраструктура | 7 сервисов (PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer) |
 | Web GUI | 9 разделов управления (порт 4200) |
-| Тестов | 136 файла (119 unit + 11 integration + 6 e2e) |
+| Тестов | 138 файла (121 unit + 11 integration + 6 e2e) |
 | Пакетных менеджеров | apt, dnf, pacman, apk, zypper, brew |
 | Архитектур | amd64, arm64 |
 
@@ -37,13 +37,13 @@
 Один скрипт, который превращает свежую машину на Linux/WSL2 в готовое к работе окружение:
 
 - :fontawesome-solid-code: **6 языков программирования** — Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10
-- :fontawesome-solid-robot: **24 MCP-серверов** — GitHub, GitLab, Filesystem, Playwright, Chrome DevTools, SQLite, Postgres, Memory, Excalidraw, Brave Search, Context7, Google Maps и другие
-- :fontawesome-solid-puzzle-piece: **21 плагин OpenCode** — codegraph, dcp, auto-fallback, goal-mode, swarm, vibeguard, devcontainers, worktree, scheduler, background-agents, goal-plugin, conductor, zellij-namer, morph-plugin, supermemory, websearch-cited, firecrawl, plugin-otel, token-tracker, orchestrator, daytona
+- :fontawesome-solid-robot: **18 MCP-серверов** — sequential-thinking, memory, context7, chrome-devtools, git, time, grep, codegraph, qdrant, postgres (10 активных; filesystem, playwright, fetch, sqlite, github, brave-search, notion, sentry зарегистрированы, но отключены)
+- :fontawesome-solid-puzzle-piece: **7 плагинов OpenCode** — @tarquinen/opencode-dcp, opencode-token-tracker, opencode-auto-fallback, opencode-supermemory, opencode-swarm, opencode-goal-plugin, opencode-orchestrator
 - :fontawesome-solid-gears: **10 LSP-серверов** — typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown (все ставит `install-agentic-stack.sh`)
 - :fontawesome-solid-box: **Infrastructure as Code** — PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer через Docker Compose
 - :fontawesome-solid-display: **Cockpit TUI** — 8-вкладочный терминальный UI для управления сервером
 - :fontawesome-solid-shield-halved: **Isolated Circuit Mode** — air-gapped LLM с локальными бэкендами
-- :fontawesome-solid-cloud: **22 AI-провайдера** — DeepSeek, z.ai GLM-5.2, OpenRouter, OpenAI, Anthropic, Google, xAI, Alibaba Qwen3 и другие
+- :fontawesome-solid-cloud: **23 AI-провайдера** — DeepSeek, z.ai GLM-5.2, OpenRouter, OpenAI, Anthropic, Google, xAI, MiniMax M3, Moonshot Kimi, Alibaba Qwen3 и другие
 - :fontawesome-solid-microchip: **GPU/LLM** — Ollama, vLLM, SGLang, Open WebUI, WasmEdge (автоопределение GPU)
 - :fontawesome-solid-terminal: **ZSH** — Oh My Zsh + Powerlevel10k с 14 плагинами
 - :fontawesome-solid-globe: **Chrome** — Google Chrome + ChromeDriver (оптимизирован для WSL2)
@@ -89,8 +89,8 @@
 | Corporate Proxy | Поддержка HTTP_PROXY, HTTPS_PROXY, CURL_CA_BUNDLE |
 | Config Backup | `dev backup create\|list\|restore` для disaster recovery |
 | Model Download | `dev models install <model>` для локальных Ollama моделей |
-| 22 провайдера | 19 облачных + 3 локальных (было 16 в v1.1.0) |
-| 64 модуля | Было 29 в v1.1.0, 39 в v2.0.0 |
+| 23 провайдера | 20 облачных + 3 локальных (было 16 в v1.1.0) |
+| 97 модулей | Было 29 в v1.1.0, 39 в v2.0.0 |
 
 ## :fontawesome-solid-download: Быстрая установка
 
@@ -139,9 +139,9 @@ dev isolated status                 # Проверить текущее сост
 | **Инфраструктура** | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
 | **AI/ML** | Ollama, vLLM, SGLang, Open WebUI, ChromaDB, WasmEdge, ONNX |
 | **Веб-поиск** | SearXNG self-hosted поиск + sanitizer proxy |
-| **MCP-серверы** | 24 сервера для AI-ассистированной разработки |
-| **LSP-серверы** | 12 языковых серверов |
-| **Плагины** | 21 плагин продуктивности OpenCode |
+| **MCP-серверы** | 18 серверов для AI-ассистированной разработки |
+| **LSP-серверы** | 10 языковых серверов |
+| **Плагины** | 7 плагинов продуктивности OpenCode |
 | **Безопасность** | Trivy, Qodana |
 | **Утилиты** | bat, btm, fd, ripgrep, sd, typos, topgrade, just, mise |
 | **Dotfiles** | chezmoi для командного шеринга конфигов |

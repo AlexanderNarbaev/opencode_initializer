@@ -107,7 +107,7 @@ echo "Test 4: Secret scanning"
 
   # Create test file with fake secret
   tmp_dir=$(mktemp -d)
-  echo 'OPENAI_API_KEY="sk-1234567890abcdefghijklmnopqrstuvwxyz1234567890"' > "$tmp_dir/test.sh"
+  echo 'OPENAI_API_KEY="sk-1234567890abcdefghijklmnopqrstuvwxyz1234567890"' > "$tmp_dir/test.sh"  # secret-scan: fixture
 
   # Scan should find the secret
   result=$(_scan_secrets "$tmp_dir")

@@ -13,6 +13,10 @@ env:
   # act-based runners execute steps as root; setup.sh requires an explicit opt-in.
   OPENCODE_ALLOW_ROOT: "1"
 
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
@@ -61,17 +65,33 @@ jobs:
         with:
           python-version: '3.11'
       
+      # The runner image ships an externally managed Python (PEP 668), so a
+      # plain "pip install" fails. A venv is the only portable way.
       - name: Install dependencies
         run: |
-          pip install pytest testcontainers
-          pip install -r requirements.txt || true
-      
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --upgrade pip
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pytest testcontainers
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements.txt || \
+            echo "::warning::requirements.txt is for the docs site only - continuing"
+
+      # The integration test shells out to psql and redis-cli, which the runner
+      # image does not ship.
+      - name: Install the database client tools
+        run: |
+          set -euo pipefail
+          sudo -n apt-get update -qq
+          sudo -n apt-get install -y -qq postgresql-client redis-tools
+
       - name: Run Python tests
         run: |
+          set -euo pipefail
           python -m pytest tests/unit/test_*.py -v
           for test in tests/integration/test_*.py; do
             echo "Running: $test"
-            python -m pytest "$test" -v || exit 1
+            python -m pytest "$test" -v
           done
   
   e2e-tests:
@@ -115,9 +135,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
+      # The benchmark script exits non-zero when it measured nothing; that must
+      # fail the job, not be swallowed by a warning.
       - name: Run benchmarks
         run: |
+          set -euo pipefail
           for bench in tests/benchmark/benchmark_*.sh; do
             echo "Running: $bench"
-            bash "$bench" || echo "WARN: $bench exited with code $?"
+            bash "$bench"
           done

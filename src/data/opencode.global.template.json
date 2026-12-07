@@ -5,7 +5,6 @@
   "default_agent": "build",
   "enabled_providers": [
     "minimax-coding-plan",
-    "xiaomi-token-plan-sgp",
     "deepseek"
   ],
   "agents": {
@@ -334,16 +333,6 @@
     {
       "action": "provider.use",
       "resource": "opencode",
-      "effect": "deny"
-    },
-    {
-      "action": "provider.use",
-      "resource": "opencode-go",
-      "effect": "deny"
-    },
-    {
-      "action": "provider.use",
-      "resource": "opencode-go/*",
       "effect": "deny"
     },
     {

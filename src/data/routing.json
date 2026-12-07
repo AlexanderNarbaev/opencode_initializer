@@ -11,7 +11,7 @@
       "minimax",
       "deepseek"
     ],
-    "policy": "Prepaid token plans first (Xiaomi MiMo, MiniMax). DeepSeek is pay-as-you-go: last-resort fallback only, deepseek-flash unless explicitly escalated to deepseek-v4-pro."
+    "policy": "Prepaid token plans first (MiniMax coding plan). DeepSeek is pay-as-you-go: last-resort fallback only, deepseek-flash unless explicitly escalated to deepseek-v4-pro. Xiaomi MiMo is present in the provider catalog but not configured on this machine."
   },
   "retired_models": {
     "deepseek-v4-flash": {
@@ -67,7 +67,7 @@
   "task_routing": {
     "code_generation": {
       "provider": "minimax-coding-plan",
-      "model": "mimo-v2.6-pro"
+      "model": "MiniMax-M3"
     },
     "code_review": {
       "provider": "minimax-coding-plan",
@@ -75,11 +75,11 @@
     },
     "testing": {
       "provider": "minimax-coding-plan",
-      "model": "mimo-v2.6-flash"
+      "model": "MiniMax-M3.1-Flash"
     },
     "documentation": {
       "provider": "minimax-coding-plan",
-      "model": "mimo-v2.6-flash"
+      "model": "MiniMax-M3.1-Flash"
     },
     "architecture": {
       "provider": "minimax-coding-plan",
@@ -93,20 +93,20 @@
     },
     "devops": {
       "provider": "minimax-coding-plan",
-      "model": "mimo-v2.6-flash"
+      "model": "MiniMax-M3.1-Flash"
     },
     "ui_design": {
       "provider": "minimax-coding-plan",
-      "model": "mimo-v2.6-pro"
+      "model": "MiniMax-M3"
     },
     "research": {
       "provider": "minimax-coding-plan",
-      "model": "mimo-v2.6-pro",
+      "model": "MiniMax-M3",
       "thinking": true
     },
     "refactoring": {
       "provider": "minimax-coding-plan",
-      "model": "mimo-v2.6-pro"
+      "model": "MiniMax-M3"
     },
     "debugging": {
       "provider": "minimax-coding-plan",
@@ -115,7 +115,7 @@
     },
     "data_analysis": {
       "provider": "minimax-coding-plan",
-      "model": "mimo-v2.6-pro"
+      "model": "MiniMax-M3"
     }
   },
   "task_profiles": {
@@ -127,7 +127,7 @@
         "minimax-coding-plan/MiniMax-M3",
         "deepseek/deepseek-flash"
       ],
-      "rationale": "Xiaomi MiMo-V2.6-Pro on the prepaid token plan: 1M context, no marginal cost. DeepSeek Flash is the paid fallback only."
+      "rationale": "MiniMax-M3 on the prepaid coding token plan: 1M context, no marginal cost. DeepSeek Flash is the paid fallback only."
     },
     "reasoning": {
       "description": "Complex reasoning, architecture, planning",
@@ -136,7 +136,7 @@
       "fallback": [
         "deepseek/deepseek-flash"
       ],
-      "rationale": "MiniMax-M3 on the coding token plan for the deepest reasoning; Xiaomi Pro as the second prepaid route."
+      "rationale": "MiniMax-M3 on the coding token plan for the deepest reasoning; MiniMax-M3.1-Flash is the fast second prepaid route."
     },
     "fast": {
       "description": "Quick answers, exploration, compaction",
@@ -146,7 +146,7 @@
         "minimax-coding-plan/MiniMax-M3.1-Flash",
         "deepseek/deepseek-flash"
       ],
-      "rationale": "MiMo-V2.6-Flash: fastest prepaid tier for exploration, compaction and small edits."
+      "rationale": "MiniMax-M3.1-Flash: fastest prepaid tier for exploration, compaction and small edits."
     },
     "agentic": {
       "description": "Tool use, multi-step workflows, autonomous agents",
@@ -156,7 +156,7 @@
         "minimax-coding-plan/MiniMax-M3",
         "deepseek/deepseek-flash"
       ],
-      "rationale": "MiMo-V2.6-Pro: best prepaid agentic tool use, 1M context."
+      "rationale": "MiniMax-M3: best prepaid agentic tool use, 1M context."
     },
     "budget": {
       "description": "Cost-sensitive tasks, bulk operations",
@@ -175,7 +175,7 @@
         "minimax-coding-plan/MiniMax-M3",
         "deepseek/deepseek-flash"
       ],
-      "rationale": "MiMo-V2.6-Pro accepts text+image on the prepaid plan."
+      "rationale": "MiniMax-M3 accepts text+image on the prepaid plan."
     },
     "isolated": {
       "description": "Offline / air-gapped work",
@@ -191,7 +191,7 @@
       "fallback": [
         "minimax-coding-plan/MiniMax-M3"
       ],
-      "rationale": "MiMo-V2.6-Pro has strong ru/zh coverage on the prepaid plan."
+      "rationale": "MiniMax-M3 has strong ru/zh coverage on the prepaid plan."
     },
     "testing": {
       "description": "Test generation and fixes",
@@ -322,26 +322,6 @@
       "free": true,
       "local": true
     },
-    "xiaomi-token-plan-sgp/mimo-v2.6-pro": {
-      "input": 0,
-      "output": 0,
-      "cache_read": 0,
-      "context": 1048576,
-      "free": true,
-      "prepaid": true,
-      "max_output_tokens": 131072,
-      "plan": "Xiaomi MiMo token plan"
-    },
-    "xiaomi-token-plan-sgp/mimo-v2.6-flash": {
-      "input": 0,
-      "output": 0,
-      "cache_read": 0,
-      "context": 1048576,
-      "free": true,
-      "prepaid": true,
-      "max_output_tokens": 131072,
-      "plan": "Xiaomi MiMo token plan"
-    },
     "minimax-coding-plan/MiniMax-M3": {
       "input": 0,
       "output": 0,
@@ -381,7 +361,7 @@
     },
     "routing_rule": "Prepaid token plans are the default and carry no marginal cost. DeepSeek is pay-as-you-go with a $10/month budget: it is the last fallback and prefers deepseek-flash; reserve deepseek-v4-pro for a deliberate escalation.",
     "paid_fallback": "deepseek/deepseek-flash",
-    "xiaomi_status": "API key rejected upstream (401 invalid_key) on 2026-11-21; MiniMax token plan is the active prepaid route until the Xiaomi key is renewed."
+    "xiaomi_status": "Xiaomi MiMo is not configured on this machine (subscription not renewed, key revoked upstream with 401 invalid_key). The provider entry stays in providers.json so the route can be restored by renewing the key and adding it to enabled_providers."
   },
   "agents": {
     "developer": {
@@ -436,7 +416,9 @@
       "model": "opencode-go",
       "small_model": "",
       "api_key_env": "OPENCODE_API_KEY",
-      "free": true
+      "free": true,
+      "configured": false,
+      "note": "OpenCode Go proxy: not configured on this machine (key expired)."
     },
     "zai": {
       "model": "glm-5.2",
@@ -460,7 +442,9 @@
       "model": "mimo-v2.5",
       "small_model": "",
       "api_key_env": "MIMO_API_KEY",
-      "free": true
+      "free": true,
+      "configured": false,
+      "note": "Xiaomi MiMo token plan: not configured on this machine (key revoked upstream)."
     },
     "minimax": {
       "model": "MiniMax-M3",

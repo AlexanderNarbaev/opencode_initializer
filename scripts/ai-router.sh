@@ -21,7 +21,7 @@ _load_providers_from_json() {
     return 0
   }
   # Embedded fallback (19 cloud providers from providers.json as of v3.0)
-  echo "deepseek opencode zai xai minimax mimo openai anthropic google mistral groq together cohere fireworks cerebras perplexity alibaba deepinfra ollama vllm sglang openrouter"
+  echo "deepseek opencode zai xai minimax mimo openai anthropic google mistral groq together cohere fireworks cerebras perplexity alibaba deepinfra moonshotai ollama vllm sglang openrouter"
   return 0
 }
 
@@ -78,6 +78,7 @@ cmd_status() {
       xai) url="https://api.x.ai/v1/models" ;;
       minimax) url="https://api.minimax.io/v1/models" ;;
       openrouter) url="https://openrouter.ai/api/v1/models" ;;
+      moonshotai) url="http://127.0.0.1:9876/v1/models" ;;
       *) continue ;;  # local providers (ollama/vllm/sglang) + unknown — skip HTTP check
     esac
     [ -z "$key_val" ] && { echo -e "  ${RED}✗${NC} $p — no key ($key_env)"; continue; }
@@ -191,7 +192,7 @@ cmd_verify() {
   command -v jq &>/dev/null || { echo "SKIP: jq not available"; exit 0; }
   local json_providers embedded_providers missing extra
   json_providers=$(jq -r '.providers | keys[]' "$json_file" | sort)
-  embedded_providers=$(echo "deepseek opencode zai xai minimax mimo openai anthropic google mistral groq together cohere fireworks cerebras perplexity alibaba deepinfra ollama vllm sglang openrouter" | tr ' ' '\n' | sort)
+  embedded_providers=$(echo "deepseek opencode zai xai minimax mimo openai anthropic google mistral groq together cohere fireworks cerebras perplexity alibaba deepinfra moonshotai ollama vllm sglang openrouter" | tr ' ' '\n' | sort)
   missing=$(comm -23 <(echo "$json_providers") <(echo "$embedded_providers") | tr '\n' ' ')
   extra=$(comm -13 <(echo "$json_providers") <(echo "$embedded_providers") | tr '\n' ' ')
   [ -n "$missing" ] && echo "WARN: in JSON but not in embedded fallback: $missing" || echo "OK: json providers ⊆ embedded fallback"

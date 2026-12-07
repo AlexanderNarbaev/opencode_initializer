@@ -116,9 +116,9 @@ echo "=== Test 6: secret-masking in diff output ==="
 cat > "$TMPHOME/.config/opencode/opencode.json" <<EOF
 {
   "old": {
-    "apiKey": "sk-SECRETSECRET1234567890abcd",
+    "apiKey": "sk-SECRETSECRET1234567890abcd",  # secret-scan: fixture
     "password": "xai-PASSWORDpassword1234abcd",
-    "token": "tp-TOKENtoken1234abcd1234"
+    "token": "tp-TOKENtoken1234abcd1234"  # secret-scan: fixture
   },
   "leaked-env-value": {
     "GITHUB_PERSONAL_ACCESS_TOKEN": "github_pat_LEAKED1234567890abcdefghij"

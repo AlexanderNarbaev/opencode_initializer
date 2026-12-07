@@ -1,15 +1,15 @@
 # AGENTS.md — opencode_initializer
 
-> **Operating Model:** Multi-Agent Continuous Development Framework v3.0 ([ADR](./docs/architecture/adr/2026-07-18-multi-agent-framework-v3.md))
+> **Operating Model:** Multi-Agent Continuous Development Framework v3.0 ([ADR](./docs/architecture/adr/multi-agent-framework-v3.md))
 > **Current Wave:** [current_wave.md](./current_wave.md) | **Checkpoint:** [session_checkpoint.json](./session_checkpoint.json)
 
 ## What This Project Is
 
-**OpenCode Initializer** — a one-command, AI-native bootstrap for development machines (WSL2/Linux primary, macOS best-effort). It installs and configures 6 language toolchains, Docker infrastructure, 24 MCP servers, 10 LSP servers, 21 OpenCode plugins, and 22 LLM providers, then wires them into a governed, auditable agent harness. Four deployment profiles: `personal`, `corporate`, `air-gapped`, `hybrid`.
+**OpenCode Initializer** — a one-command, AI-native bootstrap for development machines (WSL2/Linux primary, macOS best-effort). It installs and configures 6 language toolchains, Docker infrastructure, 18 MCP servers (10 active), 10 LSP servers, 7 OpenCode plugins, and 23 LLM providers, then wires them into a governed, auditable agent harness. Four deployment profiles: `personal`, `corporate`, `air-gapped`, `hybrid`.
 
 The codebase is overwhelmingly **Bash** (orchestrator + numbered modules), with small amounts of **Go** (Cockpit TUI, `src/cockpit/`), **JavaScript** (Web GUI, `src/gui/`), and **Python** (utility scripts in `scripts/`). There is no traditional build: "build" means syntax checks + tests; the only compiled artifact is the GUI binary (`bun build --compile`).
 
-Current status: **v16.1.0** (canonical version — README, CHANGELOG, `package.json`, `SCRIPT_VERSION`, `.version`, `pyproject.toml`, `apm.yml`, `src/cli.sh` aligned; enforced by `scripts/check-version-consistency.sh`). Recent work: OpenCode **v2.1.4** migration (config shape `mcp`/`plugin`, V2-compatible plugin set), reproducible agentic stack installer (`scripts/install-agentic-stack.sh`), per-project config unification under `~/Projects`, docs-parity gate repair.
+Current status: **v16.1.0** (canonical version — README, CHANGELOG, `package.json`, `SCRIPT_VERSION`, `.version`, `pyproject.toml`, `apm.yml`, `src/cli.sh` aligned; enforced by `scripts/check-version-consistency.sh`). Recent work: OpenCode **v2.4.4** migration (config shape `mcp`/`plugin`, V2-compatible plugin set), reproducible agentic stack installer (`scripts/install-agentic-stack.sh`), per-project config unification under `~/Projects`, docs-parity gate repair.
 
 ## Язык общения
 
@@ -19,9 +19,9 @@ Current status: **v16.1.0** (canonical version — README, CHANGELOG, `package.j
 
 ```
 opencode_initializer/
-├── setup.sh            ← orchestrator (1296 lines, 71 `_run_step` calls): parses CLI, sources modules, dispatches modes
+├── setup.sh            ← orchestrator (1324 lines, 71 `_run_step` calls): parses CLI, sources modules, dispatches modes
 ├── dev.sh              ← post-install CLI (`dev install|health|update|infra|models|bundle|backup|...`)
-├── opencode.json       ← generated OpenCode config template (22 providers, MCP registry)
+├── opencode.json       ← generated OpenCode config template (23 providers, MCP registry)
 ├── package.json        ← only builds the GUI binary; dep: @opencode-ai/plugin
 ├── requirements.txt    ← MkDocs docs-site dependencies only (not runtime)
 ├── mkdocs.yml          ← docs site config (material + i18n, EN/RU)
@@ -36,7 +36,7 @@ opencode_initializer/
 │   └── systemd/        ← opencode-metrics.service unit
 ├── scripts/            ← utilities: har (meta-harness CLI), ai-router.sh, embed-proxy.py, pii-guard.py,
 │                         provider-check.sh, oc-{json,rpc,sdk,tui,metrics}, sync-{agents,providers,projects}, check-setup-lines.sh, deploy-pages.sh
-├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (119 files), integration/ (11), e2e/ (6)
+├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (121 files), integration/ (11), e2e/ (6)
 ├── migrations/         ← timestamped, idempotent migration scripts
 ├── upstream/           ← git submodules: opencode, mcp-servers, searxng, superpowers, skill-conductor
 ├── docs/               ← MkDocs source (EN + RU), plans/, research/, architecture/adr/
@@ -133,14 +133,16 @@ by `scripts/install-agentic-stack.sh`). V2 rules that differ from V1:
   `deploy/agentic-stack` services). `filesystem`/`fetch`/`playwright` are disabled because builtin tools cover them
   (context economy); `github`/`brave-search`/`notion`/`sentry` are disabled pending credentials;
   `sqlite` is disabled (upstream Python server is incompatible with the current MCP SDK).
-- Providers (cost-first, 2026-11-21): `enabled_providers` is **`xiaomi-token-plan-sgp`,
-  `minimax-coding-plan`, `deepseek`**. The **MiniMax coding plan is the active prepaid route**
+- Providers (cost-first, 2026-12-07): `enabled_providers` is **`minimax-coding-plan`,
+  `deepseek`**. The **MiniMax coding plan is the active prepaid route**
   (default `minimax-coding-plan/MiniMax-M3.1-Flash`, reasoning/planning on `MiniMax-M3`).
-  The Xiaomi MiMo key currently returns `401 invalid_key` upstream, so its models are
-  selectable but fail until the key is renewed. DeepSeek is pay-as-you-go with a
-  **$10/month budget** and is only a fallback (`deepseek/deepseek-flash`). `opencode-go`
-  (key expired), `opencode` and `minimax` (metered) are denied via `policies` and excluded
-  from `enabled_providers`; `~/.config/opencode/logs/token-tracker/tokens.jsonl` records every
+  DeepSeek is pay-as-you-go with a **$10/month budget** and is only a fallback
+  (`deepseek/deepseek-flash`). **Xiaomi MiMo and OpenCode Go are not configured on this
+  machine** — the subscriptions are not renewed, so their keys are removed from every
+  credential store and they are excluded from `enabled_providers`. Both stay in the
+  provider catalog (`src/data/providers.json`), so renewing a subscription and adding
+  the key restores the route. `opencode` and `minimax` (metered) stay denied via
+  `policies`; `~/.config/opencode/logs/token-tracker/tokens.jsonl` records every
   call and `scripts/ai-usage.py` reports billable vs prepaid spend.
   Keys live in `~/.config/opencode/secrets.env` (chmod 600) and
   `~/.config/environment.d/90-opencode-secrets.conf` (chmod 600, so GUI-launched services get them);
@@ -189,6 +191,20 @@ Marketplaces: `src/data/marketplaces.json` + `scripts/marketplace.sh` (`dev mark
 list the curated plugin/MCP/skill registries (OpenCode ecosystem, official MCP Registry, Smithery,
 anthropics/skills, skills.sh, npm search). Install hints are part of the data.
 
+### Documentation gates
+
+`scripts/check-doc-counts.sh` derives every number the documentation advertises from
+the code (test files, providers, MCP/LSP/plugin counts, modules, orchestrator size) and
+fails when the English or the Russian documentation, the `platform-manifest.json`
+summary or the two canonical OpenCode configs disagree. It also checks that every
+`enabled_providers` entry exists in the provider catalog and that every task route in
+`routing.json` names a model of the provider it routes through.
+`scripts/check-doc-links.sh` resolves every relative link in `docs/` (416 links) and
+fails on a broken target — MkDocs resolves a suffix-less link to the localized file,
+but GitHub renders the raw Markdown and a reader gets a 404.
+`scripts/check-version-consistency.sh` checks every version source, including
+`README.ru.md`.
+
 ### Data SSOT
 
 `src/data/providers.json`, `mcp-profiles.json`, `routing.json` are the single source of truth for providers, MCP profiles, and model routing; `26-providers.sh` and `18-opencode-json.sh` render configs from them.
@@ -213,15 +229,32 @@ Single entrypoint unifying `opencode` + `dsh` (DeepSeek Harness) + `sandcastle` 
 
 - `test.yml` — unit/integration/python/e2e/container/benchmark jobs, each run through
   `tests/run_tests.sh --section …` so the privilege sandbox and the per-test timeout apply;
-  `timeout-minutes` on every job; push/PR to main.
-- `lint.yml` / `shellcheck.yml` — ShellCheck at **severity=error**; the install step falls back
-  from a preinstalled binary to apt, `pip --break-system-packages`, then a venv (PEP 668 images).
-- `security.yml` — Trivy (blocking on CRITICAL/HIGH, `ignore-unfixed`) + Qodana (advisory). The workflow
-  installs Trivy from the pinned GitHub release asset with a SHA-256 check instead of using
-  `aquasecurity/trivy-action`: that action clones github.com, which fails on the GitVerse runner
-  (401 → `could not read Username` → exit 128).
-- `docs.yml` — MkDocs build + GitHub Pages deploy; `build.yml` — GUI binary; `sandcastle-review.yml` — automated PR review.
-- Pre-commit (`.pre-commit-config.yaml`): bash syntax, ShellCheck, secret scan, no-`grep -P` guard (macOS), README line-count check, Trivy CRITICAL.
+  `timeout-minutes` on every job; push/PR to main. The Python job installs into a
+  virtualenv (the runner image ships an externally managed Python, PEP 668) and needs
+  `postgresql-client` + `redis-tools`, which the integration test shells out to.
+- `lint.yml` — the consistency gates (version, doc counts, i18n parity, doc links, setup.sh
+  line count, dead-code ratchet), the secret scan, the Python compile and the Go
+  `gofmt`/`go vet` (no `go test`: `src/cockpit` has no `_test.go` file yet).
+- `shellcheck.yml` — ShellCheck at **severity=error** over every tracked shell file
+  (`git ls-files`, not `find`, so an untracked tree cannot fail a local run); the install
+  step falls back from a preinstalled binary to apt, `pip --break-system-packages`, then a
+  venv (PEP 668 images). No `paths` filter — this is the only job that checks all shell files.
+- `security.yml` — Trivy filesystem scan (blocking on CRITICAL/HIGH, `ignore-unfixed`),
+  a container **image** scan (a filesystem scan never resolves the base image layers),
+  an advisory IaC scan and an advisory secret scan. The scanner comes from the reusable
+  action `.github/actions/install-trivy`, which downloads the pinned release asset and
+  verifies it against the published SHA-256 checksums. `aquasecurity/trivy-action` is
+  not used: it clones github.com, which fails on the GitVerse runner (401 →
+  `could not read Username` → exit 128).
+- `docs.yml` — MkDocs build (once) + GitHub Pages deploy; `build.yml` — GUI binary plus a
+  smoke test that starts the compiled binary and checks that it serves an HTML page;
+  `sandcastle-review.yml` — automated PR review.
+- Every workflow declares `concurrency` (a new push cancels the previous run) and every
+  job a `timeout-minutes` (the GitHub default is 6 hours).
+- Pre-commit (`.pre-commit-config.yaml`): bash syntax, ShellCheck, the secret scan
+  (`scripts/scan-secrets.sh`), the no-`grep -P` guard (macOS), the README line-count check,
+  the consistency gates and Trivy CRITICAL. Every hook can actually fail — the previous
+  version had three that could not.
 - GitVerse mirror runs the same workflows on an act-based container (no shellcheck in apt,
   PEP 668, often root) — see `docs/runbook/operations-runbook.md` for the API endpoints and the
   portability notes. GitHub is the authoritative gate.

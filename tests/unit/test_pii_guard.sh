@@ -103,7 +103,7 @@ else
 fi
 
 # Test 9: _pii_scan detects API key (sk- prefix)
-SCAN_API=$(_pii_scan "key: sk-abcdefghijklmnopqrstuvwxyz123456")
+SCAN_API=$(_pii_scan "key: sk-abcdefghijklmnopqrstuvwxyz123456")  # secret-scan: fixture
 if [ "${SCAN_API:-0}" -ge 1 ]; then
   echo "PASS: _pii_scan detects API key (found=$SCAN_API)"
   PASS=$((PASS+1))

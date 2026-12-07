@@ -48,12 +48,12 @@ See [inventory and verification](docs/portfolio-inventory.en.md) for source defi
 | Category | Count | Details |
 |----------|-------|---------|
 | Languages | 6 | Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10 |
-| LSP Servers | 12 | gopls, rust-analyzer, typescript, pyright, yaml, marksman, taplo, bash, dockerfile, css, html, json |
-| AI Providers | 22 | DeepSeek, OpenCode (Go), **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, MiMo, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras + 3 local (Ollama, vLLM, SGLang) |
+| LSP Servers | 10 | typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown |
+| AI Providers | 23 | DeepSeek, **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, Moonshot Kimi, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras, OpenCode (Go), MiMo + 3 local (Ollama, vLLM, SGLang) — **enabled: MiniMax + DeepSeek** |
 | Model Router | 9 profiles | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
 | CLI Modes | 12 | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
 | Infrastructure | 7 | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
-| Tests | 140 | 121 unit + 13 integration + 6 e2e |
+| Tests | 138 | 121 unit + 11 integration + 6 e2e |
 | TOML Config | ✅ | Declarative config via setup.toml (precedence: CLI > env > toml > defaults) |
 | Fault Tolerance | ✅ | Per-step error recovery with PARTIAL state tracking |
 | WAL Race Fix | ✅ | Atomic writes via flock with mkdir fallback |
@@ -134,9 +134,9 @@ Comprehensive architecture documentation covering LLM fundamentals, AIPDLC metho
 
 ```
 opencode_initializer/
-├── setup.sh                  # Orchestrator (726 lines)
+├── setup.sh                  # Orchestrator (1324 lines)
 ├── dev.sh                    # CLI: dev install|remove|update|health|metrics|observability|isolated|...
-├── opencode.json             # Generated OpenCode multi-provider config (22 providers)
+├── opencode.json             # Generated OpenCode multi-provider config (23 providers)
 ├── src/
 │   ├── lib/                  # shell libraries
 │   │   ├── helpers.sh        # _curl, _retry, _npm_install infrastructure
@@ -163,7 +163,7 @@ opencode_initializer/
 │   ├── oc-sdk.py              # Python SDK
 │   ├── embed-proxy.py         # Ollama → MemoryLayer embedding bridge
 │   └── ai-router.sh           # Model routing intelligence (+ ai-router.json config)
-├── tests/                     # Unit (119), integration (11), E2E (6) — 136 files
+├── tests/                     # Unit (121), integration (11), E2E (6) — 138 files
 ├── migrations/                # Timestamped, idempotent migrations
 ├── docs/                      # MkDocs Material documentation site (EN/RU)
 ├── .github/                   # CI workflows (test, shellcheck, build, security, docs)
@@ -389,7 +389,7 @@ REDIS_MODE=disabled
 ## Documentation
 
 - [Full Guide](https://alexandernarbaev.github.io/opencode_initializer/) — MkDocs Material site (EN/RU)
-- [Team Setup Guide](docs/guides/team-setup.md) — onboarding colleagues
+- [Team Setup Guide](docs/guides/team-setup.en.md) — onboarding colleagues
 - [Architecture](https://alexandernarbaev.github.io/opencode_initializer/architecture/) — C4 diagrams, module reference
 - [AGENTS.md](AGENTS.md) — AI agent documentation
 - [Contributing Guide](CONTRIBUTING.md)

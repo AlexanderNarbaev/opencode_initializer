@@ -32,6 +32,74 @@
 
 ### Added
 
+* **`scripts/check-doc-links.sh`:** a new gate that resolves every relative link in
+  `docs/` (416 links) and fails on a broken target. MkDocs resolves a suffix-less
+  link such as `../architecture/index.md` to the localized file, but GitHub renders
+  the raw Markdown, so a reader on GitHub got a 404. The gate accepts the
+  localized variants (`<name>.en.md` / `<name>.ru.md`) and a directory index.
+* **`scripts/scan-secrets.sh`:** a secret scanner that matches real credential
+  shapes (`sk-…`, `sk-cp-…`, `tp-…`, `ghp_…`, `glpat-…`, `AKIA…`, `AIza…`) and
+  reports only a 6+4 character fingerprint of a hit, never the key. The previous
+  inline pre-commit hook matched every base64 integrity hash in
+  `package-lock.json` (301 hits) and therefore blocked every lock-file commit.
+  A test fixture opts out with a `secret-scan: fixture` marker on the line.
+* **`tests/unit/test_consistency_gates.sh`:** 32 assertions over the three
+  consistency gates (counts, links, version), including a live run of each.
+* **`tests/unit/test_scan_secrets.sh`:** 14 assertions over the secret scanner.
+* **CI:** `lint.yml` gained `secrets`, `python` and `go` jobs (the last one runs
+  `gofmt` and `go vet`; `go test` is deliberately absent because
+  `src/cockpit` has no `_test.go` file yet). `security.yml` gained an
+  `image-scan` job that builds the container image and scans its layers - a
+  filesystem scan never resolves the base image - and an advisory `iac-scan`
+  job. `build.yml` gained a smoke test that starts the compiled GUI and checks
+  that it serves an HTML page.
+
+### Changed
+
+* **Provider cleanup:** Xiaomi MiMo and OpenCode Go are no longer configured on
+  this machine. Their subscriptions are not renewed, so the keys were removed
+  from every credential store (the OpenCode v2 `credential` table, the legacy
+  `auth.json`, `~/.dsh/.credentials.yaml`, `secrets.env` and
+  `environment.d`) and both were removed from `enabled_providers`. They stay in
+  the provider catalog, so renewing a subscription and adding the key restores
+  the route. A backup of every store is in
+  `~/.cache/opencode-recovery/credential-cleanup-<timestamp>/`.
+* **`scripts/check-doc-counts.sh`** now verifies the MCP, LSP, plugin, module and
+  orchestrator counts in both the English and the Russian documentation, the
+  agreement between `opencode.json` and the global template, the
+  `platform-manifest.json` summary, the presence of every `enabled_providers`
+  entry in the provider catalog, and the provider/model pairing of every task
+  route in `routing.json`.
+* **`scripts/check-version-consistency.sh`** also checks `README.ru.md`, which
+  still declared `v4.0.0` against the canonical `16.1.0`.
+* **Documentation numbers corrected:** the docs advertised 24 MCP servers, 21
+  plugins, 12 LSP servers, 64 modules, a 726-line orchestrator and 140 tests; the
+  real numbers are 18 (10 active), 7, 10, 97, 1324 and 137. The counts are now
+  derived from the code by the gate, so they cannot drift again.
+* **`src/data/routing.json`:** every task route pointed at `minimax-coding-plan`
+  while naming a `mimo-v2.6-*` model of the Xiaomi provider. The models now
+  belong to the provider they are routed through.
+* **`src/data/providers.json`:** `moonshotai` was missing from the catalog even
+  though `opencode.json` uses it; it was added together with a `token_plans`
+  section for the prepaid providers.
+* **CI deduplication:** `lint.yml` no longer repeats the ShellCheck job that
+  `shellcheck.yml` already covers over all 294 tracked shell files; `docs.yml`
+  builds the site once and hands the artifact to the publish job; the Trivy
+  installation moved into the reusable action `.github/actions/install-trivy`
+  with the version in one `env:` variable.
+* **`tests/benchmark/benchmark_modules.sh`** measured 55 modules that were
+  deleted in 2026-10-26, so it reported a successful run without measuring
+  anything. It now benchmarks the 22 modules that exist, fails when a listed
+  module cannot be sourced, and uses the library mode so that sourcing a module
+  never touches the host. The measured load time is 124 ms instead of 100 s.
+* **CI hardening:** every workflow now declares `concurrency` and every job a
+  `timeout-minutes`; `shellcheck.yml` no longer filters on `**.sh` (it is the
+  only job that checks all shell files) and walks `git ls-files` instead of
+  `find`, so an untracked tree cannot fail a local run; the Python job installs
+  into a virtualenv (the runner image ships an externally managed Python, PEP
+  668) and installs `postgresql-client` and `redis-tools`, which the
+  integration test shells out to; the benchmark job no longer swallows a
+  failure with `|| echo WARN`.
 * **`scripts/credential-check.sh` / `dev credentials`:** compares every credential store (OpenCode v2 `opencode.db` `credential` table, the legacy `auth.json`, and the DSH `~/.dsh/.credentials.yaml`), prints only a SHA-256 fingerprint plus the length of each key, and sends one real request per provider endpoint. It catches the failure mode where OpenCode v2 and DSH hold different MiniMax keys: the token-plan key (`sk-cp-…`) works while the pay-as-you-go key (`sk-api-…`) in the stale `auth.json` returns `402 insufficient balance`. Unit test `tests/unit/test_credential_check.sh` (22 assertions). Runbook section "Provider keys live in two places (OpenCode v2)".
 * **Fixed the GitVerse `security.yml` failure.** The upstream `aquasecurity/trivy-action` clones `aquasecurity/trivy` from github.com during its install step; the GitVerse runner injects its token into that clone, github.com answers 401 and git dies with `could not read Username ... exit code 128`. The workflow now downloads the pinned Trivy release asset itself, verifies it against the published `checksums.txt` and runs `trivy fs` directly. The blocking gate (`CRITICAL,HIGH`, `--ignore-unfixed`, exit 1) is unchanged; `--skip-dirs upstream` keeps the submodules out of scope because CI does not check them out.
 * **Machine-stability diagnosis (`scripts/machine-stability.sh`, `dev stability`):** finds and repairs the three causes of the observed freezes — the amdgpu PSR/DMCUB display stall (`dcdebugmask=0x12` via a modprobe file, ufw accept rules for the docker bridges plus `ufw default allow routed`, a higher-priority `ip rule … lookup main` so the VPN does not swallow the docker subnets, and a 500 MB journal cap). Read-only `--check` by default, `--apply` for the no-root Docker prune, `--apply-root` for the system changes. Unit test `tests/unit/test_machine_stability.sh` (27 assertions).

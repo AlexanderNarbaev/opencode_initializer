@@ -16,19 +16,19 @@
 
 | Metric | Value |
 |--------|-------|
-| Modules | 64 |
+| Modules | 97 |
 | New in v3.2 | Lynis CIS scanner + auditd kernel rules + AI Gateway proxy + pre-commit hook |
-| Orchestrator | 726 lines of Bash |
+| Orchestrator | 1324 lines of Bash |
 | CLI modes | 12 (full, health, interactive, ci, airgap, and more) |
 | Languages | 6 |
-| MCP servers | 24 |
+| MCP servers | 18 |
 | LSP servers | 10 |
-| OpenCode plugins | 21 |
-| AI providers | 22 (19 cloud + 3 local) |
+| OpenCode plugins | 7 |
+| AI providers | 23 (20 cloud + 3 local) |
 | Model Router | 9 task profiles (coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing) |
 | Infrastructure | 7 services (PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer) |
 | Web GUI | 9 management sections (port 4200) |
-| Test suite | 136 files (119 unit + 11 integration + 6 e2e) |
+| Test suite | 138 files (121 unit + 11 integration + 6 e2e) |
 | Package managers | apt, dnf, pacman, apk, zypper, brew |
 | Architectures | amd64, arm64 |
 
@@ -37,13 +37,13 @@
 A single script that turns a fresh Linux/WSL2 machine into a production-ready development environment:
 
 - **6 programming languages** — Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10
-- **24 MCP servers** — GitHub, GitLab, Filesystem, Playwright, Chrome DevTools, SQLite, Postgres, Memory, Excalidraw, Brave Search, Context7, Google Maps, and more
-- **21 OpenCode plugins** — codegraph, dcp, auto-fallback, goal-mode, swarm, vibeguard, devcontainers, worktree, scheduler, background-agents, goal-plugin, conductor, zellij-namer, morph-plugin, supermemory, websearch-cited, firecrawl, plugin-otel, token-tracker, orchestrator, daytona
+- **18 MCP servers** — sequential-thinking, memory, context7, chrome-devtools, git, time, grep, codegraph, qdrant, postgres (10 active; filesystem, playwright, fetch, sqlite, github, brave-search, notion, sentry are registered but disabled)
+- **7 OpenCode plugins** — @tarquinen/opencode-dcp, opencode-token-tracker, opencode-auto-fallback, opencode-supermemory, opencode-swarm, opencode-goal-plugin, opencode-orchestrator
 - **10 LSP servers** — typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown (all installed by `install-agentic-stack.sh`)
 - **Infrastructure as Code** — PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer via Docker Compose
 - **Cockpit TUI** — 8-tab terminal UI for server management
 - **Isolated Circuit Mode** — air-gapped LLM operation with local backends
-- **22 AI providers** — DeepSeek, z.ai GLM-5.2, OpenRouter, OpenAI, Anthropic, Google, xAI, MiniMax M3, Alibaba Qwen3, and more
+- **23 AI providers** — DeepSeek, z.ai GLM-5.2, OpenRouter, OpenAI, Anthropic, Google, xAI, MiniMax M3, Moonshot Kimi, Alibaba Qwen3, and more
 - **GPU/LLM** — Ollama, vLLM, SGLang, Open WebUI, WasmEdge (multi-vendor GPU auto-detection)
 - **ZSH** — Oh My Zsh + Powerlevel10k with 14 plugins
 - **Chrome** — Google Chrome + ChromeDriver (WSL2-optimized)
@@ -89,10 +89,10 @@ A single script that turns a fresh Linux/WSL2 machine into a production-ready de
 | Corporate Proxy | HTTP_PROXY, HTTPS_PROXY, CURL_CA_BUNDLE support |
 | Config Backup | `dev backup create\|list\|restore` for disaster recovery |
 | Model Download | `dev models install <model>` for local Ollama models |
-| 22 providers | 19 cloud + 3 local (was 16 in v1.1.0) |
+| 23 providers | 20 cloud + 3 local (was 16 in v1.1.0) |
 | Provider Check | \`bash scripts/provider-check.sh\` to verify provider connectivity |
 | .env.example | Template with all 20 API key variables |
-| 64 modules | Was 29 in v1.1.0, 42 in v2.0.0 |
+| 97 modules | Was 29 in v1.1.0, 42 in v2.0.0 |
 
 ## Quick Install
 
@@ -141,9 +141,9 @@ dev isolated status                 # Check current state
 | **Infrastructure** | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
 | **AI/ML** | Ollama, vLLM, SGLang, Open WebUI, ChromaDB, WasmEdge, ONNX |
 | **Web Search** | SearXNG self-hosted search + sanitizer proxy |
-| **MCP Servers** | 24 servers for AI-assisted development |
-| **LSP Servers** | 12 language servers |
-| **Plugins** | 21 OpenCode productivity plugins |
+| **MCP Servers** | 18 servers for AI-assisted development |
+| **LSP Servers** | 10 language servers |
+| **Plugins** | 7 OpenCode productivity plugins |
 | **Security** | Trivy, Qodana |
 | **Utilities** | bat, btm, fd, ripgrep, sd, typos, topgrade, just, mise |
 | **Dotfiles** | chezmoi for team config sharing |

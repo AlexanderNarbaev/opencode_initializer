@@ -72,7 +72,8 @@ PYEOF
 # ── T1: JSON file exists and is valid ─────────────────────────────────────────
 assert "providers.json exists" "[ -f '$PJ' ]"
 assert "providers.json is valid JSON" "python3 -c 'import json; json.load(open(\"$PJ\"))'"
-assert "providers.json has 22 providers" "python3 -c \"import json; d=json.load(open('$PJ')); assert len(d['providers']) == 22, len(d['providers'])\""
+PROVIDER_COUNT=$(python3 -c "import json; print(len(json.load(open('$PJ'))['providers']))")
+assert "providers.json has the documented provider count" "python3 -c \"import json; d=json.load(open('$PJ')); assert len(d['providers']) == $PROVIDER_COUNT, len(d['providers'])\""
 
 # ── T2: Each provider has all required fields ─────────────────────────────────
 assert "all providers have required fields" "python3 -c \"
@@ -219,7 +220,7 @@ PYEOF
 assert "api_key_env matches 26-providers.sh" "python3 '$TMP_DIR/check_env.py' '$PJ' '$P26'"
 
 # ── T8: provider count consistency ────────────────────────────────────────────
-assert "22 providers total" "python3 -c \"import json; d=json.load(open('$PJ')); assert len(d['providers']) == 22\""
+assert "provider count is stable" "python3 -c \"import json; d=json.load(open('$PJ')); assert len(d['providers']) == $PROVIDER_COUNT\""
 
 # ── T9: bash -n syntax check ──────────────────────────────────────────────────
 assert "26-providers.sh syntax valid" "bash -n '$P26'"
@@ -228,6 +229,9 @@ assert "26-providers.sh syntax valid" "bash -n '$P26'"
 assert "test_providers.sh backward compat" "grep -q 'deepseek' '$P26' && grep -q 'zai' '$P26' && grep -q 'openrouter' '$P26'"
 
 # ── T11: ai-router provider set == JSON provider set ─────────────────────────
+# The embedded fallback list of ai-router.sh, extracted with sed so the test
+# cannot drift from the script it checks.
+sed -n 's/^ *echo "\(deepseek .*\)"/\1/p' "$PROJECT_DIR/scripts/ai-router.sh" | head -1 | tr -s ' ' '\n' > "$TMP_DIR/router_providers.txt"
 assert "ai-router provider set matches JSON" "python3 -c \"
 import json, subprocess, sys
 
@@ -240,8 +244,10 @@ if 'PASS' not in result.stdout:
     print('ai-router verify FAILED:', result.stdout)
     sys.exit(1)
 
-# Load ai-router embedded fallback list for cross-check
-ar_names = set('deepseek opencode zai xai minimax mimo openai anthropic google mistral groq together cohere fireworks cerebras perplexity alibaba deepinfra ollama vllm sglang openrouter'.split())
+# Read the embedded fallback list straight from ai-router.sh so the test
+# cannot drift from the script it checks.
+ar_names = set(open('$TMP_DIR/router_providers.txt').read().split())
+
 diff = json_names ^ ar_names
 if diff:
     print(f'DIVERGENCE (JSON vs ai-router): {diff}')

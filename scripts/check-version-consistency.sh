@@ -36,6 +36,7 @@ check "apm.yml"             "$(parse apm.yml 's/^version: ([0-9.]+)$/\1/p')"
 check "CLI_VERSION"         "$(parse src/cli.sh 's/.*CLI_VERSION="([0-9.]+)".*/\1/p')"
 check "setup.sh header"     "$(parse setup.sh 's/.*Bootstrap v([0-9.]+).*/\1/p')"
 check "README.md H1"        "$(parse README.md 's/^# OpenCode Initializer v([0-9.]+)$/\1/p')"
+check "README.ru.md H1"     "$(parse README.ru.md 's/^# OpenCode Initializer v([0-9.]+)$/\1/p')"
 check "docs/index.en.md H1" "$(parse docs/index.en.md 's/^# OpenCode Initializer v([0-9.]+)$/\1/p')"
 check "docs/index.ru.md H1" "$(parse docs/index.ru.md 's/^# OpenCode Initializer v([0-9.]+)$/\1/p')"
 

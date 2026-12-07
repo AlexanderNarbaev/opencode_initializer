@@ -660,6 +660,14 @@
         "postgresql://opencode:opencode@127.0.0.1:5432/opencode"
       ],
       "enabled": true
+    },
+    "sqlite": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "mcp-server-sqlite"
+      ],
+      "enabled": false
     }
   },
   "agent": {
@@ -709,7 +717,6 @@
   },
   "enabled_providers": [
     "minimax-coding-plan",
-    "xiaomi-token-plan-sgp",
     "deepseek"
   ],
   "policies": [
@@ -726,16 +733,6 @@
     {
       "action": "provider.use",
       "resource": "opencode",
-      "effect": "deny"
-    },
-    {
-      "action": "provider.use",
-      "resource": "opencode-go",
-      "effect": "deny"
-    },
-    {
-      "action": "provider.use",
-      "resource": "opencode-go/*",
       "effect": "deny"
     },
     {

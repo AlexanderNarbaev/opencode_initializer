@@ -82,7 +82,7 @@ echo
 echo "4. Secret scanning"
 test_dir="/tmp/test-security-$$"
 mkdir -p "$test_dir"
-echo "OPENAI_KEY=sk-abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnop" > "$test_dir/test.env"
+echo "OPENAI_KEY=sk-abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnop" > "$test_dir/test.env"  # secret-scan: fixture
 result=$(_scan_secrets "$test_dir" 2>&1)
 assert_contains "detects OpenAI key" "OPENAI_KEY" "$result"
 rm -rf "$test_dir"

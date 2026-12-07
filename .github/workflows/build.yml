@@ -9,21 +9,47 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@v1
         with:
           bun-version: latest
-      
+
       - name: Build GUI
         run: |
+          set -euo pipefail
           bun build src/gui/server.js --compile --outfile dist/opencode-gui
-      
+
       - name: Check GUI syntax
+        run: node --check src/gui/server.js
+
+      # The GUI server imports only Node builtins, so a build alone proves
+      # little. Start the compiled binary and check that it serves its index.
+      - name: Smoke-test the compiled GUI
         run: |
-          node --check src/gui/server.js
+          set -euo pipefail
+          GUI_PORT=4299 ./dist/opencode-gui > /tmp/gui.log 2>&1 &
+          gui_pid=$!
+          trap 'kill "$gui_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 20); do
+            if curl -fsS --max-time 2 http://127.0.0.1:4299/ > /tmp/gui-index.html 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          if ! grep -qi '<html' /tmp/gui-index.html; then
+            echo "::error::The compiled GUI did not serve an HTML page"
+            cat /tmp/gui.log
+            exit 1
+          fi
+          echo "GUI smoke test passed"
