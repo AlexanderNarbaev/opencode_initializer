@@ -71,6 +71,11 @@ jobs:
 
   image-scan:
     name: Container image scan
+    # GitHub-only: the job builds the image, and the act-based GitVerse runner
+    # has no docker socket inside the job container ("failed to connect to the
+    # docker API at unix:///var/run/docker.sock"). GitHub is the authoritative
+    # gate; the mirror still runs the filesystem, advisory and IaC scans.
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # Blocking again: the image reached zero HIGH/CRITICAL findings after the

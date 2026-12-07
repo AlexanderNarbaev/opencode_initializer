@@ -454,6 +454,34 @@ curl -s -H "Authorization: Bearer $GITVERSE_TOKEN" \
   "https://api.gitverse.ru/repos/AlexandrNarbaev/opencode_initializer/actions/jobs/<job-id>/logs"
 ```
 
+## GitVerse runner limitations
+
+The act-based GitVerse runner is a mirror, not the authoritative gate. Two jobs
+cannot run there and are therefore limited to GitHub with a job-level
+`if: github.server_url == 'https://github.com'`:
+
+| Job | Why it cannot run on the mirror |
+|---|---|
+| `lint.yml` → `go` | `actions/setup-go` downloads the toolchain from `go.dev`. The runner has no route to that host; the step hung for 14 minutes until the job deadline. |
+| `security.yml` → `image-scan` | The job builds the container image. The runner has no docker socket inside the job container: `failed to connect to the docker API at unix:///var/run/docker.sock`. |
+
+Everything else does run on the mirror: the consistency gates, the secret scan,
+the Python compile, ShellCheck over all tracked shell files, the unit, integration
+and e2e suites, the Trivy filesystem scan, the advisory scan and the IaC scan.
+
+**The mirror is also slower and noisier.** Two failure modes showed up there and
+now pass on both platforms:
+
+- `setup.sh --help` resolved eight package mirrors at load time, which took 17
+  seconds per call. The test suite calls it several times, which exceeded the
+  600 s per-test budget on the mirror. The flag is now handled before any module
+  is sourced.
+- `printf '%s' "$x" | grep -q PAT` lets grep exit on the first match, which
+  kills the producer with SIGPIPE (141). Under `set -o pipefail` the assertion
+  then fails even though the match was present. The race is timing dependent, so
+  it surfaced only on the loaded mirror runner. All such assertions now use a
+  herestring: `grep -q PAT <<<"$x"`.
+
 ## Container image vulnerabilities
 
 `trivy fs` reads the lock files and the Dockerfile, but it never resolves the

@@ -79,6 +79,10 @@ jobs:
           echo "All Python scripts compile"
 
   go:
+    # GitHub-only: actions/setup-go downloads the toolchain from go.dev, and
+    # the act-based GitVerse runner has no route to that host - the step hung
+    # for 14 minutes until the job deadline. GitHub is the authoritative gate.
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -85,6 +85,9 @@ assert_grep "the container image is scanned" "image-scan:" "$WF"
 assert_grep "the image scan builds the image" "docker build -t" "$WF"
 assert_grep "the image scan uses trivy image" "trivy image" "$WF"
 assert_grep "the image scan is blocking" "--exit-code 1" "$WF"
+# The act-based GitVerse runner has no docker socket inside the job container,
+# so the image scan is GitHub-only.
+assert_grep "the image scan is limited to GitHub" "server_url == 'https://github.com'" "$WF"
 
 # ── YAML sanity (python yaml if available) ─────────────────────────────────
 YAML_CHECK="$(mktemp)"
