@@ -454,6 +454,38 @@ curl -s -H "Authorization: Bearer $GITVERSE_TOKEN" \
   "https://api.gitverse.ru/repos/AlexandrNarbaev/opencode_initializer/actions/jobs/<job-id>/logs"
 ```
 
+## Bundled dependencies cannot be overridden
+
+**Symptom:** Dependabot reports a HIGH advisory for `tar` in `package-lock.json`,
+and the `Dependabot Updates` workflow fails with "Dependabot encountered an
+error performing the update".
+
+**Cause:** the vulnerable `tar` is **bundled inside npm itself**. Every npm
+release from 11.21.1 to 12.2.3 ships `tar 7.5.22` in its `bundleDependencies`
+list and declares `"tar": "^7.5.22"`. npm does not apply `overrides` to bundled
+packages, so no lock-file change can replace it:
+
+| Attempt | Result |
+|---|---|
+| `"overrides": {"tar": "7.5.24"}` | ignored - the bundled copy stays 7.5.22 |
+| `"overrides": {"npm": {"tar": "7.5.24"}}` | ignored - the bundled copy stays 7.5.22 |
+| `"overrides": {"npm>tar": "8.1.5"}` | npm **drops the whole bundled tree** from the lock file (6330 lines removed) instead of pinning the fixed version |
+| `npm install --package-lock-only` | "up to date" - the lock is considered current |
+
+No published npm release bundles `tar >= 8.0.0`, so there is no patched build
+to move to. The alerts are dismissed as `tolerable_risk`.
+
+**Why it is tolerable:** `tar` reaches the tree only through
+`@semantic-release/npm`, which is a development dependency of the release
+tooling. It is not part of the shipped artifact, and the container image does
+not contain it - `trivy image` reports zero HIGH/CRITICAL findings for the
+built image.
+
+**If the advisory ever gets a real fix:** remove the `overrides` entries,
+upgrade npm to a release that bundles the fixed `tar`, and regenerate the
+lock file. The same limitation applies to the `glob` advisory
+(CVE-2026-144291) that was dismissed earlier.
+
 ## GitVerse runner limitations
 
 The act-based GitVerse runner is a mirror, not the authoritative gate. Two jobs
