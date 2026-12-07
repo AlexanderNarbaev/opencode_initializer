@@ -5,7 +5,7 @@
 > **Рабочая модель:** Multi-Agent Framework v3.0 | **Волна:** [current_wave.md](./current_wave.md) | **Чекпоинт:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
   <b>AI-Native SDD Harness — среда разработки с ИИ-усилением в одну команду для WSL2, Linux и macOS. 4 профиля развёртывания.</b><br>
-  <sub>Оркестратор на 1324 строк · 97 модулей (+64 в карантине) · 12 режимов · 7 MCP · 7 плагинов · 10 LSP-серверов · 22 провайдера · air-gap · governance · PII guard · аудит · офлайн-пакет</sub>
+  <sub>Оркестратор на 1324 строк · Среда разработки · конфигурация OpenCode · профили развёртывания · CI</sub>
 </p>
 
 <p align="center">
@@ -22,26 +22,33 @@
 
 ## Быстрый старт
 
+Проверьте исходный код установщика в зафиксированной ревизии. Команды проверяют синтаксис и выводят справку. Перед установкой проверьте выбранный режим, ревизии подмодулей и версии внешних зависимостей.
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AlexanderNarbaev/opencode_initializer/main/setup.sh | bash -s -- --full
+git clone --no-checkout https://github.com/AlexanderNarbaev/opencode_initializer.git
+cd opencode_initializer
+git checkout --detach a0d86bb75bc5c4871f5073003afb0b697c2ad8dc
+git submodule status
+less setup.sh
+bash -n setup.sh
+sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 ```
 
-Одна команда устанавливает всё: 6 языков, 146 shell-модулей, 24 MCP-сервера, 21 плагин OpenCode, 10 LSP-серверов, 22 AI-провайдера, инфраструктуру как код (PostgreSQL + Qdrant + Redis + Prometheus + Grafana + Node Exporter + MemoryLayer), Cockpit TUI (8 вкладок), Web GUI, Isolated Circuit Mode, авто-определение оборудования, Lynis CIS scanner, правила auditd для ядра и поиск SearXNG.
+Состав установки определяется выбранным режимом. См. [инвентаризацию](docs/portfolio-inventory.ru.md).
 
 [Полная документация](https://alexandernarbaev.github.io/opencode_initializer/)
 
 > **Пользователям macOS:** Требуется `bash>=4` и `grep` с поддержкой `-E` (GNU grep). Установка: `brew install bash grep`.
 > Ассоциативные массивы (`declare -A`) требуют bash>=4; стандартный bash 3.2 в macOS требует `brew install bash`.
 
+Состав и способ подсчёта описаны в [инвентаризации](docs/portfolio-inventory.ru.md).
+
 ## Матрица возможностей
 
 | Категория | Кол-во | Состав |
 |-----------|--------|--------|
 | Языки | 6 | Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10 |
-| Модули | 146 | Система, Docker, Chrome, ZSH, 6 языков, OpenCode, MCP/LSP, ChromaDB, LLM, RAG, SearXNG, провайдеры, dotfiles, Devbox, Infra, Cockpit, Isolated Circuit, Services, Observability, GUI, Model Router, WAL, Best Practices, Upstream Sync, Linux Platform, Lynis, auditd, DeepSeek Harness, Sandcastle, OpenCode Desktop и другие |
-| MCP-серверы | 24 | GitHub, GitLab, Filesystem, Playwright, Chrome DevTools, Postgres, SQLite, Memory, Excalidraw, Brave Search, Context7, Google Maps и другие |
 | LSP-серверы | 12 | gopls, rust-analyzer, typescript, pyright, yaml, marksman, taplo, bash, dockerfile, css, html, json |
-| Плагины | 21 | codegraph, dcp, auto-fallback, goal-mode, swarm, vibeguard, devcontainers, worktree, scheduler, background-agents, goal-plugin, conductor, zellij-namer, morph-plugin, supermemory, websearch-cited, firecrawl, plugin-otel, token-tracker, orchestrator, daytona |
 | AI-провайдеры | 22 | DeepSeek, OpenCode (Go), **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, MiMo, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras + 3 локальных (Ollama, vLLM, SGLang) |
 | Model Router | 9 профилей | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
 | Режимы CLI | 12 | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
@@ -108,7 +115,7 @@ opencode_initializer/
 ├── dev.sh                    # CLI: dev install|remove|update|health|metrics|observability|isolated|...
 ├── opencode.json             # Генерируемый мульти-провайдерный конфиг OpenCode (22 провайдера)
 ├── src/
-│   ├── lib/                  # 64 модуля (61 номерной + 3 вспомогательных)
+│   ├── lib/                  # библиотеки shell
 │   │   ├── helpers.sh        # Инфраструктура: _curl, _retry, _npm_install
 │   │   ├── 00-core.sh        # Определение OS/PKG/ARCH, зеркала, прогресс, ISOLATED_CIRCUIT, разрешение портов
 │   │   ├── 01-system.sh      # Системные пакеты (кросс-дистрибутив: apt/dnf/pacman/apk/zypper/brew)
@@ -162,7 +169,7 @@ opencode_initializer/
 ### Полная установка
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AlexanderNarbaev/opencode_initializer/main/setup.sh | bash -s -- --full
+bash setup.sh --full
 ```
 
 ### С API-ключами
