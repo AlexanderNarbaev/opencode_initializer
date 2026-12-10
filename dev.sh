@@ -68,6 +68,7 @@ usage() {
   echo "dev — Dev Machine Manager"
   echo "  dev install <pkg>     Install component"
   echo "  dev remove  <pkg>     Remove component"
+  echo "  dev uninstall <preview|run>   Undo what the installer changed"
   echo "  dev update            Update all + run migrations + self-update"
   echo "  dev health            Full diagnostic (115+ checks, 11 sections)"
   echo "  dev list              List installed components"
@@ -920,6 +921,50 @@ cmd_backup() {
   esac
 }
 
+# ── Uninstall — undo what the installer recorded ──────────────────────────
+#
+# The question "how do I undo this?" is the one every bootstrapper gets, and
+# the answer without a record is to read the install script and delete things
+# by hand. The install manifest is that record: the installer writes down
+# every file it created, every package it installed and every file it
+# modified, and this command works from that list rather than from guesses.
+#
+# What it does NOT remove is anything the user created. The manifest only
+# holds what the installer itself put there.
+
+cmd_uninstall() {
+  local action="${2:-preview}"
+  _sf_bootstrap_logging
+  source "$SCRIPTS_DIR/src/lib/62-install-manifest.sh"
+
+  case "$action" in
+    preview|list|show)
+      section "What the installer changed"
+      if [ ! -f "$_INSTALL_MANIFEST" ]; then
+        warn "No install manifest at $_INSTALL_MANIFEST"
+        echo "Nothing was installed by this project on this machine, or the"
+        echo "manifest was removed. There is nothing to undo."
+        return 0
+      fi
+      echo
+      printf '  %-10s %s\n' "Files:" "$(_manifest_count file)"
+      printf '  %-10s %s\n' "Modified:" "$(_manifest_count backup)"
+      printf '  %-10s %s\n' "Packages:" "$(_manifest_count package)"
+      printf '  %-10s %s\n' "Services:" "$(_manifest_count service)"
+      echo
+      echo "Run 'dev uninstall run --dry-run' to see every change first."
+      ;;
+    run|apply)
+      local extra="${3:-}"
+      section "Undoing the installation"
+      _manifest_remove $extra
+      ;;
+    *)
+      err "Unknown: dev uninstall $action. Use: preview|run"
+      ;;
+  esac
+}
+
 # ── Sandcastle — sandboxed implement→review flow (wires 50-sandcastle.sh) ────
 # R3 (report §5): wire the installed-but-inert Sandcastle harness into the
 # lifecycle. Runs a createSandbox() implement→review pipeline on the current
@@ -1251,6 +1296,7 @@ case "${1:-}" in
   doctor) cmd_doctor ;;
   state) cmd_state "${@}" ;;
   backup) cmd_backup "${@}" ;;
+  uninstall) cmd_uninstall "${@}" ;;
   bundle) cmd_bundle "${@}" ;;
   sandcastle) cmd_sandcastle "${@}" ;;
   daytona) cmd_daytona "${@}" ;;
@@ -1282,5 +1328,5 @@ case "${1:-}" in
     cmd_intent "${@}"
     ;;
   -h | --help | help | "") usage ;;
-  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|stability|credentials|maintainability|spec|debt|intent" ;;
+  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|uninstall|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|stability|credentials|maintainability|spec|debt|intent" ;;
 esac

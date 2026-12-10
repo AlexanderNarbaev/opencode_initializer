@@ -254,6 +254,7 @@ source "$SCRIPT_DIR/src/lib/00q-template-engine.sh"
 source "$SCRIPT_DIR/src/lib/00r-apm-full.sh"
 source "$SCRIPT_DIR/src/lib/00s-cloud-sync.sh"
 source "$SCRIPT_DIR/src/lib/00t-gui-dashboard.sh"
+source "$SCRIPT_DIR/src/lib/62-install-manifest.sh"
 
 # ── Logging — tee all output to timestamped log ─────────────────────────────
 SETUP_LOG="${HOME}/.cache/opencode-setup/setup-$(date +%Y%m%d-%H%M%S).log"

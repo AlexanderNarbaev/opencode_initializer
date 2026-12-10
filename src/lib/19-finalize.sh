@@ -57,8 +57,27 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
   [ -n "${GOOGLE_MAPS_KEY:-}" ] && export GOOGLE_MAPS_API_KEY="$GOOGLE_MAPS_KEY"
   log "API keys stored in $SECRETS_FILE (chmod 600)"
 
+  # Record the secrets file. It is the installer's own file: the keys are
+  # written into it, and it holds nothing the user put there. The removal
+  # command deletes it, which is what "undo" has to mean for a file that
+  # contains secrets.
+  command -v _manifest_file_created >/dev/null 2>&1 && \
+    _manifest_file_created "$SECRETS_FILE"
+
   for rc in ~/.bashrc ~/.zshrc; do
     [ ! -f "$rc" ] && continue
+    # The shell profile belongs to the user. It is copied aside before it
+    # is edited, so that the removal command can put it back the way it
+    # was instead of deleting it.
+    if command -v _manifest_file_backed_up >/dev/null 2>&1; then
+      _RC_BACKUP_DIR="$HOME/.cache/opencode-setup/backups"
+      mkdir -p "$_RC_BACKUP_DIR" 2>/dev/null || true
+      _RC_BACKUP="$_RC_BACKUP_DIR/$(basename "$rc").pre-install"
+      if [ ! -f "$_RC_BACKUP" ]; then
+        cp "$rc" "$_RC_BACKUP" 2>/dev/null && \
+          _manifest_file_backed_up "$rc" "$_RC_BACKUP"
+      fi
+    fi
     _sed_i "\|export PATH=.*\.npm-global|d" "$rc" 2>/dev/null || true
     _sed_i "\|export N_PREFIX=|d" "$rc" 2>/dev/null || true
     _sed_i "\|export SDKMAN_DIR=|d" "$rc" 2>/dev/null || true

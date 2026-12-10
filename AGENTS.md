@@ -230,7 +230,7 @@ version of its own.
 
 ### `dev` CLI (dev.sh)
 
-Post-install management: `install/remove <component>`, `stack check|install|plan|template` (OpenCode v2 agentic stack), `marketplace list|json|check|search`, `update`, `health`, `doctor` (pre-session provider validation), `list`, `config`, `self-update`, `version-check`, `autoupdate`, `infra up|down|status`, `observability`, `gui` (port 4200), `metrics` (port 9464), `plugins list`, `isolated on|off|status`, `models <task>|install|list-local`, `bundle create|list|verify`, `backup create|list|restore`, `sandcastle review|status`, `docs`. Persistent config: `~/.config/opencode-setup/setup.conf`.
+Post-install management: `install/remove <component>`, `uninstall preview|run` (undo what the installer recorded), `stack check|install|plan|template` (OpenCode v2 agentic stack), `marketplace list|json|check|search`, `update`, `health`, `doctor` (pre-session provider validation), `list`, `config`, `self-update`, `version-check`, `autoupdate`, `infra up|down|status`, `observability`, `gui` (port 4200), `metrics` (port 9464), `plugins list`, `isolated on|off|status`, `models <task>|install|list-local`, `bundle create|list|verify`, `backup create|list|restore`, `sandcastle review|status`, `docs`. Persistent config: `~/.config/opencode-setup/setup.conf`.
 
 ### `har` meta-harness (scripts/har)
 

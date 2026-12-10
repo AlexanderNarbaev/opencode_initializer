@@ -33,12 +33,12 @@
       "count": 3,
       "description": "Shared helpers consumed by setup.sh and dev.sh"
     },
-    "count": 97
+    "count": 98
   },
   "tests": {
-    "test_files": "140",
+    "test_files": "141",
     "suites": {
-      "unit": "123",
+      "unit": "124",
       "integration": 11,
       "e2e": 6
     }
@@ -52,5 +52,5 @@
   "mcp_servers_active": 10,
   "lsp_servers": 10,
   "plugins": 7,
-  "orchestrator_lines": 1426
+  "orchestrator_lines": 1427
 }

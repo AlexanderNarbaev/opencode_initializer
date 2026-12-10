@@ -32,6 +32,25 @@
 
 ### Added
 
+* **The installation can be undone.** "How do I remove this?" is the
+  question every bootstrapper eventually gets, and the answer without a
+  record is to read the install script and delete things by hand - which
+  leaves the user unsure whether they missed something.
+
+  The installer now keeps a record: every file it creates, every package it
+  installs, every file it modifies and every service it enables is written
+  to a manifest, and `dev uninstall` works from that list rather than from
+  guesses. A file that was already on the machine is copied aside before it
+  is edited, and the removal puts it back the way it was; a file that was
+  created after the install is not in the list and is not touched. The
+  removal can be shown before it is done.
+
+  The manifest is append-only and one entry per line, so a run that is
+  killed halfway through leaves a record that can still be read. A run that
+  cannot write it says so, rather than leaving the user to believe in a
+  removal that cannot work.
+
+
 * **`scripts/check-doc-links.sh`:** a new gate that resolves every relative link in
   `docs/` (416 links) and fails on a broken target. MkDocs resolves a suffix-less
   link such as `../architecture/index.md` to the localized file, but GitHub renders

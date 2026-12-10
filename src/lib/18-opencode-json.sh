@@ -974,6 +974,22 @@ PYGEN
     else
       MCP_COUNT=$(echo "$TAG" | cut -d: -f2)
       log "opencode.json valid — ${MCP_COUNT} MCP server(s) registered"
+      # Record what was written, so that the removal command knows this file
+      # belongs to the installer. A configuration that already existed is
+      # backed up instead of being claimed - the user's own file has to go
+      # back the way it was.
+      _OC_CONFIG="$HOME/.config/opencode/opencode.json"
+      if [ -f "$_OC_CONFIG" ]; then
+        _OC_BACKUP_DIR="$HOME/.cache/opencode-setup/backups"
+        mkdir -p "$_OC_BACKUP_DIR" 2>/dev/null || true
+        _OC_BACKUP="$_OC_BACKUP_DIR/opencode.json.pre-install"
+        if [ ! -f "$_OC_BACKUP" ] && command -v _manifest_record >/dev/null 2>&1; then
+          cp "$_OC_CONFIG" "$_OC_BACKUP" 2>/dev/null && \
+            _manifest_file_backed_up "$_OC_CONFIG" "$_OC_BACKUP"
+        fi
+      fi
+      command -v _manifest_file_created >/dev/null 2>&1 && \
+        _manifest_file_created "$_OC_CONFIG"
       _step_done step_json
     fi
   else

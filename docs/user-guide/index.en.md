@@ -110,6 +110,23 @@ dev backup list     # List available backups
 dev backup restore  # Restore from backup
 ```
 
+### Undoing the Installation
+
+```bash
+dev uninstall preview       # What the installer changed
+dev uninstall run --dry-run # Every change, listed but not made
+dev uninstall run           # Undo it
+```
+
+The installer writes down every file it created, every package it installed
+and every file it modified. The removal command works from that list rather
+than from guesses, so it removes what the installer put there and leaves
+everything else alone.
+
+A file that was already on the machine before the install is backed up
+before it is edited, and the removal puts it back the way it was. A file
+that was created after the install is not in the list and is not touched.
+
 ## Working with AI
 
 ### Basic Code Generation
