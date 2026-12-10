@@ -88,6 +88,26 @@ function checkBin(name) {
   try { execFileSync('which', [name], { stdio: 'pipe' }); return true; } catch { return false; }
 }
 
+// checkMcp says whether an MCP server can actually start.
+//
+// The name of the server is not the name of the program. A server may be
+// launched through "uvx" with the program as an argument, or through an
+// absolute path, and looking for a program with the name of the server
+// said "missing" for servers that were running.
+function checkMcp(server) {
+  if (!server || typeof server !== 'object') return false;
+  const command = server.command;
+  if (typeof command === 'string') return checkBin(command);
+  if (!Array.isArray(command) || command.length === 0) return false;
+  const program = command[0];
+  if (typeof program !== 'string') return false;
+  // An absolute path is used as it is.
+  if (program.includes('/')) {
+    try { execFileSync('test', ['-x', program], { stdio: 'pipe' }); return true; } catch { return false; }
+  }
+  return checkBin(program);
+}
+
 const server = http.createServer((req, res) => {
   if (req.url === '/' || req.url === '/index.html') {
     res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -133,9 +153,19 @@ const server = http.createServer((req, res) => {
     const mcpList = cfg && cfg.mcp ? Object.keys(cfg.mcp).filter(k => cfg.mcp[k].enabled !== false) : [];
     const lspList = cfg && cfg.lsp ? Object.keys(cfg.lsp) : [];
     let mcpOk=0,mcpMiss=0,lspOk=0,lspMiss=0;
-    mcpList.forEach(m=>{checkBin(m)?mcpOk++:mcpMiss++});
-    lspList.forEach(l=>{try{if(/^[a-zA-Z0-9._-]+$/.test(l)){execFileSync('which',[l],{stdio:'pipe'});lspOk++}else{lspMiss++}}catch{lspMiss++}});
-    const grafanaPort = parseInt(cfg.GRAFANA_PORT) || 3001;
+    const mcpEntries = cfg ? Object.entries(cfg.mcp||{}) : [];
+    mcpEntries.forEach(([name,server])=>{checkMcp(server)?mcpOk++:mcpMiss++});
+    // The language servers are checked the way the MCP servers are: by
+    // the program that is actually run, not by the name of the server.
+    const lspEntries = cfg ? Object.entries(cfg.lsp||{}) : [];
+    lspEntries.forEach(([name,server])=>{checkMcp(server)?lspOk++:lspMiss++});
+    // The configuration may not be there yet.
+    //
+    // A machine that has never run the installer has no configuration, and
+    // the panel is what a person opens first to find that out. Reading a
+    // field of a configuration that does not exist ended the server, so
+    // the panel could not even say so.
+    const grafanaPort = parseInt((cfg || {}).GRAFANA_PORT) || 3001;
     const infraList = [['ChromaDB',8000],['PostgreSQL',5432],['Qdrant',6333],['Redis',6379],['MemoryLayer',61001],['Prometheus',9090],['Grafana',grafanaPort]];
     let infraOk=0,infraMiss=0;
     infraList.forEach(([n,p])=>{checkPort(p)?infraOk++:infraMiss++});
@@ -217,15 +247,15 @@ const server = http.createServer((req, res) => {
   if (api === '/infra') {
     const cfg = readSetupConfig();
     const services = [
-      ['ChromaDB', parseInt(cfg.CHROMADB_PORT) || 8000],
-      ['MemoryLayer', parseInt(cfg.MEMORYLAYER_PORT) || 61001],
-      ['PostgreSQL', parseInt(cfg.POSTGRES_PORT) || 5432],
-      ['Qdrant', parseInt(cfg.QDRANT_PORT) || 6333],
-      ['Redis', parseInt(cfg.REDIS_PORT) || 6379],
-      ['Prometheus', parseInt(cfg.PROMETHEUS_PORT) || 9090],
-      ['Grafana', parseInt(cfg.GRAFANA_PORT) || 3001],
-      ['SearXNG', parseInt(cfg.SEARXNG_PORT) || 8888],
-      ['Ollama', parseInt(cfg.OLLAMA_PORT) || 11434],
+      ['ChromaDB', parseInt((cfg||{}).CHROMADB_PORT) || 8000],
+      ['MemoryLayer', parseInt((cfg||{}).MEMORYLAYER_PORT) || 61001],
+      ['PostgreSQL', parseInt((cfg||{}).POSTGRES_PORT) || 5432],
+      ['Qdrant', parseInt((cfg||{}).QDRANT_PORT) || 6333],
+      ['Redis', parseInt((cfg||{}).REDIS_PORT) || 6379],
+      ['Prometheus', parseInt((cfg||{}).PROMETHEUS_PORT) || 9090],
+      ['Grafana', parseInt((cfg||{}).GRAFANA_PORT) || 3001],
+      ['SearXNG', parseInt((cfg||{}).SEARXNG_PORT) || 8888],
+      ['Ollama', parseInt((cfg||{}).OLLAMA_PORT) || 11434],
     ];
     const result = services.map(([name,port])=>({name,port,running:checkPort(port)}));
     json(res, { services: result });

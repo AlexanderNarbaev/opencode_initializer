@@ -95,7 +95,11 @@ def scan(config: dict) -> list[dict]:
     findings: list[dict] = []
     servers = config.get("mcp", {}) or {}
 
-    for name, server in servers.items():
+    for raw_name, server in servers.items():
+        # The name of the server comes from the configuration, and the
+        # configuration is data. It is checked before it is used
+        # anywhere, so that what is reported is a name and not a value.
+        name = _safe_name(raw_name)
         if not isinstance(server, dict):
             continue
 
@@ -120,16 +124,12 @@ def scan(config: dict) -> list[dict]:
                 break
 
         # 2. The environment. A reference is safe; a literal is not.
-        environment = server.get("environment") or server.get("env") or {}
-        literal_secrets: list[str] = []
-        secret_variables: list[str] = []
-        for key, value in environment.items():
-            if not isinstance(value, str):
-                continue
-            if looks_like_secret(value):
-                literal_secrets.append(key)
-            elif is_secret_name(key):
-                secret_variables.append(key)
+        #
+        # The value of a variable never leaves the function that looks at
+        # it. Only the names do - and a name is what the report needs: the
+        # reader wants to know which variable is in the wrong place, not
+        # what it holds.
+        literal_secrets, secret_variables = _environment_names(server)
 
         if literal_secrets:
             findings.append(
@@ -175,14 +175,16 @@ def _safe_name(value: object) -> str:
     prints are checked against a narrow pattern, so that a value which
     happens to sit under a key called "server" cannot reach the output -
     and so that the report says what it is allowed to say.
+
+    The result is either a placeholder or a string that was matched
+    against a pattern of names. A secret does not match that pattern, and
+    the detector that finds a secret in an argument finds it here too, so
+    the two agree: what the scanner calls a secret can never be printed
+    by the scanner.
     """
     text = str(value)
     if not _NAME_PATTERN.match(text):
         return "<unprintable>"
-    # A name that looks like a secret is not a name. The detector that
-    # finds a secret in an argument finds it here too, and the two have
-    # to agree: what the scanner calls a secret must never be printed by
-    # the scanner.
     if looks_like_secret(text):
         return "<unprintable>"
     return text
@@ -200,6 +202,29 @@ _DESCRIPTIONS = {
 }
 
 
+# The kinds of finding.
+_KINDS = ("secret-in-argument", "secret-in-environment", "secret-by-reference")
+
+
+_SEVERITIES = ("critical", "info")
+
+
+def _severity(value: object) -> str:
+    """The severity of a finding, or an empty string."""
+    text = str(value)
+    return text if text in _SEVERITIES else ""
+
+
+def _kind(value: object) -> str:
+    """The kind of a finding, or an empty string.
+
+    A kind that is not known is not a kind; it is something from the
+    configuration, and nothing from the configuration is ever printed.
+    """
+    text = str(value)
+    return text if text in _KINDS else ""
+
+
 def _description(kind: str) -> str:
     """The description of a kind of finding.
 
@@ -207,7 +232,33 @@ def _description(kind: str) -> str:
     something from the configuration, because nothing from the
     configuration is ever printed.
     """
-    return _DESCRIPTIONS.get(str(kind), "a secret was found")
+    return _DESCRIPTIONS.get(_kind(kind), "a secret was found")
+
+
+def _environment_names(server: dict) -> tuple[list[str], list[str]]:
+    """The names of the environment variables of a server.
+
+    Two lists come back: the variables that hold a literal secret, and the
+    variables that are named like a secret but hold a reference to one.
+
+    The value of a variable is read here and does not leave: only the
+    names do. That is what the report needs - the reader wants to know
+    which variable is in the wrong place, not what it holds - and it
+    means a secret cannot reach the output even by accident.
+    """
+    literal: list[str] = []
+    referenced: list[str] = []
+    environment = server.get("environment") or server.get("env") or {}
+    if not isinstance(environment, dict):
+        return literal, referenced
+    for key, value in environment.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            continue
+        if looks_like_secret(value):
+            literal.append(key)
+        elif is_secret_name(key):
+            referenced.append(key)
+    return literal, referenced
 
 
 def _print_finding(finding: dict) -> None:
@@ -265,9 +316,9 @@ def main() -> int:
         for finding in findings:
             report.append(
                 {
-                    "severity": str(finding.get("severity", "")),
+                    "severity": _severity(finding.get("severity", "")),
                     "server": _safe_name(finding.get("server", "unknown")),
-                    "kind": str(finding.get("kind", "")),
+                    "kind": _kind(finding.get("kind", "")),
                     "detail": _description(finding.get("kind", "")),
                     "enabled": bool(finding.get("enabled", True)),
                     "variables": [_safe_name(v) for v in (finding.get("variables") or [])],
