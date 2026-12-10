@@ -89,6 +89,7 @@ usage() {
   echo "  dev models install <model>  Download local model via Ollama"
   echo "  dev models list-local       List installed local models"
   echo "  dev models fit              Which local model this machine can run"
+  echo "  dev models capable <task>  Which model can actually do the task"
   echo "  dev doctor            Pre-session provider & model validation"
   echo "  dev state [--strict]  Print current machine state (drift detection)"
   echo "  dev backup create     Backup all configs to tar.gz"
@@ -609,6 +610,7 @@ cmd_models() {
     echo "       dev models install <model-name>   — Download local model via Ollama"
     echo "       dev models list-local             — List installed local models"
     echo "       dev models fit                    — Which local model this machine can run"
+    echo "       dev models capable <task>        — Which model can actually do the task"
     echo ""
     echo "Example: dev models coding"
     echo "         dev models install qwen3:32b"
@@ -646,6 +648,20 @@ cmd_models() {
       echo "  Ollama not installed"
     fi
     return 0
+  fi
+
+  # "dev models capable <task>" - which model can actually do the task.
+  #
+  # The complaint this answers: "the local model is unreliable at tool
+  # calling", and the more general one behind it - a route is chosen by
+  # the name of the task, and the name of the task says nothing about
+  # whether the model behind it can do the thing.
+  if [ "$task" = "capable" ]; then
+    local router="$SCRIPT_DIR/scripts/capability-router.py"
+    [ -f "$router" ] || { err "The capability router is missing: $router"; return 1; }
+    shift 2
+    python3 "$router" "$@"
+    return $?
   fi
 
   # "dev models fit" - which local model this machine can actually run.

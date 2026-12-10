@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "description": "What each model can actually do, measured on this machine rather than taken from a table.",
+  "capabilities": {
+    "tool_calling": {
+      "description": "How reliably the model calls a tool when one is the right thing to do. Measured as the number of tool calls per model call.",
+      "measured_by": "scripts/measure-capabilities.py"
+    },
+    "long_context": {
+      "description": "How much context the model holds without losing the thread.",
+      "measured_by": "the context window of the model"
+    },
+    "vision": {
+      "description": "Whether the model can read an image.",
+      "measured_by": "the model card"
+    },
+    "fast": {
+      "description": "Whether the model answers quickly enough for an interactive loop.",
+      "measured_by": "the time per model call"
+    }
+  },
+  "models": {
+    "minimax-coding-plan/MiniMax-M3.1-Flash": {
+      "tool_calling": "strong",
+      "tool_calls_per_call": 0.91,
+      "sessions_measured": 27,
+      "calls_measured": 150,
+      "long_context": "strong",
+      "context": 1048576,
+      "vision": false,
+      "fast": true,
+      "prepaid": true,
+      "note": "The measured leader among the routes this machine actually has. The coding plan is prepaid, so the marginal cost of an agentic loop is zero - which is what makes a loop of tool calls affordable at all."
+    },
+    "minimax-coding-plan/MiniMax-M3": {
+      "tool_calling": "strong",
+      "tool_calls_per_call": 0.91,
+      "sessions_measured": 27,
+      "calls_measured": 150,
+      "long_context": "strong",
+      "context": 1048576,
+      "vision": false,
+      "fast": false,
+      "prepaid": true,
+      "note": "The same prepaid route at the larger size: slower, but it holds more of the problem at once."
+    },
+    "minimax-coding-plan/MiniMax-M4": {
+      "tool_calling": "unknown",
+      "tool_calls_per_call": null,
+      "sessions_measured": 2,
+      "calls_measured": 2,
+      "long_context": "strong",
+      "context": 1048576,
+      "vision": false,
+      "fast": false,
+      "prepaid": true,
+      "note": "Two sessions is not a measurement. The number is unknown rather than assumed."
+    },
+    "deepseek/deepseek-flash": {
+      "tool_calling": "unknown",
+      "tool_calls_per_call": null,
+      "sessions_measured": 5,
+      "calls_measured": 5,
+      "long_context": "strong",
+      "context": 1048576,
+      "vision": false,
+      "fast": true,
+      "prepaid": false,
+      "note": "Five sessions, and none of them called a tool. That is too few to say the model cannot, and too few to say it can. The number stays unknown until there are more sessions."
+    },
+    "deepseek/deepseek-v4-pro": {
+      "tool_calling": "unknown",
+      "tool_calls_per_call": null,
+      "sessions_measured": 2,
+      "calls_measured": 2,
+      "long_context": "strong",
+      "context": 1048576,
+      "vision": false,
+      "fast": false,
+      "prepaid": false,
+      "note": "Two calls is not a measurement."
+    },
+    "zai/glm-5.2": {
+      "tool_calling": "unknown",
+      "tool_calls_per_call": null,
+      "sessions_measured": 0,
+      "calls_measured": 0,
+      "long_context": "strong",
+      "context": 1000000,
+      "vision": false,
+      "fast": true,
+      "prepaid": true,
+      "note": "The route is in the catalogue but was not measured on this machine."
+    }
+  },
+  "routing_rules": {
+    "description": "How a task is turned into a set of requirements the router looks for.",
+    "requirements": {
+      "tool_calling": {
+        "coding": "strong",
+        "agentic": "strong",
+        "testing": "strong",
+        "fast": "strong",
+        "reasoning": "any",
+        "research": "any",
+        "budget": "any",
+        "vision": "any"
+      },
+      "long_context": {
+        "coding": "strong",
+        "agentic": "strong",
+        "reasoning": "strong",
+        "research": "strong"
+      },
+      "fast": {
+        "fast": "strong"
+      }
+    },
+    "prefer": {
+      "strong": 3,
+      "moderate": 2,
+      "weak": 1,
+      "unknown": 0
+    },
+    "notes": [
+      "A model whose capability is unknown is not chosen over one whose capability was measured. The router prefers the measured route and says which one it did not measure.",
+      "A prepaid route wins over a metered one when both satisfy the requirements, because the marginal cost of an agentic loop is what the budget is spent on.",
+      "A task that needs a capability no route has is reported, not silently downgraded: a task that asks for vision and no route can see is a different task."
+    ]
+  },
+  "not_measured_here": {
+    "opencode-go/deepseek-v4.1-flash": {
+      "tool_calling": "moderate",
+      "tool_calls_per_call": 0.41,
+      "sessions_measured": 21,
+      "note": "Measured on this machine before the subscription was cancelled. The route is not configured here, so it is not a choice - but the measurement is kept, because a renewed subscription restores the route with a known number."
+    },
+    "xiaomi-token-plan-sgp/mimo-v2.6-flash": {
+      "tool_calling": "unknown",
+      "tool_calls_per_call": 1.2,
+      "sessions_measured": 3,
+      "note": "Three sessions. The number is high, but three sessions is not a measurement - it is an observation. The subscription was not renewed."
+    }
+  }
+}

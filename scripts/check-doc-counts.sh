@@ -259,6 +259,30 @@ for cfg in opencode.json src/data/opencode.global.template.json; do
   fi
 done
 
+# The capability registry has to agree with the routing registry.
+#
+# A route that is in the registry of what the machine can do, but not in
+# the registry of what the machine can call, is a route the router will
+# recommend and the machine will refuse. The other way round is worse: a
+# route the machine can call but that the router knows nothing about is
+# a route that never gets chosen.
+if [ -f src/data/model-capabilities.json ]; then
+  for route_name in $(jq -r '.models | keys[]' src/data/model-capabilities.json); do
+    provider="${route_name%%/*}"
+    short="${route_name#*/}"
+    # The route has to be one the machine can actually call: the model
+    # has to be in the routing registry or in the provider catalogue,
+    # and the provider has to be a known one.
+    if ! jq -e --arg m "$short" '.cost_table | to_entries | any(.key | endswith("/" + $m) or . == $m)' src/data/routing.json >/dev/null 2>&1 \
+       && ! jq -e --arg p "$provider" --arg m "$short" '
+             ((.providers // {}) | to_entries | any(.key == $p and ((.value.models // []) | any(. == $m))))
+             or ((.token_plans // {}) | to_entries | any(.key == $p and ((.value.models // []) | any(. == $m))))
+           ' src/data/providers.json >/dev/null 2>&1; then
+      violation "the capability registry names $route_name, which neither the routing registry nor the provider catalogue has"
+    fi
+  done
+fi
+
 # enabled_providers must exist in the provider catalog.
 for prov in $(jq -r '.enabled_providers[]?' opencode.json); do
   if ! jq -e --arg p "$prov" '.providers | has($p)' src/data/providers.json >/dev/null 2>&1 \

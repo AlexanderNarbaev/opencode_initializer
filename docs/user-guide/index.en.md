@@ -286,6 +286,38 @@ there before it needs it, and says what to do when it cannot be installed.
 
 The check needs Docker. Without it, the check says so rather than failing.
 
+### Choosing by What a Model Can Do
+
+```bash
+dev models capable coding       # which route can actually do this
+dev models capable --list       # the tasks there are
+python3 scripts/capability-router.py --measure   # what this machine has measured
+```
+
+A route used to be chosen by the name of the task, and the name of the task
+says nothing about whether the model behind it can do the thing. "Coding"
+went to a model that was not measured at all.
+
+The machine already knows the answer and was not asked. The token tracker
+records every call; the governance plugin records every tool call. Joined
+by the session, they say how many tool calls a model actually makes per
+model call - and that is the number that decides whether a model is
+agentic, whatever its price list says.
+
+So the router turns a task into requirements, looks at the measured
+capability of every route, and picks one that satisfies them. A route
+whose capability was never measured is not chosen over one that was, and a
+number taken from a handful of sessions is recorded as unknown rather
+than as a conclusion.
+
+A route has to satisfy what the task needs. A route that satisfies most of
+it is not "mostly right" - it is the wrong route.
+
+Among the routes that work, the prepaid one wins: the marginal cost of an
+agentic loop is what the budget is spent on.
+
+The router says what else it considered and why each of those lost.
+
 ## Working with AI
 
 ### Basic Code Generation

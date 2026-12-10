@@ -32,6 +32,36 @@
 
 ### Added
 
+* **The route is chosen by what a model can do, not by the name of the
+  task.** The complaint: "the local model is unreliable at tool calling",
+  and the more general one behind it - a route was chosen by the name of
+  the task, and the name of the task says nothing about whether the model
+  behind it can do the thing.
+
+  The machine already knew the answer and was not asked. The token
+  tracker records every call; the governance plugin records every tool
+  call. Joined by the session, they say how many tool calls a model
+  actually makes per model call - and that is the number that decides
+  whether a model is agentic, whatever its price list says.
+
+  So the router turns a task into requirements, looks at the measured
+  capability of every route, and picks one that satisfies them. A route
+  whose capability was never measured is not chosen over one that was. A
+  number taken from a handful of sessions is recorded as unknown rather
+  than as a conclusion - five sessions that called no tool say the model
+  cannot, and they say it just as little. And a route has to satisfy what
+  the task needs: a route that satisfies most of it is not "mostly right",
+  it is the wrong route.
+
+  Among the routes that work, the prepaid one wins: the marginal cost of
+  an agentic loop is what the budget is spent on. The router says what
+  else it considered and why each of those lost.
+
+  The registry is made of measurements, and it is re-measured from the
+  logs of this machine. The gate fails when the registry names a route
+  that neither the routing registry nor the provider catalogue has.
+
+  Suite: 428 passed, 0 failed, 7 skipped.
 * **The installer is now checked on a machine that has never seen it.**
   Every project of this kind is tested on the machine of the person who
   wrote it, where the toolchains are already there, the caches are warm
