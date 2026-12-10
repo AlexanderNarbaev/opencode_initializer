@@ -32,6 +32,28 @@
 
 ### Added
 
+* **The budget stops the work instead of describing it afterwards.** A
+  loop that retries, or an agent that keeps calling a paid model, produces
+  a bill nobody expected, and the user finds out from the provider's
+  invoice. A budget that is only reported is not a limit - it is a
+  measurement of a thing that already happened.
+
+  `scripts/cost-guard.py` is the limit. It is checked before the call that
+  would spend the money, and the call does not happen when the budget is
+  reached. It reads the same spend record the report reads, so the two can
+  never disagree.
+
+  A prepaid route is never stopped: the money is already spent, and
+  stopping the work would cost more than it saves. A provider with no
+  budget is never stopped. The warning comes before the stop, so the limit
+  is not a surprise. And a guard that cannot decide - no record, no
+  registry - allows the call, because a guard that stops the work because
+  it could not read a file is a guard that breaks the machine.
+
+  `dev cost status` shows what has been spent and whether the next call
+  may happen; `dev cost check` answers with an exit code.
+
+  Suite: 416 passed, 0 failed, 6 skipped.
 * **The diagnostic repairs what it can.** "The check tells me what is
   wrong, and then I have to work out how to fix it" is the complaint about
   a diagnostic that only reports, and the health check only reported.

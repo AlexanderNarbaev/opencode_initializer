@@ -69,6 +69,7 @@ usage() {
   echo "  dev install <pkg>     Install component"
   echo "  dev remove  <pkg>     Remove component"
   echo "  dev uninstall <preview|run>   Undo what the installer changed"
+  echo "  dev cost <status|check>      The budget, and whether the next call may happen"
   echo "  dev update            Update all + run migrations + self-update"
   echo "  dev health            Full diagnostic (115+ checks, 11 sections)"
   echo "  dev list              List installed components"
@@ -956,6 +957,54 @@ cmd_backup() {
 # What it does NOT remove is anything the user created. The manifest only
 # holds what the installer itself put there.
 
+# dev cost — the budget, and whether the next call may happen.
+#
+# The spend report says what has been spent. This says whether the next
+# call is allowed, which is the question that matters before the call and
+# not after it.
+cmd_cost() {
+  local action="${2:-status}"
+  _sf_bootstrap_logging
+
+  case "$action" in
+    status)
+      section "Budget"
+      local guard="$SCRIPTS_DIR/scripts/cost-guard.py"
+      [ -f "$guard" ] || { err "The cost guard is missing: $guard"; return 1; }
+      python3 "$guard" --provider deepseek --json | python3 -c "
+import json, sys
+v = json.load(sys.stdin)
+print()
+if v.get('budget') is None:
+    print('  No budget is set for this provider.')
+elif v.get('reason') == 'prepaid':
+    print('  This route is prepaid: the money is already spent,')
+    print('  and stopping the work would cost more than it saves.')
+else:
+    spent = v.get('spent') or 0.0
+    budget = v.get('budget') or 0.0
+    pct = (spent / budget * 100) if budget else 0.0
+    print(f'  Spent this month: \${spent:.4f} of \${budget:.2f}  ({pct:.1f}%)')
+    if v.get('allowed'):
+        print('  The next call is allowed.')
+    else:
+        print('  The budget is reached: the next call would not be made.')
+"
+      echo
+      echo "  The full report: python3 scripts/ai-usage.py"
+      ;;
+    check)
+      # The exit code is the answer: the caller may proceed or may not.
+      local guard="$SCRIPTS_DIR/scripts/cost-guard.py"
+      [ -f "$guard" ] || { err "The cost guard is missing: $guard"; return 1; }
+      python3 "$guard" --provider "${3:-deepseek}"
+      ;;
+    *)
+      err "Unknown: dev cost $action. Use: status|check"
+      ;;
+  esac
+}
+
 cmd_uninstall() {
   local action="${2:-preview}"
   _sf_bootstrap_logging
@@ -1321,6 +1370,7 @@ case "${1:-}" in
   state) cmd_state "${@}" ;;
   backup) cmd_backup "${@}" ;;
   uninstall) cmd_uninstall "${@}" ;;
+  cost) cmd_cost "${@}" ;;
   bundle) cmd_bundle "${@}" ;;
   sandcastle) cmd_sandcastle "${@}" ;;
   daytona) cmd_daytona "${@}" ;;
@@ -1352,5 +1402,5 @@ case "${1:-}" in
     cmd_intent "${@}"
     ;;
   -h | --help | help | "") usage ;;
-  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|uninstall|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|stability|credentials|maintainability|spec|debt|intent" ;;
+  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|uninstall|cost|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|stability|credentials|maintainability|spec|debt|intent" ;;
 esac

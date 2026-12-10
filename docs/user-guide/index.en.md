@@ -177,6 +177,25 @@ with extra steps. For that, run:
 bash setup.sh --update
 ```
 
+### The Budget
+
+```bash
+dev cost status        # what has been spent, and whether the next call may happen
+dev cost check         # the same, as an exit code: allowed, or not
+python3 scripts/ai-usage.py   # the full report, per provider and model
+```
+
+A budget that is only reported is not a limit - it is a measurement of a
+thing that already happened. The limit is checked **before** the call that
+would spend the money, and the work stops when it is reached.
+
+A prepaid route is never stopped: the money is already spent, and stopping
+the work would cost more than it saves. A provider with no budget set is
+never stopped either.
+
+When the budget is reached, the call is not made and the reason is stated.
+Raise the budget in `src/data/routing.json`, or use the prepaid route.
+
 ## Working with AI
 
 ### Basic Code Generation
