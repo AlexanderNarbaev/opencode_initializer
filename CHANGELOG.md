@@ -32,6 +32,29 @@
 
 ### Added
 
+* **The agent is no longer a black box.** The complaint: "it ran, it
+  changed things, and I cannot tell what it decided or why."
+
+  The machine already recorded two halves of the story in two places - the
+  token tracker writes every call, the governance plugin writes every tool.
+  Neither half said what the agent was *doing*. The answer is in the join,
+  and the join did not exist.
+
+  `dev trace list` shows the recent sessions with the agent, the model,
+  the provider and the cost. `dev trace session <id>` shows one session as
+  a story: what it called, what came back, what was refused and why, and
+  what it cost. `dev trace cost` shows the spend per route, which is the
+  question a person asks when a bill is bigger than expected.
+
+  A call is recorded twice - once before it runs and once after - and the
+  report shows it once. A list where every action appears twice is a list
+  nobody reads.
+
+  The report writes nothing. It reads the records that are already there,
+  and the paths can be pointed elsewhere, so it works on a container and
+  on somebody else's archived machine too.
+
+  Suite: 420 passed, 0 failed, 6 skipped.
 * **The budget stops the work instead of describing it afterwards.** A
   loop that retries, or an agent that keeps calling a paid model, produces
   a bill nobody expected, and the user finds out from the provider's

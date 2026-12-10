@@ -196,6 +196,27 @@ never stopped either.
 When the budget is reached, the call is not made and the reason is stated.
 Raise the budget in `src/data/routing.json`, or use the prepaid route.
 
+### Following What the Agent Did
+
+```bash
+dev trace list              # the recent sessions, with the model and the cost
+dev trace session <id>      # one session in full: what it did, and how it went
+dev trace cost              # the spend per route
+```
+
+The agent is not a black box. The machine records two halves of the story
+in two places - the token tracker writes every call, the governance plugin
+writes every tool - and this joins them by the session they belong to.
+
+What you get is the session as a story: which agent ran, on which model,
+through which provider, what it called, what came back, what was refused
+and why, and what it cost.
+
+A refusal is the most interesting line in the trace, so it is reported
+with its reason.
+
+The report writes nothing. It reads the records that are already there.
+
 ## Working with AI
 
 ### Basic Code Generation

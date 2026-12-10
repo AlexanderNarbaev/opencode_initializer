@@ -70,6 +70,7 @@ usage() {
   echo "  dev remove  <pkg>     Remove component"
   echo "  dev uninstall <preview|run>   Undo what the installer changed"
   echo "  dev cost <status|check>      The budget, and whether the next call may happen"
+  echo "  dev trace <list|session|cost>  What the agent decided and what it did"
   echo "  dev update            Update all + run migrations + self-update"
   echo "  dev health            Full diagnostic (115+ checks, 11 sections)"
   echo "  dev list              List installed components"
@@ -1005,6 +1006,34 @@ else:
   esac
 }
 
+# dev trace — what the agent decided and what it did.
+#
+# The complaint this answers is "the agent is a black box": it ran, it
+# changed things, and there is no way to tell what it decided or why.
+# The machine records the two halves - the calls and the tools - in two
+# places; this joins them and prints the session as a story.
+cmd_trace() {
+  local action="${2:-list}"
+  local script="$SCRIPTS_DIR/scripts/decision-trace.py"
+  [ -f "$script" ] || { err "The trace tool is missing: $script"; return 1; }
+
+  case "$action" in
+    list)
+      python3 "$script" --last "${3:-10}"
+      ;;
+    session)
+      [ -n "${3:-}" ] || { err "Which session? dev trace session <id>"; return 1; }
+      python3 "$script" --session "$3"
+      ;;
+    cost)
+      python3 "$script" --cost
+      ;;
+    *)
+      err "Unknown: dev trace $action. Use: list|session|cost"
+      ;;
+  esac
+}
+
 cmd_uninstall() {
   local action="${2:-preview}"
   _sf_bootstrap_logging
@@ -1371,6 +1400,7 @@ case "${1:-}" in
   backup) cmd_backup "${@}" ;;
   uninstall) cmd_uninstall "${@}" ;;
   cost) cmd_cost "${@}" ;;
+  trace) cmd_trace "${@}" ;;
   bundle) cmd_bundle "${@}" ;;
   sandcastle) cmd_sandcastle "${@}" ;;
   daytona) cmd_daytona "${@}" ;;
@@ -1402,5 +1432,5 @@ case "${1:-}" in
     cmd_intent "${@}"
     ;;
   -h | --help | help | "") usage ;;
-  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|uninstall|cost|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|stability|credentials|maintainability|spec|debt|intent" ;;
+  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|uninstall|cost|trace|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|stability|credentials|maintainability|spec|debt|intent" ;;
 esac
