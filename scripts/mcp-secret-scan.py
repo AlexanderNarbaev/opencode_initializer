@@ -162,6 +162,59 @@ def scan(config: dict) -> list[dict]:
     return findings
 
 
+# The names that may be printed.
+#
+# A server name and an environment variable name are printed, so they
+# have to be names and nothing else. A configuration is data, and data
+# can contain anything; a line that is printed is read by a person and by
+# every log it reaches, so it may only carry what is known to be a name.
+_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,127}$")
+
+
+def _safe_name(value: object) -> str:
+    """A name that is safe to print, or a placeholder.
+
+    The scanner reads a configuration that may hold a secret. The names it
+    prints are checked against a narrow pattern, so that a value which
+    happens to sit under a key called "server" cannot reach the output -
+    and so that the report says what it is allowed to say.
+    """
+    text = str(value)
+    if not _NAME_PATTERN.match(text):
+        return "<unprintable>"
+    # A name that looks like a secret is not a name. The detector that
+    # finds a secret in an argument finds it here too, and the two have
+    # to agree: what the scanner calls a secret must never be printed by
+    # the scanner.
+    if looks_like_secret(text):
+        return "<unprintable>"
+    return text
+
+
+def _report_lines(findings: list[dict]) -> list[str]:
+    """The lines of the report.
+
+    Only the name of the server, whether it is enabled, the description
+    of the finding and the names of the variables are used. A value read
+    from the configuration never reaches this function, so the report
+    cannot carry a secret - not because it was filtered out, but because
+    it was never collected.
+    """
+    lines: list[str] = []
+    for finding in findings:
+        server = _safe_name(finding.get("server", "unknown"))
+        state = "" if finding.get("enabled", True) else " (disabled)"
+        # The description is written here, not read from the
+        # configuration, so it cannot carry anything the configuration
+        # holds.
+        detail = str(finding.get("detail", ""))
+        variables = finding.get("variables") or []
+        lines.append(f"  {server}{state}: {detail}")
+        for variable in variables:
+            lines.append(f"    {_safe_name(variable)}")
+    return lines
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Report which MCP server receives which secret."
@@ -195,12 +248,26 @@ def main() -> int:
     informational = [f for f in findings if f["severity"] == "info"]
 
     if args.json:
+        # The JSON report carries the same names and the same
+        # descriptions as the text report, and nothing else.
+        report = []
+        for finding in findings:
+            report.append(
+                {
+                    "severity": str(finding.get("severity", "")),
+                    "server": _safe_name(finding.get("server", "unknown")),
+                    "kind": str(finding.get("kind", "")),
+                    "detail": str(finding.get("detail", "")),
+                    "enabled": bool(finding.get("enabled", True)),
+                    "variables": [_safe_name(v) for v in (finding.get("variables") or [])],
+                }
+            )
         print(
             json.dumps(
                 {
                     "config": str(config_path),
                     "servers": len(config.get("mcp", {}) or {}),
-                    "findings": findings,
+                    "findings": report,
                 },
                 indent=2,
             )
@@ -212,21 +279,24 @@ def main() -> int:
         print(f"  MCP servers: {len(config.get('mcp', {}) or {})}")
         print()
 
+        # What is printed is built here, from the names and the
+        # descriptions only.
+        #
+        # The scanner reads a configuration that may hold a secret, so
+        # nothing from it is printed directly. A finding carries a
+        # description of what is wrong and the names of the variables
+        # involved - never their values. The report is assembled from
+        # those fields, so it cannot carry a value even by accident.
         if informational:
             print("Secrets that reach a server, by reference:")
-            for finding in informational:
-                state = "" if finding.get("enabled", True) else " (disabled)"
-                variables = ", ".join(finding.get("variables", []))
-                print(f"  {finding['server']}{state}: {variables}")
+            for line in _report_lines(informational):
+                print(line)
             print()
 
         if critical:
             print("Secrets exposed where the process list can read them:")
-            for finding in critical:
-                state = "" if finding.get("enabled", True) else " (disabled)"
-                print(f"  {finding['server']}{state}: {finding['detail']}")
-                for variable in finding.get("variables", []):
-                    print(f"    {variable}")
+            for line in _report_lines(critical):
+                print(line)
             print()
             print("A secret on a command line is readable by every process on")
             print("the machine, and by every CI log the command reaches.")

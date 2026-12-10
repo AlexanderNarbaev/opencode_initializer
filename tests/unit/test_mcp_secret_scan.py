@@ -184,6 +184,45 @@ def test_a_missing_configuration_is_an_error():
     assert "no configuration" in result.stderr.lower(), "the error does not say what is wrong"
 
 
+def test_a_name_that_is_not_a_name_is_not_printed():
+    """The scanner reads a configuration, and a configuration can contain
+    anything. A value that happens to sit under a key called "server" must
+    not reach the output."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "scanner",
+        Path(__file__).resolve().parents[2] / "scripts" / "mcp-secret-scan.py",
+    )
+    scanner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scanner)
+
+    # A name is printed.
+    assert scanner._safe_name("github") == "github", "a name was not printed"
+    assert scanner._safe_name("GITHUB_TOKEN") == "GITHUB_TOKEN", "a name was not printed"
+
+    # A value is not.
+    secret = "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    assert scanner._safe_name(secret) != secret, "a secret was printed"
+    assert scanner._safe_name("a value with spaces and = signs") != \
+        "a value with spaces and = signs", "a value was printed"
+
+    # The line that is printed carries only the name and the description.
+    lines = scanner._report_lines(
+        [
+            {
+                "server": "github",
+                "detail": "receives a secret from the environment",
+                "variables": ["GITHUB_PERSONAL_ACCESS_TOKEN"],
+                "enabled": True,
+            }
+        ]
+    )
+    assert any("github" in line for line in lines), "the server is not reported"
+    assert any("GITHUB_PERSONAL_ACCESS_TOKEN" in line for line in lines), \
+        "the variable is not reported"
+
+
 def test_the_shipped_configuration_is_clean():
     """The scanner is only worth running if the thing it scans is clean."""
     repo_config = Path(__file__).resolve().parents[2] / "opencode.json"
