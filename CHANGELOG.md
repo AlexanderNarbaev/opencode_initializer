@@ -32,6 +32,24 @@
 
 ### Added
 
+* **A review that is independent.** The complaint: the same agent that
+  wrote the change explains it, and the explanation comes from the same
+  reasoning that made the mistake.
+
+  The new `verifier` agent sees only the result and the contract, and
+  nothing of how the result was produced. It has to check the result
+  against the contract, and it cannot argue its way out of it.
+
+  It reads and runs tests; it does not write. If it could write, it would
+  fix the problem instead of reporting it - and the report is the thing
+  that is wanted. The shell is denied in general and allowed for the
+  tests, and the environment files that hold the keys are not readable
+  for it either.
+
+  If the result is correct, it says so plainly: a review that always
+  finds a problem is as useless as no review at all.
+
+  Suite: 422 passed, 0 failed, 6 skipped.
 * **The agent is no longer a black box.** The complaint: "it ran, it
   changed things, and I cannot tell what it decided or why."
 

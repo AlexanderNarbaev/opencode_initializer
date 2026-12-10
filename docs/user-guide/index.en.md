@@ -217,6 +217,24 @@ with its reason.
 
 The report writes nothing. It reads the records that are already there.
 
+### The Independent Verifier
+
+Not every agent writes code. One of them only checks it.
+
+The reason is that a review is not independent when the same agent that
+made the change also explains it: the explanation comes from the same
+reasoning that made the mistake. A verifier that sees only the result and
+the contract has to check the result against the contract, and it cannot
+argue its way out of it.
+
+So the verifier reads and runs tests. It does not write. If it could
+write, it would fix the problem instead of reporting it - and the report
+is the thing that is wanted.
+
+Ask for it by name in a task, and it reports what is wrong with
+file:line references. If the result is correct, it says so plainly: a
+review that always finds a problem is as useless as no review at all.
+
 ## Working with AI
 
 ### Basic Code Generation

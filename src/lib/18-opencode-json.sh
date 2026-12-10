@@ -926,6 +926,7 @@ config = {
                     "explore": "allow",
                     "scout": "allow",
                     "reviewer": "allow",
+                    "verifier": "allow",
                     "researcher": "allow",
                     "security-auditor": "allow",
                     "code-reviewer": "allow"
@@ -1031,6 +1032,27 @@ config = {
             "temperature": 0.3,
             "system": "[CTX: critic] Critic agent. Challenge assumptions. Find contradictions. Play devil advocate. Rate confidence 0-1.",
             "permission": {"edit": "deny", "write": "deny", "bash": "deny", "read": "allow", "grep": "allow", "glob": "allow"}
+        },
+        # The verifier checks the work of another agent without seeing how
+        # it was done.
+        #
+        # The complaint this answers is about a review that is not
+        # independent: the same agent that wrote the change explains it,
+        # and the explanation is part of the same reasoning that produced
+        # the mistake. A verifier that sees only the result and the
+        # contract has to check the result against the contract, and it
+        # cannot argue its way out of it.
+        #
+        # So the verifier reads and runs tests; it does not write. If it
+        # could write, it would fix the problem instead of reporting it,
+        # and the report is the thing that is wanted.
+        "verifier": {
+            "mode": "subagent",
+            "model": "deepseek/deepseek-v4-pro",
+            "temperature": 0.1,
+            "description": "Checks the result of another agent against the contract, without seeing how it was done",
+            "system": "[CTX: verify] Verifier agent. You did not write this. You see the result and the contract, and nothing of how it was produced. Check the result against the contract: does it do what was asked, does it do nothing else, does it still work? Run the tests if there are any. Report what is wrong, with file:line references. Do not fix anything - report it. If the result is correct, say so plainly; a review that always finds a problem is as useless as no review at all.",
+            "permission": {"edit": "deny", "write": "deny", "bash": {"git diff *": "allow", "git log *": "allow", "npm test *": "allow", "cargo test *": "allow", "go test *": "allow", "python3 *test*": "allow", "bash tests/*": "allow", "pytest *": "allow", "*": "deny"}, "read": "allow", "grep": "allow", "glob": "allow"}
         },
         "sme": {
             "mode": "subagent",

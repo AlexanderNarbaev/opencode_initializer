@@ -421,6 +421,85 @@
           "effect": "deny"
         }
       ]
+    },
+    "verifier": {
+      "mode": "subagent",
+      "temperature": 0.1,
+      "model": "minimax-coding-plan/MiniMax-M3",
+      "description": "Checks the result of another agent against the contract, without seeing how it was done",
+      "system": "[CTX: verify] Verifier agent. You did not write this. You see the result and the contract, and nothing of how it was produced. Check the result against the contract: does it do what was asked, does it do nothing else, does it still work? Run the tests if there are any. Report what is wrong, with file:line references. Do not fix anything - report it. If the result is correct, say so plainly; a review that always finds a problem is as useless as no review at all.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "git diff *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "npm test *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "cargo test *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "go test *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "python3 *test*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "bash tests/*",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     }
   },
   "compaction": {

@@ -241,18 +241,18 @@ The mapping from the findings above to the decisions in this codebase.
 
 | Finding | What this repository does |
 |---|---|
-| 1.1 Invisible failure | The setup run writes a log under `~/.cache/opencode-setup/`, and a failed step is reported by name at the end of the run rather than swallowed. |
+| 1.1 Invisible failure | The setup run writes a log under `~/.cache/opencode-setup/`, and a failed step is reported by name at the end of the run rather than swallowed. `setup.sh --health-fix` then repairs what can be repaired safely. |
 | 1.2 Re-run semantics | Every step records its completion in the progress file only after it finished, so a half-finished step is retried. `bash setup.sh --dry-run` shows the plan before it is applied. |
-| 1.3 No uninstaller | The machine-readable inventory in `src/data/platform-manifest.json` is the starting point for a manifest of what was written, and `dev.sh` already has an `install/remove` path for the managed components. |
-| 1.4 Secrets on the command line | Keys live in a `secrets.env` file with `chmod 600`, in the environment, and in the OpenCode credential store — never in an argument and never in this repository. `dev.sh credentials` compares the stores by fingerprint. |
+| 1.3 No uninstaller | The installer records what it wrote in an append-only manifest (`src/lib/62-install-manifest.sh`), and `dev uninstall preview` shows exactly what would be undone before `dev uninstall run` does it. |
+| 1.4 Secrets on the command line | Keys live in a `secrets.env` file with `chmod 600`, in the environment, and in the OpenCode credential store — never in an argument and never in this repository. `dev.sh credentials` compares the stores by fingerprint, and `scripts/mcp-secret-scan.py` reports which MCP server receives which secret — and whether it receives it by reference or in plain text on a command line. |
 | 1.5 Tool-catalogue bloat | The MCP registry in `src/data/mcp-profiles.json` records which servers are enabled and which are disabled, and the working set is deliberately smaller than the available set. |
 | 1.6 PATH not refreshed | The finalize step writes the shell configuration and tells the user what to do for the shell that is already open. |
 | 1.7 Version-manager conflicts | The toolchain modules check what is already installed and what already manages it before they install anything. |
 | 1.8 Slow first start | The install warms the caches it can; the health mode reports what is cold. |
 | 1.9 Unreliable local models | Routing in `src/data/routing.json` is per task, and the local routes are used for the tasks they are actually good at. |
-| 1.10 Runaway cost | The token tracker records the calls and `scripts/ai-usage.py` reports the billable and the prepaid spend separately. |
-| 1.11 Black-box agent | The audit trail in `src/lib/44-audit.sh` is a hash-chained record of what happened. |
-| 1.12 Permission fatigue | The deployment profiles and the model policy in `src/lib/43-governance.sh` restrict what the agent may reach, so that the question does not have to be asked every time. |
+| 1.10 Runaway cost | `scripts/cost-guard.py` checks the budget **before** the call that would spend the money and does not make it when the budget is reached. `scripts/ai-usage.py` reports the billable and the prepaid spend separately, and `dev cost` shows whether the next call may happen. |
+| 1.11 Black-box agent | `dev trace session <id>` joins the calls and the tool calls by the session and prints the session as a story: what was called, what came back, what was refused and why, and what it cost. The audit trail in `src/lib/44-audit.sh` is the hash-chained record underneath it. |
+| 1.12 Permission fatigue | The deployment profile decides the shape of the agent's permissions, so the question does not have to be asked every time. The profile is written in the form OpenCode 2.4 applies - a list of rules - and the environment files that hold the keys are never readable. |
 | 1.13 Untrusted repository plugins | The plugin set is curated in `src/data/dsh/plugins.txt` and installed by an explicit step, not picked up from whatever repository is open. |
 
 ## 6. The gaps this research does not close
