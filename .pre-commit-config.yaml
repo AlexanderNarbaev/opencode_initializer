@@ -46,9 +46,9 @@ repos:
         files: \.sh$
         exclude: tests/
 
-      - id: setup-lines-check
-        name: Check setup.sh line count in README
-        entry: bash scripts/check-setup-lines.sh
+      - id: platform-manifest-check
+        name: Machine-readable inventory matches the code
+        entry: bash scripts/update-platform-manifest.sh --check
         language: script
         pass_filenames: false
         always_run: true

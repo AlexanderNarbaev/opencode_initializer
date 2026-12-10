@@ -1,4 +1,4 @@
-# Чеклист соответствия SOC2 — opencode_initializer v3.0
+# Чеклист соответствия SOC2 — opencode_initializer v16.1.0
 
 > **Основа:** аудит T1.5 corporate/air-gap (2026-08-08), видение v3.0
 > **Цель:** готовность к SOC2 Type II для AI-усиленного dev harness
@@ -50,7 +50,7 @@
 |---|---------|---------------------|:------:|
 | CM.1 | Трассируемая цепочка spec→task→commit | Рабочий процесс SDD: FR-### в spec → task_id в plan → commit message | ✅ (v3.0 SDD) |
 | CM.2 | Pre-commit хук безопасности | `.pre-commit-config.yaml`: проверка Trivy CRITICAL | → M5.4.1 |
-| CM.3 | Проверка цепочки поставок | `curl|bash` → загрузка + проверка SHA256 для всех 6 модулей | → M5.1.2 |
+| CM.3 | Проверка цепочки поставок | `curl|bash` → загрузка + проверка SHA256 для каждого модуля | → M5.1.2 |
 | CM.4 | Резервное копирование/восстановление конфигурации | `dev backup create|list|restore` (существующий, v2.0.3) | ✅ |
 
 ---

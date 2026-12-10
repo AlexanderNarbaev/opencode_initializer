@@ -143,7 +143,7 @@ opencode_initializer/
 ├── opencode.json         # AI конфиг
 ├── mkdocs.yml            # Конфиг документации
 ├── src/
-│   ├── lib/              # 64 модуля
+│   ├── lib/              # shell-модули
 │   └── modes/            # 6 режимных скриптов
 ├── tests/                # Наборы тестов
 ├── docs/                 # Документация (этот сайт)

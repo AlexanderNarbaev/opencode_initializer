@@ -26,7 +26,7 @@ dev bundle verify /path/to/bundle.tar.gz
 ```
 
 The bundle includes:
-- All 49 modules (`src/lib/*.sh`)
+- All shell modules (`src/lib/*.sh`)
 - Orchestrator (`setup.sh`) and CLI (`dev.sh`)
 - MCP/LSP server binaries (from Bun cache)
 - LLM model files (if `--include-models` flag)

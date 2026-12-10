@@ -9,7 +9,7 @@ Company specialists (developers, analysts, designers) need reproducible environm
 ## Decision
 Use Docker containers for enterprise deployment with:
 - Multi-stage Dockerfile for smaller images
-- docker-compose.yml with 5 profiles (default, infra, monitoring, mcp, lsp, full)
+- docker-compose.yml with profiles (default, infra, monitoring, mcp, lsp, full)
 - Non-root user for security
 - Health checks for reliability
 - Volume mounts for configuration updates

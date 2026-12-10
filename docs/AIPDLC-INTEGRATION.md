@@ -391,7 +391,7 @@ opencode alert create --metric agent-success-rate --threshold 80 --action slack
 |---------|---------------------|-------|-------|-------------|
 | **Control Plane** | ✅ | ✅ | ❌ | ❌ |
 | **Agent Isolation** | ✅ (Docker, MicroVM) | ❌ | ❌ | ❌ |
-| **MCP Integration** | ✅ (24 servers) | ✅ | ✅ | ❌ |
+| **MCP Integration** | ✅ | ✅ | ✅ | ❌ |
 | **RBAC** | ✅ | ✅ | ❌ | ❌ |
 | **Workflow Engine** | ✅ | ❌ | ✅ | ❌ |
 | **Observability** | ✅ | ✅ | ❌ | ❌ |

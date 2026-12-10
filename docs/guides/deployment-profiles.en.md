@@ -1,6 +1,6 @@
 # Deployment Profiles
 
-v3.0.0 introduces 4 deployment profiles with enforced rules for different security and operational requirements.
+The framework introduces deployment profiles with enforced rules for different security and operational requirements.
 
 ## Configuration
 

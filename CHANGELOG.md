@@ -56,6 +56,43 @@
 
 ### Changed
 
+* **The documentation no longer advertises the size of the project.** The prose
+  used to carry the inventory - "97 modules", "1422-line orchestrator", "139
+  tests", "23 providers", "416 links" - and a gate existed whose only job was
+  to keep those numbers in step with the code. Every commit that touched the
+  code had to touch the prose too, and the numbers went stale the moment the
+  next commit landed.
+  The policy is now the opposite: the prose states what the project does,
+  never how much of it there is, and a reader who needs the exact inventory
+  runs `dev list` or `bash scripts/audit-module-reachability.sh`, so the
+  answer cannot be stale. `scripts/check-doc-counts.sh` was rewritten to
+  enforce that - it rejects the claim in prose and in table rows, and skips
+  only the code fences. Ports, language versions and file names stay: they
+  are identifiers, not inventory.
+  The structural checks that cannot go stale stay with it: the two canonical
+  OpenCode configs describe the same stack, every `enabled_providers` entry
+  exists in the provider catalog, every task route names a model of its own
+  provider.
+* **The machine-readable inventory is generated, not maintained by hand.**
+  `src/data/platform-manifest.json` is a contract for tooling, so it keeps
+  its counts - but they now come from `scripts/update-platform-manifest.sh`,
+  and the CI job and the pre-commit hook fail when it drifts. The
+  `check-setup-lines.sh` gate is gone: it existed only to keep a line count
+  in the README in step with the file, which is exactly the treadmill this
+  change removes.
+* **The reachability probes fail fast.** `_curl` retried five times with a
+  30 s connect timeout and an exponential backoff, so one unreachable host
+  cost two and a half minutes. The preflight probes five hosts, so a machine
+  behind a corporate proxy that blocks one of them spent more than four
+  minutes before the run could continue - and the `--dry-run` mode blew its
+  240 s budget. `_curl` now has a probe mode: one attempt, a short timeout,
+  no retries. The download path keeps its retries, because a slow artifact is
+  worth waiting for. Measured on this host: `--dry-run` went from over 240 s
+  to 28 s, `--ci` from over 300 s to 18 s.
+* **The version gate covers the documents.** `check-version-consistency.sh`
+  now fails when a document declares a stale project version of its own. It
+  caught twelve files claiming `v15.0.0` while the project was on `v16.1.0`,
+  and `CITATION.cff` claiming `v1.1.0`.
 * **The split-route VPN repair no longer breaks the VPN.** The old rule was a
   global `ip rule add priority 8999 lookup main`. Priority 8999 outranks the
   VPN's own rules, which start at 9000, so every packet would have been sent

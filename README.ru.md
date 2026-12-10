@@ -2,10 +2,12 @@
 
 # OpenCode Initializer v16.1.0
 
+> Линия релизов: **v16.x** — точная патч-версия хранится в `package.json`.
+
 > **Рабочая модель:** Multi-Agent Framework v3.0 | **Волна:** [current_wave.md](./current_wave.md) | **Чекпоинт:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
-  <b>AI-Native SDD Harness — среда разработки с ИИ-усилением в одну команду для WSL2, Linux и macOS. 4 профиля развёртывания.</b><br>
-  <sub>Оркестратор на 1422 строк · Среда разработки · конфигурация OpenCode · профили развёртывания · CI</sub>
+  <b>AI-Native SDD Harness — среда разработки с ИИ-усилением в одну команду для WSL2, Linux и macOS.</b><br>
+  <sub>Среда разработки · конфигурация OpenCode · профили развёртывания · CI</sub>
 </p>
 
 <p align="center">
@@ -45,21 +47,21 @@ sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 
 ## Матрица возможностей
 
-| Категория | Кол-во | Состав |
-|-----------|--------|--------|
-| Языки | 6 | Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10 |
-| LSP-серверы | 10 | typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown |
-| AI-провайдеры | 23 | DeepSeek, **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, Moonshot Kimi, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras, OpenCode (Go), MiMo + 3 локальных (Ollama, vLLM, SGLang) — **включены: MiniMax + DeepSeek** |
-| Model Router | 9 профилей | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
-| Режимы CLI | 12 | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
-| Инфраструктура | 7 | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
-| Тесты | 139 | 122 unit + 11 integration + 6 e2e |
+| Категория | Возможность | Состав |
+|-----------|-------------|--------|
+| Языки | Тулчейны | Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10 |
+| LSP-серверы | Языковые серверы | typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown |
+| AI-провайдеры | Облачные и локальные | DeepSeek, **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, Moonshot Kimi, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras, OpenCode (Go), MiMo + 3 локальных (Ollama, vLLM, SGLang) — **включены: MiniMax + DeepSeek** |
+| Model Router | Профили задач | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
+| Режимы CLI | Режимы | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
+| Инфраструктура | Сервисы | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
+| Тесты | Наборы unit, integration и e2e | запуск: `bash tests/run_tests.sh` |
 | TOML конфиг | ✅ | Декларативный конфиг через setup.toml (приоритет: CLI > env > toml > defaults) |
 | Отказоустойчивость | ✅ | Пошаговое восстановление ошибок с PARTIAL state tracking |
 | WAL Race Fix | ✅ | Атомарные записи через flock с mkdir fallback |
 | Наблюдаемость | Полный стек | Метрики Prometheus, дашборды Grafana, экспортёр метрик OpenCode, системные метрики Node Exporter |
 | GUI | Веб | Статус провайдеров, менеджер моделей, model router, управление MCP/LSP, мониторинг инфраструктуры, Grafana iframe, бэкап, переключатель Isolated Circuit |
-| Пакетные менеджеры | 6 | apt, dnf, pacman, apk, zypper, brew |
+| Пакетные менеджеры | Кросс-дистрибутивно | apt, dnf, pacman, apk, zypper, brew |
 
 ## Документация по архитектуре
 
@@ -81,7 +83,7 @@ sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 ### v2.0.0 — Инфраструктура как код + Isolated Circuit + Наблюдаемость
 
 - **Инфраструктура как код**: PostgreSQL + Qdrant + Redis + Prometheus + Grafana + Node Exporter + MemoryLayer через Docker Compose
-- **Cockpit TUI**: 8-вкладочный терминальный интерфейс (Services, Plugins, GPU/Models, Sessions, Tasks, Logs, Infra, Grafana)
+- **Cockpit TUI**: терминальный интерфейс (Services, Plugins, GPU/Models, Sessions, Tasks, Logs, Infra, Grafana)
 - **Web GUI**: Полная панель управления на порту 4200 с Metrics iframe, переключением моделей, управлением инфраструктурой
 - **Isolated Circuit Mode**: Air-gapped работа LLM с локальными OpenAI-совместимыми бэкендами (Ollama, vLLM, SGLang)
 - **z.ai GLM-5.2**: Основной провайдер для рынков RU/CN, OpenAI-совместимый API, бесплатный тариф
@@ -111,9 +113,9 @@ sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 
 ```
 opencode_initializer/
-├── setup.sh                  # Оркестратор (1422 строк)
+├── setup.sh                  # Оркестратор
 ├── dev.sh                    # CLI: dev install|remove|update|health|metrics|observability|isolated|...
-├── opencode.json             # Генерируемый мульти-провайдерный конфиг OpenCode (23 провайдера)
+├── opencode.json             # Генерируемый мульти-провайдерный конфиг OpenCode
 ├── src/
 │   ├── lib/                  # библиотеки shell
 │   │   ├── helpers.sh        # Инфраструктура: _curl, _retry, _npm_install
@@ -121,7 +123,7 @@ opencode_initializer/
 │   │   ├── 01-system.sh      # Системные пакеты (кросс-дистрибутив: apt/dnf/pacman/apk/zypper/brew)
 │   │   ├── ...               # 02-29: Языки, инструменты, инфраструктура
 │   │   ├── 30-infra.sh       # Инфраструктура: PostgreSQL + Qdrant + Redis + Prometheus + Grafana + Node Exporter + MemoryLayer
-│   │   ├── 31-cockpit.sh     # Демон управления Cockpit TUI (8 вкладок)
+│   │   ├── 31-cockpit.sh     # Демон управления Cockpit TUI
 │   │   ├── 32-isolated.sh    # Isolated Circuit Mode — автономный LLM
 │   │   ├── 33-services.sh    # Unified Service Layer — разрешение портов, режимы сервисов, профили развёртывания
 │   │   ├── 34-observability.sh  # Стек наблюдаемости Prometheus + Grafana + OTel
@@ -155,7 +157,7 @@ opencode_initializer/
 | Reinit | `--reinit` | Переустановка инструментов, данные сохраняются |
 | New Project | `--new <dir>` | Только инициализация нового проекта |
 | CI/CD | `--ci` | Headless CI: OpenCode CLI + основные MCP |
-| Health | `--health` | Полная диагностика (128+ проверок) |
+| Health | `--health` | Полная диагностика |
 | Update | `--update` | Обновление установленных инструментов |
 | Upgrade | `--upgrade` | Полный цикл обновления системы |
 | Interactive | `--interactive` | Покомпонентный выбор |
@@ -209,7 +211,7 @@ bash setup.sh --dry-run --full  # Предпросмотр без изменен
 ### CLI после установки
 
 ```bash
-dev health              # Полная диагностика (128+ проверок)
+dev health              # Полная диагностика
 dev list                # Список установленных компонентов
 dev update              # Обновление всего + миграции
 dev self-update         # Обновление самого установщика

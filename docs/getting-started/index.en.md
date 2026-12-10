@@ -157,7 +157,7 @@ chrome-open https://github.com  # Open specific URL
 
 ## :fontawesome-solid-eye: What Happens During Install
 
-The script runs through these stages (32 modules total):
+The script runs through these stages:
 
 ```mermaid
 flowchart LR
@@ -186,7 +186,7 @@ flowchart LR
 | 5 | **ZSH** | Zsh + Oh My Zsh + P10k + plugins | 2m |
 | 6 | **Languages** | Java, Node, Python, Go, Rust, .NET, Zig | 10m |
 | 7 | **OpenCode CLI** | OpenCode + Bun runtime | 1m |
-| 8 | **MCP + LSP** | 24 MCP servers + 12 LSP servers | 5m |
+| 8 | **MCP + LSP** | MCP servers + LSP servers | 5m |
 | 9 | **ChromaDB** | Vector database + Muninn memory | 1m |
 | 10 | **LLM Tools** | Ollama, vLLM, SGLang, Open WebUI | 5m |
 | 11 | **Project Setup** | AGENTS.md, project structure | 1s |
@@ -197,7 +197,7 @@ flowchart LR
 ### Verify Everything Works
 
 ```bash
-# Full diagnostics (115+ checks across 11 sections)
+# Full diagnostics across all sections
 dev health
 
 # Compare installed versions against latest releases
@@ -256,7 +256,7 @@ dev list
 After installation, a handy `dev` CLI tool is available:
 
 ```bash
-dev health          # Full diagnostics (115+ checks)
+dev health          # Full diagnostics
 dev version-check   # Compare installed vs latest versions
 dev update          # Update all tools
 dev list            # List installed components

@@ -14,8 +14,8 @@ bash setup.sh [MODE] [OPTIONS]
 
 | Mode | Flag | Description |
 |------|------|-------------|
-| **Full** | *(default)* | Complete bootstrap — all 6 languages, 24 MCP, 21 plugins, 12 LSP, 22 providers, 7 infra services |
-| **Health** | `--health` | Diagnostics — 128+ checks across 12 sections |
+| **Full** | *(default)* | Complete bootstrap — all languages, MCP, plugins, LSP, providers, infra services |
+| **Health** | `--health` | Full diagnostics |
 | **Interactive** | `--interactive` | Component-by-component selection |
 | **Reinit** | `--reinit` | Reinstall tools, keep data |
 | **New** | `--new <dir>` | Init new project only |
@@ -77,7 +77,7 @@ dev <command> [args]
 
 | Command | Description |
 |---------|-------------|
-| `dev health` | Full diagnostics (115+ checks, 11 sections) |
+| `dev health` | Full diagnostics |
 | `dev version-check` | Compare installed vs latest versions |
 | `dev update` | Update all tools + run pending migrations |
 | `dev list` | List installed components |
@@ -255,7 +255,7 @@ During setup, you'll see:
 | LLM | `16-llm.sh` | Ollama, vLLM, SGLang, Open WebUI (GPU-aware, multi-vendor) |
 | Project | `17-project.sh` | Project structure (AGENTS.md, WAL, docker-compose) |
 | JSON | `18-opencode-json.sh` | opencode.json generation (Python inline, bun bin paths) |
-| Finalize | `19-finalize.sh` | Git config, PATH, .zshrc, verification (36 checks) |
+| Finalize | `19-finalize.sh` | Git config, PATH, .zshrc, verification |
 | Autoupdate | `20-autoupdate.sh` | topgrade + systemd weekly timer + unattended-upgrades |
 | RAG | `21-rag.sh` | Corporate Knowledge Assistant (ETL + Qdrant + Gemma) |
 | mise | `22-mise.sh` | mise-en-place universal tool version manager |

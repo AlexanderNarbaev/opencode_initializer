@@ -40,6 +40,57 @@ check "README.ru.md H1"     "$(parse README.ru.md 's/^# OpenCode Initializer v([
 check "docs/index.en.md H1" "$(parse docs/index.en.md 's/^# OpenCode Initializer v([0-9.]+)$/\1/p')"
 check "docs/index.ru.md H1" "$(parse docs/index.ru.md 's/^# OpenCode Initializer v([0-9.]+)$/\1/p')"
 
+# ── Documentation must not declare a stale project version ───────────────
+# A document that says "Canonical version: v15.0.0" while the project is on
+# v16.1.0 sends the reader looking for a release that is not the current one.
+# Only the claims about *this project* are checked; a document that talks
+# about a historical release, or about the version of an external product,
+# is left alone.
+STALE=0
+stale_claim() { # <file> <declared>
+  local f="$1" declared="$2"
+  if [ -n "$declared" ] && [ "$declared" != "$V" ]; then
+    echo "  DRIFT $(printf '%-38s' "$f") $declared (expected $V)" >&2
+    STALE=$((STALE + 1))
+  fi
+}
+
+for f in docs/architecture/llm-fundamentals-2026.md \
+         docs/architecture/security-model-2026.md \
+         docs/architecture/skills-organization-2026.md; do
+  [ -f "$f" ] || continue
+  stale_claim "$f" "$(parse "$f" 's/.*Canonical version:\*\* v([0-9.]+).*/\1/p')"
+done
+
+for f in docs/compliance/soc2-checklist.en.md \
+         docs/compliance/soc2-checklist.ru.md \
+         docs/compliance/iso27001-mapping.en.md \
+         docs/compliance/iso27001-mapping.ru.md; do
+  [ -f "$f" ] || continue
+  stale_claim "$f" "$(parse "$f" 's/.*opencode_initializer v([0-9.]+).*/\1/p')"
+done
+
+[ -f docs/cli.md ] && stale_claim "docs/cli.md" "$(parse docs/cli.md 's/.*\*\*Version:\*\* v([0-9.]+).*/\1/p')"
+[ -f docs/modules/core.md ] && stale_claim "docs/modules/core.md" "$(parse docs/modules/core.md 's/.*SCRIPT_VERSION.*\| `v([0-9.]+)`.*/\1/p')"
+
+# CITATION.cff is machine-readable and must match the release.
+if [ -f CITATION.cff ]; then
+  stale_claim "CITATION.cff" "$(parse CITATION.cff 's/^version: *([0-9.]+)$/\1/p')"
+fi
+
+# The personal-station profile carries the version in two places.
+if [ -f opencode-comprehensive.toml ]; then
+  stale_claim "opencode-comprehensive.toml" \
+    "$(parse opencode-comprehensive.toml 's/^version = "([0-9.]+)"$/\1/p')"
+  HEADER_VER="$(parse opencode-comprehensive.toml 's/^# Version: *([0-9.]+)$/\1/p')"
+  [ -z "$HEADER_VER" ] || stale_claim "opencode-comprehensive.toml (header)" "$HEADER_VER"
+fi
+
+if [ "$STALE" -ne 0 ]; then
+  echo "version-consistency: FAIL ($STALE stale documentation claim(s), canonical $V)" >&2
+  exit 1
+fi
+
 if [ "$FAIL" -ne 0 ]; then
   echo "version-consistency: FAIL ($FAIL drift(s), canonical $V)" >&2
   exit 1

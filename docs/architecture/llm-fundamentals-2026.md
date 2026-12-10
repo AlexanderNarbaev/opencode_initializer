@@ -2,7 +2,7 @@
 
 > **Status:** Architecture reference (living document)
 > **Scope:** How transformer-era language models actually work, what changed in 2026, what the hardware/economics look like, and — most importantly — how every concept maps onto a concrete module in `opencode_initializer`.
-> **Canonical version:** v15.0.0
+> **Canonical version:** v16.1.0
 > **Companion docs:** [AIPDLC Integration](../AIPDLC-INTEGRATION.md), [Multi-Agent Framework v3 ADR](adr/multi-agent-framework-v3.md), [Hybrid AI Architecture ADR](adr/hybrid-ai-architecture.md)
 
 This document is written for an engineer who needs to *reason* about LLM cost/latency/quality trade-offs when running an agent harness. Every section ends with "**In opencode_initializer**" — the concrete place in this repo where the concept is implemented, so the theory is never detached from the system.
@@ -236,7 +236,7 @@ The Control Plane is the *non-LLM* authority layer: it decides **what** gets exe
 |-----------|--------|----------------|
 | Orchestrator | `setup.sh`, `dev.sh` | parse CLI, dispatch modes, run 48 numbered steps |
 | Model router | `36-model-router.sh` + `src/data/routing.json` | task → model/provider selection (§1.3) |
-| Provider registry | `26-providers.sh` + `src/data/providers.json` | 22 providers, fallback chains, API keys |
+| Provider registry | `26-providers.sh` + `src/data/providers.json` | provider catalog, fallback chains, API keys |
 | Config generator | `18-opencode-json.sh` | render `opencode.json` from SSOT |
 | Context selector | `52-context-selector.sh` + `mcp-profiles.json` | thin MCP/LSP per task |
 | Agent orchestrator | `66-agent-orchestrator.sh`, `67-agent-pipeline.sh`, `68-agent-mesh.sh` | multi-agent fan-out/coordination |
@@ -276,7 +276,7 @@ sandbox:
 
 ### 4.4 MCP Protocol
 
-**MCP** (Model Context Protocol) is the JSON-RPC contract between the agent and external tools — filesystem, git, browser, code-graph, databases. The project registers **24 MCP servers** and **12 LSP servers** (see `18-opencode-json.sh` + `12-mcp-lsp.sh`).
+**MCP** (Model Context Protocol) is the JSON-RPC contract between the agent and external tools — filesystem, git, browser, code-graph, databases. The project registers the MCP server set and the LSP server set (see `18-opencode-json.sh` + `12-mcp-lsp.sh`).
 
 Two LLM-relevant design decisions:
 

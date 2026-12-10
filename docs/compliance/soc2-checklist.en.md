@@ -1,4 +1,4 @@
-# SOC2 Compliance Checklist — opencode_initializer v3.0
+# SOC2 Compliance Checklist — opencode_initializer v16.1.0
 
 > **Based on:** T1.5 corporate/air-gap audit (2026-08-08), v3.0 vision
 > **Target:** SOC2 Type II readiness for AI-assisted development harness
@@ -50,7 +50,7 @@
 |---|---------|---------------------|:------:|
 | CM.1 | Traceable spec→task→commit | SDD workflow: FR-### in spec → task_id in plan → commit message | ✅ (v3.0 SDD) |
 | CM.2 | Pre-commit security hook | `.pre-commit-config.yaml`: Trivy CRITICAL check | → M5.4.1 |
-| CM.3 | Supply-chain verification | `curl|bash` → download + SHA256 verify for all 6 modules | → M5.1.2 |
+| CM.3 | Supply-chain verification | `curl|bash` → download + SHA256 verify for every module | → M5.1.2 |
 | CM.4 | Config backup/restore | `dev backup create|list|restore` (existing, v2.0.3) | ✅ |
 
 ---

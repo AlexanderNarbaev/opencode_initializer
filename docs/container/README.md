@@ -2,7 +2,7 @@
 
 Container-based deployment of **opencode_initializer**: a one-command, AI-native bootstrap
 for development machines that installs and wires 6 language toolchains, Docker infrastructure,
-24 MCP servers, 12 LSP servers, 21 OpenCode plugins, and 22 LLM providers into a governed,
+MCP servers, LSP servers, OpenCode plugins, and LLM providers into a governed,
 auditable agent harness.
 
 This guide covers building and running the multi-stage container image, deploying the full
@@ -214,7 +214,7 @@ docker compose --profile full up -d
 
 Equivalent to enabling `infra`, `monitoring`, `mcp`, and `lsp` together.
 
-### 2.5 MCP servers
+### 2.5 MCP server set
 
 ```bash
 docker compose --profile mcp up -d
@@ -226,7 +226,7 @@ docker compose --profile mcp up -d
 > **Note.** These are reference containers. In production, MCP servers are normally spawned
 > by the OpenCode client in-process or via stdio, as configured in `opencode.json`.
 
-### 2.6 LSP servers
+### 2.6 LSP server set
 
 ```bash
 docker compose --profile lsp up -d
@@ -271,7 +271,7 @@ DEEPSEEK_API_KEY=sk-...
 OPENAI_API_KEY=
 ANTHROPIC_API_KEY=
 GOOGLE_API_KEY=
-# ... 22 providers total
+# ... providers total
 ```
 
 **Isolated Circuit** (local-only LLM backend, canonical `OPENCODE_*` prefix):

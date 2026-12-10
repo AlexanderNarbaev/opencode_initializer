@@ -12,7 +12,7 @@ C4Context
     System(oci, "OpenCode Initializer", "Bootstraps complete dev environment")
     
     System_Ext(gh, "GitHub", "Source code, releases")
-    System_Ext(ai, "AI Providers", "22 LLM providers")
+    System_Ext(ai, "AI Providers", "LLM providers")
     System_Ext(infra, "Infrastructure", "PostgreSQL, Redis, Qdrant")
     
     Rel(dev, oci, "Runs setup.sh")
@@ -29,7 +29,7 @@ C4Container
     
     Container(orch, "Orchestrator", "setup.sh", "Parses CLI, sources modules")
     Container(modules, "Modules", "src/lib/*.sh", "146 numbered modules")
-    Container(tests, "Tests", "tests/", "136 test files")
+    Container(tests, "Tests", "tests/", "test suites")
     Container(docs, "Documentation", "docs/", "128 doc files")
     
     Rel(orch, modules, "Sources and executes")

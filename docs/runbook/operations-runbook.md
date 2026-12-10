@@ -906,7 +906,7 @@ Push with `git push origin main && git push gitverse main`.
 bash tests/run_tests.sh                 # 378 passing on a clean checkout
 bash scripts/check-doc-counts.sh        # counts in README/AGENTS/docs match code
 bash scripts/check-docs-parity.sh       # EN/RU pairs complete
-bash scripts/check-setup-lines.sh       # README line count == setup.sh
+bash scripts/update-platform-manifest.sh --check   # machine-readable inventory == code
 bash scripts/audit-module-reachability.sh --baseline src/data/dead-modules.baseline
 shellcheck -S error $(git ls-files '*.sh')
 ```

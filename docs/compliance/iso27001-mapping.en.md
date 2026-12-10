@@ -1,4 +1,4 @@
-# ISO27001 Compliance Mapping — opencode_initializer v3.0
+# ISO27001 Compliance Mapping — opencode_initializer v16.1.0
 
 > **Based on:** T1.5 audit, SOC2 checklist, v3.0 architecture
 > **Target:** ISO27001:2022 Annex A controls applicable to AI dev harness
@@ -50,7 +50,7 @@
 
 | Control | Requirement | v3.0 Implementation | Module |
 |---------|-------------|---------------------|--------|
-| **A.16.1.1** | Responsibilities & procedures | `health.sh` diagnostics (119 checks), WAL error events | modes/health.sh |
+| **A.16.1.1** | Responsibilities & procedures | `health.sh` diagnostics, WAL error events | modes/health.sh |
 | **A.16.1.4** | Assessment & decision on events | `WAL_MODULE_COUNT` race detection, dry-run guards | 00-core.sh |
 | **A.16.1.5** | Response to incidents | `_run_step()` try/catch pattern (not just `set -e`) | M5.3.1 |
 
@@ -83,7 +83,7 @@
 | Art. 5.1(f) | Integrity & confidentiality | SHA-256 hash chain, chmod 600 secrets, sanitized logs |
 | Art. 30 | Records of processing | WAL `pii_redacted` events track all sanitization activity |
 | Art. 32 | Security of processing | Trivy, SBOM, pre-commit hooks, model governance |
-| Art. 33 | Breach notification | WAL `error` events, health diagnostics (119 checks) |
+| Art. 33 | Breach notification | WAL `error` events, health diagnostics |
 | Art. 35 | Data protection impact assessment (DPIA) | Audit trail + PII guard + air-gap profile = DPIA evidence package |
 
 ---

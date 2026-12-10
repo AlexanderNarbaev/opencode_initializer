@@ -2,7 +2,7 @@
 
 > **Status:** Architecture reference (living document)
 > **Scope:** The end-to-end security architecture for the opencode_initializer agent harness — threat model, isolation tiers, secret handling, policy enforcement, audit, and zero-trust principles.
-> **Canonical version:** v15.0.0
+> **Canonical version:** v16.1.0
 > **Companion docs:** [LLM Fundamentals 2026](llm-fundamentals-2026.md), [Multi-Agent Framework v3 ADR](adr/multi-agent-framework-v3.md), [Hybrid AI Architecture ADR](adr/hybrid-ai-architecture.md)
 
 This document is the single reference for *how the harness protects itself*. It distinguishes three honesty levels throughout:
@@ -67,7 +67,7 @@ The design rule in opencode_initializer: **the model is never the enforcement po
 
 ### 1.4 Supply Chain Risk
 
-The harness *installs* a lot of software — 6 toolchains, 24 MCP servers, 12 LSP servers, 21 plugins, 22 LLM providers. Each is a supply-chain edge. opencode_initializer applies a single policy uniformly:
+The harness *installs* a lot of software — language toolchains, MCP servers, LSP servers, OpenCode plugins, LLM providers. Each is a supply-chain edge. opencode_initializer applies a single policy uniformly:
 
 - **No raw `curl | sh`.** Every download is fetched, SHA-256-verified, then executed (`_download_verify` in `helpers.sh`).
 - **Pinned keys.** Repository GPG keys are fetched, verified, and used with `signed-by=` (see `47-lynis.sh` for the canonical pattern).

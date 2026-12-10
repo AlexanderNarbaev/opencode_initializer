@@ -117,6 +117,24 @@ _curl() {
   [ -n "${HTTP_PROXY:-${http_proxy:-}}" ] && [ -z "$proxy_opts" ] && proxy_opts="$proxy_opts --proxy ${HTTP_PROXY:-${http_proxy}}"
   # Corporate certificate support: CURL_CA_BUNDLE, REQUESTS_CA_BUNDLE
   [ -n "${CURL_CA_BUNDLE:-}" ] && [ -f "${CURL_CA_BUNDLE}" ] && proxy_opts="$proxy_opts --cacert ${CURL_CA_BUNDLE}"
+
+  # A reachability probe must fail fast.
+  #
+  # The download path waits: a big artifact that is slow to arrive is worth
+  # waiting for. A probe that asks "can I reach this host at all" is not -
+  # and with the default five attempts, a 30 s connect timeout and an
+  # exponential backoff, one unreachable host cost two and a half minutes.
+  # The preflight probes five hosts, so a machine behind a corporate proxy
+  # that blocks one of them spent more than four minutes before the run
+  # could continue.
+  #
+  # _curl_probe <url> therefore uses a short timeout and a single attempt.
+  # It is used where the answer is "is this reachable", not "get this file".
+  if [ "${_CURL_PROBE:-false}" = "true" ]; then
+    curl -fsSL --connect-timeout "${_CURL_PROBE_TIMEOUT:-5}" --max-time "${_CURL_PROBE_TIMEOUT:-5}" $proxy_opts "$url" >/dev/null 2>&1 && return 0
+    return 1
+  fi
+
   # Mirror-aware: try primary URL, then GH proxy mirror for github.com
   while [ $attempt -le $max ]; do
     if [ -n "$out" ]; then

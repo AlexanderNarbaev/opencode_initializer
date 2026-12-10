@@ -2,7 +2,7 @@
 
 > **Status:** Architecture reference (living document)
 > **Scope:** How the skills in `opencode_initializer` are categorized, mapped to the AIPDLC control structure, composed into pipelines, tuned for cost/latency, secured, and evolved over time.
-> **Canonical version:** v15.0.0
+> **Canonical version:** v16.1.0
 > **Companion docs:** [LLM Fundamentals 2026](llm-fundamentals-2026.md), [AIPDLC Integration Guide](aipdlc-integration-guide.md), [Agent Role Definitions 2026](agent-roles-2026.md), [Security Model 2026](security-model-2026.md)
 
 This document is the **skills map**: it answers "which skill runs at which point in the lifecycle, under which role, with which model, and within which security boundary." It follows the same honesty convention as the security model:

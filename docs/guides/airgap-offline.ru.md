@@ -26,7 +26,7 @@ dev bundle verify /path/to/bundle.tar.gz
 ```
 
 Бандл включает:
-- Все 49 модулей (`src/lib/*.sh`)
+- Все shell-модули (`src/lib/*.sh`)
 - Оркестратор (`setup.sh`) и CLI (`dev.sh`)
 - Бинарники MCP/LSP-серверов (из Bun-кэша)
 - Файлы LLM-моделей (с флагом `--include-models`)

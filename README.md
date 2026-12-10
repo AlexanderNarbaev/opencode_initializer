@@ -2,10 +2,12 @@
 
 # OpenCode Initializer v16.1.0
 
+> Release line: **v16.x** — the exact patch version is the canonical one in `package.json`.
+
 > **Operating Model:** Multi-Agent Framework v3.0 | **Wave:** [current_wave.md](./current_wave.md) | **Checkpoint:** [session_checkpoint.json](./session_checkpoint.json)
 <p align="center">
-  <b>AI-Native SDD Harness — one-command AI-enhanced development environment for WSL2, Linux, and macOS. 4 deployment profiles.</b><br>
-  <sub>1422-line orchestrator · Platform tooling · OpenCode configuration · deployment profiles · CI</sub>
+  <b>AI-Native SDD Harness — one-command AI-enhanced development environment for WSL2, Linux, and macOS.</b><br>
+  <sub>Platform tooling · OpenCode configuration · deployment profiles · CI</sub>
 </p>
 
 <p align="center">
@@ -45,15 +47,15 @@ See [inventory and verification](docs/portfolio-inventory.en.md) for source defi
 
 ## Feature Grid
 
-| Category | Count | Details |
-|----------|-------|---------|
-| Languages | 6 | Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10 |
-| LSP Servers | 10 | typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown |
-| AI Providers | 23 | DeepSeek, **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, Moonshot Kimi, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras, OpenCode (Go), MiMo + 3 local (Ollama, vLLM, SGLang) — **enabled: MiniMax + DeepSeek** |
-| Model Router | 9 profiles | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
-| CLI Modes | 12 | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
-| Infrastructure | 7 | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
-| Tests | 139 | 122 unit + 11 integration + 6 e2e |
+| Category | Capability | Details |
+|----------|------------|---------|
+| Languages | Toolchains | Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10 |
+| LSP Servers | Language servers | typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown |
+| AI Providers | Cloud and local | DeepSeek, **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, Moonshot Kimi, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras, OpenCode (Go), MiMo + local (Ollama, vLLM, SGLang) — **enabled: MiniMax + DeepSeek** |
+| Model Router | Task profiles | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
+| CLI Modes | Modes | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
+| Infrastructure | Services | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
+| Tests | Unit, integration and E2E suites | run them with `bash tests/run_tests.sh` |
 | TOML Config | ✅ | Declarative config via setup.toml (precedence: CLI > env > toml > defaults) |
 | Fault Tolerance | ✅ | Per-step error recovery with PARTIAL state tracking |
 | WAL Race Fix | ✅ | Atomic writes via flock with mkdir fallback |
@@ -70,7 +72,7 @@ See [inventory and verification](docs/portfolio-inventory.en.md) for source defi
 | Skip Flags | ✅ | `--skip devbox,gui,caching` to exclude specific modules |
 | Observability | Full stack | Prometheus metrics, Grafana dashboards, OpenCode metrics exporter, Node Exporter system metrics |
 | GUI | Web | Provider status, model manager, model router, MCP/LSP management, infra monitoring, Grafana iframe, backup, Isolated Circuit toggle |
-| Package Managers | 6 | apt, dnf, pacman, apk, zypper, brew |
+| Package Managers | Cross-distro | apt, dnf, pacman, apk, zypper, brew |
 
 ## Architecture Documentation
 
@@ -92,7 +94,7 @@ Comprehensive architecture documentation covering LLM fundamentals, AIPDLC metho
 ### v2.0.0 — Infrastructure as Code + Isolated Circuit + Observability
 
 - **Infrastructure as Code**: PostgreSQL + Qdrant + Redis + Prometheus + Grafana + Node Exporter + MemoryLayer via Docker Compose
-- **Cockpit TUI**: 8-tab terminal UI (Services, Plugins, GPU/Models, Sessions, Tasks, Logs, Infra, Grafana)
+- **Cockpit TUI**: terminal UI (Services, Plugins, GPU/Models, Sessions, Tasks, Logs, Infra, Grafana)
 - **Web GUI**: Full management dashboard on port 4200 with Metrics iframe, model switching, infrastructure control
 - **Isolated Circuit Mode**: Air-gapped LLM operation with local OpenAI-compatible backends (Ollama, vLLM, SGLang)
 
@@ -134,9 +136,9 @@ Comprehensive architecture documentation covering LLM fundamentals, AIPDLC metho
 
 ```
 opencode_initializer/
-├── setup.sh                  # Orchestrator (1422 lines)
+├── setup.sh                  # Orchestrator
 ├── dev.sh                    # CLI: dev install|remove|update|health|metrics|observability|isolated|...
-├── opencode.json             # Generated OpenCode multi-provider config (23 providers)
+├── opencode.json             # Generated OpenCode multi-provider config
 ├── src/
 │   ├── lib/                  # shell libraries
 │   │   ├── helpers.sh        # _curl, _retry, _npm_install infrastructure
@@ -144,14 +146,14 @@ opencode_initializer/
 │   │   ├── 01-system.sh      # System packages (cross-distro: apt/dnf/pacman/apk/zypper/brew)
 │   │   ├── ...               # 02-29: Languages, tools, infrastructure
 │   │   ├── 30-infra.sh       # Infrastructure: PostgreSQL + Qdrant + Redis + Prometheus + Grafana + Node Exporter + MemoryLayer
-│   │   ├── 31-cockpit.sh     # Cockpit TUI server management daemon (8-tab)
+│   │   ├── 31-cockpit.sh     # Cockpit TUI server management daemon
 │   │   ├── 32-isolated.sh    # Isolated Circuit Mode — air-gapped LLM
 │   │   ├── 33-services.sh    # Unified Service Layer — port resolution, service modes, deployment profiles
 │   │   ├── 34-observability.sh  # Prometheus + Grafana observability stack + OTel
 │   │   ├── 35-gui.sh         # Web GUI (Node.js, port 4200)
 │   │   ├── 36-model-router.sh   # Model routing intelligence (9 task profiles, cost table)
 │   │   ├── 37-wal.sh         # Write-Ahead Log — setup + agent session journal
-│   │   ├── version-check.sh  # Version comparison (8+ tools)
+│   │   ├── version-check.sh  # Version comparison (toolchain + npm packages)
 │   │   └── pre-session-check.sh  # Pre-session provider/model validation
 │   ├── cockpit/               # Go TUI source (BubbleTea framework)
 │   ├── gui/                   # Web GUI (Node.js server + HTML dashboard)
@@ -163,7 +165,7 @@ opencode_initializer/
 │   ├── oc-sdk.py              # Python SDK
 │   ├── embed-proxy.py         # Ollama → MemoryLayer embedding bridge
 │   └── ai-router.sh           # Model routing intelligence (+ ai-router.json config)
-├── tests/                     # Unit (122), integration (11), E2E (6) — 139 files
+├── tests/                     # Unit, integration and E2E suites
 ├── migrations/                # Timestamped, idempotent migrations
 ├── docs/                      # MkDocs Material documentation site (EN/RU)
 ├── .github/                   # CI workflows (test, shellcheck, build, security, docs)
@@ -178,7 +180,7 @@ opencode_initializer/
 | Reinit | `--reinit` | Reinstall tools, preserve data |
 | New Project | `--new <dir>` | Initialize new project only |
 | CI/CD | `--ci` | Headless CI: OpenCode CLI + essential MCPs |
-| Health | `--health` | Full diagnostics (128+ checks) |
+| Health | `--health` | Full diagnostics |
 | Update | `--update` | Update installed tools |
 | Upgrade | `--upgrade` | Full system upgrade chain |
 | Interactive | `--interactive` | Component-by-component selection |
@@ -232,7 +234,7 @@ bash setup.sh --dry-run --full  # Preview without changes
 ### Post-Install CLI
 
 ```bash
-dev health              # Full diagnostics (128+ checks)
+dev health              # Full diagnostics
 dev list                # List installed components
 dev update              # Update everything + migrations
 dev self-update         # Update the installer itself

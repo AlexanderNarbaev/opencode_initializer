@@ -25,7 +25,7 @@ flowchart LR
 dev health
 ```
 
-Вывод охватывает 11 разделов:
+Вывод охватывает диагностические разделы:
 1. **Core CLI** — OpenCode, dev CLI, setup.sh
 2. **MCP Servers** — Все настроенные MCP-серверы
 3. **LSP Servers** — Конфигурации языковых серверов

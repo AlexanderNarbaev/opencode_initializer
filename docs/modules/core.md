@@ -94,7 +94,7 @@ port=$(_get_service_port "postgres")
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `SCRIPT_VERSION` | Script version | `v14.0.0` |
+| `SCRIPT_VERSION` | Script version | `v16.1.0` |
 | `ARCH` | System architecture | Auto-detected |
 | `PKG_MANAGER` | Package manager | Auto-detected |
 | `SETUP_CONF` | Setup configuration file | `~/.config/opencode-setup/setup.conf` |

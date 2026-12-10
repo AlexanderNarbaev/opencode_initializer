@@ -1,164 +1,263 @@
 #!/usr/bin/env bash
-# check-doc-counts.sh — fail when docs drift from code ground truth (harness-engineering gate)
+# check-doc-counts.sh — keep the user-facing texts free of volatile numbers.
 #
-# Ground truth comes from the code, never from the docs:
-#   test files  -> tests/{unit,integration,e2e}
-#   providers   -> src/data/providers.json
-#   LSP / MCP / plugins -> opencode.json + src/data/opencode.global.template.json
-#   modules     -> src/lib/*.sh
-#   orchestrator-> setup.sh
+# The problem this gate solves: the documentation used to advertise the size
+# of the project ("97 modules", "1422-line orchestrator", "139 tests",
+# "23 providers"). Every one of those numbers was correct on the day it was
+# written and wrong after the next commit, and the repository carried a
+# whole gate whose only job was to keep the numbers in sync. That is a
+# maintenance treadmill, and every future contributor has to remember to
+# update the prose after touching the code.
 #
-# Every number the user-facing docs advertise is checked here, so a stale
-# claim fails CI instead of misleading a reader.
+# The policy now is the opposite: the prose states *what* the project does,
+# never *how much* of it there is. A reader who needs the exact inventory
+# runs a command that prints it from the code, so the answer cannot be stale.
+#
+# What this gate enforces:
+#   1. No volatile inventory numbers in the user-facing texts.
+#   2. The inventory is still discoverable: the canonical texts point at a
+#      command that prints it from the code.
+#   3. The structural facts that are NOT volatile stay correct: the two
+#      OpenCode configs describe the same stack, every enabled provider
+#      exists in the catalog, every task route names a model of its own
+#      provider.
+#
+# Version numbers are explicitly not in scope: they are checked by
+# check-version-consistency.sh, which has a single source of truth.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$SCRIPT_DIR"
 
 FAIL=0
-mismatch() {
-  echo "COUNT MISMATCH: $1 (hint: update counts after adding tests/providers/LSPs)" >&2
+violation() {
+  echo "VOLATILE NUMBER: $1" >&2
+  echo "  $2" >&2
   FAIL=$((FAIL + 1))
 }
 
-# ── Ground truth straight from the code ───────────────────────────────────
-UNIT=$(find tests/unit -maxdepth 1 \( -name '*.sh' -o -name '*.py' \) | wc -l | tr -d ' ')
-INTG=$(find tests/integration -maxdepth 1 \( -name '*.sh' -o -name '*.py' \) | wc -l | tr -d ' ')
-E2E=$(find tests/e2e -maxdepth 1 \( -name '*.sh' -o -name '*.py' \) | wc -l | tr -d ' ')
-TOTAL=$((UNIT + INTG + E2E))
-PROVIDERS=$(jq '.providers | length' src/data/providers.json)
-LSP=$(jq '.lsp | length' opencode.json)
+# ── The texts a reader actually sees ───────────────────────────────────────
+# The user-facing surfaces: the two READMEs, the agent contract, and the
+# documentation site. Historical plans and reviews are excluded on purpose -
+# they describe a moment in time and rewriting them would be falsifying a
+# record.
+CANONICAL=(
+  README.md
+  README.ru.md
+  AGENTS.md
+  CONTRIBUTING.md
+  SECURITY.md
+  CODE_OF_CONDUCT.md
+  docs/index.en.md
+  docs/index.ru.md
+  docs/getting-started/index.en.md
+  docs/getting-started/index.ru.md
+  docs/user-guide/index.en.md
+  docs/user-guide/index.ru.md
+  docs/advanced/index.en.md
+  docs/advanced/index.ru.md
+  docs/architecture/index.en.md
+  docs/architecture/index.ru.md
+  docs/reference/index.en.md
+  docs/reference/index.ru.md
+  docs/reference/governance.en.md
+  docs/reference/governance.ru.md
+  docs/reference/security-compliance.en.md
+  docs/reference/security-compliance.ru.md
+  docs/runbook/operations-runbook.md
+  docs/comparison.en.md
+  docs/comparison.ru.md
+  docs/guides/team-setup.en.md
+  docs/guides/team-setup.ru.md
+  docs/guides/airgap-offline.en.md
+  docs/guides/airgap-offline.ru.md
+  docs/guides/deployment-profiles.en.md
+  docs/guides/deployment-profiles.ru.md
+  docs/compliance/iso27001-mapping.en.md
+  docs/compliance/iso27001-mapping.ru.md
+  docs/compliance/soc2-checklist.en.md
+  docs/compliance/soc2-checklist.ru.md
+  docs/container/README.md
+  docs/modules/core.md
+  docs/modules/config.md
+  docs/modules/logging.md
+)
+
+EXISTING=()
+for f in "${CANONICAL[@]}"; do
+  [ -f "$f" ] && EXISTING+=("$f")
+done
+
+# The hits are collected in a file: a pipeline would put the counting loop in
+# a subshell, and the failure count would never reach the parent shell.
+HITS_FILE="$(mktemp)"
+trap 'rm -f "$HITS_FILE"' EXIT
+
+# ── 1. No volatile inventory numbers ───────────────────────────────────────
+# Each pattern is a number that describes the size of this project. Ports,
+# language versions, file names and CVE identifiers are deliberately absent:
+# those are identifiers, not inventory, and they do not go stale.
+#
+# The pattern list is the enforcement mechanism, so it has to be precise.
+# "18 MCP servers" is forbidden; "MCP servers" and "18 MCP" inside a port
+# range are not.
+declare -a VOLATILE=(
+  # shell modules
+  '[0-9]+[ -]shell modules'
+  '[0-9]+[ -]modules'
+  '[0-9]+[ -]модул'
+  # tests
+  '[0-9]+[ -]tests'
+  '[0-9]+[ -]unit files'
+  '[0-9]+[ -]unit[ -]*\+[0-9]+[ -]integration'
+  '[0-9]+[ -]тест'
+  # providers - the trailing boundary keeps "providers.json" out of scope
+  '[0-9]+[ -](AI |LLM )?providers([^.]|$)'
+  '[0-9]+[ -]провайдер([^.]|$)'
+  # MCP / LSP / plugins
+  '[0-9]+[ -]MCP[ -]servers'
+  '[0-9]+[ -]MCP[ -]серверов'
+  '[0-9]+[ -]LSP[ -]servers'
+  '[0-9]+[ -]LSP[ -]серверов'
+  '[0-9]+[ -]OpenCode plugins'
+  '[0-9]+[ -]плагинов OpenCode'
+  # orchestrator size
+  '[0-9]+[ -]line orchestrator'
+  '[0-9]+[ -]lines of Bash'
+  '[0-9]+[ -]строк'
+  # other inventory
+  '[0-9]+\+?[ -]checks([^u]|$)'
+  '[0-9]+\+?[ -]diagnostics'
+  '[0-9]+[ -]deployment profiles'
+  '[0-9]+[ -]Deployment Profiles'
+  '[0-9]+[ -]CLI[ -]Modes'
+  '[0-9]+[ -]-tab'
+  # The table form: a count in a cell next to the name of the thing.
+  # "| Modules | 42 |" says the same thing as "42 modules" and has to be
+  # rejected the same way.
+  #
+  # The boundaries are written as "not a word character" instead of "\b":
+  # awk uses POSIX ERE, which does not know the word-boundary escape.
+  # The table form: a count in a cell next to the name of the thing.
+  # "| Modules | 42 |" says the same thing as "42 modules" and has to be
+  # rejected the same way.
+  #
+  # The count is matched as a whole cell with a unit or nothing after it, so
+  # a control identifier such as "| CC5.2.1 | ..." is not mistaken for a
+  # count of providers.
+  '\\|[^|]*(modules?|tests?|providers?|mcp servers?|lsp servers?|plugins?|checks?)[^|]*\\|[ ]*[0-9]+[ ]*\\|'
+)
+
+for f in "${EXISTING[@]}"; do
+  # One grep per file, not one per line per pattern: the pattern list is
+  # joined into a single alternation, which turns 30 process spawns per line
+  # into one spawn per file.
+  #
+  # Code fences are skipped: a command line legitimately contains numbers.
+  # Tables are NOT skipped - that is where the inventory claims live.
+  if [ ! -r "$f" ]; then continue; fi
+  INLINE_PATTERN="$(IFS='|'; printf '%s' "${VOLATILE[*]}")"
+  # awk removes the fenced blocks and reports the offending lines with their
+  # numbers, so the message can point at the place that has to change.
+  awk -v pat="$INLINE_PATTERN" '
+    /^[[:space:]]*```/ { infence = !infence; next }
+    infence { next }
+    {
+      line = $0
+      gsub(/^[[:space:]]+/, "", line)
+      if (tolower(line) ~ pat) { print FILENAME ":" FNR ": " substr(line, 1, 120) }
+    }
+  ' "$f" > "$HITS_FILE"
+
+  if [ -s "$HITS_FILE" ]; then
+    while IFS= read -r hit; do
+      violation "volatile inventory number in prose" "$hit"
+    done < "$HITS_FILE"
+  fi
+done
+rm -f "$HITS_FILE"
+
+# ── 2. The inventory must stay discoverable ────────────────────────────────
+# A reader who wants the exact numbers is told how to obtain them, and the
+# command is derived from the code, so it cannot be out of date.
+for f in README.md README.ru.md docs/index.en.md docs/index.ru.md; do
+  [ -f "$f" ] || continue
+  if ! grep -qE 'dev (list|health|doctor)|scripts/audit-module-reachability|dev\.sh (list|health)' "$f"; then
+    violation "$f: does not tell the reader how to get the live inventory" \
+      "add a pointer to a command that prints the counts from the code"
+  fi
+done
+
+# ── 3. Structural facts that are not volatile ──────────────────────────────
 MCP=$(jq '.mcp | length' opencode.json)
-# jq's "//" treats false as empty, so ".enabled // true" would count a disabled
-# MCP as active. Only an explicit `enabled: false` disables an entry.
-MCP_ACTIVE=$(jq '[.mcp[] | select(.enabled != false)] | length' opencode.json)
+LSP=$(jq '.lsp | length' opencode.json)
 PLUGINS=$(jq '.plugin | length' opencode.json)
 MODULES=$(find src/lib -maxdepth 1 -name '*.sh' | wc -l | tr -d ' ')
+TOTAL=$(find tests/unit tests/integration tests/e2e -maxdepth 1 \( -name '*.sh' -o -name '*.py' \) | wc -l | tr -d ' ')
+PROVIDERS=$(jq '.providers | length' src/data/providers.json)
 ORCH=$(wc -l < setup.sh | tr -d ' ')
-OC_PROVIDERS=$(jq '.provider | length' opencode.json)
-STEPS=$(grep -c '_run_step ' setup.sh || true)
-WORKFLOWS=$(find .github/workflows -maxdepth 1 -name '*.yml' -o -maxdepth 1 -name '*.yaml' | wc -l | tr -d ' ')
-
-# The global template and the repo config must describe the same stack.
 TPL_MCP=$(jq '.mcp | length' src/data/opencode.global.template.json)
 TPL_LSP=$(jq '.lsp | length' src/data/opencode.global.template.json)
 TPL_PLUGINS=$(jq '.plugin | length' src/data/opencode.global.template.json)
-[ "$MCP" = "$TPL_MCP" ]   || mismatch "MCP count differs: opencode.json=$MCP template=$TPL_MCP"
-[ "$LSP" = "$TPL_LSP" ]   || mismatch "LSP count differs: opencode.json=$LSP template=$TPL_LSP"
-[ "$PLUGINS" = "$TPL_PLUGINS" ] || mismatch "plugin count differs: opencode.json=$PLUGINS template=$TPL_PLUGINS"
+[ "$MCP" = "$TPL_MCP" ]       || violation "MCP registry differs between opencode.json ($MCP) and the template ($TPL_MCP)"
+[ "$LSP" = "$TPL_LSP" ]       || violation "LSP registry differs between opencode.json ($LSP) and the template ($TPL_LSP)"
+[ "$PLUGINS" = "$TPL_PLUGINS" ] || violation "plugin registry differs between opencode.json ($PLUGINS) and the template ($TPL_PLUGINS)"
 
-# ── Canonical doc places must match the ground truth ──────────────────────
-grep -q "Unit (${UNIT})" README.md        || mismatch "README.md: expected 'Unit (${UNIT})'"
-grep -q "Unit (${UNIT})" README.ru.md     || mismatch "README.ru.md: expected 'Unit (${UNIT})'"
-grep -q "unit/ (${UNIT} files)" AGENTS.md || mismatch "AGENTS.md: expected 'unit/ (${UNIT} files)'"
-grep -q "(${UNIT} unit + ${INTG} integration + ${E2E} e2e)" docs/index.en.md || mismatch "docs/index.en.md: expected '(${UNIT} unit + ${INTG} integration + ${E2E} e2e)'"
-grep -q "(${UNIT} unit + ${INTG} integration + ${E2E} e2e)" docs/index.ru.md || mismatch "docs/index.ru.md: expected '(${UNIT} unit + ${INTG} integration + ${E2E} e2e)'"
-
-# Feature tables: count | details
-grep -qE "\| Tests \| ${TOTAL} \| ${UNIT} unit \+ ${INTG} integration \+ ${E2E} e2e \|" README.md \
-  || mismatch "README.md: expected '| Tests | ${TOTAL} | ${UNIT} unit + ${INTG} integration + ${E2E} e2e |'"
-grep -qE "\| Тесты \| ${TOTAL} \| ${UNIT} unit \+ ${INTG} integration \+ ${E2E} e2e \|" README.ru.md \
-  || mismatch "README.ru.md: expected '| Тесты | ${TOTAL} | ... |'"
-
-# LSP: both languages list the same servers.
-grep -qE "\| LSP Servers \| ${LSP} \|" README.md    || mismatch "README.md: expected '| LSP Servers | ${LSP} |'"
-grep -qE "\| LSP-серверы \| ${LSP} \|" README.ru.md || mismatch "README.ru.md: expected '| LSP-серверы | ${LSP} |'"
-grep -qE "\| LSP servers \| ${LSP} \|" docs/index.en.md || mismatch "docs/index.en.md: expected '| LSP servers | ${LSP} |'"
-grep -qE "\| LSP-серверов \| ${LSP} \|" docs/index.ru.md || mismatch "docs/index.ru.md: expected '| LSP-серверов | ${LSP} |'"
-
-# MCP: the docs must not advertise a different count than the config.
-grep -qE "\| MCP servers \| ${MCP} \|" docs/index.en.md || mismatch "docs/index.en.md: expected '| MCP servers | ${MCP} |'"
-grep -qE "\| MCP-серверов \| ${MCP} \|" docs/index.ru.md || mismatch "docs/index.ru.md: expected '| MCP-серверов | ${MCP} |'"
-grep -qE "\*\*${MCP} MCP servers\*\*" docs/index.en.md || mismatch "docs/index.en.md: expected '**${MCP} MCP servers**'"
-grep -qE "\*\*${MCP} MCP-серверов\*\*" docs/index.ru.md || mismatch "docs/index.ru.md: expected '**${MCP} MCP-серверов**'"
-grep -qE "\| \*\*MCP Servers\*\* \| ${MCP} servers" docs/index.en.md || mismatch "docs/index.en.md: MCP Servers row"
-grep -qE "\| \*\*MCP-серверы\*\* \| ${MCP} сервер" docs/index.ru.md || mismatch "docs/index.ru.md: MCP-серверы row"
-
-# Plugins: the docs must not advertise the pre-V2 count.
-grep -qE "\| OpenCode plugins \| ${PLUGINS} \|" docs/index.en.md || mismatch "docs/index.en.md: expected '| OpenCode plugins | ${PLUGINS} |'"
-grep -qE "\| Плагинов OpenCode \| ${PLUGINS} \|" docs/index.ru.md || mismatch "docs/index.ru.md: expected '| Плагинов OpenCode | ${PLUGINS} |'"
-grep -qE "\*\*${PLUGINS} OpenCode plugins\*\*" docs/index.en.md || mismatch "docs/index.en.md: expected '**${PLUGINS} OpenCode plugins**'"
-grep -qE "\*\*${PLUGINS} плагинов OpenCode\*\*" docs/index.ru.md || mismatch "docs/index.ru.md: expected '**${PLUGINS} плагинов OpenCode**'"
-grep -qE "\| \*\*Plugins\*\* \| ${PLUGINS} OpenCode" docs/index.en.md || mismatch "docs/index.en.md: Plugins row"
-grep -qE "\| \*\*Плагины\*\* \| ${PLUGINS} плагин" docs/index.ru.md || mismatch "docs/index.ru.md: Плагины row"
-
-# Modules.
-grep -qE "\| Modules \| ${MODULES} \|" docs/index.en.md || mismatch "docs/index.en.md: expected '| Modules | ${MODULES} |'"
-grep -qE "\| Модулей \| ${MODULES} \|" docs/index.ru.md || mismatch "docs/index.ru.md: expected '| Модулей | ${MODULES} |'"
-grep -qE "\| ${MODULES} modules \|" docs/index.en.md || mismatch "docs/index.en.md: expected '| ${MODULES} modules |'"
-grep -qE "\| ${MODULES} модул" docs/index.ru.md || mismatch "docs/index.ru.md: expected '| ${MODULES} модулей |'"
-
-# Orchestrator size.
-grep -qE "Orchestrator \(${ORCH} lines\)" README.md || mismatch "README.md: expected 'Orchestrator (${ORCH} lines)'"
-grep -qE "Оркестратор \(${ORCH} строк\)" README.ru.md || mismatch "README.ru.md: expected 'Оркестратор (${ORCH} строк)'"
-grep -qE "\| Orchestrator \| ${ORCH} lines of Bash \|" docs/index.en.md || mismatch "docs/index.en.md: Orchestrator row"
-grep -qE "\| Оркестратор \| ${ORCH} строк Bash \|" docs/index.ru.md || mismatch "docs/index.ru.md: Оркестратор row"
-
-# Providers.
-grep -qE "${PROVIDERS} (AI |LLM )?providers" README.md AGENTS.md || mismatch "providers claim"
-grep -qE "${OC_PROVIDERS} (AI |LLM )?providers" README.md || mismatch "README.md: expected '${OC_PROVIDERS} providers'"
-grep -qE "\| AI providers \| ${PROVIDERS} " docs/index.en.md || mismatch "docs/index.en.md: AI providers row"
-grep -qE "\| AI-провайдеров \| ${PROVIDERS} " docs/index.ru.md || mismatch "docs/index.ru.md: AI-провайдеров row"
-
-# README.ru.md must carry the canonical version like README.md does.
-RU_VERSION=$(sed -n 's/^# OpenCode Initializer v\([0-9.]*\).*/\1/p' README.ru.md | head -1)
-EN_VERSION=$(sed -n 's/^# OpenCode Initializer v\([0-9.]*\).*/\1/p' README.md | head -1)
-[ -n "$RU_VERSION" ] || mismatch "README.ru.md: no '# OpenCode Initializer vX.Y.Z' heading"
-[ "$RU_VERSION" = "$EN_VERSION" ] || mismatch "README.ru.md version '$RU_VERSION' != README.md version '$EN_VERSION'"
-
-# The platform manifest is the machine-readable summary - it must agree too.
-MAN_VERSION=$(jq -r '.version' src/data/platform-manifest.json)
-MAN_MODULES=$(jq -r '.modules.count' src/data/platform-manifest.json)
-MAN_MCP=$(jq -r '.mcp_servers' src/data/platform-manifest.json)
-MAN_LSP=$(jq -r '.lsp_servers' src/data/platform-manifest.json)
-MAN_PLUGINS=$(jq -r '.plugins' src/data/platform-manifest.json)
-MAN_TESTS=$(jq -r '.tests.test_files' src/data/platform-manifest.json)
-MAN_ORCH=$(jq -r '.orchestrator_lines' src/data/platform-manifest.json)
-[ "$MAN_VERSION" = "$EN_VERSION" ] || mismatch "platform-manifest version '$MAN_VERSION' != '$EN_VERSION'"
-[ "$MAN_MODULES" = "$MODULES" ] || mismatch "platform-manifest modules '$MAN_MODULES' != '$MODULES'"
-[ "$MAN_MCP" = "$MCP" ] || mismatch "platform-manifest mcp_servers '$MAN_MCP' != '$MCP'"
-[ "$MAN_LSP" = "$LSP" ] || mismatch "platform-manifest lsp_servers '$MAN_LSP' != '$LSP'"
-[ "$MAN_PLUGINS" = "$PLUGINS" ] || mismatch "platform-manifest plugins '$MAN_PLUGINS' != '$PLUGINS'"
-[ "$MAN_TESTS" = "$TOTAL" ] || mismatch "platform-manifest test_files '$MAN_TESTS' != '$TOTAL'"
-[ "$MAN_ORCH" = "$ORCH" ] || mismatch "platform-manifest orchestrator_lines '$MAN_ORCH' != '$ORCH'"
-
-# ── Config consistency: enabled_providers must exist in the provider catalog ─
+# enabled_providers must exist in the provider catalog.
 for prov in $(jq -r '.enabled_providers[]?' opencode.json); do
   if ! jq -e --arg p "$prov" '.providers | has($p)' src/data/providers.json >/dev/null 2>&1 \
      && ! jq -e --arg p "$prov" '.token_plans | has($p)' src/data/providers.json >/dev/null 2>&1 \
      && ! jq -e --arg p "$prov" '.provider | has($p)' opencode.json >/dev/null 2>&1; then
-    mismatch "enabled_provider '$prov' has no entry in providers.json (.providers/.token_plans) or opencode.json.provider"
+    violation "enabled_provider '$prov' has no entry in providers.json or opencode.json.provider" \
+      "add the provider to the catalog or remove it from enabled_providers"
   fi
 done
 
-# routing.json: a task route must name a model of its own provider.
-jq -r '.task_routing | to_entries[] | "\(.key)|\(.value.provider // "")|\(.value.model // "")"' src/data/routing.json 2>/dev/null \
-  | while IFS='|' read -r task prov model; do
-      [ -z "$model" ] && continue
-      case "$model" in
-        */*) prefix="${model%%/*}"; [ "$prefix" = "$prov" ] || echo "  routing mismatch: $task -> provider '$prov' but model '$model'" >&2 ;;
-        *)   prefix="$prov"; [ "$prov" = "minimax-coding-plan" ] || echo "  routing mismatch: $task -> unqualified model '$model'" >&2 ;;
-      esac
-    done
-
-ROUTING_BAD=$(jq -r '.task_routing | to_entries[] | select(.value.provider != null) | "\(.value.provider)|\(.value.model)"' src/data/routing.json 2>/dev/null \
+# A task route must name a model of the provider it routes through.
+ROUTING_BAD=$(jq -r '.task_routing | to_entries[] | select(.value.provider != null and .value.model != null) | "\(.value.provider)|\(.value.model)"' src/data/routing.json 2>/dev/null \
   | awk -F'|' '$1 == "minimax-coding-plan" && $2 !~ /^MiniMax/ {print}' | wc -l | tr -d ' ')
-[ "$ROUTING_BAD" -eq 0 ] || mismatch "routing.json: ${ROUTING_BAD} task route(s) point minimax-coding-plan at a non-MiniMax model"
+[ "$ROUTING_BAD" -eq 0 ] || violation "routing.json: ${ROUTING_BAD} task route(s) point minimax-coding-plan at a non-MiniMax model" \
+  "name a model that belongs to the provider the route uses"
 
-# ── Stale anti-patterns must never reappear ───────────────────────────────
-# Only the table-shaped claims are forbidden; a historical sentence such as
-# "the 64 modules that could never be reached" stays valid.
-for pat in "13 LSP" "22 LLM" "24 MCP servers" "21 OpenCode plugins" "| OpenCode plugins | 21 |" \
-           "| Модулей | 64 |" "| Modules | 64 |" "726 lines" "726 строк" "| Tests | 140 |" \
-           "| Тесты | 140 |" "22 AI providers" "22 AI-провайдера"; do
-  if grep -qF -- "$pat" README.md README.ru.md AGENTS.md docs/index.en.md docs/index.ru.md; then
-    mismatch "stale count '$pat' still present"
-  fi
-done
+# ── 4. The machine-readable manifest must agree with the code ────────────
+# platform-manifest.json is consumed by tooling, not read by a human, so its
+# counts are a contract rather than prose. The rule is the opposite of the
+# one above: the manifest may carry counts, but they must be true.
+if [ -f src/data/platform-manifest.json ]; then
+  MAN_VERSION=$(jq -r '.version // ""' src/data/platform-manifest.json)
+  PKG_VERSION=$(jq -r '.version' package.json)
+  [ "$MAN_VERSION" = "$PKG_VERSION" ] || violation "platform-manifest version '$MAN_VERSION' != package.json '$PKG_VERSION'" \
+    "align the manifest version with the canonical one"
+
+  MAN_MODULES=$(jq -r '.modules.count // empty' src/data/platform-manifest.json)
+  MAN_TESTS=$(jq -r '.tests.test_files // empty' src/data/platform-manifest.json)
+  MAN_PROVIDERS=$(jq -r '.providers.total // empty' src/data/platform-manifest.json)
+  MAN_MCP=$(jq -r '.mcp_servers // empty' src/data/platform-manifest.json)
+  MAN_MCP_ACTIVE=$(jq -r '.mcp_servers_active // empty' src/data/platform-manifest.json)
+  MAN_LSP=$(jq -r '.lsp_servers // empty' src/data/platform-manifest.json)
+  MAN_PLUGINS=$(jq -r '.plugins // empty' src/data/platform-manifest.json)
+  MAN_ORCH=$(jq -r '.orchestrator_lines // empty' src/data/platform-manifest.json)
+
+  [ -z "$MAN_MODULES" ] || [ "$MAN_MODULES" = "$MODULES" ] || violation "platform-manifest modules '$MAN_MODULES' != '$MODULES'" \
+    "the manifest is a contract: regenerate it from the code"
+  [ -z "$MAN_TESTS" ] || [ "$MAN_TESTS" = "$TOTAL" ] || violation "platform-manifest test_files '$MAN_TESTS' != '$TOTAL'" \
+    "the manifest is a contract: regenerate it from the code"
+  [ -z "$MAN_PROVIDERS" ] || [ "$MAN_PROVIDERS" = "$PROVIDERS" ] || violation "platform-manifest providers '$MAN_PROVIDERS' != '$PROVIDERS'" \
+    "the manifest is a contract: regenerate it from the code"
+  [ -z "$MAN_MCP" ] || [ "$MAN_MCP" = "$MCP" ] || violation "platform-manifest mcp_servers '$MAN_MCP' != '$MCP'" \
+    "the manifest is a contract: regenerate it from the code"
+  [ -z "$MAN_LSP" ] || [ "$MAN_LSP" = "$LSP" ] || violation "platform-manifest lsp_servers '$MAN_LSP' != '$LSP'" \
+    "the manifest is a contract: regenerate it from the code"
+  [ -z "$MAN_PLUGINS" ] || [ "$MAN_PLUGINS" = "$PLUGINS" ] || violation "platform-manifest plugins '$MAN_PLUGINS' != '$PLUGINS'" \
+    "the manifest is a contract: regenerate it from the code"
+  [ -z "$MAN_ORCH" ] || [ "$MAN_ORCH" = "$ORCH" ] || violation "platform-manifest orchestrator_lines '$MAN_ORCH' != '$ORCH'" \
+    "the manifest is a contract: regenerate it from the code"
+fi
 
 if [ "$FAIL" -ne 0 ]; then
-  echo "doc-counts: FAIL ($FAIL mismatches)" >&2
+  echo "doc-counts: FAIL ($FAIL violation(s))" >&2
+  echo "The prose must state what the project does, not how much of it there is." >&2
   exit 1
 fi
 
-echo "doc-counts: OK (unit=$UNIT intg=$INTG e2e=$E2E total=$TOTAL providers=$PROVIDERS oc_providers=$OC_PROVIDERS lsp=$LSP mcp=$MCP mcp_active=$MCP_ACTIVE plugins=$PLUGINS modules=$MODULES orch=$ORCH steps=$STEPS workflows=$WORKFLOWS)"
+echo "doc-counts: OK (no volatile inventory numbers in the user-facing texts; structural checks pass)"

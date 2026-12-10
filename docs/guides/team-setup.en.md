@@ -18,7 +18,7 @@ Send this command to every team member:
 curl -fsSL https://raw.githubusercontent.com/AlexanderNarbaev/opencode_initializer/main/setup.sh | bash -s -- --full
 ```
 
-This single command installs **everything**: 6 programming languages, 24 MCP servers, 21 OpenCode plugins, 12 LSPs, Docker, GPU/LLM runtimes, SearXNG web search, ZSH with Powerlevel10k, and the `dev` CLI management tool.
+This single command installs **everything**: programming languages, MCP servers, OpenCode plugins, LSP servers, Docker, GPU/LLM runtimes, SearXNG web search, ZSH with Powerlevel10k, and the `dev` CLI management tool.
 
 ## Common Team Configurations
 
@@ -235,7 +235,7 @@ bash setup.sh --fix-config --deepseek-key "sk-..."
 | **Plugins** | 21 — token-tracker, dcp, swarm, auto-fallback, goal-mode, vibeguard, orchestrator, and more |
 | **Infrastructure** | Docker, ChromaDB, SearXNG, Muninn, Ollama, vLLM, SGLang, Open WebUI |
 | **Web Search** | SearXNG self-hosted + sanitizer proxy (internal hosts/IP/PII) |
-| **Shell** | ZSH + Oh My Zsh + Powerlevel10k + 14 plugins |
+| **Shell** | ZSH + Oh My Zsh + Powerlevel10k + plugin set |
 | **CLI** | `dev` tool — install, remove, update, health, list, config, version-check |
 | **Dotfiles** | chezmoi for team config sharing |
 | **Dev Environments** | Devbox — Nix-based isolated environments |

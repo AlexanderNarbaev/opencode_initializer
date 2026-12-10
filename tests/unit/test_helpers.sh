@@ -61,6 +61,29 @@ assert "_retry succeeds on true" "_retry 1 'test' true 2>/dev/null"
 # ── _curl caching behavior (skipped: requires network) ──────────────────────
 assert "_curl caching skipped (no network needed)" "true"
 
+# ── The reachability probe fails fast ───────────────────────────────────
+# The download path waits - a slow artifact is worth waiting for. A probe
+# that asks "can I reach this host at all" is not: with five attempts, a
+# 30 s connect timeout and an exponential backoff, one unreachable host cost
+# two and a half minutes. The preflight probes five hosts, so a machine
+# behind a proxy that blocks one of them spent over four minutes before the
+# run could continue.
+assert "_curl has a probe mode" 'grep -q "_CURL_PROBE" "'"$PROJECT_DIR/src/lib/helpers.sh"'"'
+assert "the probe uses a short timeout" 'grep -q "_CURL_PROBE_TIMEOUT" "'"$PROJECT_DIR/src/lib/helpers.sh"'"'
+# The probe must not take the download path: a probe that reaches the retry
+# loop is exactly the regression the probe mode exists to prevent.
+probe_body="$(sed -n '/_CURL_PROBE:-false/,/^  fi/p' "$PROJECT_DIR/src/lib/helpers.sh")"
+assert "the probe returns before the retry loop" \
+  '! grep -q "attempt -le" <<<"$probe_body"'
+assert "the probe returns a failure" \
+  'grep -q "return 1" <<<"$probe_body"'
+
+# The setup preflight must use the probe, not the download path.
+assert "the setup preflight uses the probe" \
+  'grep -q "_CURL_PROBE=true _curl" "'"$PROJECT_DIR/setup.sh"'"'
+assert "the network check uses the probe" \
+  'grep -q "_check_net() { _CURL_PROBE=true _curl" "'"$PROJECT_DIR/setup.sh"'"'
+
 # ── _npm_install exists ─────────────────────────────────────────────────
 assert "_npm_install is defined" "type _npm_install &>/dev/null"
 

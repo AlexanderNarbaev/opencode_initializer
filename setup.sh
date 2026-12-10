@@ -837,7 +837,8 @@ elif [ -f /etc/resolv.conf ] && ! grep -qE '8\.8\.8\.8|1\.1\.1\.1' /etc/resolv.c
   echo "nameserver 1.1.1.1" | sudo tee -a /etc/resolv.conf 2>/dev/null || true
 fi
 
-_check_net() { _curl "https://github.com" >/dev/null 2>&1; }
+# Reachability probe, not a download: fail fast instead of retrying.
+_check_net() { _CURL_PROBE=true _curl "https://github.com" >/dev/null 2>&1; }
 if ! _check_net; then
   warn "GitHub unreachable — attempting WSL2 network reset..."
   [ -f /etc/resolv.conf ] && WSL_HOST=$(grep nameserver /etc/resolv.conf 2>/dev/null | awk '{print $2}' | head -1)
@@ -862,9 +863,12 @@ if [ -n "${WSL_DISTRO_NAME:-}" ]; then
   fi
 fi
 
+# Reachability probes use the fast path: one attempt with a short timeout.
+# The download path keeps its retries - a slow artifact is worth waiting for,
+# but a host that does not answer at all is not.
 for svc in "https://github.com" "https://registry.npmjs.org" "https://get.sdkman.io" "https://astral.sh" "https://go.dev"; do
   name=$(echo "$svc" | awk -F/ '{print $3}')
-  _curl "$svc" >/dev/null 2>&1 || {
+  _CURL_PROBE=true _curl "$svc" >/dev/null 2>&1 || {
     warn "$name unreachable — using apt"
     [ "$name" = "github.com" ] && NET_OK=false
   }

@@ -906,4 +906,4 @@ opencode lb status
 ---
 
 *CLI Reference for OpenCode Initializer v15.0.0*  
-*141 modules, 102 features*
+*modules and features*

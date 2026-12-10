@@ -29,14 +29,15 @@ jobs:
       - name: Documentation counts match code
         run: bash scripts/check-doc-counts.sh
 
+      - name: Machine-readable inventory matches the code
+        run: bash scripts/update-platform-manifest.sh --check
+
       - name: Documentation i18n parity
         run: bash scripts/check-docs-parity.sh
 
       - name: Documentation links resolve
         run: bash scripts/check-doc-links.sh
 
-      - name: setup.sh line count matches README
-        run: bash scripts/check-setup-lines.sh
 
       - name: No new unreachable modules (dead-code ratchet)
         run: bash scripts/audit-module-reachability.sh --baseline src/data/dead-modules.baseline

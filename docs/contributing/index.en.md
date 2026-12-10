@@ -152,7 +152,7 @@ opencode_initializer/
 ├── opencode.json         # AI config
 ├── mkdocs.yml            # Docs config
 ├── src/
-│   ├── lib/              # 64 modules
+│   ├── lib/              # shell modules
 │   └── modes/            # 6 mode scripts
 ├── tests/                # Test suites
 ├── docs/                 # Documentation (this site)

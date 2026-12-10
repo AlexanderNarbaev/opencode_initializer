@@ -25,7 +25,7 @@ Run this first thing to verify your environment:
 dev health
 ```
 
-Output covers 11 sections:
+Output covers the diagnostic sections:
 1. **Core CLI** — OpenCode, dev CLI, setup.sh
 2. **MCP Servers** — All configured MCP servers
 3. **LSP Servers** — Language server configurations

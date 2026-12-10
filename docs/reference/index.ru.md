@@ -14,7 +14,7 @@ bash setup.sh [РЕЖИМ] [ОПЦИИ]
 
 | Режим | Флаг | Описание |
 |-------|------|----------|
-| **Полный** | *(по умолчанию)* | Полная установка — все 6 языков, 24 MCP, 21 плагин, 12 LSP |
+| **Полный** | *(по умолчанию)* | Полная установка — все языки, MCP, плагины, LSP |
 | **Диагностика** | `--health` | Диагностика — 128+ проверок в 12 разделах |
 | **Интерактивный** | `--interactive` | Выбор компонентов по одному |
 | **Переустановка** | `--reinit` | Переустановить инструменты, сохранить данные |
@@ -233,7 +233,7 @@ step_mark "01-system"      # Отметить как сделанное
 | System | `01-system.sh` | Системные пакеты (кросс-дистрибутив: apt/dnf/pacman/apk/zypper/brew) |
 | Docker | `02-docker.sh` | Docker Engine |
 | Chrome | `03-chrome.sh` | Google Chrome + ChromeDriver (WSL2-aware) |
-| ZSH | `04-zsh.sh` | Zsh + Oh My Zsh + Powerlevel10k + 14 плагинов |
+| ZSH | `04-zsh.sh` | Zsh + Oh My Zsh + Powerlevel10k + набор плагинов |
 | Java | `05-java.sh` | Java 25 (Adoptium) + Zig |
 | Node | `06-node.sh` | Node.js 24 (n) |
 | Python | `07-python.sh` | Python 3.14 + uv |
@@ -241,25 +241,25 @@ step_mark "01-system"      # Отметить как сделанное
 | Rust | `09-rust.sh` | Rust stable (rustup) |
 | .NET | `10-dotnet.sh` | .NET 10 |
 | OpenCode | `11-opencode.sh` | OpenCode CLI + Bun |
-| MCP/LSP | `12-mcp-lsp.sh` | 24 MCP + 21 плагин + 12 LSP + Muninn |
+| MCP/LSP | `12-mcp-lsp.sh` | MCP + плагины + LSP + Muninn |
 | ChromaDB | `13-chromadb.sh` | ChromaDB + systemd сервис |
 | Shokunin | `14-shokunin.sh` | Shokunin + Superpowers + Caveman |
 | Security | `15-security.sh` | Trivy, Qodana |
 | LLM | `16-llm.sh` | Ollama, vLLM, SGLang, Open WebUI (GPU-aware, multi-vendor) |
 | Project | `17-project.sh` | Структура проекта (AGENTS.md, WAL, docker-compose) |
 | JSON | `18-opencode-json.sh` | Генерация opencode.json (Python inline, bun bin paths) |
-| Finalize | `19-finalize.sh` | Git config, PATH, .zshrc, верификация (36 проверок) |
+| Finalize | `19-finalize.sh` | Git config, PATH, .zshrc, верификация |
 | Autoupdate | `20-autoupdate.sh` | topgrade + systemd weekly timer + unattended-upgrades |
 | RAG | `21-rag.sh` | Корпоративный Knowledge Assistant (ETL + Qdrant + Gemma) |
 | mise | `22-mise.sh` | mise-en-place — универсальный менеджер версий |
 | WebUI Service | `22-webui-service.sh` | Open WebUI systemd сервис |
 | just | `23-just.sh` | just — таск-раннер с дефолтным justfile |
 | WebSearch | `24-websearch.sh` | SearXNG веб-поиск + sanitizer proxy |
-| Providers | `26-providers.sh` | Реестр 22 LLM-провайдеров с переключением сессий |
+| Providers | `26-providers.sh` | Реестр LLM-провайдеров с переключением сессий |
 | Infrastructure | `30-infra.sh` | PostgreSQL + Qdrant + Redis + Prometheus + Grafana + MemoryLayer |
 | Dotfiles | `27-dotfiles.sh` | chezmoi — менеджер dotfiles для командного шеринга |
 | Devbox | `28-devbox.sh` | Devbox — изолированные Nix-окружения |
-| Version Check | `version-check.sh` | Сравнение версий (8+ инструментов, npm пакеты) |
+| Version Check | `version-check.sh` | Сравнение версий (тулчейн + npm пакеты) |
 | Pre-Session Check | `pre-session-check.sh` | Предсессионная валидация провайдеров/моделей + статус MCP |
 
 ---

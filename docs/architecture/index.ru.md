@@ -29,8 +29,8 @@ C4Container
     
     Container(orch, "Оркестратор", "setup.sh", "Парсит CLI, загружает модули")
     Container(modules, "Модули", "src/lib/*.sh", "146 пронумерованных модулей")
-    Container(tests, "Тесты", "tests/", "136 тестовых файлов")
-    Container(docs, "Документация", "docs/", "128 файлов документации")
+    Container(tests, "Тесты", "tests/", "тестовые наборы")
+    Container(docs, "Документация", "docs/", "документация")
     
     Rel(orch, modules, "Загружает и выполняет")
     Rel(orch, tests, "Запускает тесты")

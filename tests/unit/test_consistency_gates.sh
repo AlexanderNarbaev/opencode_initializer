@@ -44,21 +44,29 @@ assert "check-doc-counts.sh is valid bash" "bash -n '$COUNTS'"
 assert "check-doc-links.sh is valid bash" "bash -n '$LINKS'"
 assert "check-version-consistency.sh is valid bash" "bash -n '$VERSION'"
 
-# ── The count gate must read the ground truth from the code ────────────────
-assert_grep "counts the unit tests" 'find tests/unit' "$COUNTS"
-assert_grep "counts the integration tests" 'find tests/integration' "$COUNTS"
-assert_grep "counts the e2e tests" 'find tests/e2e' "$COUNTS"
+# ── The count gate must keep the prose free of volatile inventory ─────────
+# The gate was inverted: it used to check that the numbers in the prose
+# matched the numbers in the code. It now forbids the prose from
+# advertising the size of the project at all, and keeps the structural
+# checks that cannot go stale.
+assert_grep "forbids volatile numbers in the prose" 'VOLATILE' "$COUNTS"
+assert_grep "checks the tables too" 'awk -v pat=' "$COUNTS"
+assert_grep "skips the code fences" '```' "$COUNTS"
+
+# The gate still reads the ground truth from the code - for the machine
+# readable manifest, whose counts are a contract rather than prose.
+assert_grep "counts the modules" 'find src/lib' "$COUNTS"
 assert_grep "counts the providers" 'src/data/providers.json' "$COUNTS"
 assert_grep "counts the LSP servers" "'.lsp | length'" "$COUNTS"
 assert_grep "counts the MCP servers" "'.mcp | length'" "$COUNTS"
 assert_grep "counts the plugins" "'.plugin | length'" "$COUNTS"
-assert_grep "counts the modules" 'find src/lib' "$COUNTS"
 assert_grep "counts the orchestrator lines" 'setup.sh' "$COUNTS"
 
 # ── The count gate must compare the two canonical configs ──────────────────
 assert_grep "compares the template with the repo config" 'opencode.global.template.json' "$COUNTS"
 assert_grep "checks enabled_providers" 'enabled_providers' "$COUNTS"
 assert_grep "checks the routing provider/model pair" 'routing.json' "$COUNTS"
+assert_grep "checks the machine-readable manifest" 'platform-manifest.json' "$COUNTS"
 
 # ── The link gate must ignore external links and resolve local ones ────────
 assert_grep "skips external links" 'http://*' "$LINKS"

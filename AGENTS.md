@@ -5,7 +5,7 @@
 
 ## What This Project Is
 
-**OpenCode Initializer** — a one-command, AI-native bootstrap for development machines (WSL2/Linux primary, macOS best-effort). It installs and configures 6 language toolchains, Docker infrastructure, 18 MCP servers (10 active), 10 LSP servers, 7 OpenCode plugins, and 23 LLM providers, then wires them into a governed, auditable agent harness. Four deployment profiles: `personal`, `corporate`, `air-gapped`, `hybrid`.
+**OpenCode Initializer** — a one-command, AI-native bootstrap for development machines (WSL2/Linux primary, macOS best-effort). It installs and configures the language toolchains, Docker infrastructure, MCP servers, LSP servers, OpenCode plugins and LLM providers, then wires them into a governed, auditable agent harness. Deployment profiles: `personal`, `corporate`, `air-gapped`, `hybrid`.
 
 The codebase is overwhelmingly **Bash** (orchestrator + numbered modules), with small amounts of **Go** (Cockpit TUI, `src/cockpit/`), **JavaScript** (Web GUI, `src/gui/`), and **Python** (utility scripts in `scripts/`). There is no traditional build: "build" means syntax checks + tests; the only compiled artifact is the GUI binary (`bun build --compile`).
 
@@ -19,23 +19,23 @@ Current status: **v16.1.0** (canonical version — README, CHANGELOG, `package.j
 
 ```
 opencode_initializer/
-├── setup.sh            ← orchestrator (1422 lines, 71 `_run_step` calls): parses CLI, sources modules, dispatches modes
+├── setup.sh            ← orchestrator: parses CLI, sources modules, dispatches modes
 ├── dev.sh              ← post-install CLI (`dev install|health|update|infra|models|bundle|backup|...`)
-├── opencode.json       ← generated OpenCode config template (23 providers, MCP registry)
+├── opencode.json       ← generated OpenCode config template (providers, MCP registry)
 ├── package.json        ← only builds the GUI binary; dep: @opencode-ai/plugin
 ├── requirements.txt    ← MkDocs docs-site dependencies only (not runtime)
 ├── mkdocs.yml          ← docs site config (material + i18n, EN/RU)
 ├── .env.example        ← API-key template (never commit real .env)
 ├── src/
-│   ├── lib/            ← 97 shell modules (00–61, 99) + helpers/version-check/pre-session-check
-│   ├── modes/          ← 6 mode scripts (ci, fix-zshrc, health, interactive, new, upgrade); other modes live inline in setup.sh
+│   ├── lib/            ← numbered shell modules (00–61, 99) + helpers/version-check/pre-session-check
+│   ├── modes/          ← mode scripts (ci, fix-zshrc, health, interactive, new, upgrade); other modes live inline in setup.sh
 │   ├── cockpit/        ← Cockpit TUI daemon (Go module, main.go)
 │   ├── gui/            ← Web GUI on port 4200 (server.js + index.html)
 │   ├── data/           ← SSOT registries: providers.json, mcp-profiles.json, routing.json
 │   ├── grafana/        ← dashboards + provisioning
 │   └── systemd/        ← opencode-metrics.service unit
 ├── scripts/            ← utilities: har (meta-harness CLI), ai-router.sh, embed-proxy.py, pii-guard.py,
-│                         provider-check.sh, oc-{json,rpc,sdk,tui,metrics}, sync-{agents,providers,projects}, check-setup-lines.sh, deploy-pages.sh
+│                         provider-check.sh, oc-{json,rpc,sdk,tui,metrics}, sync-{agents,providers,projects}, update-platform-manifest.sh, deploy-pages.sh
 ├── tests/              ← run_tests.sh + test_lib.sh + test_sandbox.sh; unit/ (122 files), integration/ (11), e2e/ (6)
 ├── migrations/         ← timestamped, idempotent migration scripts
 ├── upstream/           ← git submodules: opencode, mcp-servers, searxng, superpowers, skill-conductor
@@ -182,10 +182,13 @@ container egress".
 
 Dead-code ratchet: `scripts/audit-module-reachability.sh` walks the real reference graph
 (`setup.sh`, `dev.sh`, `src/modes/*`, `scripts/*` → transitive `src/lib` references). Current state:
-**97 reachable / 0 dead**. The 64 modules that could never be reached from an entrypoint were
-deleted (2026-10-26); `src/data/removed-modules.json` records every name with its last commit, so
-`git show <commit>:src/lib/experimental/<name>` recovers any of them. `src/data/dead-modules.baseline`
-is intentionally empty, so CI fails the moment a **new** unreachable module appears.
+Every module is reachable from an entrypoint, and CI fails the moment a **new** unreachable one
+appears. The modules that could never be reached were deleted (2026-10-26);
+`src/data/removed-modules.json` records every name with its last commit, so
+`git show <commit>:src/lib/experimental/<name>` recovers any of them.
+`src/data/dead-modules.baseline` is intentionally empty.
+
+Run `bash scripts/audit-module-reachability.sh` for the live inventory.
 
 Marketplaces: `src/data/marketplaces.json` + `scripts/marketplace.sh` (`dev marketplace list|check|search`)
 list the curated plugin/MCP/skill registries (OpenCode ecosystem, official MCP Registry, Smithery,
@@ -193,17 +196,33 @@ anthropics/skills, skills.sh, npm search). Install hints are part of the data.
 
 ### Documentation gates
 
-`scripts/check-doc-counts.sh` derives every number the documentation advertises from
-the code (test files, providers, MCP/LSP/plugin counts, modules, orchestrator size) and
-fails when the English or the Russian documentation, the `platform-manifest.json`
-summary or the two canonical OpenCode configs disagree. It also checks that every
-`enabled_providers` entry exists in the provider catalog and that every task route in
-`routing.json` names a model of the provider it routes through.
-`scripts/check-doc-links.sh` resolves every relative link in `docs/` (416 links) and
-fails on a broken target — MkDocs resolves a suffix-less link to the localized file,
-but GitHub renders the raw Markdown and a reader gets a 404.
+`scripts/check-doc-counts.sh` keeps the prose free of volatile inventory
+numbers. The gate used to work the other way round: it derived every number
+the documentation advertised from the code and failed when they disagreed.
+That was a treadmill — every commit that touched the code had to touch the
+prose too — and it left the prose as the only place the inventory lived, so
+it went stale the moment the next commit landed.
+
+The policy now is the opposite: the prose states *what* the project does,
+never *how much* of it there is. A reader who needs the exact inventory runs
+`dev list` or `bash scripts/audit-module-reachability.sh`, so the answer
+cannot be stale. The gate rejects the claim in prose and in table rows, and
+it skips only the code fences, where a command line legitimately contains
+numbers. Ports, language versions and file names are identifiers and stay.
+
+What the gate still checks, because these facts cannot go stale: the two
+canonical OpenCode configs describe the same stack, every `enabled_providers`
+entry exists in the provider catalog, every task route in `routing.json`
+names a model of the provider it routes through, and the machine-readable
+`src/data/platform-manifest.json` agrees with the code — that file is a
+contract for tooling, not prose.
+
+`scripts/check-doc-links.sh` resolves every relative link in `docs/` and
+fails on a broken target — MkDocs resolves a suffix-less link to the
+localized file, but GitHub renders the raw Markdown and a reader gets a 404.
 `scripts/check-version-consistency.sh` checks every version source, including
-`README.ru.md`.
+`README.ru.md`, and now also fails when a document declares a stale project
+version of its own.
 
 ### Data SSOT
 
@@ -232,9 +251,9 @@ Single entrypoint unifying `opencode` + `dsh` (DeepSeek Harness) + `sandcastle` 
   `timeout-minutes` on every job; push/PR to main. The Python job installs into a
   virtualenv (the runner image ships an externally managed Python, PEP 668) and needs
   `postgresql-client` + `redis-tools`, which the integration test shells out to.
-- `lint.yml` — the consistency gates (version, doc counts, i18n parity, doc links, setup.sh
-  line count, dead-code ratchet), the secret scan, the Python compile and the Go
-  `gofmt`/`go vet` (no `go test`: `src/cockpit` has no `_test.go` file yet).
+- `lint.yml` — the consistency gates (version, doc counts, i18n parity, doc links, the
+  machine-readable inventory, dead-code ratchet), the secret scan, the Python compile and
+  the Go `gofmt`/`go vet` (no `go test`: `src/cockpit` has no `_test.go` file yet).
 - `shellcheck.yml` — ShellCheck at **severity=error** over every tracked shell file
   (`git ls-files`, not `find`, so an untracked tree cannot fail a local run); the install
   step falls back from a preinstalled binary to apt, `pip --break-system-packages`, then a
@@ -252,9 +271,9 @@ Single entrypoint unifying `opencode` + `dsh` (DeepSeek Harness) + `sandcastle` 
 - Every workflow declares `concurrency` (a new push cancels the previous run) and every
   job a `timeout-minutes` (the GitHub default is 6 hours).
 - Pre-commit (`.pre-commit-config.yaml`): bash syntax, ShellCheck, the secret scan
-  (`scripts/scan-secrets.sh`), the no-`grep -P` guard (macOS), the README line-count check,
-  the consistency gates and Trivy CRITICAL. Every hook can actually fail — the previous
-  version had three that could not.
+  (`scripts/scan-secrets.sh`), the no-`grep -P` guard (macOS), the machine-readable
+  inventory check, the consistency gates and Trivy CRITICAL. Every hook can actually
+  fail — the previous version had three that could not.
 - GitVerse mirror runs the same workflows on an act-based container (no shellcheck in apt,
   PEP 668, often root) — see `docs/runbook/operations-runbook.md` for the API endpoints and the
   portability notes. GitHub is the authoritative gate.

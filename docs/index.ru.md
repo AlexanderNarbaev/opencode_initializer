@@ -16,19 +16,19 @@
 
 | Метрика | Значение |
 |---------|----------|
-| Модулей | 97 |
+| Модулей | см. `dev list` |
 | Новое в v3.2 | Lynis CIS-сканер + auditd kernel-правила + AI Gateway proxy + pre-commit hook |
-| Оркестратор | 1422 строк Bash |
-| Режимов CLI | 12 (full, health, interactive, ci, airgap и другие) |
-| Языков | 6 |
-| MCP-серверов | 18 |
-| LSP-серверов | 10 |
-| Плагинов OpenCode | 7 |
-| AI-провайдеров | 23 (20 облачных + 3 локальных) |
-| Model Router | 9 профилей (coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing) |
-| Инфраструктура | 7 сервисов (PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer) |
-| Web GUI | 9 разделов управления (порт 4200) |
-| Тестов | 139 файла (122 unit + 11 integration + 6 e2e) |
+| Оркестратор | `setup.sh` |
+| Режимов CLI | full, health, interactive, ci, airgap и другие |
+| Языков |
+| MCP-серверов | см. `dev list` |
+| LSP-серверов | см. `dev list` |
+| Плагинов OpenCode | см. `dev list` |
+| AI-провайдеров | облачные и локальные, см. `src/data/providers.json` |
+| Model Router | профили (coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing) |
+| Инфраструктура | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
+| Web GUI | панель управления (порт 4200) |
+| Тестов | unit + integration + e2e, запуск `bash tests/run_tests.sh` |
 | Пакетных менеджеров | apt, dnf, pacman, apk, zypper, brew |
 | Архитектур | amd64, arm64 |
 
@@ -36,16 +36,16 @@
 
 Один скрипт, который превращает свежую машину на Linux/WSL2 в готовое к работе окружение:
 
-- :fontawesome-solid-code: **6 языков программирования** — Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10
-- :fontawesome-solid-robot: **18 MCP-серверов** — sequential-thinking, memory, context7, chrome-devtools, git, time, grep, codegraph, qdrant, postgres (10 активных; filesystem, playwright, fetch, sqlite, github, brave-search, notion, sentry зарегистрированы, но отключены)
-- :fontawesome-solid-puzzle-piece: **7 плагинов OpenCode** — @tarquinen/opencode-dcp, opencode-token-tracker, opencode-auto-fallback, opencode-supermemory, opencode-swarm, opencode-goal-plugin, opencode-orchestrator
-- :fontawesome-solid-gears: **10 LSP-серверов** — typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown (все ставит `install-agentic-stack.sh`)
+- :fontawesome-solid-code: **Языки программирования** — Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10
+- :fontawesome-solid-robot: **MCP-серверы** — sequential-thinking, memory, context7, chrome-devtools, git, time, grep, codegraph, qdrant, postgres (часть зарегистрирована, но отключена)
+- :fontawesome-solid-puzzle-piece: **Плагины OpenCode** — @tarquinen/opencode-dcp, opencode-token-tracker, opencode-auto-fallback, opencode-supermemory, opencode-swarm, opencode-goal-plugin, opencode-orchestrator
+- :fontawesome-solid-gears: **LSP-серверы** — typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown (все ставит `install-agentic-stack.sh`)
 - :fontawesome-solid-box: **Infrastructure as Code** — PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer через Docker Compose
-- :fontawesome-solid-display: **Cockpit TUI** — 8-вкладочный терминальный UI для управления сервером
+- :fontawesome-solid-display: **Cockpit TUI** — терминальный UI для управления сервером
 - :fontawesome-solid-shield-halved: **Isolated Circuit Mode** — air-gapped LLM с локальными бэкендами
-- :fontawesome-solid-cloud: **23 AI-провайдера** — DeepSeek, z.ai GLM-5.2, OpenRouter, OpenAI, Anthropic, Google, xAI, MiniMax M3, Moonshot Kimi, Alibaba Qwen3 и другие
+- :fontawesome-solid-cloud: **AI-провайдеры** — DeepSeek, z.ai GLM-5.2, OpenRouter, OpenAI, Anthropic, Google, xAI, MiniMax M3, Moonshot Kimi, Alibaba Qwen3 и другие
 - :fontawesome-solid-microchip: **GPU/LLM** — Ollama, vLLM, SGLang, Open WebUI, WasmEdge (автоопределение GPU)
-- :fontawesome-solid-terminal: **ZSH** — Oh My Zsh + Powerlevel10k с 14 плагинами
+- :fontawesome-solid-terminal: **ZSH** — Oh My Zsh + Powerlevel10k со стандартным набором плагинов
 - :fontawesome-solid-globe: **Chrome** — Google Chrome + ChromeDriver (оптимизирован для WSL2)
 - :fontawesome-solid-clock-rotate-left: **Автообновление** — systemd weekly timer + topgrade
 
@@ -64,11 +64,11 @@
 |-------------|----------|
 | SDD-native AI Harness | Полный SDD-цикл: constitution → specify → clarify → plan → tasks → implement → verify |
 | Model Governance | `model-policy.json` — allowlist/blocklist провайдеров и моделей, 3 режима, аудит |
-| PII Sanitizer | 9 детекторов (email, phone, INN, SNILS, паспорт, карта, IP, API key) — pre-LLM gate |
-| Audit Trail | 7 типов WAL-событий, SHA-256 hash-chain, ротация >10MB → gzip+Qdrant |
+| PII Sanitizer | детекторы email, phone, INN, SNILS, паспорт, карта, IP и API key — pre-LLM gate |
+| Audit Trail | типы WAL-событий, SHA-256 hash-chain, ротация → gzip+Qdrant |
 | Air-Gap Completeness | `--airgap` режим, `dev bundle create\|list\|verify`, SHA-256 манифест |
-| Supply-Chain Hardening | 6 `curl\|sh` заменены на download→verify SHA256 |
-| 4 Deployment Profiles | personal, corporate, airgapped, hybrid — enforced правила на каждый |
+| Supply-Chain Hardening | `curl\|sh` заменены на download→verify SHA256 |
+| Deployment Profiles | personal, corporate, airgapped, hybrid — enforced правила на каждый |
 | 7 новых модулей | 41-constitution, 42-hooks, 43-governance, 44-audit, 45-pii-guard, 46-offline-bundle, pii-guard.py |
 
 ## :fontawesome-solid-star: Новое в v2.0.0
@@ -76,10 +76,10 @@
 | Возможность | Описание |
 |-------------|----------|
 | Infrastructure as Code | PostgreSQL + Qdrant + Redis + Prometheus + Grafana + Node Exporter + MemoryLayer через Docker Compose |
-| Cockpit TUI | 8-вкладочный терминальный UI — Services, Plugins, GPU/Models, Sessions, Tasks, Logs, Infra, Grafana |
+| Cockpit TUI | вкладочный терминальный UI — Services, Plugins, GPU/Models, Sessions, Tasks, Logs, Infra, Grafana |
 | Isolated Circuit Mode | Air-gapped LLM с Ollama, vLLM, SGLang |
-| Model Routing Intelligence | 8 профилей: coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn |
-| Web GUI | 9-разделочный интерфейс управления: провайдеры, модели, MCP/LSP, инфраструктура, backup, логи |
+| Model Routing Intelligence | профили: coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
+| Web GUI | интерфейс управления: провайдеры, модели, MCP/LSP, инфраструктура, backup, логи |
 | z.ai GLM-5.2 | Основной провайдер для RU/CN рынков, OpenAI-совместимый, free tier |
 | OpenRouter | Агрегатор доступа к 100+ моделям через один API-ключ |
 | Alibaba Qwen3.7 | Нативный SDK, последняя модель Qwen |
@@ -89,8 +89,8 @@
 | Corporate Proxy | Поддержка HTTP_PROXY, HTTPS_PROXY, CURL_CA_BUNDLE |
 | Config Backup | `dev backup create\|list\|restore` для disaster recovery |
 | Model Download | `dev models install <model>` для локальных Ollama моделей |
-| 23 провайдера | 20 облачных + 3 локальных (было 16 в v1.1.0) |
-| 97 модулей | Было 29 в v1.1.0, 39 в v2.0.0 |
+| Каталог провайдеров | Облачные и локальные, источник правды — `src/data/providers.json` |
+| Модули | Пронумерованные shell-модули в `src/lib/`, живой состав печатает `dev list` |
 
 ## :fontawesome-solid-download: Быстрая установка
 
@@ -133,20 +133,20 @@ dev isolated status                 # Проверить текущее сост
 | Категория | Инструменты |
 |-----------|-------------|
 | **Языки** | Java 25, Node.js 24, Python 3.14 + uv, Go 1.26, Rust (stable), .NET 10 |
-| **Оболочка** | Zsh 5.8+, Oh My Zsh, Powerlevel10k, 14 плагинов |
+| **Оболочка** | Zsh 5.8+, Oh My Zsh, Powerlevel10k, набор плагинов |
 | **Браузер** | Google Chrome, ChromeDriver (оптимизирован для WSL2) |
 | **Контейнеры** | Docker Engine |
 | **Инфраструктура** | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
 | **AI/ML** | Ollama, vLLM, SGLang, Open WebUI, ChromaDB, WasmEdge, ONNX |
 | **Веб-поиск** | SearXNG self-hosted поиск + sanitizer proxy |
-| **MCP-серверы** | 18 серверов для AI-ассистированной разработки |
-| **LSP-серверы** | 10 языковых серверов |
-| **Плагины** | 7 плагинов продуктивности OpenCode |
+| **MCP-серверы** | набор MCP-серверов для AI-ассистированной разработки |
+| **LSP-серверы** | набор языковых серверов |
+| **Плагины** | плагины продуктивности OpenCode |
 | **Безопасность** | Trivy, Qodana |
 | **Утилиты** | bat, btm, fd, ripgrep, sd, typos, topgrade, just, mise |
 | **Dotfiles** | chezmoi для командного шеринга конфигов |
 | **Dev-окружения** | Devbox — изолированные Nix-окружения |
-| **Cockpit** | 8-вкладочный TUI для управления сервером |
+| **Cockpit** | вкладочный TUI для управления сервером |
 | **Agent Harness** | DeepSeek Harness (dsh) — плагинный agent-харнесс |
 | **Песочницы агентов** | Sandcastle — изолированные AI-агенты (Docker/Podman/Vercel) |
 | **Десктоп-приложение** | OpenCode Desktop — нативный GUI (.deb/.rpm/AppImage) |

@@ -12,12 +12,12 @@ OpenCode Initializer занимает уникальную нишу: ни оди
 |-------------|:---:|:---:|:---:|:---:|:---:|:---:|
 | **Время до готового окружения** | 15-20 мин | 2-3 дня | 30-60 мин | 10-15 мин | 20-40 мин | 10-30 мин |
 | **6 языков автоустановка** | :white_check_mark: | :x: | :white_check_mark: (nixpkgs) | :x: (вручную на проект) | :x: (вручную Dockerfile) | :white_check_mark: |
-| **24 MCP-сервера** | :white_check_mark: авто | :x: | :x: | :x: | :x: (ручная настройка) | :x: |
-| **21 плагин OpenCode** | :white_check_mark: авто | :x: | :x: | :x: | :x: | :x: |
-| **12 LSP-серверов** | :white_check_mark: авто | :x: (вручную) | :white_check_mark: (nixpkgs) | :x: (на IDE) | :x: (на IDE) | :x: |
+| **MCP-серверы** | :white_check_mark: авто | :x: | :x: | :x: | :x: (ручная настройка) | :x: |
+| **Плагины OpenCode** | :white_check_mark: авто | :x: | :x: | :x: | :x: | :x: |
+| **LSP-серверы** | :white_check_mark: авто | :x: (вручную) | :white_check_mark: (nixpkgs) | :x: (на IDE) | :x: (на IDE) | :x: |
 | **Локальные LLM-рантаймы** | :white_check_mark: GPU-aware | :x: | :x: | :x: | :x: | :x: |
 | **SearXNG веб-поиск** | :white_check_mark: | :x: | :x: | :x: | :x: | :x: |
-| **22 LLM-провайдера** | :white_check_mark: динамически | :x: | :x: | :x: | :x: | :x: |
+| **LLM-провайдеры** | :white_check_mark: динамически | :x: | :x: | :x: | :x: | :x: |
 | **Память AI-агента (Muninn)** | :white_check_mark: | :x: | :x: | :x: | :x: | :x: |
 | **Командные dotfiles (chezmoi)** | :white_check_mark: | :x: | :white_check_mark: (nix home-manager) | :x: | :x: | :x: |
 | **Поддержка дистрибутивов** | :white_check_mark: 6 ПМ | N/A | :white_check_mark: (Nix) | :white_check_mark: (любые) | :white_check_mark: (любые) | Разное |
@@ -73,8 +73,8 @@ OpenCode Initializer делает всё это автоматически од�
 [Docker Development Containers](https://containers.dev/) предоставляют воспроизводимые контейнеризованные окружения. Отлично подходят для командной согласованности.
 
 **Где OpenCode Initializer добавляет ценность:**
-- MCP и LSP серверы настраиваются автоматически (24+12 серверов)
-- Плагины OpenCode предустановлены и настроены (18 плагинов)
+- MCP и LSP серверы настраиваются автоматически
+- Плагины OpenCode предустановлены и настроены
 - Аппаратно-осведомлённый: автоопределение GPU, оптимальный выбор бэкенда
 - Без накладных расходов контейнера: нативная производительность
 - Системные инструменты: Chrome, ZSH с плагинами, системные сервисы
