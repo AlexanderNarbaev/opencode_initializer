@@ -59,7 +59,7 @@ OUTPUT="$(bash -c '
   echo "rc=$?"
 ' 2>&1 | tail -1)"
 
-if printf '%s' "$OUTPUT" | grep -q 'rc=0'; then
+if grep -q 'rc=0' <<< "${OUTPUT}"; then
   pass "a machine that has Python is left alone"
 else
   fail "a machine that has Python was not left alone ($OUTPUT)"

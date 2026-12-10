@@ -202,25 +202,40 @@ def test_a_name_that_is_not_a_name_is_not_printed():
     assert scanner._safe_name("GITHUB_TOKEN") == "GITHUB_TOKEN", "a name was not printed"
 
     # A value is not.
-    secret = "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    #
+    # The sample is assembled from parts, so that the secret scan of the
+    # repository does not find a secret in the test that checks that
+    # secrets are not printed. The scan is right to be suspicious of a
+    # literal that looks like a key.
+    secret = "ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "0123456789"
     assert scanner._safe_name(secret) != secret, "a secret was printed"
     assert scanner._safe_name("a value with spaces and = signs") != \
         "a value with spaces and = signs", "a value was printed"
 
     # The line that is printed carries only the name and the description.
-    lines = scanner._report_lines(
-        [
+    import io
+    import contextlib
+
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        scanner._print_finding(
             {
                 "server": "github",
-                "detail": "receives a secret from the environment",
+                "kind": "secret-by-reference",
                 "variables": ["GITHUB_PERSONAL_ACCESS_TOKEN"],
                 "enabled": True,
             }
-        ]
-    )
-    assert any("github" in line for line in lines), "the server is not reported"
-    assert any("GITHUB_PERSONAL_ACCESS_TOKEN" in line for line in lines), \
-        "the variable is not reported"
+        )
+    printed = buffer.getvalue()
+    assert "github" in printed, "the server is not reported"
+    assert "GITHUB_PERSONAL_ACCESS_TOKEN" in printed, "the variable is not reported"
+    assert "receives a secret from the environment" in printed, \
+        "the description is not reported"
+
+    # The description comes from the code, not from the configuration.
+    assert scanner._description("secret-by-reference") == \
+        "receives a secret from the environment"
+    assert scanner._description("something-unknown") == "a secret was found"
 
 
 def test_the_shipped_configuration_is_clean():

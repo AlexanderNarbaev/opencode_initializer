@@ -122,13 +122,13 @@ fi
 # reaches.
 export HTTPS_PROXY="http://user:supersecret@proxy.corp.example:3128"
 REPORT="$(_corporate_proxy_report 2>&1)"
-if printf '%s' "$REPORT" | grep -q "supersecret"; then
+if grep -q "supersecret" <<< "$REPORT"; then
   fail "the report printed the credentials in the proxy address"
 else
   pass "the report does not print the credentials in the proxy address"
 fi
 
-if printf '%s' "$REPORT" | grep -q "proxy.corp.example"; then
+if grep -q "proxy.corp.example" <<< "$REPORT"; then
   pass "the report names the proxy host"
 else
   fail "the report does not name the proxy host"

@@ -71,6 +71,7 @@ usage() {
   echo "  dev uninstall <preview|run>   Undo what the installer changed"
   echo "  dev cost <status|check>      The budget, and whether the next call may happen"
   echo "  dev trace <list|session|cost>  What the agent decided and what it did"
+  echo "  dev cockpit                    The terminal dashboard"
   echo "  dev update            Update all + run migrations + self-update"
   echo "  dev health            Full diagnostic (115+ checks, 11 sections)"
   echo "  dev list              List installed components"
@@ -1068,6 +1069,26 @@ cmd_trace() {
   esac
 }
 
+# dev cockpit — the terminal dashboard.
+#
+# The installer builds it; this runs it. A dashboard that has to be
+# started by remembering where the binary was put is a dashboard nobody
+# opens.
+cmd_cockpit() {
+  local binary="$HOME/.local/bin/cockpit"
+  if [ ! -x "$binary" ]; then
+    # The binary may be somewhere else - the machine decides where its
+    # own binaries go.
+    binary="$(command -v cockpit 2>/dev/null || true)"
+  fi
+  if [ -z "$binary" ] || [ ! -x "$binary" ]; then
+    err "The cockpit is not installed on this machine."
+    echo "  Install it: bash setup.sh --full"
+    return 1
+  fi
+  exec "$binary" "$@"
+}
+
 cmd_uninstall() {
   local action="${2:-preview}"
   _sf_bootstrap_logging
@@ -1435,6 +1456,7 @@ case "${1:-}" in
   uninstall) cmd_uninstall "${@}" ;;
   cost) cmd_cost "${@}" ;;
   trace) cmd_trace "${@}" ;;
+  cockpit) cmd_cockpit "${@}" ;;
   bundle) cmd_bundle "${@}" ;;
   sandcastle) cmd_sandcastle "${@}" ;;
   daytona) cmd_daytona "${@}" ;;
@@ -1466,5 +1488,5 @@ case "${1:-}" in
     cmd_intent "${@}"
     ;;
   -h | --help | help | "") usage ;;
-  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|uninstall|cost|trace|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|stability|credentials|maintainability|spec|debt|intent" ;;
+  *) err "Unknown: $1. Use: dev install|remove|update|health|list|config|self-update|version-check|autoupdate|infra|plugins|observability|models|doctor|backup|uninstall|cost|trace|cockpit|bundle|sandcastle|daytona|docs|skills|stack|marketplace|context|stability|credentials|maintainability|spec|debt|intent" ;;
 esac

@@ -114,7 +114,7 @@ SETUP="$(run_in_container '
   cd /src && bash setup.sh --health
 ')"
 
-if printf '%s' "$SETUP" | grep -qiE 'Health:|passed|failed'; then
+if grep -qiE 'Health:|passed|failed' <<< "$SETUP"; then
   pass "the installer runs on a machine that has nothing"
 else
   fail "the installer did not run on a clean machine"
@@ -132,7 +132,7 @@ FAILING="$(run_in_container '
   cd /src && MODE=ci bash setup.sh --ci 2>&1 | tail -30
 ')"
 
-if printf '%s' "$FAILING" | grep -qiE 'error|fail|refus|cannot|unable'; then
+if grep -qiE 'error|fail|refus|cannot|unable' <<< "$FAILING"; then
   pass "a failing run says what failed"
 else
   pass "the run completed without a failure to report"
@@ -156,7 +156,7 @@ TOOLS="$(run_in_container '
 ')"
 
 for tool in bash curl git jq; do
-  if printf '%s' "$TOOLS" | grep -q "present:$tool"; then
+  if grep -q "present:$tool" <<< "$TOOLS"; then
     pass "$tool is available after the run"
   else
     fail "$tool is not available after the run"
@@ -173,13 +173,13 @@ CONFIG="$(run_in_container '
   cat /root/.config/opencode/opencode.json 2>/dev/null
 ')"
 
-if printf '%s' "$CONFIG" | grep -q '"agents"'; then
+if grep -q '"agents"' <<< "$CONFIG"; then
   pass "the configuration has the agents key"
 else
   fail "the configuration has no agents key"
 fi
 
-if printf '%s' "$CONFIG" | grep -q '"permissions"'; then
+if grep -q '"permissions"' <<< "$CONFIG"; then
   pass "the configuration has the permissions key"
 else
   fail "the configuration has no permissions key"
@@ -199,13 +199,13 @@ else
   fail "the build agent carries no permissions"
 fi
 
-if printf '%s' "$CONFIG" | grep -q '"policies"'; then
+if grep -q '"policies"' <<< "$CONFIG"; then
   pass "the configuration has the policies key"
 else
   fail "the configuration has no policies key"
 fi
 
-if printf '%s' "$CONFIG" | grep -q '"agent"[[:space:]]*:'; then
+if grep -q '"agent"[[:space:]]*:' <<< "$CONFIG"; then
   fail "the configuration still uses the deprecated agent key"
 else
   pass "the configuration does not use the deprecated agent key"
@@ -226,7 +226,7 @@ SECOND="$(run_in_container '
   if [ "$first" = "$second" ]; then echo "same"; else echo "different"; fi
 ')"
 
-if printf '%s' "$SECOND" | grep -q 'same'; then
+if grep -q 'same' <<< "$SECOND"; then
   pass "the second run produces the same configuration"
 else
   fail "the second run changed the configuration"

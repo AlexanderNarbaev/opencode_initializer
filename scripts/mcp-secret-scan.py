@@ -112,9 +112,8 @@ def scan(config: dict) -> list[dict]:
                 findings.append(
                     {
                         "severity": "critical",
-                        "server": name,
+                        "server": _safe_name(name),
                         "kind": "secret-in-argument",
-                        "detail": "a literal secret is passed on the command line",
                         "enabled": enabled,
                     }
                 )
@@ -136,10 +135,9 @@ def scan(config: dict) -> list[dict]:
             findings.append(
                 {
                     "severity": "critical",
-                    "server": name,
+                    "server": _safe_name(name),
                     "kind": "secret-in-environment",
-                    "detail": "a literal secret is stored in the configuration",
-                    "variables": literal_secrets,
+                    "variables": [_safe_name(v) for v in literal_secrets],
                     "enabled": enabled,
                 }
             )
@@ -151,10 +149,9 @@ def scan(config: dict) -> list[dict]:
             findings.append(
                 {
                     "severity": "info",
-                    "server": name,
+                    "server": _safe_name(name),
                     "kind": "secret-by-reference",
-                    "detail": "receives a secret from the environment",
-                    "variables": secret_variables,
+                    "variables": [_safe_name(v) for v in secret_variables],
                     "enabled": enabled,
                 }
             )
@@ -191,28 +188,42 @@ def _safe_name(value: object) -> str:
     return text
 
 
-def _report_lines(findings: list[dict]) -> list[str]:
-    """The lines of the report.
+# The descriptions of the findings.
+#
+# They are written here, in the code, and nowhere else. A description
+# that came from the configuration would be data, and data can be
+# anything; a description written here is a sentence.
+_DESCRIPTIONS = {
+    "secret-in-argument": "a literal secret is passed on the command line",
+    "secret-in-environment": "a literal secret is stored in the configuration",
+    "secret-by-reference": "receives a secret from the environment",
+}
 
-    Only the name of the server, whether it is enabled, the description
-    of the finding and the names of the variables are used. A value read
-    from the configuration never reaches this function, so the report
-    cannot carry a secret - not because it was filtered out, but because
-    it was never collected.
+
+def _description(kind: str) -> str:
+    """The description of a kind of finding.
+
+    A kind that is not known gets a generic description rather than
+    something from the configuration, because nothing from the
+    configuration is ever printed.
     """
-    lines: list[str] = []
-    for finding in findings:
-        server = _safe_name(finding.get("server", "unknown"))
-        state = "" if finding.get("enabled", True) else " (disabled)"
-        # The description is written here, not read from the
-        # configuration, so it cannot carry anything the configuration
-        # holds.
-        detail = str(finding.get("detail", ""))
-        variables = finding.get("variables") or []
-        lines.append(f"  {server}{state}: {detail}")
-        for variable in variables:
-            lines.append(f"    {_safe_name(variable)}")
-    return lines
+    return _DESCRIPTIONS.get(str(kind), "a secret was found")
+
+
+def _print_finding(finding: dict) -> None:
+    """Print one finding.
+
+    Every part of the line is either a constant written here or a name
+    that has been through _safe_name. The value read from the
+    configuration never reaches this function, so nothing that is
+    printed can be a secret.
+    """
+    server = _safe_name(finding.get("server", "unknown"))
+    state = "" if finding.get("enabled", True) else " (disabled)"
+    detail = _description(finding.get("kind", ""))
+    print(f"  {server}{state}: {detail}")
+    for variable in finding.get("variables") or []:
+        print(f"    {_safe_name(variable)}")
 
 
 def main() -> int:
@@ -257,7 +268,7 @@ def main() -> int:
                     "severity": str(finding.get("severity", "")),
                     "server": _safe_name(finding.get("server", "unknown")),
                     "kind": str(finding.get("kind", "")),
-                    "detail": str(finding.get("detail", "")),
+                    "detail": _description(finding.get("kind", "")),
                     "enabled": bool(finding.get("enabled", True)),
                     "variables": [_safe_name(v) for v in (finding.get("variables") or [])],
                 }
@@ -289,14 +300,14 @@ def main() -> int:
         # those fields, so it cannot carry a value even by accident.
         if informational:
             print("Secrets that reach a server, by reference:")
-            for line in _report_lines(informational):
-                print(line)
+            for finding in informational:
+                _print_finding(finding)
             print()
 
         if critical:
             print("Secrets exposed where the process list can read them:")
-            for line in _report_lines(critical):
-                print(line)
+            for finding in critical:
+                _print_finding(finding)
             print()
             print("A secret on a command line is readable by every process on")
             print("the machine, and by every CI log the command reaches.")

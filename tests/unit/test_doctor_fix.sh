@@ -58,7 +58,7 @@ else
   fail "the missing directories were not created"
 fi
 
-if printf '%s' "$OUTPUT" | grep -q "create "; then
+if grep -q "create " <<< "$OUTPUT"; then
   pass "the repair says what it did"
 else
   fail "the repair did not report anything"
@@ -80,7 +80,7 @@ fi
 
 # The value is never printed, not even by the repair.
 OUTPUT="$(_doctor_fix_all 2>&1)"
-if printf '%s' "$OUTPUT" | grep -qF '***'; then
+if grep -qF '***' <<< "$OUTPUT"; then
   fail "the repair printed the content of the secrets file"
 else
   pass "the repair does not print the content of the secrets file"

@@ -126,7 +126,7 @@ else
   fail "the dry run deleted a file"
 fi
 
-if printf '%s' "$DRY_OUTPUT" | grep -qF "$INSTALLER_FILE2"; then
+if grep -qF "$INSTALLER_FILE2" <<< "$DRY_OUTPUT"; then
   pass "the dry run names the file it would remove"
 else
   fail "the dry run did not name the file"

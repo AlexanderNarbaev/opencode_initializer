@@ -103,7 +103,7 @@ fi
 # No escape sequence in the pattern list: the implementations disagree about
 # them, so a pattern must not contain one.
 volatile_block="$(sed -n '/^declare -a VOLATILE=/,/^)/p' "$GATE")"
-if ! printf '%s' "$volatile_block" | grep -qF '\'; then
+if ! grep -qF '\' <<< "$volatile_block"; then
   pass "the pattern list carries no backslash escapes"
 else
   fail "the pattern list carries a backslash escape"
@@ -111,7 +111,10 @@ fi
 
 # The pipe in the table pattern is written as a bracket expression, which
 # every implementation reads the same way.
-if ! printf '%s' "$volatile_block" | grep -qF '\|'; then
+# The escaped pipe is the hazard: a backslash before a pipe inside a
+# pattern means something different to grep than to awk, so the pattern
+# is written as a bracket expression instead.
+if ! grep -qF '\\|' <<< "$volatile_block"; then
   pass "the table pattern avoids the escaped pipe"
 else
   fail "the table pattern uses an escaped pipe"

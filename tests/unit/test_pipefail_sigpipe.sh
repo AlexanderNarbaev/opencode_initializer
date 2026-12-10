@@ -120,10 +120,18 @@ assert "Software Factory wiring test documents the confirmed root cause" \
 # Captured variables must be fed with a here-string: `grep -q ... <<< "$capture"`.
 TEST_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HAZARD_TOTAL=0
-for f in "$TEST_ROOT"/unit/*.sh "$TEST_ROOT"/integration/*.sh "$TEST_ROOT"/e2e/*.sh; do
+# Every directory that holds a test. The container tests were not in the
+# list, and one of them failed in the pipeline for exactly this reason:
+# the check passed on the machine that wrote it and failed in the
+# runner, where the capture was a different size.
+for f in "$TEST_ROOT"/unit/*.sh "$TEST_ROOT"/integration/*.sh "$TEST_ROOT"/e2e/*.sh "$TEST_ROOT"/container/*.sh; do
   # This file intentionally demonstrates the hazard; it must not flag itself.
   [ "$(basename "$f")" = "test_pipefail_sigpipe.sh" ] && continue
-  n="$(grep -v '^[[:space:]]*#' "$f" | grep -cE '^[[:space:]]*["'\'']?[[:space:]]*!?[[:space:]]*(echo|printf)[^|]*[$][A-Za-z_][A-Za-z0-9_]*[^|]*[|][[:space:]]*grep[[:space:]]+-[A-Za-z]*q' || true)"
+  # The producer may be anywhere in the line: "if printf ... | grep -q"
+  # is the same hazard as "printf ... | grep -q", and only the second
+  # form was caught. One of the container tests failed in the pipeline
+  # for exactly that reason.
+  n="$(grep -v '^[[:space:]]*#' "$f" | grep -cE '(echo|printf)[^|]*[$][A-Za-z_][A-Za-z0-9_]*[^|]*[|][[:space:]]*grep[[:space:]]+-[A-Za-z]*q' || true)"
   HAZARD_TOTAL=$((HAZARD_TOTAL + n))
 done
 printf 'pipefail_sigpipe: early-exit pipelines over captured variables=%s\n' "$HAZARD_TOTAL"

@@ -318,6 +318,34 @@ agentic loop is what the budget is spent on.
 
 The router says what else it considered and why each of those lost.
 
+### The Cockpit
+
+```bash
+dev cockpit        # the terminal dashboard
+```
+
+Eight tabs over the machine: the services, the plugins, the accelerator,
+the sessions, the tasks, the logs, the infrastructure and the metrics.
+
+The tabs read the machine, and two of them were reading the wrong place.
+The sessions were read from a directory that this version of OpenCode
+does not write, so the tab said "no sessions" on a machine with a
+hundred of them. The plugins were read from a file the current version
+does not write either, so the tab said "no plugins" on a machine with
+twenty-two of them configured. Both now read what is really there: the
+sessions from the token tracker - the same source `dev trace` reads - and
+the plugins from the registry of the project, with the channel each one
+belongs to.
+
+The accelerator tab lists the volumes that are in use and counts the ones
+that are not, with how much they take and how to reclaim them. A machine
+that has been running for a while accumulates a great many of those, and
+listing them one by one says nothing.
+
+The log tab reads the log of OpenCode itself, not only the journal of
+the services: the journal holds what the services wrote, and the file
+holds the record of what the agent did.
+
 ## Working with AI
 
 ### Basic Code Generation

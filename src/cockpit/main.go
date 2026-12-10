@@ -396,8 +396,14 @@ func (m model) logsView() string {
 		sb.WriteString("\n")
 	}
 
+	// The percentage of the way through the log.
+	//
+	// The divisor is the number of lines minus one, because the last
+	// line is the end of the range - and with a single line that is
+	// zero. A log with one line in it is the normal state of a machine
+	// that just started, and the tab crashed on it.
 	scrollPct := 0
-	if len(m.logsLines) > 0 {
+	if len(m.logsLines) > 1 {
 		scrollPct = (m.logsScroll * 100) / (len(m.logsLines) - 1)
 	}
 	sb.WriteString(styleGray.Render(fmt.Sprintf("  ── %d%% scrolled ──\n", scrollPct)))
@@ -590,6 +596,68 @@ type pluginConditional struct {
 	AutoEnable bool     `json:"auto_enable"`
 }
 
+// The registry of the project: a list of plugins, each with the channel
+// it belongs to.
+type currentPluginRegistry struct {
+	Plugins []currentPlugin `json:"plugins"`
+}
+
+type currentPlugin struct {
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Channel  string `json:"channel"`
+	Critical bool   `json:"critical"`
+	Note     string `json:"note"`
+}
+
+// findPluginRegistry looks for the plugin registry of this project.
+//
+// The tab may run from the project or from an installed copy, and the
+// registry is in the data directory of the project either way. The
+// working directory is checked first, because that is where the tab
+// runs from.
+func findPluginRegistry() string {
+	candidates := []string{
+		filepath.Join("src", "data", "plugins.json"),
+		filepath.Join(configDir, "plugins.json"),
+	}
+	for _, candidate := range candidates {
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+	// The project can also be found from the home directory.
+	home := filepath.Join(homeDir, "Projects", "opencode_initializer", "src", "data", "plugins.json")
+	if _, err := os.Stat(home); err == nil {
+		return home
+	}
+	return ""
+}
+
+// pluginRows renders the registry: the channel, whether the plugin is
+// installed, and whether it is critical.
+func (r currentPluginRegistry) pluginRows() []table.Row {
+	rows := make([]table.Row, 0, len(r.Plugins))
+	for _, plugin := range r.Plugins {
+		tier := styleCyan.Render(plugin.Channel)
+		if plugin.Channel == "v1" {
+			tier = styleGray.Render(plugin.Channel)
+		}
+		status := styleGreen.Render("installed")
+		if !pluginInstalled(plugin.Name) {
+			status = styleGray.Render("not installed")
+		}
+		critical := ""
+		if plugin.Critical {
+			critical = styleRed.Render("critical")
+		} else {
+			critical = styleGray.Render(plugin.Version)
+		}
+		rows = append(rows, table.Row{plugin.Name, tier, status, critical})
+	}
+	return rows
+}
+
 func fetchPluginRows() []pluginRowData {
 	var rows []pluginRowData
 
@@ -622,13 +690,33 @@ func fetchPluginRows() []pluginRowData {
 	return rows
 }
 
+// fetchPlugins reads the plugin registry.
+//
+// The registry in the project is the source of truth: it says which
+// plugin belongs to which channel, and which ones are critical. The tab
+// read a configuration file that the current version does not write, so
+// it showed "no plugins.json" on a machine that has twenty-two plugins
+// configured.
+//
+// The channel is the thing that matters. A plugin in the channel the
+// machine runs works; one in the other channel does not load.
 func fetchPlugins() []table.Row {
 	var rows []table.Row
 
-	pluginPath := filepath.Join(configDir, "plugins.json")
-	data, err := os.ReadFile(pluginPath)
+	registry := findPluginRegistry()
+	if registry == "" {
+		rows = append(rows, table.Row{"\u2014", "no plugin registry", "\u2014", "\u2014"})
+		return rows
+	}
+	data, err := os.ReadFile(registry)
 	if err != nil {
-		rows = append(rows, table.Row{"\u2014", "no plugins.json", "\u2014", "\u2014"})
+		rows = append(rows, table.Row{"\u2014", "no plugin registry", "\u2014", "\u2014"})
+		return rows
+	}
+
+	var current currentPluginRegistry
+	if err := json.Unmarshal(data, &current); err == nil && len(current.Plugins) > 0 {
+		rows = append(rows, current.pluginRows()...)
 		return rows
 	}
 
@@ -707,16 +795,77 @@ func fetchPlugins() []table.Row {
 	return rows
 }
 
+// pluginInstalled says whether a plugin is really there.
+//
+// The configuration is the authority: it lists the plugins that are
+// loaded, with their versions. The directories are checked afterwards,
+// because a plugin that was installed but is not in the configuration is
+// not in use.
+//
+// The directories are the ones the package managers of this machine
+// use. The npm prefix is wherever npm says it is - it is not always
+// under the home directory - and bun keeps its global packages under
+// "install/global", not directly under ".bun".
 func pluginInstalled(name string) bool {
-	npmPrefix := filepath.Join(homeDir, ".npm", "node_modules", name)
-	if _, err := os.Stat(npmPrefix); err == nil {
+	if configuredPlugins()[name] {
 		return true
 	}
-	bunGlobal := filepath.Join(homeDir, ".bun", "node_modules", name)
-	if _, err := os.Stat(bunGlobal); err == nil {
-		return true
+
+	prefixes := []string{
+		filepath.Join(homeDir, ".npm", "node_modules"),
+		filepath.Join(homeDir, ".bun", "node_modules"),
+		filepath.Join(homeDir, ".bun", "install", "global", "node_modules"),
+	}
+	if output, err := exec.Command("npm", "config", "get", "prefix").Output(); err == nil {
+		prefix := strings.TrimSpace(string(output))
+		if prefix != "" {
+			prefixes = append(prefixes, filepath.Join(prefix, "lib", "node_modules"))
+		}
+	}
+
+	for _, prefix := range prefixes {
+		if _, err := os.Stat(filepath.Join(prefix, name)); err == nil {
+			return true
+		}
 	}
 	return false
+}
+
+// configuredPlugins reads the plugins that the configuration loads.
+//
+// The names are stripped of their version, because the registry names a
+// plugin without one and the configuration with one.
+func configuredPlugins() map[string]bool {
+	plugins := make(map[string]bool)
+	path := filepath.Join(configDir, "opencode.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return plugins
+	}
+	// The configuration is JSON with comments.
+	stripped := make([]byte, 0, len(data))
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "//") {
+			continue
+		}
+		stripped = append(stripped, line...)
+		stripped = append(stripped, '\n')
+	}
+	var config struct {
+		Plugin []string `json:"plugin"`
+	}
+	if err := json.Unmarshal(stripped, &config); err != nil {
+		return plugins
+	}
+	for _, entry := range config.Plugin {
+		name := entry
+		if at := strings.LastIndex(name, "@"); at > 0 {
+			name = name[:at]
+		}
+		plugins[name] = true
+	}
+	return plugins
 }
 
 func checkPluginDeps(deps []string) (met, missing []string) {
@@ -830,29 +979,68 @@ func fetchGPU() []table.Row {
 	out, err = exec.Command("docker", "system", "df", "-v").Output()
 	if err == nil {
 		scanner := bufio.NewScanner(strings.NewReader(string(out)))
-		inOpenCodeSection := false
+		inVolumes := false
+		volumeCount := 0
+		volumeSize := int64(0)
+		orphaned := 0
+		sawVolume := false
 		for scanner.Scan() {
 			line := scanner.Text()
-			if strings.Contains(line, "opencode") {
-				inOpenCodeSection = true
-				fields := strings.Fields(line)
-				if len(fields) >= 2 {
-					volName := fields[0]
-					volSize := fields[1]
-					if len(fields) >= 3 {
-						volSize = fields[len(fields)-1]
-					}
-					rows = append(rows, table.Row{
-						"Volume:" + volName,
-						fmt.Sprintf("disk:%s", volSize),
-						"",
-					})
+			if strings.HasPrefix(line, "Local Volumes space usage:") {
+				inVolumes = true
+				continue
+			}
+			if !inVolumes {
+				continue
+			}
+			if strings.TrimSpace(line) == "" {
+				// A blank line ends the section - but the blank line
+				// right after the heading is part of it, and treating it
+				// as the end meant the section was never read at all.
+				if sawVolume {
+					inVolumes = false
 				}
 				continue
 			}
-			if inOpenCodeSection && strings.TrimSpace(line) == "" {
-				inOpenCodeSection = false
+			fields := strings.Fields(line)
+			if len(fields) < 3 {
+				continue
 			}
+			name := fields[0]
+			links := fields[1]
+			size := fields[len(fields)-1]
+			// The header row of the section - "VOLUME NAME LINKS SIZE" -
+			// is not a volume.
+			if strings.EqualFold(name, "VOLUME") || strings.EqualFold(links, "LINKS") {
+				continue
+			}
+			sawVolume = true
+
+			// A volume nobody uses is not information; it is the state of
+			// a machine that has been running for a while. The list of
+			// them is long and it says nothing, so the tab shows how many
+			// there are and how much they take, and the volumes that are
+			// in use.
+			if links == "0" {
+				orphaned++
+				if bytes, ok := parseDockerSize(size); ok {
+					volumeSize += bytes
+				}
+				continue
+			}
+			volumeCount++
+			rows = append(rows, table.Row{
+				"Volume:" + name,
+				fmt.Sprintf("disk:%s", size),
+				fmt.Sprintf("links:%s", links),
+			})
+		}
+		if orphaned > 0 {
+			rows = append(rows, table.Row{
+				fmt.Sprintf("%d unused volume(s)", orphaned),
+				fmt.Sprintf("disk:%.1fMB", float64(volumeSize)/1048576),
+				"docker volume prune reclaims these",
+			})
 		}
 	}
 
@@ -860,6 +1048,28 @@ func fetchGPU() []table.Row {
 		rows = append(rows, table.Row{"\u2014", "no GPU / no models", "\u2014"})
 	}
 	return rows
+}
+
+// parseDockerSize reads a size the way Docker prints it.
+func parseDockerSize(s string) (int64, bool) {
+	s = strings.TrimSpace(s)
+	multiplier := int64(1)
+	switch {
+	case strings.HasSuffix(s, "TB"):
+		multiplier = 1 << 40
+	case strings.HasSuffix(s, "GB"):
+		multiplier = 1 << 30
+	case strings.HasSuffix(s, "MB"):
+		multiplier = 1 << 20
+	case strings.HasSuffix(s, "kB"):
+		multiplier = 1 << 10
+	}
+	number := strings.TrimRight(s, "TBGMkB")
+	value, err := strconv.ParseFloat(strings.TrimSpace(number), 64)
+	if err != nil {
+		return 0, false
+	}
+	return int64(value * float64(multiplier)), true
 }
 
 func parseMemMiB(s string) int {
@@ -909,7 +1119,99 @@ type sessionInfo struct {
 	entries int
 }
 
+// fetchSessions reads the sessions from the token tracker.
+//
+// The tracker writes one record per session: the title, the directory
+// the work happened in, and the time. It is where the sessions are on
+// this version of OpenCode - the directory the older versions used is
+// not there - and it is the same source "dev trace" reads, so the tab
+// and the report agree.
 func fetchSessions() []table.Row {
+	var rows []table.Row
+
+	sessions, err := readTrackerSessions()
+	if err != nil {
+		rows = append(rows, table.Row{"\u2014", "no sessions recorded", "\u2014", "\u2014"})
+		return rows
+	}
+	if len(sessions) == 0 {
+		rows = append(rows, table.Row{"\u2014", "no sessions recorded", "\u2014", "\u2014"})
+		return rows
+	}
+
+	sort.Slice(sessions, func(i, j int) bool {
+		return sessions[i].mtime.After(sessions[j].mtime)
+	})
+	if len(sessions) > 50 {
+		sessions = sessions[:50]
+	}
+
+	for _, s := range sessions {
+		age := formatAge(s.mtime)
+		name := s.name
+		if len(name) > 34 {
+			name = name[:33] + "\u2026"
+		}
+		project := s.project
+		if len(project) > 28 {
+			project = project[:27] + "\u2026"
+		}
+		rows = append(rows, table.Row{
+			name,
+			project,
+			styleGray.Render(age),
+			"",
+		})
+	}
+	return rows
+}
+
+// readTrackerSessions reads the session records of the token tracker.
+func readTrackerSessions() ([]sessionInfo, error) {
+	path := filepath.Join(configDir, "logs", "token-tracker", "sessions.jsonl")
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	var sessions []sessionInfo
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		var record map[string]any
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			continue
+		}
+		id, _ := record["sessionId"].(string)
+		if id == "" {
+			continue
+		}
+		title, _ := record["title"].(string)
+		directory, _ := record["directory"].(string)
+		stamp, _ := record["_ts"].(float64)
+
+		si := sessionInfo{
+			name:  title,
+			mtime: time.UnixMilli(int64(stamp)),
+		}
+		if si.name == "" {
+			si.name = id
+		}
+		si.project = filepath.Base(directory)
+		if si.project == "." || si.project == string(filepath.Separator) {
+			si.project = ""
+		}
+		sessions = append(sessions, si)
+	}
+	return sessions, nil
+}
+
+func fetchSessionsOld() []table.Row {
 	var rows []table.Row
 
 	sessionsDir := filepath.Join(configDir, "sessions")
@@ -1212,6 +1514,38 @@ func fetchTasks() []table.Row {
 func fetchLogs() []string {
 	var lines []string
 
+	// The log of OpenCode itself.
+	//
+	// The journal holds what the services wrote, but OpenCode writes its
+	// own log to a file, and that file is where the record of what the
+	// agent did is. A tab that shows only the journal shows a machine
+	// that looks idle.
+	opencodeLog := filepath.Join(
+		filepath.Join(homeDir, ".local", "share", "opencode", "log"),
+		"opencode.log",
+	)
+	if file, err := os.Open(opencodeLog); err == nil {
+		scanner := bufio.NewScanner(file)
+		scanner.Buffer(make([]byte, 1024*1024), 4*1024*1024)
+		// The last lines are the interesting ones.
+		var tail []string
+		for scanner.Scan() {
+			line := scanner.Text()
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			tail = append(tail, line)
+			if len(tail) > 40 {
+				tail = tail[1:]
+			}
+		}
+		file.Close()
+		if len(tail) > 0 {
+			lines = append(lines, "── opencode.log ──")
+			lines = append(lines, tail...)
+		}
+	}
+
 	serviceUnits := []string{"chromadb", "open-webui", "ollama", "cockpit", "searxng", "qdrant"}
 	args := []string{"--user", "--no-pager", "-n", "30"}
 	for _, u := range serviceUnits {
@@ -1219,16 +1553,13 @@ func fetchLogs() []string {
 	}
 
 	out, err := exec.Command("journalctl", args...).Output()
-	if err != nil {
-		lines = append(lines, "journalctl not available or no logs found")
-		return lines
-	}
-
-	scanner := bufio.NewScanner(strings.NewReader(string(out)))
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.TrimSpace(line) != "" {
-			lines = append(lines, line)
+	if err == nil {
+		scanner := bufio.NewScanner(strings.NewReader(string(out)))
+		for scanner.Scan() {
+			line := scanner.Text()
+			if strings.TrimSpace(line) != "" {
+				lines = append(lines, line)
+			}
 		}
 	}
 

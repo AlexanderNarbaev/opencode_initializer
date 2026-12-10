@@ -143,7 +143,7 @@ fi
 # installs.
 verifier_body="$(sed -n '/^_step_verifier()/,/^}/p' "$CORE")"
 for artifact in docker node python3 go java cargo dotnet opencode trivy; do
-  if printf '%s' "$verifier_body" | grep -q "command -v $artifact"; then
+  if grep -q "command -v $artifact" <<< "${verifier_body}"; then
     pass "the verifier checks for $artifact"
   else
     fail "the verifier does not check for $artifact"
