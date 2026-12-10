@@ -195,7 +195,7 @@ DEPLOYMENT_PROFILE="$(_wiz_choose \
 case "$DEPLOYMENT_PROFILE" in
   Personal*) DEPLOYMENT_PROFILE="personal" ;;
   Corporate*) DEPLOYMENT_PROFILE="corporate" ;;
-  Air-gapped*) DEPLOYMENT_PROFILE="air-gap" ;;
+  Air-gapped*) DEPLOYMENT_PROFILE="airgapped" ;;
   Hybrid*) DEPLOYMENT_PROFILE="hybrid" ;;
   *) DEPLOYMENT_PROFILE="personal" ;;
 esac

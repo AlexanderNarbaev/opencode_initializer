@@ -692,8 +692,12 @@ DEPLOYMENT_PROFILE="${DEPLOYMENT_PROFILE:-}"
 # shellcheck disable=SC1090
 [ -z "$DEPLOYMENT_PROFILE" ] && [ -f "$SETUP_CONF" ] &&   . "$SETUP_CONF" 2>/dev/null && DEPLOYMENT_PROFILE="${DEPLOYMENT_PROFILE:-}"
 DEPLOYMENT_PROFILE="${DEPLOYMENT_PROFILE:-personal}"
+# The profile is accepted under more than one spelling, because a name that
+# is written one way in the wizard and another way in the core is a name
+# that silently becomes the default. "air-gap" is what a person types;
+# "airgapped" is what the project has always used.
 case "$(printf '%s' "${DEPLOYMENT_PROFILE:-}" | tr '[:upper:]' '[:lower:]')" in
-  personal|corporate|airgapped|hybrid) ;;
+  personal|corporate|airgapped|air-gap|airgap|hybrid) ;;
   *) DEPLOYMENT_PROFILE="personal" ;;
 esac
 export DEPLOYMENT_PROFILE

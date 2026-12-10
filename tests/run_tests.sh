@@ -189,6 +189,15 @@ for f in "$SCRIPT_DIR/unit/"*.sh; do
   [ -f "$f" ] || continue
   run_test_file "$(basename "$f")" "$f"
 done
+
+# The Python unit tests run here as well as in the pipeline: a test that
+# only the pipeline runs is a test that is only checked when it is too late
+# to fix it. The files are plain scripts with a "test_" function each, so
+# they run under pytest and on their own.
+for f in "$SCRIPT_DIR"/unit/test_*.py; do
+  [ -f "$f" ] || continue
+  run_test "Python: tests/$(echo "$f" | sed "s|$SCRIPT_DIR/||")" "python3 '$f'"
+done
 fi
 
 # ── Integration Tests ─────────────────────────────────────────────────────

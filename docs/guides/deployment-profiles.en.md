@@ -25,6 +25,35 @@ bash setup.sh --full --profile corporate
 | **airgapped** | off | off | on (local only) | on | none |
 | **hybrid** | on (dev) / off (CI) | off | on | on | dev open, CI restricted |
 
+### What the Agent May Do
+
+The profile also decides the shape of the agent's permissions. The
+complaint this answers is permission fatigue: every action asks, the user
+learns to hold down the approve key, and the prompt stops meaning anything -
+and then something they did not read gets approved. An audited machine has
+the other half of the problem: it cannot ask a human about every write.
+
+| Profile | Writes | Shell | Fetches |
+|---------|:------:|:-----:|:-------:|
+| **personal** | allowed | asked for | allowed |
+| **corporate** | asked for | asked for | asked for |
+| **airgapped** | refused | refused | refused |
+| **hybrid** | asked for | asked for | asked for |
+
+Two rules hold in every profile:
+
+- The environment files that hold the keys are never readable and never
+  writable.
+- The agent cannot remove a file. A removal is not something an undo can
+  bring back, and on an audited machine it would destroy the audit trail
+  with it.
+
+The planning agent never writes in any profile. That is what a planning
+agent is for.
+
+These are the starting point, not a cage: a different shape can be given to
+the agent afterwards, and a regeneration preserves it.
+
 ### Personal
 
 Full-auto developer workstation. All providers allowed, no audit overhead, auto-update enabled.

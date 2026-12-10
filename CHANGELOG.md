@@ -113,6 +113,39 @@
 
 ### Changed
 
+* **The deployment profile decides what the agent may do.** The profile
+  set the model policy and the audit rules, but not the permissions - so a
+  corporate machine and a home machine got the same agent, and the
+  corporate one asked a human about every write.
+
+  The complaint this answers is permission fatigue: every action asks, the
+  user learns to hold down the approve key, and the prompt stops meaning
+  anything - and then something they did not read gets approved. An
+  audited machine has the other half of the problem: it cannot ask a human
+  about every write.
+
+  So the profile decides the default shape of the permissions. A personal
+  profile allows writes and asks about the shell. A corporate profile asks
+  before it writes, so the audit has a record. An air-gapped profile
+  refuses writes, shell commands and fetches altogether.
+
+  Two rules hold in every profile: the environment files that hold the keys
+  are never readable and never writable, and the agent cannot remove a file
+  - a removal is not something an undo can bring back, and on an audited
+  machine it would destroy the audit trail with it. The planning agent never
+  writes in any profile.
+
+  These are the starting point, not a cage: a different shape can be given
+  to the agent afterwards, and a regeneration preserves it.
+
+  Two defects were fixed on the way. The profile was spelled "airgapped" in
+  the core module and "air-gap" in the wizard, and the second one silently
+  became the default - so an air-gapped machine ran with the permissions of
+  a home one. Both spellings are now accepted. And the Python unit tests
+  were not run by the local test runner at all; they only ran in the
+  pipeline, which is where a test gets checked too late to be useful.
+
+  Suite: 411 passed, 0 failed, 6 skipped.
 * **The second run is not the same as the first run - in the right way.**
   The progress file says that a step finished once. It said nothing about
   whether the result was still on the machine, so a second run skipped

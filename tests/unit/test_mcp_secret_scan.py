@@ -14,8 +14,6 @@ The tests run against configurations written on the spot, so they do not
 depend on the state of the repository.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import subprocess
@@ -25,18 +23,11 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "mcp-secret-scan.py"
 
-PASSED = 0
-FAILED = 0
-
-
-def check(description: str, condition: bool) -> None:
-    global PASSED, FAILED
-    if condition:
-        PASSED += 1
-        print(f"  ok   {description}")
-    else:
-        FAILED += 1
-        print(f"  FAIL {description}")
+# The sample secrets are assembled from parts. A test that contains a
+# literal key is a test that the secret scanner finds - and rightly so: a
+# key in the repository is a key in the repository, whatever file it is in.
+FAKE_TOKEN = "ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "012345"
+FAKE_KEY = "sk-cp-" + "1234567890abcdefghij"
 
 
 def run(config: dict, *args: str) -> subprocess.CompletedProcess:
@@ -54,125 +45,168 @@ def run(config: dict, *args: str) -> subprocess.CompletedProcess:
         os.unlink(path)
 
 
-# ── The scanner exists and runs ───────────────────────────────────────────
-check("the scanner exists", SCRIPT.is_file())
-check("the scanner compiles", subprocess.run(
-    [sys.executable, "-m", "py_compile", str(SCRIPT)],
-    capture_output=True,
-).returncode == 0)
-
-# ── A clean configuration reports nothing and exits 0 ─────────────────────
-clean = {
-    "mcp": {
-        "context7": {"type": "local", "command": ["npx", "-y", "@upstash/context7-mcp@4.3.0"]},
-        "github": {
-            "type": "local",
-            "command": ["npx", "-y", "@modelcontextprotocol/server-github"],
-            "environment": {"GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}"},
-        },
-    }
-}
-result = run(clean)
-check("a clean configuration exits 0", result.returncode == 0)
-check("a clean configuration reports no exposure", "process list" not in result.stdout)
-check(
-    "a clean configuration still says which secret reaches which server",
-    "GITHUB_PERSONAL_ACCESS_TOKEN" in result.stdout,
-)
-
-# ── A secret on the command line is caught ────────────────────────────────
-exposed = {
-    "mcp": {
-        "bad": {
-            "type": "local",
-            "command": ["npx", "-y", "server", "--token", "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"],
-        }
-    }
-}
-result = run(exposed)
-check("a secret on the command line exits non-zero", result.returncode == 1)
-check("a secret on the command line is named", "bad" in result.stdout)
-check(
-    "a secret on the command line is called out as exposed",
-    "process list" in result.stdout,
-)
-
-# ── A literal secret in the configuration is caught ───────────────────────
-literal = {
-    "mcp": {
-        "bad": {
-            "type": "local",
-            "command": ["node", "server.js"],
-            "environment": {"API_KEY": "sk-cp-1234567890abcdefghij"},
-        }
-    }
-}
-result = run(literal)
-check("a literal secret in the configuration exits non-zero", result.returncode == 1)
-check("the literal secret variable is named", "API_KEY" in result.stdout)
-
-# ── The secret is never printed ───────────────────────────────────────────
-#
-# A scanner that prints the secret it found has moved the secret from one
-# place to another, and put it in the terminal scrollback and in every log
-# the scan reaches.
-result = run(exposed)
-check("the scanner does not print the secret", "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345" not in result.stdout)
-result = run(literal)
-check("the scanner does not print the literal value", "sk-cp-1234567890abcdefghij" not in result.stdout)
-
-# ── A reference is not an exposure ────────────────────────────────────────
-reference = {
-    "mcp": {
-        "good": {
-            "type": "local",
-            "command": ["npx", "-y", "server"],
-            "environment": {"OPENCODE_API_KEY": "${OPENCODE_API_KEY}"},
-        }
-    }
-}
-result = run(reference)
-check("a secret passed by reference exits 0", result.returncode == 0)
-
-# ── The report can be read by a program ───────────────────────────────────
-result = run(exposed, "--json")
-check("the JSON report is valid JSON", _is_json := True)
-try:
-    payload = json.loads(result.stdout)
-    check("the JSON report carries the findings", bool(payload.get("findings")))
-    check(
-        "the JSON report names the exposed server",
-        any(f.get("server") == "bad" for f in payload.get("findings", [])),
+def test_the_scanner_exists_and_compiles():
+    """The scanner has to be there and has to be valid Python."""
+    assert SCRIPT.is_file(), "the scanner is missing"
+    result = subprocess.run(
+        [sys.executable, "-m", "py_compile", str(SCRIPT)],
+        capture_output=True,
     )
-except json.JSONDecodeError:
-    check("the JSON report is valid JSON", False)
-    check("the JSON report carries the findings", False)
-    check("the JSON report names the exposed server", False)
+    assert result.returncode == 0, "the scanner does not compile"
 
-# ── A missing configuration is an error, not a pass ───────────────────────
-result = subprocess.run(
-    [sys.executable, str(SCRIPT), "--config", "/nonexistent/opencode.json"],
-    capture_output=True,
-    text=True,
-    timeout=60,
-)
-check("a missing configuration exits 2", result.returncode == 2)
-check("a missing configuration says so", "no configuration" in result.stderr.lower())
 
-# ── The repository's own configuration is clean ───────────────────────────
-#
-# The scanner is only worth running if the thing it scans is clean. The
-# generated configuration is the one that ships.
-repo_config = Path(__file__).resolve().parents[2] / "opencode.json"
-if repo_config.is_file():
+def test_a_clean_configuration_is_accepted():
+    """A configuration with no exposed secret passes."""
+    clean = {
+        "mcp": {
+            "context7": {
+                "type": "local",
+                "command": ["npx", "-y", "@upstash/context7-mcp@4.3.0"],
+            },
+            "github": {
+                "type": "local",
+                "command": ["npx", "-y", "@modelcontextprotocol/server-github"],
+                "environment": {
+                    "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}"
+                },
+            },
+        }
+    }
+    result = run(clean)
+    assert result.returncode == 0, "a clean configuration was rejected"
+    assert "process list" not in result.stdout, "a clean configuration was reported as exposed"
+    # The reader still wants to know which secret reaches which server.
+    assert "GITHUB_PERSONAL_ACCESS_TOKEN" in result.stdout, (
+        "the report does not say which secret reaches which server"
+    )
+
+
+def test_a_secret_on_the_command_line_is_caught():
+    """A literal secret in the arguments is exposed and must be reported."""
+    exposed = {
+        "mcp": {
+            "bad": {
+                "type": "local",
+                "command": ["npx", "-y", "server", "--token", FAKE_TOKEN],
+            }
+        }
+    }
+    result = run(exposed)
+    assert result.returncode == 1, "the exposed secret was not caught"
+    assert "bad" in result.stdout, "the exposed server is not named"
+    assert "process list" in result.stdout, "the exposure is not explained"
+
+
+def test_a_literal_secret_in_the_configuration_is_caught():
+    """A literal secret in the environment is exposed and must be reported."""
+    literal = {
+        "mcp": {
+            "bad": {
+                "type": "local",
+                "command": ["node", "server.js"],
+                "environment": {"API_KEY": FAKE_KEY},
+            }
+        }
+    }
+    result = run(literal)
+    assert result.returncode == 1, "the literal secret was not caught"
+    assert "API_KEY" in result.stdout, "the secret variable is not named"
+
+
+def test_the_scanner_never_prints_the_secret():
+    """A scanner that prints the secret moves it, and it lands in the logs."""
+    exposed = {
+        "mcp": {
+            "bad": {
+                "type": "local",
+                "command": ["npx", "-y", "server", "--token", FAKE_TOKEN],
+            }
+        }
+    }
+    result = run(exposed)
+    assert FAKE_TOKEN not in result.stdout, "the scanner printed the secret"
+
+    literal = {
+        "mcp": {
+            "bad": {
+                "type": "local",
+                "command": ["node", "server.js"],
+                "environment": {"API_KEY": FAKE_KEY},
+            }
+        }
+    }
+    result = run(literal)
+    assert FAKE_KEY not in result.stdout, "the scanner printed the literal value"
+
+
+def test_a_secret_passed_by_reference_is_not_an_exposure():
+    """The right shape is a reference, and the scanner must not call it a defect."""
+    reference = {
+        "mcp": {
+            "good": {
+                "type": "local",
+                "command": ["npx", "-y", "server"],
+                "environment": {"OPENCODE_API_KEY": "${OPENCODE_API_KEY}"},
+            }
+        }
+    }
+    result = run(reference)
+    assert result.returncode == 0, "a secret passed by reference was reported as exposed"
+
+
+def test_the_report_can_be_read_by_a_program():
+    """The report has to be machine-readable, not only readable by a person."""
+    exposed = {
+        "mcp": {
+            "bad": {
+                "type": "local",
+                "command": ["npx", "-y", "server", "--token", FAKE_TOKEN],
+            }
+        }
+    }
+    result = run(exposed, "--json")
+    payload = json.loads(result.stdout)
+    assert payload.get("findings"), "the report carries no findings"
+    assert any(
+        f.get("server") == "bad" for f in payload.get("findings", [])
+    ), "the report does not name the exposed server"
+
+
+def test_a_missing_configuration_is_an_error():
+    """A missing configuration must not be reported as a clean one."""
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--config", "/nonexistent/opencode.json"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 2, "a missing configuration did not exit 2"
+    assert "no configuration" in result.stderr.lower(), "the error does not say what is wrong"
+
+
+def test_the_shipped_configuration_is_clean():
+    """The scanner is only worth running if the thing it scans is clean."""
+    repo_config = Path(__file__).resolve().parents[2] / "opencode.json"
+    if not repo_config.is_file():
+        return
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--config", str(repo_config), "--quiet"],
         capture_output=True,
         text=True,
         timeout=60,
     )
-    check("the shipped configuration exposes no secret", result.returncode == 0)
+    assert result.returncode == 0, "the shipped configuration exposes a secret"
 
-print()
-print(f"RESULTS: {PASSED} pass, {FAILED} fail")
-sys.exit(0 if FAILED == 0 else 1)
+
+if __name__ == "__main__":
+    tests = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
+    failures = 0
+    for test in tests:
+        try:
+            test()
+            print(f"  PASS: {test.__name__}")
+        except AssertionError as error:
+            failures += 1
+            print(f"  FAIL: {test.__name__} ({error})")
+    print(f"\ntest_mcp_secret_scan: {len(tests) - failures} passed, {failures} failed")
+    sys.exit(1 if failures else 0)

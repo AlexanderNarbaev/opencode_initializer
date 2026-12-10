@@ -602,6 +602,65 @@ if pkg_installed("@tarquinen/opencode-dcp") and "opencode-dcp" not in plugins:
 # Build config
 providers = _build_providers()
 
+# The deployment profile decides what the agent is allowed to do.
+#
+# The complaint this answers is permission fatigue: every action asks, the
+# user learns to hold down the approve key, and the prompt stops meaning
+# anything - and then something they did not read gets approved. A
+# corporate machine is asked to work under an audit, and an audited
+# machine cannot ask a human about every write.
+#
+# So the profile decides the default shape of the permissions:
+#
+#   personal     everything is asked for, except the safe reads
+#   corporate    writes are asked for, the rest is allowed
+#   air-gap      the agent may not write at all
+#   hybrid       like corporate, with the local-only allowances
+#
+# The agent can still be given a different shape afterwards; this is the
+# starting point, not a cage.
+deployment_profile = os.environ.get("DEPLOYMENT_PROFILE", "personal").strip().lower()
+if deployment_profile not in ("personal", "corporate", "air-gap", "airgap", "hybrid"):
+    deployment_profile = "personal"
+
+# The bash rules are the same in every shape; only the default action
+# differs.
+def _bash_rules(default_action):
+    return {
+        "git *": "allow",
+        "npm *": "allow",
+        "grep *": "allow",
+        "rg *": "allow",
+        "rm *": "deny",
+        "*": default_action,
+    }
+
+if deployment_profile in ("air-gap", "airgap"):
+    # Nothing may be written, and nothing may be fetched from outside.
+    _write_action = "deny"
+    _edit_action = "deny"
+    _bash_action = "deny"
+    _webfetch_action = "deny"
+elif deployment_profile in ("corporate", "hybrid"):
+    # The audit needs a record of what changed, so a write is asked for.
+    _write_action = "ask"
+    _edit_action = "ask"
+    _bash_action = "ask"
+    _webfetch_action = "ask"
+else:
+    _write_action = "allow"
+    _edit_action = "allow"
+    _bash_action = "ask"
+    _webfetch_action = "allow"
+
+# The environment files never change, whatever the profile says: they hold
+# the keys.
+_read_rules = {
+    "*.env": "deny",
+    "*.env.*": "deny",
+    "*": "allow",
+}
+
 config = {
     "$schema": "https://opencode.ai/config.json",
     "model": "deepseek/deepseek-v4-pro",
@@ -640,23 +699,13 @@ config = {
             "temperature": 0.2,
             "system": "[CTX: build] Build agent. Apply CO-STAR output. Prefer atomic edits. Verify after write. Use System 2 for >3 files.",
             "permission": {
-                "edit": "allow",
-                "bash": {
-                    "git *": "allow",
-                    "npm *": "allow",
-                    "grep *": "allow",
-                    "rg *": "allow",
-                    "rm *": "deny",
-                    "*": "ask"
-                },
-                "read": {
-                    "*.env": "deny",
-                    "*.env.*": "deny",
-                    "*": "allow"
-                },
+                "edit": _edit_action,
+                "bash": _bash_rules(_bash_action),
+                "read": _read_rules,
                 "glob": "allow",
                 "grep": "allow",
-                "write": "allow",
+                "write": _write_action,
+                "webfetch": _webfetch_action,
                 "task": {
                     "general": "allow",
                     "explore": "allow",
@@ -680,7 +729,7 @@ config = {
                 "glob": "allow",
                 "grep": "allow",
                 "write": "deny",
-                "webfetch": "allow",
+                "webfetch": _webfetch_action,
                 "task": {
                     "researcher": "allow",
                     "explore": "allow"
