@@ -32,6 +32,23 @@
 
 ### Added
 
+* **A scanner says which secret reaches which server.** A secret that is
+  passed on a command line is readable by every other process on the machine,
+  in the shell history, and in every CI log the command reaches. People find
+  their own keys in screenshots they posted to ask for help.
+
+  `scripts/mcp-secret-scan.py` reads the generated configuration and reports,
+  for every MCP server, which environment variables it receives and whether
+  a secret is exposed where the process list can read it. A secret passed by
+  reference - the environment holds the value, the configuration names it -
+  is reported as information, because that is the right shape and the reader
+  wants to know which secret reaches which server.
+
+  The scanner never prints the secret it found. A report that moved the
+  secret from one place to another would have made things worse.
+
+  It runs in CI, in the pre-commit hook, and as part of `dev doctor`.
+
 * **The installation can be undone.** "How do I remove this?" is the
   question every bootstrapper eventually gets, and the answer without a
   record is to read the install script and delete things by hand - which

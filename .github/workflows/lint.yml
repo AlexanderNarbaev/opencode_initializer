@@ -59,6 +59,12 @@ jobs:
           # shellcheck disable=SC2086
           bash scripts/scan-secrets.sh $files
 
+      # A secret that reaches an MCP server on the command line is readable
+      # by every process on the machine and by every CI log the command
+      # reaches. The scanner says so before it happens.
+      - name: Scan the OpenCode configuration for exposed secrets
+        run: python3 scripts/mcp-secret-scan.py --config opencode.json
+
   python:
     runs-on: ubuntu-latest
     timeout-minutes: 10

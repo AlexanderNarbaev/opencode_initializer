@@ -677,6 +677,21 @@ cmd_doctor() {
   section "Pre-Session Check"
   source "$SCRIPTS_DIR/src/lib/pre-session-check.sh"
   _pre_session
+
+  # The secret check belongs here: "doctor" is the command a person runs
+  # when they want to know whether the machine is in a good state, and a
+  # secret that reaches an MCP server on the command line is not a good
+  # state - it is readable by every process on the machine.
+  local _oc_config="$HOME/.config/opencode/opencode.json"
+  [ -f "$_oc_config" ] || _oc_config="$SCRIPTS_DIR/opencode.json"
+  if [ -f "$_oc_config" ] && [ -f "$SCRIPTS_DIR/scripts/mcp-secret-scan.py" ]; then
+    echo
+    echo "── Secrets ─────────────────────────────────"
+    python3 "$SCRIPTS_DIR/scripts/mcp-secret-scan.py" --config "$_oc_config" 2>&1 || {
+      warn "A secret is exposed where the process list can read it."
+      warn "Move the secret into the environment and pass a reference."
+    }
+  fi
 }
 
 # dev state — print current machine state and exit non-zero on drift.

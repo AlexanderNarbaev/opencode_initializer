@@ -127,6 +127,29 @@ A file that was already on the machine before the install is backed up
 before it is edited, and the removal puts it back the way it was. A file
 that was created after the install is not in the list and is not touched.
 
+### Checking the Secrets
+
+```bash
+python3 scripts/mcp-secret-scan.py              # which secret reaches which server
+python3 scripts/mcp-secret-scan.py --json       # the same, for a program
+dev doctor                                       # the same, as part of the check
+```
+
+A secret that is passed on a command line is visible to every other process
+on the machine, in the shell history, and in every CI log the command
+reaches. People find their own keys in screenshots they posted to ask for
+help.
+
+The scanner reads the generated configuration and reports which MCP server
+receives which secret, and whether a secret is exposed where the process list
+can read it. A secret that is passed by reference - the environment holds
+the value, the configuration names it - is reported as information, because
+that is the right shape and the reader wants to know which secret reaches
+which server.
+
+The scanner never prints the secret it found. A report that moved the
+secret from one place to another would have made things worse.
+
 ## Working with AI
 
 ### Basic Code Generation

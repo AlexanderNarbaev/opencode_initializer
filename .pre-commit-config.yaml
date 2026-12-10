@@ -46,6 +46,13 @@ repos:
         files: \.sh$
         exclude: tests/
 
+      - id: mcp-secret-scan
+        name: No MCP server receives a secret on the command line
+        entry: python3 scripts/mcp-secret-scan.py --config opencode.json --quiet
+        language: system
+        files: ^opencode\.json$
+        pass_filenames: false
+
       - id: platform-manifest-check
         name: Machine-readable inventory matches the code
         entry: bash scripts/update-platform-manifest.sh --check
