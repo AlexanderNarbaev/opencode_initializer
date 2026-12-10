@@ -98,6 +98,28 @@ the plan before anything changes.
 The answers are written to the setup configuration, so the next run starts
 from the same decisions instead of asking again.
 
+### Running It Again
+
+The installer is safe to run again, and it is safe to run again *after* you
+have changed the machine.
+
+A step that finished once is skipped - but only when the thing it installed
+is still there. The installer checks for that before it skips anything, so
+if you removed a tool, the second run puts it back. If you changed a
+configuration, the second run leaves it alone unless it is supposed to own
+that file.
+
+The check is about the presence of the software, never about whether a
+service is currently running. A machine whose database container is stopped
+is a machine with the database installed, and re-installing it because the
+container is down would be its own kind of wrong.
+
+To see what a second run would do without doing it:
+
+```bash
+bash setup.sh --dry-run
+```
+
 ## :fontawesome-solid-key: API Keys
 
 Provide API keys to enable full AI functionality. All keys are optional — the script works without them, but MCP servers and providers that require keys will be disabled.

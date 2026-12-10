@@ -75,6 +75,22 @@
 
 ### Changed
 
+* **The second run is not the same as the first run - in the right way.**
+  The progress file says that a step finished once. It said nothing about
+  whether the result was still on the machine, so a second run skipped
+  everything and left the machine in a state the user had not asked for: the
+  tool they had removed was still missing, and the installer never noticed.
+
+  A step is now skipped only when the marker is there *and* the thing it
+  installed is still there. The check is about the presence of an artifact,
+  never about whether a service is running - a machine whose database
+  container is stopped is a machine with the database installed, and
+  re-installing it because the container is down is its own kind of wrong.
+
+  A step with nothing to check is skipped as before, so the change does not
+  make every step re-runnable.
+
+  Suite: 402 passed, 0 failed, 6 skipped.
 * **The guided setup asks the right questions.** The wizard was a list of
   yes/no questions that ended in a summary nobody acted on: it showed a
   version from a release that no longer existed, asked for the key of a

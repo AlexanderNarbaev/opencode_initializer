@@ -188,8 +188,92 @@ fi  # end SKIP_MIRROR_RESOLVE
 
 # ── Progress tracking — resume after failure ────────────────────────────────
 PROGRESS="$DL_CACHE/progress"
-_step_skip() { grep -qxF "$1" "$PROGRESS" 2>/dev/null && { log "Skip: ${2:-$1} (completed earlier)"; return 0; }; return 1; }
+
+# _step_verifier <step_key>
+#
+# Says whether the thing the step installed is still there.
+#
+# The marker in the progress file says that a step finished once. It says
+# nothing about whether the result is still on the machine. A tool that was
+# removed, a directory that was cleaned, a package that was uninstalled -
+# the marker survives all of it, so a second run skips the step and leaves
+# the machine in the state the user asked it to be in.
+#
+# That is the "re-running is not the same as running again" complaint: the
+# second run does not behave like the first, because it trusts a marker
+# instead of the machine.
+#
+# The verifier answers that. It returns
+#
+#   0  the state is there - the step can be skipped
+#   1  the state is gone - the step has to run again
+#   2  there is nothing to check - the step can be skipped
+#
+# The check is about the presence of an artifact, never about whether a
+# service is currently running. A machine whose Docker daemon is stopped is
+# a machine with Docker installed, and re-running the installer because the
+# daemon is down would be its own kind of wrong.
+_step_verifier() {
+  case "$1" in
+    step_system)    command -v apt-get >/dev/null 2>&1 || command -v dnf >/dev/null 2>&1 || command -v pacman >/dev/null 2>&1 ;;
+    step_docker)    command -v docker >/dev/null 2>&1 ;;
+    step_chrome)    command -v google-chrome-stable >/dev/null 2>&1 || command -v google-chrome >/dev/null 2>&1 || command -v chromium >/dev/null 2>&1 ;;
+    step_zsh)       command -v zsh >/dev/null 2>&1 ;;
+    step_java)      command -v java >/dev/null 2>&1 ;;
+    step_node)      command -v node >/dev/null 2>&1 ;;
+    step_python)    command -v python3 >/dev/null 2>&1 ;;
+    step_go)        command -v go >/dev/null 2>&1 ;;
+    step_rust)      command -v cargo >/dev/null 2>&1 ;;
+    step_dotnet)    command -v dotnet >/dev/null 2>&1 ;;
+    step_opencode)  command -v opencode >/dev/null 2>&1 ;;
+    step_trivy)     command -v trivy >/dev/null 2>&1 ;;
+    step_chromadb)  command -v chroma >/dev/null 2>&1 || [ -d "$HOME/.cache/chroma" ] ;;
+    step_llm)       command -v ollama >/dev/null 2>&1 || [ -x "$HOME/.local/bin/ollama" ] ;;
+    step_mise)      command -v mise >/dev/null 2>&1 ;;
+    step_just)      command -v just >/dev/null 2>&1 ;;
+    step_devbox)    command -v devbox >/dev/null 2>&1 ;;
+    step_cockpit)   [ -x "$HOME/.local/bin/opencode-cockpit" ] || command -v opencode-cockpit >/dev/null 2>&1 ;;
+    step_gui)       [ -f "$HOME/.config/opencode/gui/config.json" ] || command -v opencode-gui >/dev/null 2>&1 ;;
+    step_json)      [ -f "$HOME/.config/opencode/opencode.json" ] ;;
+    step_finalize)  [ -f "$HOME/.config/opencode/secrets.env" ] || [ -f "$HOME/.zshrc" ] || [ -f "$HOME/.bashrc" ] ;;
+    step_project)   [ -n "${PROJECT_DIR:-}" ] && [ -d "${PROJECT_DIR:-/nonexistent}" ] ;;
+    step_providers) [ -f "$HOME/.config/opencode/opencode.json" ] || [ -f "$HOME/.config/opencode/providers.json" ] ;;
+    step_caching)   [ -d "$HOME/.cache/opencode-setup" ] ;;
+    step_security)  [ -f "$HOME/.config/opencode/model-policy.json" ] ;;
+    step_local_memory) [ -d "$HOME/.config/opencode/memory" ] || [ -d "$HOME/.local/share/opencode" ] ;;
+    *)              return 2 ;;
+  esac
+}
+
+# _step_skip <key> [name]
+#
+# The step is skipped when it finished before AND the thing it installed is
+# still there. When the state is gone, the step runs again - that is the
+# difference between a resume and a skip.
+_step_skip() {
+  grep -qxF "$1" "$PROGRESS" 2>/dev/null || return 1
+
+  local verifier_rc=0
+  _step_verifier "$1" || verifier_rc=$?
+
+  case "$verifier_rc" in
+    0)
+      log "Skip: ${2:-$1} (completed earlier)"
+      return 0
+      ;;
+    2)
+      log "Skip: ${2:-$1} (completed earlier)"
+      return 0
+      ;;
+    *)
+      log "Re-run: ${2:-$1} — the installed state is no longer there"
+      return 1
+      ;;
+  esac
+}
+
 _step_done() { [ "${DRY_RUN:-false}" = "true" ] && return 0; echo "$1" >> "$PROGRESS"; }
+
 
 # ── WAL (Write-Ahead Log) checkpoint system ──────────────────────────────────
 WAL_FILE="${HOME}/.cache/opencode-setup/wal.md"
