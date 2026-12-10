@@ -120,6 +120,39 @@ To see what a second run would do without doing it:
 bash setup.sh --dry-run
 ```
 
+### Behind a Corporate Proxy
+
+A corporate machine usually reaches the internet through a proxy. The
+installer reads the proxy from the environment and tells it to every tool
+that has its own setting for it - npm, cargo, go, pip, bun and the rest.
+
+Set these before you run it:
+
+| Variable | What it is |
+|----------|------------|
+| `HTTPS_PROXY` | The proxy address. |
+| `NO_PROXY` | The hosts that are reached without it. |
+| `CURL_CA_BUNDLE` | The certificate the proxy presents, if the company issues its own. |
+
+The proxy address is never printed: a proxy URL often carries a password,
+and a report that prints it puts the password into the terminal scrollback
+and into every log the report reaches. The host is printed instead.
+
+A certificate bundle that does not exist is ignored, and the system trust
+store is used instead - an unusable bundle would make every tool fail in a
+way that looks like a network problem rather than a configuration one.
+
+The settings are applied before anything is downloaded, because a tool that
+does not know about the proxy fails with "certificate verify failed" or
+"network timeout", and neither says anything about the proxy.
+
+To check that the registries are reachable:
+
+```bash
+python3 -c "import sys; sys.path.insert(0, 'src/lib'); \
+  exec(open('src/lib/00i-corporate-proxy.sh').read()); _corporate_proxy_check()"
+```
+
 ## :fontawesome-solid-key: API Keys
 
 Provide API keys to enable full AI functionality. All keys are optional — the script works without them, but MCP servers and providers that require keys will be disabled.

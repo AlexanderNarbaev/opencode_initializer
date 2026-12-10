@@ -32,6 +32,27 @@
 
 ### Added
 
+* **A corporate machine works out of the box.** A company machine reaches
+  the internet through a proxy, described by three things: the proxy address,
+  the list of hosts reached without it, and the certificate the proxy
+  presents. curl reads the first two and needs the third. npm, cargo, go
+  and bun read none of them by default - each has its own setting, and none
+  of them looks at the environment.
+
+  So the download that worked for curl failed for npm, and the failure said
+  "certificate verify failed" or "network timeout", and neither said
+  anything about the proxy. That is the "it works on my machine, but not on
+  the corporate one" complaint.
+
+  The installer now reads the proxy from the environment and tells it to
+  every tool that has its own setting for it, before anything is
+  downloaded. The proxy address is never printed - a proxy URL often
+  carries a password - and the host is printed instead. A certificate
+  bundle that does not exist is ignored and the system trust store is used,
+  because an unusable bundle would make every tool fail in a way that looks
+  like a network problem rather than a configuration one.
+
+  Suite: 406 passed, 0 failed, 6 skipped.
 * **A scanner says which secret reaches which server.** A secret that is
   passed on a command line is readable by every other process on the machine,
   in the shell history, and in every CI log the command reaches. People find

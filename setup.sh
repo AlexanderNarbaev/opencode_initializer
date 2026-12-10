@@ -243,6 +243,7 @@ source "$SCRIPT_DIR/src/lib/00f-apm.sh"
 source "$SCRIPT_DIR/src/lib/00g-apm-integration.sh"
 source "$SCRIPT_DIR/src/lib/00h-multi-agent.sh"
 source "$SCRIPT_DIR/src/lib/00i-mirrors.sh"
+source "$SCRIPT_DIR/src/lib/00i-corporate-proxy.sh"
 source "$SCRIPT_DIR/src/lib/00j-auto-sync.sh"
 source "$SCRIPT_DIR/src/lib/00k-security-scan.sh"
 source "$SCRIPT_DIR/src/lib/00l-benchmark.sh"
@@ -824,6 +825,18 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]; the
 fi
 
 # ── Preflight: network check + WSL2 fix ─────────────────────────────────────
+# ── Corporate network ──────────────────────────────────────────────────────
+# The proxy is read from the environment and told to every tool that has
+# its own setting for it. This runs before the network check and before
+# anything is downloaded, because a tool that does not know about the
+# proxy fails in a way that looks like a network problem rather than a
+# configuration one.
+if _corp_has_proxy || [ -n "$(_corp_ca_bundle)" ]; then
+  section "Corporate network"
+  _corporate_proxy_setup
+  _corporate_proxy_report
+fi
+
 section "Network check"
 NET_OK=true
 info "Testing connectivity to key services..."
