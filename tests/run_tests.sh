@@ -8,10 +8,11 @@
 #     prompt for a password, or hang the terminal on an interactive box.
 #   * RUN_PRIVILEGED=1 (or --privileged) turns the sandbox OFF.
 #   * RUN_E2E=1 (or --e2e) additionally runs the heavy end-to-end suite.
+#   * RUN_CONTAINER=1 (or --container) additionally runs the clean-machine check.
 #   * Every test is wrapped in a timeout so a TTY-owning child cannot wedge
 #     the run again.
 #
-# Usage: bash tests/run_tests.sh [--e2e] [--privileged] [--timeout N] [-h]
+# Usage: bash tests/run_tests.sh [--e2e] [--container] [--privileged] [--timeout N] [-h]
 # ============================================================================
 set -euo pipefail
 
@@ -20,6 +21,7 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 export SKIP_MIRROR_RESOLVE=true  # skip expensive network mirror probes in tests
 
 RUN_E2E="${RUN_E2E:-0}"
+RUN_CONTAINER="${RUN_CONTAINER:-0}"
 RUN_PRIVILEGED="${RUN_PRIVILEGED:-0}"
 TEST_TIMEOUT="${TEST_TIMEOUT:-300}"
 ONLY_SECTION=""
@@ -32,13 +34,14 @@ Usage: bash tests/run_tests.sh [options]
 
 Options:
   --e2e               also run tests/e2e/ (heavy; same as RUN_E2E=1)
+  --container         also run tests/container/ (needs Docker; same as RUN_CONTAINER=1)
   --privileged        disable the privilege sandbox (same as RUN_PRIVILEGED=1)
                       WARNING: tests may install packages and change the host
   --timeout N         per-test timeout in seconds (default: 300)
-  --section NAME      run only one section: syntax|unit|integration|e2e
+  --section NAME      run only one section: syntax|unit|integration|e2e|container
   -h, --help          show this help
 
-Environment: RUN_E2E, RUN_PRIVILEGED, TEST_TIMEOUT are honoured as defaults.
+Environment: RUN_E2E, RUN_CONTAINER, RUN_PRIVILEGED, TEST_TIMEOUT are honoured as defaults.
 
 Exit code: 0 when every executed test passed, 1 otherwise.
 USAGE
@@ -47,6 +50,7 @@ USAGE
 while [ $# -gt 0 ]; do
   case "$1" in
     --e2e)          RUN_E2E=1 ;;
+    --container)    RUN_CONTAINER=1 ;;
     --privileged)   RUN_PRIVILEGED=1 ;;
     --timeout)      shift; TEST_TIMEOUT="${1:?--timeout needs a value}" ;;
     --timeout=*)    TEST_TIMEOUT="${1#*=}" ;;
@@ -225,6 +229,28 @@ else
   SKIP=$((SKIP + _e2e_count))
   echo "=== End-to-End Tests ==="
   echo "  SKIP ${_e2e_count} e2e file(s) — re-run with --e2e (RUN_E2E=1)"
+fi
+fi
+
+# ── Container Tests ───────────────────────────────────────────────────────
+# The clean-machine check.
+#
+# It needs a container that starts from nothing, so it needs Docker and it
+# takes a while. It is a section of its own: a machine without a Docker
+# daemon is not a broken machine, and the check says so instead of failing.
+if want_section container; then
+echo
+if [ "$RUN_CONTAINER" = "1" ]; then
+  echo "=== Container Tests (RUN_CONTAINER=1) ==="
+  for f in "$SCRIPT_DIR/container/"*.sh; do
+    [ -f "$f" ] || continue
+    run_test_file "$(basename "$f")" "$f"
+  done
+else
+  _container_count=$(find "$SCRIPT_DIR/container" -maxdepth 1 -name 'test_*.sh' 2>/dev/null | wc -l | tr -d ' ')
+  SKIP=$((SKIP + _container_count))
+  echo "=== Container Tests ==="
+  echo "  SKIP ${_container_count} container file(s) — re-run with --container (RUN_CONTAINER=1)"
 fi
 fi
 

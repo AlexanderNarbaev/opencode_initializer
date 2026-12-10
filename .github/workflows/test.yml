@@ -127,6 +127,16 @@ jobs:
           docker build --check . || echo "BuildKit check not available"
           docker compose config --quiet
           docker build --dry-run . || echo "BuildKit dry-run not available"
+
+      # The clean-machine check.
+      #
+      # Every project of this kind is tested on the machine of the person
+      # who wrote it, where the toolchains are already there and the
+      # caches are warm. A machine that has never seen the installer is
+      # the only honest test of it, so the installer runs in a container
+      # that starts from nothing and the result is inspected.
+      - name: Clean-machine install
+        run: bash tests/container/test_clean_install.sh
   
   benchmarks:
     runs-on: ubuntu-latest
