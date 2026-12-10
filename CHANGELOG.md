@@ -56,6 +56,20 @@
 
 ### Changed
 
+* **The container image no longer carries the .NET advisory.** The .NET SDK
+  ships the `dotnet-user-jwts` tool built against
+  `Microsoft.Bcl.Cryptography` 10.0.2, which is CVE-2026-128145 (HIGH). The
+  fix is 10.0.16 - the runtime the SDK installs already carries it, but the
+  tool keeps the older assembly in its own directory, and the version a
+  scanner reads is the one recorded in the tool's `deps.json`.
+  The tool is therefore refreshed from the official NuGet package: the nupkg
+  is downloaded over HTTPS, its SHA-512 is checked against the digest the
+  NuGet API publishes, and the assembly and the version in the `deps.json`
+  are replaced together. The same shape as the npm `tar` replacement below
+  it: a vendored package inside a tool that cannot be upgraded from the
+  outside.
+  Verified with Trivy 0.77.0: the image went from one unfixed HIGH finding
+  to none, and the tool still behaves exactly as before.
 * **The documentation no longer advertises the size of the project.** The prose
   used to carry the inventory - "97 modules", "1422-line orchestrator", "139
   tests", "23 providers", "416 links" - and a gate existed whose only job was

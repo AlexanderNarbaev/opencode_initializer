@@ -51,6 +51,32 @@ RUN curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
 ENV DOTNET_ROOT="/root/.dotnet" \
     PATH="/root/.dotnet:${PATH}"
 
+# The SDK ships the dotnet-user-jwts tool with Microsoft.Bcl.Cryptography
+# 10.0.2, which Trivy flags as CVE-2026-128145 (HIGH). The fix is 10.0.16;
+# the runtime that the SDK installs already carries it, but the tool was built
+# against the older package and keeps the old assembly in its own directory.
+#
+# The tool is therefore refreshed from the official NuGet package: the nupkg
+# is downloaded over HTTPS, its SHA-512 is checked against the digest the
+# NuGet API publishes for it, and the assembly and the version recorded in
+# the tool's deps.json are replaced together - the deps.json entry is what a
+# scanner reads, so replacing only the DLL would leave the finding in place.
+#
+# The same shape as the npm "tar" replacement further down: a vendored
+# package inside a tool that cannot be upgraded from the outside.
+RUN cd /tmp \
+    && curl -fsSL --max-time 120 -o bcl.nupkg \
+       "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.cryptography/10.0.16/microsoft.bcl.cryptography.10.0.16.nupkg" \
+    && python3 -c "import base64,hashlib,sys; d=open('bcl.nupkg','rb').read(); want='UGN1n/AIGO/UMYJrdDU/WAiJMRjSUGAtJ+a3blms/PkwbPLCn3IfJisIGnUb5otPmQTIvfmTSDPpJFtU0KNaig=='; got=base64.b64encode(hashlib.sha512(d).digest()).decode(); sys.exit('SHA-512 mismatch') if got!=want else None" \
+    && rm -rf bcl && mkdir bcl \
+    && python3 -c "import zipfile,sys; zipfile.ZipFile('bcl.nupkg').extractall('bcl')" \
+    && TOOLDIR="$(dirname "$(find /root/.dotnet/sdk -path '*dotnet-user-jwts*' -name 'Microsoft.Bcl.Cryptography.dll' | head -1)")" \
+    && test -n "$TOOLDIR" \
+    && cp bcl/lib/net10.0/Microsoft.Bcl.Cryptography.dll "$TOOLDIR/Microsoft.Bcl.Cryptography.dll" \
+    && sed -i 's#Microsoft\.Bcl\.Cryptography/10\.0\.2#Microsoft.Bcl.Cryptography/10.0.16#g; s#"Microsoft\.Bcl\.Cryptography": "10\.0\.2"#"Microsoft.Bcl.Cryptography": "10.0.16"#g' "$TOOLDIR/dotnet-user-jwts.deps.json" \
+    && grep -q '"Microsoft.Bcl.Cryptography": "10.0.16"' "$TOOLDIR/dotnet-user-jwts.deps.json" \
+    && rm -rf /tmp/bcl /tmp/bcl.nupkg
+
 # Install Node.js tools. npm is upgraded first: the version bundled with the
 # base image pulls vulnerable tar, brace-expansion, cross-spawn, pacote,
 # sigstore and picomatch versions (CVE-2026-140229..CVE-2026-140252 and

@@ -4,6 +4,7 @@
 
 | Файл | Название | Дата |
 |------|----------|------|
+| [competitor-pains.md](competitor-pains.md) | Что болит у пользователей и чего они хотят (2026-12-10) | 2026-12-10 |
 | [dev-setup-best-practices.md](dev-setup-best-practices.md) | Исследование: лучшие практики Dev Machine Bootstrapping и AI Tooling (2025–2026) | — |
 | [ecosystem-deep-research.md](ecosystem-deep-research.md) | Deep Ecosystem Research — OpenCode v35.4 → v36.0 | 2026-06-21 |
 | [competitive-landscape-analysis.md](competitive-landscape-analysis.md) | Competitive Landscape & Ecosystem Analysis — June 2026 | 2026-06-23 |
