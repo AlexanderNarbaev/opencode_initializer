@@ -109,7 +109,7 @@ declare -a VOLATILE=(
   # tests
   '[0-9]+[ -]tests'
   '[0-9]+[ -]unit files'
-  '[0-9]+[ -]unit[ -]*\+[0-9]+[ -]integration'
+  '[0-9]+[ -]unit[ -]*[+][0-9]+[ -]integration'
   '[0-9]+[ -]тест'
   # providers - the trailing boundary keeps "providers.json" out of scope
   '[0-9]+[ -](AI |LLM )?providers([^.]|$)'
@@ -126,8 +126,8 @@ declare -a VOLATILE=(
   '[0-9]+[ -]lines of Bash'
   '[0-9]+[ -]строк'
   # other inventory
-  '[0-9]+\+?[ -]checks([^u]|$)'
-  '[0-9]+\+?[ -]diagnostics'
+  '[0-9]+[ ]*[+]?[ -]checks([^u]|$)'
+  '[0-9]+[ ]*[+]?[ -]diagnostics'
   '[0-9]+[ -]deployment profiles'
   '[0-9]+[ -]Deployment Profiles'
   '[0-9]+[ -]CLI[ -]Modes'
@@ -136,16 +136,18 @@ declare -a VOLATILE=(
   # "| Modules | 42 |" says the same thing as "42 modules" and has to be
   # rejected the same way.
   #
-  # The boundaries are written as "not a word character" instead of "\b":
-  # awk uses POSIX ERE, which does not know the word-boundary escape.
-  # The table form: a count in a cell next to the name of the thing.
-  # "| Modules | 42 |" says the same thing as "42 modules" and has to be
-  # rejected the same way.
-  #
   # The count is matched as a whole cell with a unit or nothing after it, so
   # a control identifier such as "| CC5.2.1 | ..." is not mistaken for a
   # count of providers.
-  '\\|[^|]*(modules?|tests?|providers?|mcp servers?|lsp servers?|plugins?|checks?)[^|]*\\|[ ]*[0-9]+[ ]*\\|'
+  #
+  # The pipe is written as "[|]" and not as an escaped pipe: the awk
+  # implementations disagree about what a backslash in an -v value means,
+  # and a bracket expression reads the same way everywhere.
+  #
+  # The same rule applies to every other pattern in this list: no backslash
+  # escapes at all. "+" is written as "[+]" for the same reason - an escaped
+  # "+" is a literal plus in one awk and a quantifier in another.
+  '[|][^|]*(modules?|tests?|providers?|mcp servers?|lsp servers?|plugins?|checks?)[^|]*[|][ ]*[0-9]+[ ]*[|]'
 )
 
 for f in "${EXISTING[@]}"; do
@@ -157,15 +159,24 @@ for f in "${EXISTING[@]}"; do
   # Tables are NOT skipped - that is where the inventory claims live.
   if [ ! -r "$f" ]; then continue; fi
   INLINE_PATTERN="$(IFS='|'; printf '%s' "${VOLATILE[*]}")"
+  # The pattern is passed through the environment, not through -v.
+  #
+  # -v processes escape sequences in its value, and the awk implementations
+  # disagree about which ones: gawk turns "\|" into "|" - which in a POSIX
+  # ERE is an empty alternative, so the pattern matches every line - while
+  # mawk leaves the value alone. The gate then reports every line of every
+  # document as a violation on one machine and passes on another.
+  # ENVIRON is handed the value verbatim by every implementation.
+  export OI_VOLATILE_PATTERN="$INLINE_PATTERN"
   # awk removes the fenced blocks and reports the offending lines with their
   # numbers, so the message can point at the place that has to change.
-  awk -v pat="$INLINE_PATTERN" '
+  awk '
     /^[[:space:]]*```/ { infence = !infence; next }
     infence { next }
     {
       line = $0
       gsub(/^[[:space:]]+/, "", line)
-      if (tolower(line) ~ pat) { print FILENAME ":" FNR ": " substr(line, 1, 120) }
+      if (tolower(line) ~ ENVIRON["OI_VOLATILE_PATTERN"]) { print FILENAME ":" FNR ": " substr(line, 1, 120) }
     }
   ' "$f" > "$HITS_FILE"
 

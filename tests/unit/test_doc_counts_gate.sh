@@ -78,6 +78,45 @@ fi
 
 restore
 
+# ── The gate must mean the same thing on every awk ──────────────────────
+# The gate ran clean on the development host and failed on the CI runner.
+# The host has mawk, the runner has gawk, and the two disagree about what a
+# backslash in an -v value means: gawk turns "\|" into "|", which in a POSIX
+# ERE is an empty alternative and so matches every line, while mawk leaves
+# the value alone. The gate reported every line of every document as a
+# violation on one machine and passed on another.
+#
+# The pattern is therefore passed through the environment, which every
+# implementation hands over verbatim, and it carries no backslash escapes.
+if ! grep -qE "awk -v pat=" "$GATE"; then
+  pass "the pattern is passed through the environment, not -v"
+else
+  fail "the pattern is still passed through -v"
+fi
+
+if grep -q "ENVIRON" "$GATE"; then
+  pass "the pattern is read from the environment"
+else
+  fail "the pattern is not read from the environment"
+fi
+
+# No escape sequence in the pattern list: the implementations disagree about
+# them, so a pattern must not contain one.
+volatile_block="$(sed -n '/^declare -a VOLATILE=/,/^)/p' "$GATE")"
+if ! printf '%s' "$volatile_block" | grep -qF '\'; then
+  pass "the pattern list carries no backslash escapes"
+else
+  fail "the pattern list carries a backslash escape"
+fi
+
+# The pipe in the table pattern is written as a bracket expression, which
+# every implementation reads the same way.
+if ! printf '%s' "$volatile_block" | grep -qF '\|'; then
+  pass "the table pattern avoids the escaped pipe"
+else
+  fail "the table pattern uses an escaped pipe"
+fi
+
 echo
 echo "RESULTS: $PASS pass, $FAIL fail"
 [ "$FAIL" -eq 0 ] && exit 0 || exit 1

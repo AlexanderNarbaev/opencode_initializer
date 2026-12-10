@@ -50,7 +50,7 @@ assert "check-version-consistency.sh is valid bash" "bash -n '$VERSION'"
 # advertising the size of the project at all, and keeps the structural
 # checks that cannot go stale.
 assert_grep "forbids volatile numbers in the prose" 'VOLATILE' "$COUNTS"
-assert_grep "checks the tables too" 'awk -v pat=' "$COUNTS"
+assert_grep "passes the pattern through the environment" 'ENVIRON' "$COUNTS"
 assert_grep "skips the code fences" '```' "$COUNTS"
 
 # The gate still reads the ground truth from the code - for the machine
