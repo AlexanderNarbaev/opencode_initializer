@@ -150,6 +150,33 @@ which server.
 The scanner never prints the secret it found. A report that moved the
 secret from one place to another would have made things worse.
 
+### Fixing What Is Broken
+
+```bash
+bash setup.sh --health-fix   # the diagnostics, plus the repairs
+dev doctor --fix             # the same, from the dev CLI
+```
+
+A diagnostic that only reports leaves the reader with the problem and none
+of the solution. The repairs are the ones that are safe and reversible:
+
+- a directory the installer creates is created again
+- a file with the wrong permissions is corrected - the secrets file has to
+  be readable by its owner and by nobody else
+- a link that points nowhere is removed, because it stands in the path of
+  every command that goes through it
+- a generated file is produced again from the source it comes from
+- the shell profile is taught to load the secrets, if it does not
+
+The repair says what it did, and it says what it did not do. Software that
+is missing is **not** installed: the installer knows the order the pieces
+have to go in, and a repair that downloaded a toolchain would be an install
+with extra steps. For that, run:
+
+```bash
+bash setup.sh --update
+```
+
 ## Working with AI
 
 ### Basic Code Generation

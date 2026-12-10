@@ -67,6 +67,7 @@ Modes:
   --reinit            Reinstall tools, regenerate configs, keep project data
   --new <dir>         Initialize a new project directory only
   --health            Diagnostic: check all tools, MCPs, configs — no changes
+  --health-fix        The diagnostics, plus the repairs that are safe to make
   --update            Update tools only (opencode, npm pkgs, uv, apt)
   --upgrade           Full system upgrade: apt+snap+sdkman+omz+rustup+npm+pip
   --fix-config        Regenerate ~/.config/opencode/opencode.json with all MCPs
@@ -287,6 +288,16 @@ while [[ $# -gt 0 ]]; do case $1 in
     ;;
   --health)
     MODE="health"
+    shift
+    ;;
+  --health-fix)
+    # The diagnostics with the repairs. The repairs are the ones that are
+    # safe and reversible: a missing directory, a file with the wrong
+    # permissions, a broken link, a generated file that is not there. No
+    # software is installed or removed.
+    MODE="health"
+    HEALTH_FIX="true"
+    export HEALTH_FIX
     shift
     ;;
   --update)

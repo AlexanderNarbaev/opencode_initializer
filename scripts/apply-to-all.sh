@@ -2,8 +2,10 @@
 # apply-to-all.sh — Apply common configurations to all projects
 set -euo pipefail
 
-PROJECTS_DIR="/home/alexandr-narbaev/Projects"
-OPI_DIR="$PROJECTS_DIR/opencode_initializer"
+# The projects directory is the one the machine uses, and the repository is
+# wherever this script lives.
+PROJECTS_DIR="${PROJECTS_DIR:-$HOME/Projects}"
+OPI_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Colors
 GREEN='\033[0;32m'

@@ -32,6 +32,28 @@
 
 ### Added
 
+* **The diagnostic repairs what it can.** "The check tells me what is
+  wrong, and then I have to work out how to fix it" is the complaint about
+  a diagnostic that only reports, and the health check only reported.
+
+  `bash setup.sh --health-fix` and `dev doctor --fix` now repair the things
+  that are safe and reversible: a directory the installer creates is
+  created again, a file with the wrong permissions is corrected - the
+  secrets file has to be readable by its owner and by nobody else - a link
+  that points nowhere is removed, a generated file is produced again from
+  the source it comes from, and the shell profile is taught to load the
+  secrets if it does not.
+
+  The repair says what it did and what it did not do. Software that is
+  missing is not installed: the installer knows the order the pieces have
+  to go in, and a repair that downloaded a toolchain would be an install
+  with extra steps.
+
+  Five scripts and one check named an absolute path from one machine, so
+  they failed on every other machine. The paths are derived now, from where
+  the script lives and from the environment.
+
+  Suite: 414 passed, 0 failed, 6 skipped.
 * **A corporate machine works out of the box.** A company machine reaches
   the internet through a proxy, described by three things: the proxy address,
   the list of hosts reached without it, and the certificate the proxy

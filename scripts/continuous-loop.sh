@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # continuous-loop.sh — non-stop self-driving work loop (2026-10-16)
 # Cycles forever: verify → self-heal → improve → log. Run in background.
-REPO=/home/alexandr-narbaev/Projects/opencode_initializer
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG=$REPO/.opencode/docs/continuous-loop.log
 while true; do
   TS=$(date -Iseconds)

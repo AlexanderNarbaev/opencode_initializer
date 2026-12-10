@@ -678,6 +678,15 @@ cmd_doctor() {
   source "$SCRIPTS_DIR/src/lib/pre-session-check.sh"
   _pre_session
 
+  # "doctor --fix" repairs what can be repaired safely. A diagnostic that
+  # only reports leaves the reader with the problem and none of the
+  # solution.
+  if [ "${2:-}" = "--fix" ]; then
+    source "$SCRIPTS_DIR/src/lib/63-doctor-fix.sh"
+    _doctor_fix_all
+    _doctor_fix_summary || true
+  fi
+
   # The secret check belongs here: "doctor" is the command a person runs
   # when they want to know whether the machine is in a good state, and a
   # secret that reaches an MCP server on the command line is not a good
@@ -1308,7 +1317,7 @@ case "${1:-}" in
   metrics) cmd_metrics "${@}" ;;
   isolated) cmd_isolated "${@}" ;;
   models) cmd_models "${@}" ;;
-  doctor) cmd_doctor ;;
+  doctor) cmd_doctor "${@}" ;;
   state) cmd_state "${@}" ;;
   backup) cmd_backup "${@}" ;;
   uninstall) cmd_uninstall "${@}" ;;

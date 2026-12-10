@@ -105,8 +105,10 @@ _check "opencode.json"      "[ -f ~/.config/opencode/opencode.json ]"
 _check "auto-skills-config" "[ -f \"${XDG_CONFIG_HOME:-$HOME/.config}/opencode/auto-skills/config.json\" ]"
   _check "MCPs registered"    "python3 -c \"import json; c=json.loads(''.join(l for l in open('$HOME/.config/opencode/opencode.json') if not l.lstrip().startswith('//'))); mm=c.get('mcp',{}); ms=(mm.get('servers',mm) if isinstance(mm,dict) else mm); m=len(ms); exit(0 if m>2 else 1)\" 2>/dev/null"
   _check "Providers configured" "python3 -c \"import json; c=json.loads(''.join(l for l in open('$HOME/.config/opencode/opencode.json') if not l.lstrip().startswith('//'))); p=len(c.get('provider',{}) or c.get('providers',{})); exit(0 if p>=2 else 1)\" 2>/dev/null"
-_check "AGENTS.md"          "[ -f \"/home/alexandr-narbaev/Projects/opencode_initializer/AGENTS.md\" ]"
-_check "GLOBAL_WAL"           "[ -f \"/home/alexandr-narbaev/Projects/opencode_initializer/wal/state.yaml\" ]"
+# The project directory is derived, not hardcoded: a check that names one
+# machine's path is a check that fails on every other machine.
+_check "AGENTS.md"          "[ -f \"$SCRIPT_DIR/AGENTS.md\" ]"
+_check "GLOBAL_WAL"           "[ -f \"$SCRIPT_DIR/wal/state.yaml\" ]"
 _check "No stale scout"     "[ ! -f \"${PROJECT_DIR:-$HOME/Projects}/.opencode/agents/scout.md\" ] && [ ! -f \"$HOME/.config/opencode/agents/scout.md\" ]"
 
 section "Multimodal & ONNX"
@@ -186,4 +188,19 @@ MCP_COUNT=$(find ~/.bun/bin/ -maxdepth 1 \( -type f -o -type l \) 2>/dev/null | 
 echo -e "  ${GREEN}✓${NC} $MCP_COUNT MCP binaries installed"
 
 echo; log "Health: $PASS passed, $FAIL failed"
+
+# ── The repairs ───────────────────────────────────────────────────────────
+# A diagnostic that only reports leaves the reader with the problem and
+# none of the solution. When the run was asked to fix, the things that can
+# be fixed safely are fixed and the report says so.
+#
+# The repairs never install or remove software: the installer knows the
+# order the pieces have to go in, and a repair that downloaded a toolchain
+# would be an install with extra steps.
+if [ "${HEALTH_FIX:-false}" = "true" ]; then
+  source "$SCRIPT_DIR/src/lib/63-doctor-fix.sh"
+  _doctor_fix_all
+  _doctor_fix_summary || true
+fi
+
 exit 0

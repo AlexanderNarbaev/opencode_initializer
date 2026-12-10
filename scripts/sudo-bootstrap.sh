@@ -27,7 +27,8 @@ sleep 3
 curl -s http://localhost:6333/readyz && echo " qdrant OK" || echo "qdrant NOT ready"
 
 echo "== 5/6 project installer (update mode) =="
-cd /home/alexandr-narbaev/Projects/opencode_initializer
+# The repository is wherever this script is: the script lives in it.
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SUDO_PASS="" bash setup.sh --update 2>&1 | tail -30 || true
 
 echo "== 6/6 done =="
