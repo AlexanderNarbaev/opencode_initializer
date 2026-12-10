@@ -343,6 +343,32 @@
       "plan": "MiniMax token plan"
     }
   },
+  "local_models": {
+    "qwen3:32b": {
+      "ollama_tag": "qwen3:32b",
+      "params_b": 32.7,
+      "quantisation": "q4_k_m",
+      "note": "best local coding model; needs a card with room to spare"
+    },
+    "qwen3:14b": {
+      "ollama_tag": "qwen3:14b",
+      "params_b": 14.8,
+      "quantisation": "q4_k_m",
+      "note": "light coding model; fits a card with 12G"
+    },
+    "qwen3:8b": {
+      "ollama_tag": "qwen3:8b",
+      "params_b": 8.2,
+      "quantisation": "q4_k_m",
+      "note": "the smallest one that still calls tools reliably"
+    },
+    "qwen3:4b": {
+      "ollama_tag": "qwen3:4b",
+      "params_b": 4.0,
+      "quantisation": "q4_k_m",
+      "note": "for a machine without a card at all"
+    }
+  },
   "cost_policy": {
     "units": "USD per 1M tokens; cost_table[*].input/output are OFF-PEAK rates, peak_* are the doubled PEAK rates, cache_read is the off-peak cache-hit rate.",
     "deepseek_peak_window_utc": [

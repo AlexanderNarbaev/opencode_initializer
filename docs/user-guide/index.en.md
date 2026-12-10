@@ -235,6 +235,31 @@ Ask for it by name in a task, and it reports what is wrong with
 file:line references. If the result is correct, it says so plainly: a
 review that always finds a problem is as useless as no review at all.
 
+### Which Local Model Fits
+
+```bash
+dev models fit              # what is installed, what fits, and what to use
+dev models fit --json       # the same, for a machine
+```
+
+A local model that is too large for the card does not run: it swaps to
+disk, and a model that is swapping to disk stops being able to call a
+tool. A local model that is too small is fast and useless for the same
+reason.
+
+Both halves of that used to be decided without looking at the machine. The
+documentation listed sizes; the machine had a card; nobody compared them.
+
+So the tool looks at the card - how much memory it has and how much is
+free right now - and at each model - how many parameters it has and the
+quantisation it is stored in - and says which ones fit with room to
+spare.
+
+The recommendation is the largest model that fits with headroom, because a
+model that exactly fills the card starts swapping under load.
+
+Nothing is pulled without being asked for.
+
 ## Working with AI
 
 ### Basic Code Generation

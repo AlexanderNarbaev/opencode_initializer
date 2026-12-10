@@ -32,6 +32,27 @@
 
 ### Added
 
+* **The local model is chosen by looking at the machine.** The complaint:
+  "the local model is unreliable at tool calling, and the model I was told
+  to use does not fit in the card."
+
+  Both halves of that were decided without looking at the machine. The
+  documentation listed sizes; the machine had a card; nobody compared
+  them. A model that is too large does not run - it swaps to disk, and a
+  model that is swapping to disk stops being able to call a tool. A model
+  that is too small is fast and useless for the same reason.
+
+  `dev models fit` looks at the card - how much memory it has and how much
+  is free right now - and at each model - how many parameters it has and
+  the quantisation it is stored in - and says which ones fit with room to
+  spare. The recommendation is the largest that fits with headroom,
+  because a model that exactly fills the card starts swapping under load.
+
+  The sizes come from the routing registry, which is the source of truth
+  for the rest of the routing too. Nothing is pulled without being asked
+  for.
+
+  Suite: 424 passed, 0 failed, 6 skipped.
 * **A review that is independent.** The complaint: the same agent that
   wrote the change explains it, and the explanation comes from the same
   reasoning that made the mistake.

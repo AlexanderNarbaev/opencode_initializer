@@ -88,6 +88,7 @@ usage() {
   echo "  dev models <task>     Show model recommendation for task"
   echo "  dev models install <model>  Download local model via Ollama"
   echo "  dev models list-local       List installed local models"
+  echo "  dev models fit              Which local model this machine can run"
   echo "  dev doctor            Pre-session provider & model validation"
   echo "  dev state [--strict]  Print current machine state (drift detection)"
   echo "  dev backup create     Backup all configs to tar.gz"
@@ -607,6 +608,7 @@ cmd_models() {
     echo "Usage: dev models <task-type>           — Show recommended model"
     echo "       dev models install <model-name>   — Download local model via Ollama"
     echo "       dev models list-local             — List installed local models"
+    echo "       dev models fit                    — Which local model this machine can run"
     echo ""
     echo "Example: dev models coding"
     echo "         dev models install qwen3:32b"
@@ -644,6 +646,22 @@ cmd_models() {
       echo "  Ollama not installed"
     fi
     return 0
+  fi
+
+  # "dev models fit" - which local model this machine can actually run.
+  #
+  # The complaint this answers: "the model I was told to use does not fit
+  # in the card, and the one that does fit is the one that cannot call a
+  # tool." Both halves of that were decided without looking at the
+  # machine.
+  if [ "$task" = "fit" ]; then
+    local picker="$SCRIPT_DIR/scripts/local-model-picker.py"
+    [ -f "$picker" ] || { err "The model picker is missing: $picker"; return 1; }
+    # The command is "dev models fit [flags]"; the flags are what comes
+    # after "fit", and the whole command line is not what the tool wants.
+    shift 2
+    python3 "$picker" "$@"
+    return $?
   fi
 
   if [ -f "$ROUTER" ]; then
