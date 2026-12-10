@@ -62,6 +62,42 @@ bash setup.sh --reinit
 bash setup.sh --ci
 ```
 
+## :fontawesome-solid-wand-magic-sparkles: The guided setup
+
+```bash
+bash setup.sh --interactive
+```
+
+This is the mode for a machine nobody has prepared: it asks, in order, what
+kind of machine this is, which model should pay for the work, where the
+project files should go, and which components to install - and then it shows
+the plan before anything changes.
+
+**What it asks**
+
+| Question | Why it matters |
+|----------|----------------|
+| The profile | It decides which models are allowed, whether the machine may reach the internet, and what the audit trail records. |
+| The project folder | The files the run generates go there. |
+| The git identity | Read from the existing configuration when it is already set. |
+| The model route | The prepaid token plan is preferred over the metered provider, because it is already paid for. |
+| The components | Each group can be turned off. The defaults are the ones that make a machine ready for work. |
+
+**What it never does**
+
+- It never asks for a secret that it would then put on a command line. The
+  key is read without echo and written to the secrets file with restrictive
+  permissions; it is never exported into the environment of the run.
+- It never asks for a subscription that is not renewed. The routes it offers
+  come from the provider registry, so a provider that is not configured on
+  this machine is not offered.
+- It never changes anything before the plan has been shown and confirmed.
+
+**What it leaves behind**
+
+The answers are written to the setup configuration, so the next run starts
+from the same decisions instead of asking again.
+
 ## :fontawesome-solid-key: API Keys
 
 Provide API keys to enable full AI functionality. All keys are optional — the script works without them, but MCP servers and providers that require keys will be disabled.

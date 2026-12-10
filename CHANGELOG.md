@@ -56,6 +56,37 @@
 
 ### Changed
 
+* **The guided setup asks the right questions.** The wizard was a list of
+  yes/no questions that ended in a summary nobody acted on: it showed a
+  version from a release that no longer existed, asked for the key of a
+  subscription that was not renewed, and never asked the two questions that
+  decide the run - what kind of machine this is, and which model pays for
+  the work.
+
+  It now walks through four steps. The profile decides the rules the run
+  obeys. The model route is chosen from the provider registry, so a provider
+  that is not configured on this machine is not offered. The project folder
+  and the git identity are asked, because the wizard runs before the
+  orchestrator resolves them and the person setting the machine up is the
+  one who knows both. The components are chosen in groups, because a person
+  installing a toolchain does not know that the toolchain is split into
+  seventeen modules. The plan is shown before anything changes, and the
+  answers are written to the setup configuration so the next run starts
+  from the same decisions.
+
+  Two defects were fixed on the way. The key was read inside a command
+  substitution, and Bash redirects the input of a substitution to the script
+  being substituted - so the answers never arrived, and the wizard ran with
+  every question unanswered. The answers now come from a duplicated
+  descriptor, and the prompt goes to stderr so it does not end up in the
+  captured value. And the key was written to the secrets file together with
+  the word "captured", because the function printed both to stdout; only
+  the secret goes to stdout now.
+
+  The wizard states no counts of anything: it is the most-read text in the
+  repository, and a count in it goes stale the moment the code moves.
+
+  Suite: 397 passed, 0 failed, 6 skipped.
 * **The container image no longer carries the .NET advisory.** The .NET SDK
   ships the `dotnet-user-jwts` tool built against
   `Microsoft.Bcl.Cryptography` 10.0.2, which is CVE-2026-128145 (HIGH). The

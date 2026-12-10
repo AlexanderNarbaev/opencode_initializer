@@ -9,6 +9,7 @@ CYAN='\033[0;36m'
 BLUE='\033[0;34m'
 MAGENTA='\033[0;35m'
 GRAY='\033[0;90m'
+BOLD='\033[1m'
 NC='\033[0m'
 log() { echo -e "${GREEN}[✓]${NC} $(date +%H:%M:%S) $1"; }
 warn() { echo -e "${YELLOW}[!]${NC} $(date +%H:%M:%S) $1" >&2; }
