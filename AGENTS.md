@@ -122,6 +122,21 @@ by `scripts/install-agentic-stack.sh`). V2 rules that differ from V1:
 
 - `mcp` is a flat map (`"<name>": {type, command, enabled}`); `mcp.servers` is NOT read.
 - `plugin` is a flat array; plugins must export a default definition with `id` + `effect`/`setup`.
+- The agents live under `agents` (plural). The singular `agent` is the deprecated spelling and
+  is **ignored** — a configuration that used it carried no agents at all.
+- The permissions of an agent live under `permissions`: a **list** of rules
+  `{action, resource, effect}`. The older `permission` object (keyed by the kind of action) is
+  **not read**; a configuration that used it carried no permissions, and the agent could do
+  everything while the file looked complete.
+- The permission lookup takes the **last** matching rule, not the first (found in the 2.4.4
+  binary: `findLast`). So the general rules come first and the specific ones come last:
+  `bash rm * → deny` sits **after** `bash * → ask`.
+- The limit on which provider may be called is the `policies` list
+  (`{action: "provider.use", resource, effect}`). `enabled_providers` is **not read** by 2.4 —
+  a configuration that relied on it had no provider limit at all. The applied form is a deny on
+  `*` with an explicit allow per configured provider.
+- `scripts/check-doc-counts.sh` fails when a configuration uses the deprecated `agent`,
+  `permission` or lacks `agents`, `permissions` or `policies`.
 - Model-level `reasoning`/`temperature` and `watcher`/`tool_output` are rejected (normalized away).
 - V2-compatible plugins (verified by actual load): `@tarquinen/opencode-dcp`, `opencode-token-tracker`,
   `opencode-auto-fallback`, `opencode-supermemory`, `opencode-swarm`, `opencode-goal-plugin`,

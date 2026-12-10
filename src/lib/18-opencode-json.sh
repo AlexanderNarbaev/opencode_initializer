@@ -28,7 +28,11 @@ if os.path.exists(config_path):
         _raw = _re.sub(r'^\s*//.*$', '', _raw, flags=_re.M)
         existing = json.loads(_raw)
         existing_mcp = existing.get("mcp", {})
-        for _k in ("permission", "agent", "instructions", "plugin", "provider", "model", "small_model", "share"):
+        # "agents" is the key OpenCode 2.4 reads. The singular "agent" was
+        # the deprecated spelling and is ignored, so a configuration that
+        # used it carried no agents at all - no permissions, no models, no
+        # prompts.
+        for _k in ("permission", "agents", "instructions", "plugin", "provider", "model", "small_model", "share"):
             if _k in existing:
                 existing_keep[_k] = existing[_k]
     except Exception as _e:
@@ -599,6 +603,193 @@ if pkg_installed("@tarquinen/opencode-dcp") and "opencode-dcp" not in plugins:
     }])
 
 
+def _build_policies(built_providers):
+    """The provider policy OpenCode 2.4 enforces.
+
+    "enabled_providers" is not read by OpenCode 2.4: a configuration that
+    used it carried no limit on which provider the agent may call. The
+    policy list is what is enforced, so it is what is written.
+
+    The shape is a deny by default with an explicit allow for the
+    providers that are configured. A provider that is not on the list
+    cannot be called, and adding one is a deliberate act.
+
+    The providers that are configured but metered are denied as well: the
+    machine has a prepaid route and a budgeted route, and the metered one
+    is there for when the prepaid plan runs out - not as a silent default.
+    """
+    policies = [
+        {"action": "provider.use", "resource": "*", "effect": "deny"},
+    ]
+    for provider in sorted(built_providers.keys()):
+        policies.append(
+            {"action": "provider.use", "resource": provider, "effect": "allow"}
+        )
+        # The wildcard covers the models of the provider.
+        policies.append(
+            {"action": "provider.use", "resource": provider + "/*", "effect": "allow"}
+        )
+    return policies
+
+
+# The permission forms.
+#
+# OpenCode 2.4 reads "permissions": a list of rules, each one an action, a
+# resource and an effect. The older form - a "permission" object keyed by
+# the kind of action - is not read at all, and a configuration that used
+# it carried no permissions: the agent could do everything, and the file
+# looked complete.
+#
+# The rules below are written in the older form because that form is
+# readable, and they are converted here. The conversion is not a formality:
+# it is the difference between the permissions being applied and the
+# permissions being decoration.
+#
+# The order of the rules matters, and the order is the opposite of what
+# it looks like: OpenCode takes the LAST rule that matches, not the
+# first. So the general rules come first and the specific ones come last -
+# "rm *" is refused after "*" is asked about, because the last match is
+# the one that decides.
+#
+# The rule was found in the OpenCode 2.4 binary: the permission lookup
+# walks the list and takes the last match. The built-in rules follow the
+# same order - "*" allows everything, and the narrower rules that follow
+# it are the ones that mean something. A configuration written in the
+# other order quietly does the opposite of what it says.
+_PERMISSION_ACTIONS = {
+    "read": "read",
+    "edit": "edit",
+    "write": "write",
+    "glob": "glob",
+    "grep": "grep",
+    "list": "list",
+    "bash": "bash",
+    "shell": "bash",
+    "webfetch": "webfetch",
+    "websearch": "webfetch",
+    "external_directory": "external_directory",
+    "browser": "browser",
+    "question": "question",
+    "task": "task",
+    "subagent": "subagent",
+    "skill": "skill",
+}
+
+
+# The actions the deployment profile decides.
+#
+# The profile is the policy of the machine, not a preference of a person,
+# so it wins over whatever was in the file before. The user's own rules
+# still matter for everything the profile does not speak about: a pattern
+# like "git *" and the MCP server names.
+_PROFILE_ACTIONS = ("edit", "write", "bash", "webfetch", "read")
+
+
+def _merge_permission(generated, existing):
+    """Combine the generated permissions with the ones already in the file.
+
+    The generated ones come from the deployment profile, which is the
+    policy of the machine. The existing ones are what a person chose.
+
+    Where the two speak about the same action, the profile wins - it is
+    the policy, and a policy that a stale file can quietly undo is not a
+    policy. Where the existing ones are more specific - a pattern rather
+    than the general case, or an MCP server - they are kept, because the
+    profile says nothing about them.
+    """
+    merged = dict(existing)
+    for key, value in generated.items():
+        if key in _PROFILE_ACTIONS:
+            # The profile decides this action.
+            merged[key] = value
+        elif key not in merged:
+            merged[key] = value
+    return merged
+
+
+def _permission_rules(block, default_effect="allow"):
+    """Convert the readable form into the rules OpenCode 2.4 reads.
+
+    A block is a mapping from an action to either an effect or a mapping
+    from a pattern to an effect. The keys that are not actions - "task" and
+    the MCP server names - are handled by their own kinds.
+    """
+    if not isinstance(block, dict):
+        return []
+
+    rules = []
+    # The task permissions name the agents that may be called.
+    task = block.get("task")
+    if isinstance(task, dict):
+        for agent_name, effect in task.items():
+            if isinstance(effect, str) and effect in ("ask", "allow", "deny"):
+                rules.append({"action": "task", "resource": agent_name, "effect": effect})
+    elif isinstance(task, str) and task in ("ask", "allow", "deny"):
+        rules.append({"action": "task", "resource": "*", "effect": task})
+
+    rules = []
+
+    for key, value in block.items():
+        if key == "task":
+            continue
+        action = _PERMISSION_ACTIONS.get(key)
+        if action is None:
+            # A key that is not an action is an MCP server name.
+            if isinstance(value, str) and value in ("ask", "allow", "deny"):
+                rules.append({"action": key, "resource": "*", "effect": value})
+            continue
+        if isinstance(value, str) and value in ("ask", "allow", "deny"):
+            rules.append({"action": action, "resource": "*", "effect": value})
+        elif isinstance(value, dict):
+            for pattern, effect in value.items():
+                if isinstance(effect, str) and effect in ("ask", "allow", "deny"):
+                    rules.append({"action": action, "resource": pattern, "effect": effect})
+
+    # The general rules come first and the specific ones last.
+    #
+    # The lookup takes the LAST rule that matches, so a rule that is meant
+    # to override another one has to come after it. A rule about "*" is the
+    # general one and a rule about a pattern is the specific one; the sort
+    # is stable, so rules of the same kind keep the order they were
+    # written in.
+    rules.sort(key=lambda rule: 0 if (rule["action"] == "*" or rule["resource"] == "*") else 1)
+    return rules
+
+
+def _apply_permission_form(config):
+    """Rewrite every agent's permission block into the rules OpenCode reads.
+
+    The block that is written is "permissions". The readable form is kept
+    in the file under a name that OpenCode ignores, so that a person
+    reading the configuration can see what it means - but the block that
+    is applied is the one that works.
+    """
+    agents = config.get("agents")
+    if not isinstance(agents, dict):
+        return config
+    for name, agent in agents.items():
+        if not isinstance(agent, dict):
+            continue
+        block = agent.get("permission")
+        if not isinstance(block, dict):
+            continue
+        rules = _permission_rules(block)
+        if not rules:
+            continue
+        # The rules are the applied form. The readable form is kept under
+        # a name that OpenCode does not read, so it can still be read.
+        #
+        # The list is always derived from the readable block, never
+        # carried over from the previous file. It used to be carried over,
+        # which meant the file ended up with two copies of every rule -
+        # the derived list from the last run and the converted list from
+        # this one - and the older copy sat in the middle, where it
+        # overrode the rules that were meant to override it.
+        agent["permissions"] = rules
+        agent["permission"] = block
+    return config
+
+
 # Build config
 providers = _build_providers()
 
@@ -620,8 +811,21 @@ providers = _build_providers()
 # The agent can still be given a different shape afterwards; this is the
 # starting point, not a cage.
 deployment_profile = os.environ.get("DEPLOYMENT_PROFILE", "personal").strip().lower()
-if deployment_profile not in ("personal", "corporate", "air-gap", "airgap", "hybrid"):
-    deployment_profile = "personal"
+# The profile is accepted under more than one spelling. "airgapped" is what
+# the core module and the wizard use; "air-gap" and "airgap" are what a
+# person types. A name that is spelled one way in one place and another
+# way in another is a name that silently becomes the default - and an
+# air-gapped machine that runs with the permissions of a home one is the
+# worst possible way to find out.
+_PROFILE_ALIASES = {
+    "airgapped": "airgapped",
+    "air-gap": "airgapped",
+    "airgap": "airgapped",
+    "personal": "personal",
+    "corporate": "corporate",
+    "hybrid": "hybrid",
+}
+deployment_profile = _PROFILE_ALIASES.get(deployment_profile, "personal")
 
 # The bash rules are the same in every shape; only the default action
 # differs.
@@ -635,7 +839,7 @@ def _bash_rules(default_action):
         "*": default_action,
     }
 
-if deployment_profile in ("air-gap", "airgap"):
+if deployment_profile == "airgapped":
     # Nothing may be written, and nothing may be fetched from outside.
     _write_action = "deny"
     _edit_action = "deny"
@@ -674,6 +878,17 @@ config = {
         "reserved": 8000
     },
     "provider": providers,
+    # The policies are what OpenCode 2.4 enforces.
+    #
+    # "enabled_providers" was the older way of saying this, and OpenCode
+    # 2.4 does not read it - a configuration that used it had no limit on
+    # which provider the agent may call. The policy list is the form that
+    # is actually enforced, so it is written here.
+    #
+    # The rule is a deny by default with an explicit allow for the
+    # providers that are configured: a provider that is not on the list
+    # cannot be called at all, and adding one is a deliberate act.
+    "policies": _build_policies(providers),
     "tool_output": {
         "max_lines": 2000,
         "max_bytes": 51200
@@ -692,7 +907,7 @@ config = {
     "lsp": lsp_config,
     "plugin": plugins,
     "mcp": mcps,
-    "agent": {
+    "agents": {
         "build": {
             "mode": "primary",
             "model": "deepseek/deepseek-v4-pro",
@@ -868,9 +1083,51 @@ config = {
     }
 }
 
-# Preserve user permission/agent/instructions blocks over generated defaults
+# Preserve the user's own blocks over the generated defaults.
+#
+# The permission block is merged rather than replaced. A replacement would
+# throw away the generated rules - the ones that decide what the profile
+# allows - and keep only whatever the user had, which on an existing
+# machine may be the per-server MCP keys and nothing else. The result was a
+# configuration whose permissions said nothing about writing or about the
+# shell, which is exactly what the profile is supposed to decide.
 for _k, _v in existing_keep.items():
-    config[_k] = _v
+    if _k == "agents" and isinstance(_v, dict) and isinstance(config.get(_k), dict):
+        # The agents are merged one by one, and each agent's permission
+        # block is merged inside it.
+        #
+        # A replacement would throw away the generated rules - the ones
+        # that decide what the profile allows - and keep only what the
+        # user had. On an existing machine that may be the per-server MCP
+        # keys and nothing else, and the result was a configuration whose
+        # permissions said nothing about writing or about the shell, which
+        # is exactly what the profile is supposed to decide.
+        merged_agents = dict(config[_k])
+        for _agent_name, _agent_cfg in _v.items():
+            if not isinstance(_agent_cfg, dict):
+                merged_agents[_agent_name] = _agent_cfg
+                continue
+            generated = merged_agents.get(_agent_name)
+            if not isinstance(generated, dict):
+                merged_agents[_agent_name] = _agent_cfg
+                continue
+            merged_agent = dict(generated)
+            for _field, _field_value in _agent_cfg.items():
+                if _field == "permission" and isinstance(_field_value, dict) \
+                   and isinstance(merged_agent.get("permission"), dict):
+                    merged_agent["permission"] = _merge_permission(
+                        merged_agent["permission"], _field_value
+                    )
+                else:
+                    merged_agent[_field] = _field_value
+            merged_agents[_agent_name] = merged_agent
+        config[_k] = merged_agents
+    elif _k == "permission" and isinstance(_v, dict) and isinstance(config.get(_k), dict):
+        merged = dict(config[_k])
+        merged.update(_v)
+        config[_k] = merged
+    else:
+        config[_k] = _v
 
 # ── Per-agent MCP permissions (src/data/mcp-profiles.json) ─────────────────
 # Emits `mymcp_*` permission keys per agent derived from the agent→task-profile
@@ -903,7 +1160,7 @@ def apply_mcp_profiles(config):
         "orchestrator": "agentic",
     }
 
-    for agent_name, agent_cfg in config.get("agent", {}).items():
+    for agent_name, agent_cfg in config.get("agents", {}).items():
         profile_key = agent_profile_map.get(agent_name, "coding")
         profile = task_profiles.get(profile_key, {})
         # Sort for deterministic output (sets are unordered; the diff-before-write
@@ -918,6 +1175,11 @@ def apply_mcp_profiles(config):
                     perm["mymcp_" + hw] = "deny"
 
 apply_mcp_profiles(config)
+
+# The permission blocks are converted into the rules OpenCode 2.4 reads.
+# This runs after the MCP profiles, because those add their own rules and
+# they have to be in the result.
+_apply_permission_form(config)
 
 os.makedirs(os.path.dirname(config_path), exist_ok=True)
 

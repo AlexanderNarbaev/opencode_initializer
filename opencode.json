@@ -670,7 +670,7 @@
       "enabled": false
     }
   },
-  "agent": {
+  "agents": {
     "build": {
       "mode": "primary",
       "temperature": 0.6,
@@ -722,23 +722,28 @@
   "policies": [
     {
       "action": "provider.use",
-      "resource": "minimax",
+      "resource": "*",
       "effect": "deny"
     },
     {
       "action": "provider.use",
-      "resource": "minimax/*",
-      "effect": "deny"
+      "resource": "minimax-coding-plan",
+      "effect": "allow"
     },
     {
       "action": "provider.use",
-      "resource": "opencode",
-      "effect": "deny"
+      "resource": "minimax-coding-plan/*",
+      "effect": "allow"
     },
     {
       "action": "provider.use",
-      "resource": "opencode/*",
-      "effect": "deny"
+      "resource": "deepseek",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "deepseek/*",
+      "effect": "allow"
     }
   ]
 }

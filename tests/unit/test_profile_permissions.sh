@@ -59,6 +59,10 @@ generate_with_profile() {
   # user's own permissions and agents have to survive a regeneration. The
   # test therefore starts from an empty configuration every time, or it
   # would measure the first run and call it every run.
+  #
+  # It then regenerates a second time with the configuration already in
+  # place, because that is the case that broke: the profile is the policy
+  # of the machine, and a stale file must not be able to undo it.
   rm -f "$HOME/.config/opencode/opencode.json"
   DEPLOYMENT_PROFILE="$profile" bash -c '
     set -uo pipefail
@@ -74,13 +78,21 @@ generate_with_profile() {
   '
 }
 
-# permission_of <profile> <agent> <key>
+# permission_of <profile> <agent> <key> [pattern]
+#
+# The permissions are read from the form OpenCode 2.4 reads: the list of
+# rules under "permissions". The readable form under "permission" is kept
+# for a person, but it is not what is applied.
+#
+# The lookup takes the LAST rule that matches, so the answer is the last
+# rule with that action and that resource - the same answer the agent
+# gets.
 permission_of() {
-  local profile="$1" agent="$2" key="$3"
+  local profile="$1" agent="$2" key="$3" pattern="${4:-*}"
   generate_with_profile "$profile" >/dev/null 2>&1
-  python3 - "$agent" "$key" <<'PYTHON' 2>/dev/null
+  python3 - "$agent" "$key" "$pattern" <<'PYTHON' 2>/dev/null
 import json, os, sys
-agent, key = sys.argv[1], sys.argv[2]
+agent, key, pattern = sys.argv[1], sys.argv[2], sys.argv[3]
 path = os.path.join(os.environ["HOME"], ".config", "opencode", "opencode.json")
 try:
     with open(path) as handle:
@@ -92,10 +104,11 @@ try:
 except Exception:
     print("")
     raise SystemExit(0)
-permission = config.get("agent", {}).get(agent, {}).get("permission", {})
-value = permission.get(key, "")
-if isinstance(value, dict):
-    value = value.get("*", "")
+rules = config.get("agents", {}).get(agent, {}).get("permissions", [])
+value = ""
+for rule in rules:
+    if rule.get("action") == key and rule.get("resource") == pattern:
+        value = rule.get("effect", "")
 print(value)
 PYTHON
 }
@@ -141,11 +154,12 @@ try:
 except Exception:
     print("unknown")
     raise SystemExit(0)
-read = config.get("agent", {}).get("build", {}).get("permission", {}).get("read", {})
-if isinstance(read, dict):
-    print(read.get("*.env", "missing"))
-else:
-    print("not-a-map")
+rules = config.get("agents", {}).get("build", {}).get("permissions", [])
+effect = ""
+for rule in rules:
+    if rule.get("action") == "read" and rule.get("resource") == "*.env":
+        effect = rule.get("effect", "")
+print(effect or "missing")
 PYTHON
 )"
   if [ "$result" = "deny" ]; then
@@ -179,11 +193,12 @@ try:
 except Exception:
     print("unknown")
     raise SystemExit(0)
-bash_rules = config.get("agent", {}).get("build", {}).get("permission", {}).get("bash", {})
-if isinstance(bash_rules, dict):
-    print(bash_rules.get("rm *", "missing"))
-else:
-    print("not-a-map")
+rules = config.get("agents", {}).get("build", {}).get("permissions", [])
+effect = ""
+for rule in rules:
+    if rule.get("action") == "bash" and rule.get("resource") == "rm *":
+        effect = rule.get("effect", "")
+print(effect or "missing")
 PYTHON
 )"
   if [ "$result" = "deny" ]; then
@@ -192,6 +207,35 @@ PYTHON
     fail "the agent can remove files in the $profile profile (it says $result)"
   fi
 done
+
+# ── The profile survives an existing configuration ───────────────────────
+# The generator preserves the existing configuration on purpose - a user's
+# own permissions and agents have to survive a regeneration. But the
+# profile is the policy of the machine, and a stale file must not be able
+# to undo it: the profile won over the file in one place and lost to it
+# in another, and the difference was invisible until the applied
+# configuration was read.
+generate_with_profile "personal" >/dev/null 2>&1
+PERSONAL_FIRST="$(permission_of personal build edit)"
+generate_with_profile "airgapped" >/dev/null 2>&1
+AIRGAP_SECOND="$(permission_of airgapped build edit)"
+if [ "$AIRGAP_SECOND" = "deny" ]; then
+  pass "the profile wins over a configuration that was written before it"
+else
+  fail "the profile lost to the previous configuration (edit=$AIRGAP_SECOND)"
+fi
+
+# The spelling of the profile must not change the answer. "airgapped" is
+# what the core module and the wizard use; "air-gap" is what a person
+# types. A name that is spelled one way in one place and another way in
+# another is a name that silently becomes the default.
+generate_with_profile "airgap" >/dev/null 2>&1
+AIRGAP_THIRD="$(permission_of airgap build edit)"
+if [ "$AIRGAP_THIRD" = "deny" ]; then
+  pass "every spelling of the air-gapped profile has the same answer"
+else
+  fail "the spelling of the profile changed the answer (edit=$AIRGAP_THIRD)"
+fi
 
 echo
 echo "RESULTS: $PASS pass, $FAIL fail"

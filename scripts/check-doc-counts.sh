@@ -30,9 +30,23 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$SCRIPT_DIR"
 
 FAIL=0
+
+# violation <what> [detail]
+#
+# The gate reports two kinds of finding: a volatile number in the prose,
+# and a structural fact that is not true any more. The wording says which
+# one it is, because a reader who is told "VOLATILE NUMBER" for a
+# structural problem has no idea where to look.
 violation() {
-  echo "VOLATILE NUMBER: $1" >&2
-  echo "  $2" >&2
+  echo "VIOLATION: $1" >&2
+  [ -n "${2:-}" ] && echo "  $2" >&2
+  FAIL=$((FAIL + 1))
+}
+
+# prose_violation <file> <line> — a volatile number in the user-facing text
+prose_violation() {
+  echo "VOLATILE NUMBER: volatile inventory number in prose" >&2
+  echo "  $1" >&2
   FAIL=$((FAIL + 1))
 }
 
@@ -182,7 +196,7 @@ for f in "${EXISTING[@]}"; do
 
   if [ -s "$HITS_FILE" ]; then
     while IFS= read -r hit; do
-      violation "volatile inventory number in prose" "$hit"
+      prose_violation "$hit"
     done < "$HITS_FILE"
   fi
 done
@@ -213,6 +227,37 @@ TPL_PLUGINS=$(jq '.plugin | length' src/data/opencode.global.template.json)
 [ "$MCP" = "$TPL_MCP" ]       || violation "MCP registry differs between opencode.json ($MCP) and the template ($TPL_MCP)"
 [ "$LSP" = "$TPL_LSP" ]       || violation "LSP registry differs between opencode.json ($LSP) and the template ($TPL_LSP)"
 [ "$PLUGINS" = "$TPL_PLUGINS" ] || violation "plugin registry differs between opencode.json ($PLUGINS) and the template ($TPL_PLUGINS)"
+
+# The shape of the configuration has to be the shape OpenCode reads.
+#
+# "agents" is the key OpenCode 2.4 reads and "agent" is the deprecated
+# spelling it ignores. A configuration that used the singular form
+# carried no agents at all - no permissions, no models, no prompts - and
+# nothing said so: the file looked complete and the agent behaved as if
+# none of it was there.
+#
+# The same is true of "enabled_providers": OpenCode 2.4 does not read it.
+# The policy list is what is enforced, so a configuration without one has
+# no limit on which provider the agent may call.
+for cfg in opencode.json src/data/opencode.global.template.json; do
+  [ -f "$cfg" ] || continue
+  if jq -e 'has("agent")' "$cfg" >/dev/null 2>&1; then
+    violation "$cfg uses the deprecated \"agent\" key — OpenCode 2.4 reads \"agents\" and ignores it"
+  fi
+  if ! jq -e 'has("agents")' "$cfg" >/dev/null 2>&1; then
+    violation "$cfg has no \"agents\" key — the agent configuration would not be read"
+  fi
+  if ! jq -e 'has("policies")' "$cfg" >/dev/null 2>&1; then
+    violation "$cfg has no \"policies\" key — nothing would limit which provider the agent may call"
+  fi
+  # The permissions of an agent have to be the list of rules OpenCode 2.4
+  # reads. The older form - a "permission" object keyed by the kind of
+  # action - is not read at all, and a configuration that used it carried
+  # no permissions: the agent could do everything.
+  if jq -e '[.agents // {} | to_entries[] | select(.value | has("permission"))] | length > 0' "$cfg" >/dev/null 2>&1; then
+    violation "$cfg still carries the deprecated \"permission\" form — OpenCode 2.4 reads \"permissions\" and ignores it"
+  fi
+done
 
 # enabled_providers must exist in the provider catalog.
 for prov in $(jq -r '.enabled_providers[]?' opencode.json); do
