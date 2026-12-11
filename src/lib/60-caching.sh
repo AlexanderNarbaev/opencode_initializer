@@ -32,7 +32,7 @@ _install_cache_injector() {
     return 0
   fi
   _spin_start "Installing opencode-cache-injector (multi-provider prompt caching)"
-  if npm install -g opencode-cache-injector@latest --prefer-offline >/dev/null 2>&1; then
+  if _npm_install_global opencode-cache-injector@latest --prefer-offline >/dev/null 2>&1; then
     _spin_stop "✓"
     log "opencode-cache-injector installed"
     return 0
@@ -49,7 +49,7 @@ _install_cache_ttl() {
     return 0
   fi
   _spin_start "Installing opencode-cache-ttl (5-min TTL -> 1 hour)"
-  if npm install -g opencode-cache-ttl@latest --prefer-offline >/dev/null 2>&1; then
+  if _npm_install_global opencode-cache-ttl@latest --prefer-offline >/dev/null 2>&1; then
     _spin_stop "✓"
     log "opencode-cache-ttl installed"
     return 0
@@ -66,7 +66,7 @@ _install_cache_switch() {
     return 0
   fi
   _spin_start "Installing opencode-cache-switch (cache-switch CLI)"
-  if npm install -g opencode-cache-switch@latest --prefer-offline >/dev/null 2>&1; then
+  if _npm_install_global opencode-cache-switch@latest --prefer-offline >/dev/null 2>&1; then
     _spin_stop "✓"
     log "opencode-cache-switch installed"
     return 0
@@ -83,7 +83,7 @@ _install_cache_keepalive() {
     return 0
   fi
   _spin_start "Installing @vikrant82/opencode-cache-keepalive (cache keepalive)"
-  if npm install -g @vikrant82/opencode-cache-keepalive@latest --prefer-offline >/dev/null 2>&1; then
+  if _npm_install_global @vikrant82/opencode-cache-keepalive@latest --prefer-offline >/dev/null 2>&1; then
     _spin_stop "✓"
     log "opencode-cache-keepalive installed"
     return 0
@@ -100,7 +100,7 @@ _install_cache_hit() {
     return 0
   fi
   _spin_start "Installing opencode-cache-hit (cache hit-rate sidebar)"
-  if npm install -g opencode-cache-hit@latest --prefer-offline >/dev/null 2>&1; then
+  if _npm_install_global opencode-cache-hit@latest --prefer-offline >/dev/null 2>&1; then
     _spin_stop "✓"
     log "opencode-cache-hit installed"
     return 0

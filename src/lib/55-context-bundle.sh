@@ -34,7 +34,7 @@ _install_opencode_context() {
     return 0
   fi
   _spin_start "Installing opencode-context (semantic code search)"
-  if npm install -g opencode-context@latest --prefer-offline 2>/dev/null; then
+  if _npm_install_global opencode-context@latest --prefer-offline 2>/dev/null; then
     _spin_stop "✓"
     log "opencode-context installed"
     return 0
@@ -51,7 +51,7 @@ _install_opencode_router() {
     return 0
   fi
   _spin_start "Installing opencode-router (Slack/Telegram bridge)"
-  if npm install -g opencode-router@latest --prefer-offline 2>/dev/null; then
+  if _npm_install_global opencode-router@latest --prefer-offline 2>/dev/null; then
     _spin_stop "✓"
     log "opencode-router installed"
     return 0

@@ -62,7 +62,7 @@ fi
 section "UPGRADE: npm global packages"
 npm update -g 2>/dev/null || true
 for pkg in opencode-ai c7-mcp-server agent-browser-mcp-server opencode-codegraph open-orchestra @tarquinen/opencode-dcp opencode-lazy-loader @gitdamnit/opencode-stranger-danger opencode-damage-control opencode-auto-fallback @blockrun/clawrouter agents-md-sync; do
-  npm install -g "$pkg@latest" 2>/dev/null && log "npm: $pkg" || warn "npm: $pkg failed"
+  _npm_install_global "$pkg@latest" 2>/dev/null && log "npm: $pkg" || warn "npm: $pkg failed"
 done
 
 section "UPGRADE: uv + pip"

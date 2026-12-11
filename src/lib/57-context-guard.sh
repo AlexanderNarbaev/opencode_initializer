@@ -47,7 +47,7 @@ _install_context_compress() {
     return 0
   fi
   _spin_start "Installing @skybluejacket/opencode-context-compress (model-directed compression)"
-  if npm install -g @skybluejacket/opencode-context-compress@latest --prefer-offline 2>/dev/null; then
+  if _npm_install_global @skybluejacket/opencode-context-compress@latest --prefer-offline 2>/dev/null; then
     _spin_stop "✓"
     log "@skybluejacket/opencode-context-compress installed"
     return 0
@@ -64,7 +64,7 @@ _install_context_guard() {
     return 0
   fi
   _spin_start "Installing opencode-context-guard (STATE.md + planning guardrails)"
-  if npm install -g opencode-context-guard@latest --prefer-offline 2>/dev/null; then
+  if _npm_install_global opencode-context-guard@latest --prefer-offline 2>/dev/null; then
     _spin_stop "✓"
     log "opencode-context-guard installed"
     return 0
@@ -81,7 +81,7 @@ _install_context_watch() {
     return 0
   fi
   _spin_start "Installing opencode-context-watch (context window threshold watch)"
-  if npm install -g opencode-context-watch@latest --prefer-offline 2>/dev/null; then
+  if _npm_install_global opencode-context-watch@latest --prefer-offline 2>/dev/null; then
     _spin_stop "✓"
     log "opencode-context-watch installed"
     return 0

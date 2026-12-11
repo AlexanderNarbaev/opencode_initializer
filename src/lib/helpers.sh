@@ -109,6 +109,26 @@ trap cleanup EXIT INT TERM
 
 _curl() {
   local url="$1" out="${2:-}" attempt=1 max=5 cache_key cache_file
+
+  # A machine without a network does not reach anything.
+  #
+  # The download waited for it anyway: five attempts, each with a
+  # timeout of thirty seconds and a growing pause between them. Every
+  # step of the installation that needed something from the internet
+  # spent minutes saying that it could not have it.
+  #
+  # The cache is still served - the bundle carries what was fetched
+  # earlier - but nothing is waited for.
+  if [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
+    cache_key=$(echo "$url" | _md5 | awk '{print $1}')
+    cache_file="$DL_CACHE/${cache_key}.dl"
+    if [ -n "$out" ] && [ -f "$cache_file" ]; then
+      cp "$cache_file" "$out" 2>/dev/null && return 0
+    fi
+    warn "No network on this machine — $url is not fetched."
+    return 1
+  fi
+
   cache_key=$(echo "$url" | _md5 | awk '{print $1}')
   cache_file="$DL_CACHE/${cache_key}.dl"
   [ -n "$out" ] && [ -f "$cache_file" ] && [ $(($(date +%s) - $(_file_mtime "$cache_file" 2>/dev/null || echo 0))) -lt 86400 ] && cp "$cache_file" "$out" 2>/dev/null && return 0
@@ -461,6 +481,33 @@ _service_status() {
   else
     systemctl --user is-active --quiet "$name.service" 2>/dev/null
   fi
+}
+
+# _npm_install_global PACKAGE
+#
+# Installs a package globally.
+#
+# On a machine without a network there is nothing to fetch from, and
+# the attempt to fetch it waits for a timeout that never comes: the
+# installation of the plugins alone took half an hour to fail on the
+# first package. The cache of the bundle is the only place a package
+# can come from there.
+_npm_install_global() {
+  local pkg="$1"
+  local cache
+  cache="$(_mcp_cache_dir 2>/dev/null || echo "$MCP_CACHE")"
+
+  if [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
+    local tarball
+    tarball="$(_latest_file "$cache/${pkg##*/}-"*.tgz)"
+    if [ -n "$tarball" ]; then
+      _timeout 180 npm install -g "$tarball" --prefer-offline 2>/dev/null && return 0
+    fi
+    warn "The package $pkg is not in the bundle — the machine has no network to fetch it from."
+    return 1
+  fi
+
+  _timeout 180 npm install -g "$pkg" --prefer-offline 2>/dev/null
 }
 
 _npm_install() {

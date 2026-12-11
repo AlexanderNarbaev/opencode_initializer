@@ -24,6 +24,42 @@ BUNDLE_MANIFEST="$BUNDLE_DIR/manifest.sha256"
 BUNDLE_TARBALL="${BUNDLE_DIR}/opencode-offline-${SCRIPT_VERSION:-v3.2.0}.tar.gz"
 
 # ── Create offline bundle: collects all dependencies for air-gap install ────
+# _bundle_collect_package PACKAGE CACHE
+#
+# Puts one package into the cache of the bundle.
+#
+# The package is fetched once into the cache of the machine and copied
+# into the cache of the bundle. A package that cannot be fetched is
+# reported and left out.
+_bundle_collect_package() {
+  local package="$1" cache="$2"
+  local machine_cache
+  machine_cache="$(_mcp_cache_dir 2>/dev/null || echo "$MCP_CACHE")"
+  mkdir -p "$machine_cache" "$cache" 2>/dev/null || true
+
+  # The package may already carry a version. "pkg@latest@latest" is not
+  # a package, and the fetch of it fails for a reason that says nothing
+  # about the package.
+  local spec="$package"
+  case "$spec" in
+    *@latest) spec="${spec%@latest}" ;;
+  esac
+
+  local tarball
+  tarball="$(_latest_file "$machine_cache/${spec##*/}-"*.tgz)"
+  if [ -z "$tarball" ]; then
+    if _timeout 120 npm pack "$spec@latest" --pack-destination "$machine_cache" 2>/dev/null; then
+      tarball="$(_latest_file "$machine_cache/${spec##*/}-"*.tgz)"
+    fi
+  fi
+  if [ -n "$tarball" ] && [ -f "$tarball" ]; then
+    cp "$tarball" "$cache/" 2>/dev/null || true
+    return 0
+  fi
+  warn "The package $package could not be collected — the bundle carries it not."
+  return 1
+}
+
 # _bundle_add_mcp_packages TARGET
 #
 # Puts the packages of the MCP servers into the bundle.
@@ -52,36 +88,31 @@ _bundle_add_mcp_packages() {
   mcp_packages=("${MCP_PKGS[@]}")
   [ "${#mcp_names[@]}" -eq 0 ] && return 0
 
+  # The packages of the plugins are collected too: they are npm
+  # packages as well, and a machine without a network cannot fetch
+  # them either.
+  #
+  # The list is read from the module that installs them, so the bundle
+  # and the installation agree about what a plugin is.
+  local plugin_list=""
+  if [ -f "$SCRIPT_DIR/src/lib/12-mcp-lsp.sh" ]; then
+    plugin_list="$(grep -oE '_npm_install_global [a-zA-Z0-9@._/-]+' "$SCRIPT_DIR/src/lib/12-mcp-lsp.sh" \
+      | sed 's/_npm_install_global //' | sort -u)"
+  fi
+  if [ -n "$plugin_list" ]; then
+    local plugin
+    for plugin in $plugin_list; do
+      _bundle_collect_package "$plugin" "$bundle_cache" || true
+    done
+  fi
+
   info "Collecting the MCP packages for the bundle"
   for index in "${!mcp_names[@]}"; do
     name="${mcp_names[$index]}"
     package="${mcp_packages[$index]}"
     [ -n "$package" ] || continue
 
-    # The packages are fetched into the cache of the machine, and the
-    # tarballs are copied into the bundle.
-    local cache
-    cache="$(_mcp_cache_dir 2>/dev/null || echo "$MCP_CACHE")"
-    mkdir -p "$cache" 2>/dev/null || true
-
-    local tarball
-    tarball="$(_latest_file "$cache/${package##*/}-"*.tgz)"
-    if [ -z "$tarball" ]; then
-      # The package is fetched once and kept, so that the bundle can be
-      # built again without the network.
-      if _timeout 120 npm pack "$package@latest" --pack-destination "$cache" 2>/dev/null; then
-        tarball="$(_latest_file "$cache/${package##*/}-"*.tgz)"
-      fi
-    fi
-    if [ -n "$tarball" ] && [ -f "$tarball" ]; then
-      # The tarball is copied into the bundle, not left where it was
-      # found. The cache of the machine is where the package was
-      # fetched to; the cache of the bundle is where the package is
-      # carried.
-      cp "$tarball" "$bundle_cache/" 2>/dev/null || true
-    else
-      warn "The MCP package $package could not be collected — the bundle carries it not."
-    fi
+    _bundle_collect_package "$package" "$bundle_cache" || true
   done
   log "The MCP packages are in the bundle: $(ls "$bundle_cache" 2>/dev/null | wc -l | tr -d " ")"
 }

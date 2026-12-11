@@ -8,6 +8,7 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 TESTS_PASS=0; TESTS_FAIL=0
 A="$PROJECT_DIR/src/lib/49-deepseek-harness.sh"
+WRAPPER="$PROJECT_DIR/src/lib/helpers.sh"
 
 assert() {
   local d="$1" c="$2"
@@ -50,7 +51,12 @@ assert "documents everything-is-a-plugin" "grep -q 'everything is a plugin' '$A'
 assert "references Cordis" "grep -q 'Cordis' '$A'"
 
 # ── 6. Install logic ─────────────────────────────────────────────────────
-assert "installs via npm install -g" "grep -q 'npm install -g' '$A'"
+# The installation goes through the wrapper, which is what knows how to
+# behave on a machine without a network. The test used to look for the
+# npm call itself, and so it failed when the call moved into the
+# wrapper - and it would have failed again when the wrapper grew.
+assert "installs the package globally" "grep -q '_npm_install_global' '$A'"
+assert "the wrapper installs the package globally" "grep -q 'npm install -g' '$WRAPPER'"
 assert "targets @deepseek-ai/dsh package" "grep -q '@deepseek-ai/dsh' '$A'"
 assert "checks Node.js prerequisite" "grep -q 'command -v node' '$A'"
 assert "runs dsh web (Web UI)" "grep -q 'dsh web' '$A'"

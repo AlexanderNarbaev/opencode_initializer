@@ -33,7 +33,7 @@ _install_local_memory() {
     return 0
   fi
   _spin_start "Installing opencode-mem (local-only memory, ONNX)"
-  if npm install -g opencode-mem@latest --prefer-offline 2>/dev/null; then
+  if _npm_install_global opencode-mem@latest --prefer-offline 2>/dev/null; then
     _spin_stop "✓"
     log "opencode-mem installed"
     return 0

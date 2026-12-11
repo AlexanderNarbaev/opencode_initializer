@@ -24,7 +24,7 @@ _install_models_discovery() {
     return 0
   fi
   _spin_start "Installing opencode-models-discovery (local model auto-discovery)"
-  if npm install -g opencode-models-discovery@latest --prefer-offline 2>/dev/null; then
+  if _npm_install_global opencode-models-discovery@latest --prefer-offline 2>/dev/null; then
     _spin_stop "✓"
     log "opencode-models-discovery installed"
     return 0
@@ -41,7 +41,7 @@ _install_provider_manager() {
     return 0
   fi
   _spin_start "Installing opencode-provider-manager (opm TUI/CLI)"
-  if npm install -g opencode-provider-manager@latest --prefer-offline 2>/dev/null; then
+  if _npm_install_global opencode-provider-manager@latest --prefer-offline 2>/dev/null; then
     _spin_stop "✓"
     log "opencode-provider-manager installed"
     return 0

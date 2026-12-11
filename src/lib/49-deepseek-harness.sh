@@ -30,7 +30,7 @@ _install_deepseek_harness() {
 
   _progress "dsh" "Installing DeepSeek Harness (@deepseek-ai/dsh)..."
   _spin_start "Installing @deepseek-ai/dsh"
-  if _timeout 180 npm install -g "@deepseek-ai/dsh@latest" --prefer-offline 2>/dev/null; then
+  if _timeout 180 _npm_install_global "@deepseek-ai/dsh@latest" --prefer-offline 2>/dev/null; then
     _spin_stop "✓"
     log "DeepSeek Harness installed: $(dsh --version 2>/dev/null | head -1 || echo 'latest')"
   else

@@ -233,7 +233,7 @@ _install_recommended_plugins() {
 
     # Install
     info "  Installing $pkg..."
-    if npm install -g "$pkg@latest" --prefer-offline >/dev/null 2>&1; then
+    if _npm_install_global "$pkg@latest" --prefer-offline >/dev/null 2>&1; then
       log "  ✓ $pkg installed"
       installed=$((installed + 1))
     else

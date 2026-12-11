@@ -13,7 +13,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
     npm config set strict-ssl true 2>/dev/null || true
   fi
   if [ ! -f "$N_PREFIX/bin/node" ] || ! node --version 2>/dev/null | grep -q "v24"; then
-    npm install -g n@latest --prefix "$N_PREFIX" 2>/dev/null || true
+    _npm_install_global n@latest --prefix "$N_PREFIX" 2>/dev/null || true
     N_PREFIX="$N_PREFIX" n 24 2>/dev/null && log "Node.js 24 installed" || {
       warn "n 24 failed — trying package manager"
       if [ "$PKG_MANAGER" = "brew" ]; then

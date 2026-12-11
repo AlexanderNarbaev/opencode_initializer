@@ -164,7 +164,7 @@ _auto_sync_apply() {
       npm:*)
         local pkg_name="${pkg#npm:}"
         info "Updating $pkg_name..."
-        if npm install -g "$pkg_name@latest" --prefer-offline >/dev/null 2>&1; then
+        if _npm_install_global "$pkg_name@latest" --prefer-offline >/dev/null 2>&1; then
           log "  ✓ $pkg_name updated"
           applied=$((applied + 1))
         else
@@ -260,7 +260,7 @@ _update_plugin_registry() {
 
       if [ "$current" != "$latest" ]; then
         info "  ↑ $plugin: $current → $latest"
-        if npm install -g "$plugin@latest" --prefer-offline >/dev/null 2>&1; then
+        if _npm_install_global "$plugin@latest" --prefer-offline >/dev/null 2>&1; then
           log "  ✓ $plugin updated"
           updated=$((updated + 1))
         else
@@ -317,7 +317,7 @@ _update_mcp_servers() {
 
       if [ "$current" != "$latest" ]; then
         info "  ↑ $server: $current → $latest"
-        if npm install -g "$server@latest" --prefer-offline >/dev/null 2>&1; then
+        if _npm_install_global "$server@latest" --prefer-offline >/dev/null 2>&1; then
           log "  ✓ $server updated"
           updated=$((updated + 1))
         else

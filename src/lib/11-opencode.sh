@@ -7,13 +7,13 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
   section "OpenCode CLI"
   if ! command -v opencode &>/dev/null; then
     info "Installing OpenCode CLI ($OPENCODE_VER)..."
-    if _timeout 120 npm install -g "opencode-ai@${OPENCODE_VER}" --prefer-offline 2>/dev/null; then
+    if _timeout 120 _npm_install_global "opencode-ai@${OPENCODE_VER}" --prefer-offline 2>/dev/null; then
       log "OpenCode $(opencode --version 2>/dev/null || echo 'installed')"
     elif _curl "https://opencode.ai/install" /tmp/opencode-install.sh 2>/dev/null; then
       _timeout 60 bash /tmp/opencode-install.sh 2>/dev/null && log "OpenCode installed (curl)" || warn "opencode install script failed"
       rm -f /tmp/opencode-install.sh
     else
-      warn "OpenCode install failed — install manually: npm install -g opencode-ai@latest"
+      warn "OpenCode install failed — install manually: _npm_install_global opencode-ai@latest"
     fi
   else
     log "OpenCode $(opencode --version 2>/dev/null) already installed"

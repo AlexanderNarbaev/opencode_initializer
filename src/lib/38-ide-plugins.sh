@@ -55,7 +55,7 @@ fi
 # Cline CLI — AI coding agent from terminal (Apache 2.0)
 if command -v npm &>/dev/null && ! command -v cline &>/dev/null; then
   info "Installing Cline CLI..."
-  npm install -g cline 2>/dev/null && log "  Cline CLI installed" || warn "  Cline CLI skipped"
+  _npm_install_global cline 2>/dev/null && log "  Cline CLI installed" || warn "  Cline CLI skipped"
 elif command -v cline &>/dev/null; then
   log "Cline CLI already installed"
 fi

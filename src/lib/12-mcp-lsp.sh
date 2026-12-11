@@ -88,160 +88,160 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
   command -v ollama &>/dev/null && ollama pull mxbai-embed-large 2>/dev/null || true
 
   # Plugins (actively maintained)
-  npm install -g opencode-codegraph@latest 2>/dev/null && log "Plugin: opencode-codegraph" || {
+  _npm_install_global opencode-codegraph@latest 2>/dev/null && log "Plugin: opencode-codegraph" || {
     warn "Plugin FAILED: opencode-codegraph"
     true
   }
-  npm install -g opencode-orchestrator@latest 2>/dev/null && log "Plugin: opencode-orchestrator" || {
+  _npm_install_global opencode-orchestrator@latest 2>/dev/null && log "Plugin: opencode-orchestrator" || {
     warn "Plugin FAILED: opencode-orchestrator"
     true
   }
-  npm install -g opencode-token-tracker@latest 2>/dev/null && log "Plugin: opencode-token-tracker" || {
+  _npm_install_global opencode-token-tracker@latest 2>/dev/null && log "Plugin: opencode-token-tracker" || {
     warn "Plugin FAILED: token-tracker"
     true
   }
-  npm install -g opencode-notify@latest 2>/dev/null && log "Plugin: opencode-notify" || {
+  _npm_install_global opencode-notify@latest 2>/dev/null && log "Plugin: opencode-notify" || {
     warn "Plugin FAILED: opencode-notify"
     true
   }
-  npm install -g opencode-pty@latest 2>/dev/null && log "Plugin: opencode-pty" || {
+  _npm_install_global opencode-pty@latest 2>/dev/null && log "Plugin: opencode-pty" || {
     warn "Plugin FAILED: opencode-pty"
     true
   }
-  npm install -g opencode-ignore@latest 2>/dev/null && log "Plugin: opencode-ignore" || {
+  _npm_install_global opencode-ignore@latest 2>/dev/null && log "Plugin: opencode-ignore" || {
     warn "Plugin FAILED: opencode-ignore"
     true
   }
-  npm install -g opencode-snip@latest 2>/dev/null && log "Plugin: opencode-snip" || {
+  _npm_install_global opencode-snip@latest 2>/dev/null && log "Plugin: opencode-snip" || {
     warn "Plugin FAILED: opencode-snip"
     true
   }
-  npm install -g opencode-snippets@latest 2>/dev/null && log "Plugin: opencode-snippets" || {
+  _npm_install_global opencode-snippets@latest 2>/dev/null && log "Plugin: opencode-snippets" || {
     warn "Plugin FAILED: opencode-snippets"
     true
   }
-  npm install -g envsitter-guard@latest 2>/dev/null && log "Plugin: envsitter-guard" || {
+  _npm_install_global envsitter-guard@latest 2>/dev/null && log "Plugin: envsitter-guard" || {
     warn "Plugin FAILED: envsitter-guard"
     true
   }
-  npm install -g opencode-command-inject@latest 2>/dev/null && log "Plugin: opencode-command-inject" || {
+  _npm_install_global opencode-command-inject@latest 2>/dev/null && log "Plugin: opencode-command-inject" || {
     warn "Plugin FAILED: opencode-command-inject"
     true
   }
-  npm install -g @tarquinen/opencode-dcp@latest 2>/dev/null && log "Plugin: opencode-dcp" || {
+  _npm_install_global @tarquinen/opencode-dcp@latest 2>/dev/null && log "Plugin: opencode-dcp" || {
     warn "Plugin FAILED: dcp"
     true
   }
-  npm install -g opencode-auto-fallback@latest 2>/dev/null && log "Plugin: opencode-auto-fallback" || {
+  _npm_install_global opencode-auto-fallback@latest 2>/dev/null && log "Plugin: opencode-auto-fallback" || {
     warn "Plugin FAILED: auto-fallback"
     true
   }
-  npm install -g opencode-goal-mode@latest 2>/dev/null && log "Plugin: opencode-goal-mode" || {
+  _npm_install_global opencode-goal-mode@latest 2>/dev/null && log "Plugin: opencode-goal-mode" || {
     warn "Plugin FAILED: goal-mode"
     true
   }
-  npm install -g opencode-swarm@latest 2>/dev/null && log "Plugin: opencode-swarm" || {
+  _npm_install_global opencode-swarm@latest 2>/dev/null && log "Plugin: opencode-swarm" || {
     warn "Plugin FAILED: swarm"
     true
   }
-  npm install -g opencode-vibeguard@latest 2>/dev/null && log "Plugin: opencode-vibeguard" || {
+  _npm_install_global opencode-vibeguard@latest 2>/dev/null && log "Plugin: opencode-vibeguard" || {
     warn "Plugin FAILED: vibeguard"
     true
   }
 
   # Smart routing + AGENTS.md sync (optional dev tools)
-  npm install -g @blockrun/clawrouter@latest 2>/dev/null && log "Tool: clawrouter" || {
+  _npm_install_global @blockrun/clawrouter@latest 2>/dev/null && log "Tool: clawrouter" || {
     warn "Tool FAILED: clawrouter"
     true
   }
-  npm install -g agents-md-sync@latest 2>/dev/null && log "Tool: agents-md-sync" || {
+  _npm_install_global agents-md-sync@latest 2>/dev/null && log "Tool: agents-md-sync" || {
     warn "Tool FAILED: agents-md-sync"
     true
   }
 
   # Infrastructure plugins
-  npm install -g opencode-daytona@latest 2>/dev/null && log "Plugin: daytona" || {
+  _npm_install_global opencode-daytona@latest 2>/dev/null && log "Plugin: daytona" || {
     warn "Plugin FAILED: daytona"
     true
   }
-  npm install -g opencode-devcontainers@latest 2>/dev/null && log "Plugin: devcontainers" || {
+  _npm_install_global opencode-devcontainers@latest 2>/dev/null && log "Plugin: devcontainers" || {
     warn "Plugin FAILED: devcontainers"
     true
   }
-  npm install -g opencode-worktree@latest 2>/dev/null && log "Plugin: worktree" || {
+  _npm_install_global opencode-worktree@latest 2>/dev/null && log "Plugin: worktree" || {
     warn "Plugin FAILED: worktree"
     true
   }
-  npm install -g opencode-scheduler@latest 2>/dev/null && log "Plugin: scheduler" || {
+  _npm_install_global opencode-scheduler@latest 2>/dev/null && log "Plugin: scheduler" || {
     warn "Plugin FAILED: scheduler"
     true
   }
 
   # AI-enhancement plugins
-  npm install -g opencode-background-agents@latest 2>/dev/null && log "Plugin: background-agents" || {
+  _npm_install_global opencode-background-agents@latest 2>/dev/null && log "Plugin: background-agents" || {
     warn "Plugin FAILED: background-agents"
     true
   }
-  npm install -g @zenobius/opencode-skillful@latest 2>/dev/null && log "Plugin: skillful" || {
+  _npm_install_global @zenobius/opencode-skillful@latest 2>/dev/null && log "Plugin: skillful" || {
     warn "Plugin FAILED: skillful"
     true
   }
-  npm install -g opencode-goal-plugin@latest 2>/dev/null && log "Plugin: goal-plugin" || {
+  _npm_install_global opencode-goal-plugin@latest 2>/dev/null && log "Plugin: goal-plugin" || {
     warn "Plugin FAILED: goal-plugin"
     true
   }
-  npm install -g opencode-conductor@latest 2>/dev/null && log "Plugin: conductor" || {
+  _npm_install_global opencode-conductor@latest 2>/dev/null && log "Plugin: conductor" || {
     warn "Plugin FAILED: conductor"
     true
   }
 
   # QoL plugins
-  npm install -g opencode-zellij-namer@latest 2>/dev/null && log "Plugin: zellij-namer" || {
+  _npm_install_global opencode-zellij-namer@latest 2>/dev/null && log "Plugin: zellij-namer" || {
     warn "Plugin FAILED: zellij-namer"
     true
   }
-  npm install -g @morphllm/opencode-morph-plugin@latest 2>/dev/null && log "Plugin: morph-plugin" || {
+  _npm_install_global @morphllm/opencode-morph-plugin@latest 2>/dev/null && log "Plugin: morph-plugin" || {
     warn "Plugin FAILED: morph-plugin"
     true
   }
 
   # Memory/context plugins
-  npm install -g opencode-supermemory@latest 2>/dev/null && log "Plugin: supermemory" || {
+  _npm_install_global opencode-supermemory@latest 2>/dev/null && log "Plugin: supermemory" || {
     warn "Plugin FAILED: supermemory"
     true
   }
-  npm install -g opencode-websearch-cited@latest 2>/dev/null && log "Plugin: websearch-cited" || {
+  _npm_install_global opencode-websearch-cited@latest 2>/dev/null && log "Plugin: websearch-cited" || {
     warn "Plugin FAILED: websearch-cited"
     true
   }
 
   # Utility
-  npm install -g @lyculs/opencode-firecrawl@latest 2>/dev/null && log "Plugin: firecrawl" || {
+  _npm_install_global @lyculs/opencode-firecrawl@latest 2>/dev/null && log "Plugin: firecrawl" || {
     warn "Plugin FAILED: firecrawl"
     true
   }
 
   # Telemetry & observability
-  npm install -g @devtheops/opencode-plugin-otel@latest 2>/dev/null && log "Plugin: otel" || {
+  _npm_install_global @devtheops/opencode-plugin-otel@latest 2>/dev/null && log "Plugin: otel" || {
     warn "Plugin FAILED: otel"
     true
   }
 
   # Context7 official MCP (replaces community c7-mcp-server)
-  npm install -g @upstash/context7-mcp@latest 2>/dev/null && log "MCP: context7-official" || {
+  _npm_install_global @upstash/context7-mcp@latest 2>/dev/null && log "MCP: context7-official" || {
     warn "MCP FAILED: context7-official"
     true
   }
 
   # Notion MCP (optional, requires API key)
-  npm install -g @notionhq/notion-mcp-server@latest 2>/dev/null && log "MCP: notion" || {
+  _npm_install_global @notionhq/notion-mcp-server@latest 2>/dev/null && log "MCP: notion" || {
     warn "MCP FAILED: notion"
     true
   }
 
   # LSP servers (language intelligence — installed, detected later by Python gen)
   section "LSP servers"
-  npm install -g typescript-language-server typescript pyright yaml-language-server @taplo/cli bash-language-server dockerfile-language-server-nodejs vscode-langservers-extracted vscode-json-languageserver 2>/dev/null || true
+  _npm_install_global typescript-language-server typescript pyright yaml-language-server @taplo/cli bash-language-server dockerfile-language-server-nodejs vscode-langservers-extracted vscode-json-languageserver 2>/dev/null || true
 
   # marksman — Markdown LSP
   MARKSAN_VER="2026-05-23"
