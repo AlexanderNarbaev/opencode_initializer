@@ -677,10 +677,39 @@ _offline_bundle_create() {
 _offline_bundle_run() {
   local bundle_path="${1:-$BUNDLE_DIR}"
 
+  local tarball
+  tarball="$(_latest_file "$BUNDLE_DIR"/opencode-offline-*.tar.gz)"
+
+  # The bundle is unpacked when it is not there, and when the archive is
+  # newer than what was unpacked.
+  #
+  # The archive was unpacked only when the directory was missing, so a
+  # bundle that was created again - with the fixes of the day - was
+  # never used: the machine ran the copy of the bundle that was unpacked
+  # the first time, and the run looked like it used the new one.
+  #
+  # The bundle is unpacked again when the archive is newer than the
+  # stamp of the last unpacking.
+  #
+  # The stamp is a file that is written after the archive is unpacked,
+  # and it holds the stamp of that archive. A bundle that is built again
+  # has an archive that is newer than the stamp - and the directory
+  # holds the bundle of the previous build.
+  #
+  # The stamp of the directory itself is not used: it changes when
+  # anything is written in the directory, and it says nothing about
+  # which archive was unpacked there.
+  local stamp_file="$bundle_path/.unpacked-from"
+  local needs_extract=false
   if [ ! -d "$bundle_path/bundle" ]; then
-    # Try extracting from tarball
-    local tarball
-    tarball="$(_latest_file "$BUNDLE_DIR"/opencode-offline-*.tar.gz)"
+    needs_extract=true
+  elif [ -n "$tarball" ] && [ -f "$tarball" ]; then
+    if [ ! -f "$stamp_file" ] || [ "$stamp_file" -ot "$tarball" ]; then
+      needs_extract=true
+    fi
+  fi
+
+  if [ "$needs_extract" = "true" ]; then
     if [ -n "$tarball" ] && [ -f "$tarball" ]; then
       info "Extracting offline bundle: $tarball"
       # The archive holds "bundle/...", so it is unpacked where that
@@ -689,10 +718,22 @@ _offline_bundle_run() {
       # It was unpacked into the parent of the bundle directory, which
       # put the contents one level too high - so the bundle was never
       # where the rest of the run expected it to be.
+      # The old copy is removed first: the archive holds the whole
+      # bundle, and what is left of the old one would be files that the
+      # new archive does not have.
+      # The old copy is removed first, so that a file of the previous
+      # build does not stay behind. The removal is not required for the
+      # unpacking to work: when it fails - the files belong to another
+      # user, or the directory is read-only - the archive is unpacked
+      # over what is there, and the files of the archive win.
+      rm -rf "$bundle_path/bundle" 2>/dev/null || true
       tar -xzf "$tarball" -C "$bundle_path" 2>/dev/null || {
         warn "Offline bundle extraction failed"
         return 1
       }
+      # The stamp of the archive that was unpacked, so that the next
+      # run knows which archive is in the directory.
+      touch -r "$tarball" "$stamp_file" 2>/dev/null || true
     else
       warn "Offline bundle not found at $bundle_path — run 'dev bundle create' first on an online machine"
       return 1

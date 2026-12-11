@@ -53,6 +53,16 @@ jobs:
         with:
           python-version: '3.11'
 
+      # The packages of Python are downloaded on every run otherwise, and
+      # the download is the slowest part of the job.
+      - name: Cache the packages of Python
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-docs-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            pip-${{ runner.os }}-docs-
+
       - name: Install dependencies
         run: |
           set -euo pipefail

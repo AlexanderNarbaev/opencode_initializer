@@ -22,7 +22,20 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@f4d14e03ff726c06358e5557344e1da148b56cf7 # v1
         with:
-          bun-version: latest
+          # The version is named, and not "latest": a build that is
+          # made with a version nobody chose is not reproducible, and
+          # the day it breaks is the day it breaks everywhere at once.
+          bun-version: '1.4.5'
+
+      # The binary of the panel is compiled on every run otherwise, and
+      # the compilation is the slowest part of the job.
+      - name: Cache the compilation of Bun
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('src/gui/**', 'package.json') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
 
       - name: Build GUI
         run: |
