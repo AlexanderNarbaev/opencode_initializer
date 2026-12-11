@@ -106,6 +106,30 @@ for f in "${CANONICAL[@]}"; do
   [ -f "$f" ] && EXISTING+=("$f")
 done
 
+# Every document that has a translation is a document a reader sees, and
+# it is checked as well.
+#
+# The list was written by hand, and it was shorter than the set of the
+# documents: seventeen of the living documents were not checked, and a
+# number that was not allowed in one document was allowed in the next
+# one. The list is now the set itself - a document that has a
+# translation is checked, whatever its name.
+while IFS= read -r live_doc; do
+  [ -n "$live_doc" ] || continue
+  case " ${EXISTING[*]} " in
+    *" $live_doc "*) continue ;;
+  esac
+  EXISTING+=("$live_doc")
+done < <(find docs -name '*.en.md' -type f 2>/dev/null | sort)
+
+while IFS= read -r live_doc; do
+  [ -n "$live_doc" ] || continue
+  case " ${EXISTING[*]} " in
+    *" $live_doc "*) continue ;;
+  esac
+  EXISTING+=("$live_doc")
+done < <(find docs -name '*.ru.md' -type f 2>/dev/null | sort)
+
 # The hits are collected in a file: a pipeline would put the counting loop in
 # a subshell, and the failure count would never reach the parent shell.
 HITS_FILE="$(mktemp)"
