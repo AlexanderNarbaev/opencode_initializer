@@ -399,6 +399,63 @@ _bundle_python_asset() {
   echo "cpython-${_BUNDLE_PYTHON_VERSION}+${_BUNDLE_PYTHON_TAG}-${platform}-install_only_stripped.tar.gz"
 }
 
+# _bundle_add_uv TARGET
+#
+# Puts uv into the bundle.
+#
+# uv is the tool that launches the local MCP servers, and it is a single
+# binary - which makes it the easiest thing on this list to carry.
+#
+# The archive is verified against the checksum published with the
+# release before it is unpacked.
+_bundle_add_uv() {
+  local target="$1"
+  local platform="x86_64-unknown-linux-gnu"
+  case "${ARCH:-amd64}" in
+    amd64|x86_64) platform="x86_64-unknown-linux-gnu" ;;
+    arm64|aarch64) platform="aarch64-unknown-linux-gnu" ;;
+    *) warn "No uv build is published for this architecture — the bundle carries none."; return 0 ;;
+  esac
+
+  local tag="${BUNDLE_UV_TAG:-0.13.14}"
+  local asset="uv-${platform}.tar.gz"
+  local url="https://github.com/astral-sh/uv/releases/download/${tag}/${asset}"
+
+  mkdir -p "$target/uv"
+  info "Fetching uv for the bundle"
+
+  if ! _curl "$url" "$target/uv/$asset"; then
+    warn "uv could not be fetched — the bundle carries none."
+    rm -f "$target/uv/$asset"
+    return 0
+  fi
+
+  # The checksum is published with the release, in the metadata of the
+  # release itself.
+  local expected actual
+  expected="$(_bundle_release_digest "astral-sh/uv" "$tag" "$asset")"
+  if [ -z "$expected" ]; then
+    warn "The release of uv publishes no checksum that could be read — the bundle carries none."
+    rm -f "$target/uv/$asset"
+    return 0
+  fi
+  actual="$(_sha256 "$target/uv/$asset" | awk '{print $1}')"
+  if [ "$actual" != "$expected" ]; then
+    warn "uv does not match the checksum of the release — the bundle carries none."
+    rm -f "$target/uv/$asset"
+    return 0
+  fi
+  log "uv is verified against the checksum of the release"
+
+  mkdir -p "$target/uv/runtime"
+  if ! tar -xzf "$target/uv/$asset" -C "$target/uv/runtime" --strip-components=1 2>/dev/null; then
+    warn "uv could not be unpacked — the bundle carries none."
+    rm -rf "$target/uv/runtime" "$target/uv/$asset"
+    return 0
+  fi
+  rm -f "$target/uv/$asset"
+}
+
 # _bundle_add_python TARGET
 #
 # Puts a portable Python into the bundle.
@@ -561,6 +618,14 @@ _offline_bundle_create() {
   # network the bundle is the only place that runtime can come from, so
   # the bundle carries one.
   _bundle_add_runtime "$tmpdir/bundle"
+
+  # ── The portable uv ───────────────────────────────────────────────────────
+  #
+  # The MCP servers that work without a network are the local ones, and
+  # they are launched through uvx. So the bundle carries uv as well:
+  # without it there are no local MCP servers at all on the machine
+  # without a network.
+  _bundle_add_uv "$tmpdir/bundle"
 
   # ── The portable Python ───────────────────────────────────────────────────
   #

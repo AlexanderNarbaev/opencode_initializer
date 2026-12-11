@@ -32,6 +32,16 @@
 
 ### Added
 
+* **The bundle carries uv as well.** The MCP servers that work without a
+  network are the local ones, and they are launched through uvx - so
+  without uv there are no local MCP servers at all on the machine
+  without a network. uv is a single binary, which makes it the easiest
+  thing on the list to carry.
+
+  The MCP servers that come from npm are not installed on a machine
+  without a network: npm asks the registry for the dependencies of a
+  package, and the registry is not there.
+
 * **The installer works on a machine that has never seen a network.**
   The offline bundle now carries a Python, a Node and an OpenCode, each
   verified against the checksum that the release published, and the

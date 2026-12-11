@@ -9,9 +9,24 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
 
   _mcp() { _npm_install "$1" "$2"; }
 
-  for name in "${MCP_NAMES[@]}"; do
-    _mcp "$(_mcp_pkg_lookup "$name")" "$name" || true
-  done
+  # On a machine without a network the MCP servers are not installed
+  # from npm.
+  #
+  # npm asks the registry for the dependencies of a package, and the
+  # registry is not there: the install waits for a timeout that never
+  # comes, and the installation of the servers alone took half an hour
+  # to fail on the first of them.
+  #
+  # The servers that work without a network are the local ones - the
+  # ones that are launched through uvx or bun - and they need no
+  # installation at all.
+  if [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
+    info "MCP servers: the local ones are used, the ones from npm need a network."
+  else
+    for name in "${MCP_NAMES[@]}"; do
+      _mcp "$(_mcp_pkg_lookup "$name")" "$name" || true
+    done
+  fi
 
   # Open-Orchestra — multi-agent orchestrator (bun cold-start preferred)
   command -v bun &>/dev/null && bun install -g open-orchestra@latest 2>/dev/null && log "Tool: open-orchestra (bun)" || {

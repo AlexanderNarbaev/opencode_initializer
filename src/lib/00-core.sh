@@ -472,6 +472,18 @@ _use_bundled_runtime() {
     found="Node"
   fi
 
+  # uv launches the MCP servers that work without a network. It is a
+  # single binary, and the bundle carries it.
+  local uv_bin
+  uv_bin="$(_first_existing "$base/bundle/uv/runtime/uv" "$base/uv/runtime/uv")"
+  if [ -n "$uv_bin" ] && [ -x "$uv_bin" ]; then
+    mkdir -p "$HOME/.local/bin" 2>/dev/null || true
+    ln -sf "$uv_bin" "$HOME/.local/bin/uv" 2>/dev/null || true
+    ln -sf "$uv_bin" "$HOME/.local/bin/uvx" 2>/dev/null || true
+    export PATH="$HOME/.local/bin:$PATH"
+    found="${found:+$found and }uv"
+  fi
+
   local opencode_bin
   opencode_bin="$(_first_existing "$base/bundle/opencode/runtime/opencode" "$base/opencode/runtime/opencode")"
   if [ -n "$opencode_bin" ] && [ -x "$opencode_bin" ]; then
