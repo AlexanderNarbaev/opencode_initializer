@@ -19,9 +19,9 @@ _auditd_install() {
     return 0
   fi
   _spin_start "Installing auditd"
-  sudo apt-get install -y -qq auditd audispd-plugins
-  sudo systemctl enable auditd
-  sudo systemctl start auditd
+  _sudo_run apt-get install -y -qq auditd audispd-plugins
+  _sudo_run systemctl enable auditd
+  _sudo_run systemctl start auditd
   _spin_stop "✓"
   log "auditd installed and running"
 }
@@ -33,7 +33,7 @@ _auditd_apply_rules() {
     return 0
   fi
   section "Configuring auditd rules"
-  sudo tee "$rules_file" >/dev/null <<'RULES'
+  _sudo_run tee "$rules_file" >/dev/null <<'RULES'
 # opencode_initializer — kernel audit rules
 # Monitor identity changes
 -w /etc/passwd -p wa -k identity
@@ -56,7 +56,7 @@ _auditd_apply_rules() {
 # Monitor sudo usage
 -a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=4294967295 -k sudo_usage
 RULES
-  sudo augenrules --load 2>/dev/null || sudo service auditd restart 2>/dev/null || true
+  sudo augenrules --load 2>/dev/null || _sudo_run service auditd restart 2>/dev/null || true
   log "auditd rules applied: $rules_file"
 }
 

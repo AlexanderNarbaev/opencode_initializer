@@ -2,7 +2,7 @@
 # lib/99-upstream-sync.sh — Sync upstream git submodules & version pins
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_UPSTREAM_SYNC"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_UPSTREAM_SYNC"; then
   section "Upstream Sync (submodules + version pins)"
 
   # ── 1. Configure git merge strategy (3-way with conflict resolution) ───

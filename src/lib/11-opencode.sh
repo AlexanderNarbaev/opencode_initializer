@@ -3,7 +3,7 @@
 # Requires: MODE, OPENCODE_VER, DEEPSEEK_KEY, API_KEY, XAI_KEY, etc.
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_OPENCODE"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_OPENCODE"; then
   section "OpenCode CLI"
   if ! command -v opencode &>/dev/null; then
     info "Installing OpenCode CLI ($OPENCODE_VER)..."
@@ -66,8 +66,13 @@ if dk or ak or xk or mk or msk or mmk or ghk or glk or gmk:
     if ! command -v unzip &>/dev/null; then
       if [ "$PKG_MANAGER" = "brew" ]; then
         brew install unzip &>/dev/null || true
+      elif [ "$(id -u)" = "0" ]; then
+        # A machine that is already root does not need sudo to install
+        # a package - and a sudo that is not installed failed the run
+        # over a utility that the installer wanted, not needed.
+        "$PKG_MANAGER" install -y unzip &>/dev/null || true
       else
-        sudo apt-get install -y unzip &>/dev/null || true
+        _sudo_run apt-get install -y unzip &>/dev/null || true
       fi
     fi
     if command -v unzip &>/dev/null; then
@@ -112,7 +117,10 @@ if dk or ak or xk or mk or msk or mmk or ghk or glk or gmk:
   # Set NODE_PATH so OpenCode can resolve custom provider npm packages
   NPM_GLOBAL="$(npm root -g 2>/dev/null || echo '')"
   if [ -n "$NPM_GLOBAL" ]; then
-    export NODE_PATH="$NPM_GLOBAL:$NODE_PATH"
+    # NODE_PATH may not be set at all, and a machine without it ended
+    # the run with "unbound variable" - on the last line of the module,
+    # after everything the module had to do was done.
+    export NODE_PATH="$NPM_GLOBAL:${NODE_PATH:-}"
     log "NODE_PATH set to $NPM_GLOBAL"
   fi
   _step_done step_ai_sdk

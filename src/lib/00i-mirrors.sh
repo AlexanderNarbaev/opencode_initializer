@@ -242,7 +242,7 @@ EOF
   # Reload Docker if running
   if command -v docker &>/dev/null && docker info &>/dev/null; then
     if command -v systemctl &>/dev/null; then
-      sudo systemctl reload docker 2>/dev/null || true
+      _sudo_run systemctl reload docker 2>/dev/null || true
     fi
     log "Docker mirror configured: $mirror"
   else

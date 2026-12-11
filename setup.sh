@@ -248,6 +248,14 @@ source "$SCRIPT_DIR/src/lib/00i-corporate-proxy.sh"
 source "$SCRIPT_DIR/src/lib/00j-auto-sync.sh"
 source "$SCRIPT_DIR/src/lib/00k-security-scan.sh"
 source "$SCRIPT_DIR/src/lib/00l-benchmark.sh"
+# The offline bundle is loaded with the other modules, not with the
+# family of modules that are sourced near the end.
+#
+# On a machine without a network the bundle is where the Python comes
+# from, and the question "is there a Python" is asked before the
+# modules near the end are loaded - so the bundle has to be loaded
+# before that question, and the bundle is what answers it.
+[ -f "$SCRIPT_DIR/src/lib/46-offline-bundle.sh" ] && source "$SCRIPT_DIR/src/lib/46-offline-bundle.sh" || true
 source "$SCRIPT_DIR/src/lib/00m-plugin-discovery.sh"
 source "$SCRIPT_DIR/src/lib/00n-context-mgr.sh"
 source "$SCRIPT_DIR/src/lib/00o-workflow.sh"
@@ -266,6 +274,20 @@ log "Setup log: $SETUP_LOG"
 
 # ── CLI argument parsing ────────────────────────────────────────────────────
 MODE="full"
+# The headless mode is a flag, not a mode: it says what the machine may
+# be left with, not what the run is.
+CI_MODE="false"
+# The modules run in a subshell, so what they have to know about this
+# run has to be exported. Without this the final checks did not know
+# that the machine has no network, and counted the things that cannot
+# be there as missing.
+#
+# The default is not set here. The core module decides what it is -
+# from the flags, from the configuration of the machine, or from the
+# environment - and a default set here would answer the question
+# before the core module was asked it, and the configuration of the
+# machine would never be read.
+export ISOLATED_CIRCUIT="${ISOLATED_CIRCUIT:-}"
 NEW_PROJECT_DIR=""
 # shellcheck disable=SC2034  # API key vars assigned from CLI args, exported for child processes at ~L490
 while [[ $# -gt 0 ]]; do case $1 in
@@ -313,19 +335,25 @@ while [[ $# -gt 0 ]]; do case $1 in
     shift
     ;;
   --ci)
-    MODE="ci"
+    # The headless mode is a flag, not a mode.
+    #
+    # It used to be a mode, so "--airgap --ci" left the machine in the
+    # headless mode and the air-gap part never ran: the bundle was
+    # never unpacked, and the machine without a network had no Python.
+    # The order of the flags decided what the machine became.
+    CI_MODE="true"
     shift
     ;;
   --isolated)
-    ISOLATED_CIRCUIT="true"
+    export ISOLATED_CIRCUIT="true"
     shift
     ;;
   --no-isolated)
-    ISOLATED_CIRCUIT="false"
+    export ISOLATED_CIRCUIT="false"
     shift
     ;;
   --airgap)
-    ISOLATED_CIRCUIT="true"
+    export ISOLATED_CIRCUIT="true"
     MODE="airgap"
     shift
     ;;
@@ -756,11 +784,24 @@ _run_step() {
 # configuration generation, with the machine half set up and no
 # explanation of why.
 if [ "$MODE" != "print-config" ]; then
+  # On a machine without a network the bundle is the only place a Python
+  # can come from, so the bundle is unpacked before the question "is
+  # there a Python" is asked. The run used to ask the question first,
+  # answer "no", and stop - and the bundle with the Python in it was
+  # sitting right there, unpacked later than the question.
+  if [ "$MODE" = "airgap" ] && declare -f _offline_bundle_run >/dev/null 2>&1; then
+    _offline_bundle_run >/dev/null 2>&1 || true
+  fi
   _ensure_python3 || true
+  # The runtime of the bundle is put on the PATH after the Python: the
+  # installer itself needs the Python first.
+  if [ "$MODE" = "airgap" ]; then
+    declare -f _use_bundled_runtime >/dev/null 2>&1 && _use_bundled_runtime || true
+  fi
 fi
 
 if [ "$MODE" = "health" ]; then source "$SCRIPT_DIR/src/modes/health.sh"; fi
-if [ "$MODE" = "ci" ]; then source "$SCRIPT_DIR/src/modes/ci.sh"; fi
+if [ "${CI_MODE:-false}" = "true" ]; then source "$SCRIPT_DIR/src/modes/ci.sh"; fi
 if [ "$MODE" = "fix-zshrc" ]; then source "$SCRIPT_DIR/src/modes/fix-zshrc.sh"; fi
 if [ "$MODE" = "fix-config" ]; then
   if [ "${DRY_RUN:-false}" = "true" ]; then
@@ -809,6 +850,12 @@ if [ "$EUID" -eq 0 ] && [ "${OPENCODE_ALLOW_ROOT:-false}" != "true" ] && [ "${OP
 fi
 
 _sudo_prompt_ok() {
+  # 0) Running as root needs no sudo at all.
+  #
+  # A container runs as root and usually has no sudo installed. The check
+  # asked for sudo anyway and answered "sudo unavailable" - on a machine
+  # where sudo is not needed and not wanted.
+  if [ "$EUID" -eq 0 ]; then return 0; fi
   # 1) passwordless sudo (NOPASSWD / already cached)
   if sudo -n true 2>/dev/null; then return 0; fi
   # 2) SUDO_PASS from env
@@ -836,7 +883,7 @@ case "$MODE" in
   new|fix-config|health|ci|fix-zshrc|dry-run|help) ;;
   *)
     if ! _sudo_prompt_ok; then
-      err "sudo unavailable. Run with --no-sudo (CI), set SUDO_PASS env, or configure NOPASSWD."
+      err "sudo unavailable. Run with --ci, set SUDO_PASS, or configure NOPASSWD."
     fi
     ;;
 esac
@@ -1093,7 +1140,7 @@ _run_step step_rust "Rust 1.97.1" "$SCRIPT_DIR/src/lib/09-rust.sh"
 _run_step step_dotnet ".NET 10.0.302" "$SCRIPT_DIR/src/lib/10-dotnet.sh"
 
 # ── Clean old configs ────────────────────────────────────────────────────────
-if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
+if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]; then
   section "Cleaning old configs & stale agents"
   # F2.4: Do NOT delete OpenCode runtime cache (~/.cache/opencode) or
   # state (~/.local/share/opencode) — these are needed for session resume.
@@ -1251,7 +1298,6 @@ export SETUP_LIB_ONLY
 [ -f "$SCRIPT_DIR/src/lib/43-governance.sh" ] && source "$SCRIPT_DIR/src/lib/43-governance.sh" || true
 [ -f "$SCRIPT_DIR/src/lib/44-audit.sh" ] && source "$SCRIPT_DIR/src/lib/44-audit.sh" || true
 [ -f "$SCRIPT_DIR/src/lib/45-pii-guard.sh" ] && source "$SCRIPT_DIR/src/lib/45-pii-guard.sh" || true
-[ -f "$SCRIPT_DIR/src/lib/46-offline-bundle.sh" ] && source "$SCRIPT_DIR/src/lib/46-offline-bundle.sh" || true
 [ -f "$SCRIPT_DIR/src/lib/47-lynis.sh" ] && source "$SCRIPT_DIR/src/lib/47-lynis.sh" || true
 [ -f "$SCRIPT_DIR/src/lib/48-auditd.sh" ] && source "$SCRIPT_DIR/src/lib/48-auditd.sh" || true
 [ -f "$SCRIPT_DIR/src/lib/49-deepseek-harness.sh" ] && source "$SCRIPT_DIR/src/lib/49-deepseek-harness.sh" || true

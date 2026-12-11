@@ -181,8 +181,60 @@ _retry() {
 MCP_CACHE="$DL_CACHE/mcp-offline"
 mkdir -p "$MCP_CACHE"
 
+# The offline bundle carries the packages of the MCP servers.
+#
+# The cache of the machine is used when it has the packages; the cache
+# of the bundle is used when the machine has no network to fetch them
+# from. The bundle wins on a machine without a network, because the
+# packages there are the ones that were verified when the bundle was
+# built.
+#
+# The place is looked for when the packages are wanted, not when this
+# file is read: the bundle is unpacked later than that.
+_mcp_cache_dir() {
+  local bundled="$DL_CACHE/offline-bundle/bundle/cache/mcp-offline"
+  if [ -d "$bundled" ]; then
+    echo "$bundled"
+  else
+    echo "$DL_CACHE/mcp-offline"
+  fi
+}
+
 # ── GNU/BSD portability wrappers (macOS support) ─────────────────────────────
 # md5 of stdin: GNU md5sum or BSD md5 -q
+# _latest_file PATTERN
+#
+# The newest file that matches the pattern, or nothing.
+#
+# The files are read with the shell, not with a pipeline. A pipeline
+# into "head" ends the reader as soon as it has what it wants, and the
+# writer is killed by SIGPIPE for it - and with "pipefail" that becomes
+# the status of the whole command. So a lookup for a file that is not
+# there answered with a failure that had nothing to do with the file.
+_latest_file() {
+  local pattern="$1"
+  local candidate newest=""
+  for candidate in $pattern; do
+    [ -f "$candidate" ] || continue
+    if [ -z "$newest" ] || [ "$candidate" -nt "$newest" ]; then
+      newest="$candidate"
+    fi
+  done
+  printf '%s' "$newest"
+}
+
+# _first_existing PATH...
+#
+# The first of the paths that is there, or nothing.
+_first_existing() {
+  local candidate
+  for candidate in "$@"; do
+    [ -e "$candidate" ] && { printf '%s' "$candidate"; return 0; }
+  done
+  printf ''
+  return 0
+}
+
 _md5() {
   if command -v md5sum >/dev/null 2>&1; then
     md5sum
@@ -412,16 +464,39 @@ _service_status() {
 }
 
 _npm_install() {
-  local pkg="$1" name="$2" pkg_name
+  # The name is what the report calls the package. It is optional: a
+  # package without one is reported under the name of the package
+  # itself.
+  #
+  # It used to be required, and a call with only the package ended the
+  # run on "unbound variable" - in the middle of an installation that
+  # was otherwise fine.
+  local pkg="$1" name="${2:-$1}" pkg_name
   pkg_name=$(echo "$pkg" | sed 's|@.*/||;s|@.*||')
-  local tgz="$MCP_CACHE/${pkg_name}-latest.tgz"
+  local cache
+  cache="$(_mcp_cache_dir)"
+  mkdir -p "$cache" 2>/dev/null || true
+  local tgz="$cache/${pkg_name}-latest.tgz"
   [ -f "$tgz" ] && _timeout 120 npm install -g "$tgz" --prefer-offline 2>/dev/null && {
     log "MCP: $name (cached)"
     return 0
   }
-  if _timeout 120 npm pack "$pkg@latest" --pack-destination "$MCP_CACHE" 2>/dev/null; then
+  # On a machine without a network there is nothing to fetch from.
+  #
+  # The attempt was made anyway, and every attempt waits for a timeout
+  # that never comes: on a machine with no network the install of the
+  # MCP servers took half an hour to fail on the first package.
+  #
+  # The cache is the only place a package can come from there, so only
+  # the cache is used.
+  if [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
+    warn "MCP: $name is not in the bundle — the machine has no network to fetch it from."
+    return 1
+  fi
+
+  if _timeout 120 npm pack "$pkg@latest" --pack-destination "$cache" 2>/dev/null; then
     local downloaded
-    downloaded=$(ls -t "$MCP_CACHE/${pkg_name}-"*.tgz 2>/dev/null | head -1)
+    downloaded="$(_latest_file "$cache/${pkg_name}-"*.tgz)"
     [ -n "$downloaded" ] && _timeout 120 npm install -g "$downloaded" --prefer-offline 2>/dev/null && {
       log "MCP: $name (npm pack)"
       return 0
@@ -439,13 +514,51 @@ _npm_install() {
   return 1
 }
 
+# Whether the escalation is needed at all.
+#
+# A machine that is already root does not need sudo - and a sudo that is
+# not installed failed the run over a package or a service that was
+# wanted, not needed. This is the case in every container and in every
+# CI runner.
+_SUDO_CMD=""
+if [ "$(id -u)" != "0" ]; then
+  _SUDO_CMD="sudo"
+fi
+
+# _sudo_run COMMAND
+#
+# Runs a command with the escalation that this machine needs.
+#
+# It is the way to write a command that needs the root rights on some
+# machines and not on others. A direct "sudo" in the code asks for the
+# escalation even where there is none to ask for.
+_sudo_run() {
+  $_SUDO_CMD "$@"
+}
+
+# _sudo_shell SCRIPT
+#
+# The same, for a script that is read on the standard input.
+_sudo_shell() {
+  if [ -n "$_SUDO_CMD" ]; then
+    sudo -S "$@" 2>/dev/null <<< "${SUDO_PASS:-}"
+  else
+    "$@"
+  fi
+}
+
 _sudo() {
+  # A machine that is already root runs the command as it is.
+  if [ "$(id -u)" = "0" ]; then
+    "$@"
+    return $?
+  fi
   local sudo_err
   sudo_err=$(mktemp /tmp/opencode-sudo-err.XXXXXX)
   if [ -n "${SUDO_PASS:-}" ]; then
     sudo -S "$@" 2>"$sudo_err" <<< "$SUDO_PASS" || { warn "sudo failed: $(head -1 "$sudo_err")"; rm -f "$sudo_err"; return 1; }
   else
-    sudo "$@" 2>"$sudo_err" || { warn "sudo failed: $(head -1 "$sudo_err")"; rm -f "$sudo_err"; return 1; }
+    _sudo_run "$@" 2>"$sudo_err" || { warn "sudo failed: $(head -1 "$sudo_err")"; rm -f "$sudo_err"; return 1; }
   fi
   rm -f "$sudo_err"
 }

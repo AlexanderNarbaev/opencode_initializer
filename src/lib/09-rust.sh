@@ -3,7 +3,7 @@
 set -euo pipefail
 trap '_trap_cleanup "09-rust"' ERR
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_RUST"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_RUST"; then
   section "Rust"
   if ! command -v rustc &>/dev/null; then
     RUSTUP_SCRIPT=$(mktemp /tmp/rustup-init.XXXXXX.sh)
@@ -16,7 +16,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
       if [ "$PKG_MANAGER" = "brew" ]; then
         brew install rust 2>/dev/null && log "Rust from brew" || warn "Rust unavailable — install manually"
       else
-        sudo apt-get install -y -qq cargo rustc 2>/dev/null && log "Rust from apt" || warn "Rust unavailable — install manually"
+        _sudo_run apt-get install -y -qq cargo rustc 2>/dev/null && log "Rust from apt" || warn "Rust unavailable — install manually"
       fi
     fi
   else

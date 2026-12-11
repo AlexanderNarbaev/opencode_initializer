@@ -3,7 +3,7 @@
 # Requires: MCP_PACKAGES, _npm_install, _retry
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_MCP"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_MCP"; then
   section "MCP servers & plugins"
   set +e # tolerate individual component failures
 

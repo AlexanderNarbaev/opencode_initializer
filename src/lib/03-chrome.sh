@@ -2,7 +2,7 @@
 # lib/03-chrome.sh — Google Chrome for Playwright (STEP 2b)
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_CHROME"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_CHROME"; then
   section "Google Chrome"
 
   if [ "$PKG_MANAGER" = "brew" ]; then
@@ -17,15 +17,15 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
     log "Google Chrome $(google-chrome-stable --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' || true) already installed"
   else
     CHROME_KEY_URL="https://dl.google.com/linux/linux_signing_key.pub"
-    sudo mkdir -p /usr/share/keyrings 2>/dev/null || true
-    if ! curl -fsSL --connect-timeout 10 "$CHROME_KEY_URL" 2>/dev/null | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg 2>/dev/null; then
-      sudo curl -fsSL --connect-timeout 10 "$CHROME_KEY_URL" 2>/dev/null | sudo gpg --dearmor -o /etc/apt/keyrings/google-chrome.gpg 2>/dev/null || true
+    _sudo_run mkdir -p /usr/share/keyrings 2>/dev/null || true
+    if ! curl -fsSL --connect-timeout 10 "$CHROME_KEY_URL" 2>/dev/null | _sudo_run gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg 2>/dev/null; then
+      sudo curl -fsSL --connect-timeout 10 "$CHROME_KEY_URL" 2>/dev/null | _sudo_run gpg --dearmor -o /etc/apt/keyrings/google-chrome.gpg 2>/dev/null || true
     fi
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" | \
-      sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null 2>&1 || true
-    sudo apt-get update -qq 2>/dev/null || true
-    sudo apt-get install -y -qq google-chrome-stable 2>/dev/null && log "Google Chrome installed" || warn "Chrome install failed"
-    command -v chromedriver &>/dev/null || sudo apt-get install -y -qq google-chromedriver 2>/dev/null || sudo apt-get install -y -qq chromium-chromedriver 2>/dev/null || true
+      _sudo_run tee /etc/apt/sources.list.d/google-chrome.list >/dev/null 2>&1 || true
+    _sudo_run apt-get update -qq 2>/dev/null || true
+    _sudo_run apt-get install -y -qq google-chrome-stable 2>/dev/null && log "Google Chrome installed" || warn "Chrome install failed"
+    command -v chromedriver &>/dev/null || _sudo_run apt-get install -y -qq google-chromedriver 2>/dev/null || _sudo_run apt-get install -y -qq chromium-chromedriver 2>/dev/null || true
   fi
 
   IS_WSL=false

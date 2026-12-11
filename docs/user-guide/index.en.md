@@ -318,6 +318,30 @@ agentic loop is what the budget is spent on.
 
 The router says what else it considered and why each of those lost.
 
+### The Machine Without a Network
+
+```bash
+dev bundle create      # on a machine that has a network
+# carry the bundle to the machine that has none
+bash setup.sh --airgap
+```
+
+A bundle carries everything the installer needs: the code, a Python, a
+Node and an OpenCode. Each of them is verified against the checksum
+that the release published before it is put into the bundle, so the
+copy that arrives on the other machine is the copy that was published.
+
+The installation on a machine without a network is the same
+installation. The difference is where the programs come from: the
+bundle instead of the package manager and the internet. The checks at
+the end of the run say "not applicable here" for the things that a
+machine without a network cannot have - the search engine, the
+database that was never installed because there was nowhere to install
+it from - instead of counting them as missing.
+
+The headless mode is a flag and not a mode, so it can be combined with
+the others: a machine without a network is headless too.
+
 ### The Cockpit
 
 ```bash

@@ -3,7 +3,7 @@
 # Requires: MODE, PROJECT_DIR, NEW_PROJECT_DIR
 set -euo pipefail
 
-if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "new" ]; then
+if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "new" ] || [ "$MODE" = "airgap" ]; then
   if [ "$MODE" = "new" ]; then
     PROJECT_DIR="$NEW_PROJECT_DIR"
   fi

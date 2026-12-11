@@ -3,7 +3,7 @@
 set -euo pipefail
 trap '_trap_cleanup "08-go"' ERR
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_GO"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_GO"; then
   section "Go"
   if ! command -v go &>/dev/null; then
     if [ "$PKG_MANAGER" = "brew" ]; then
@@ -15,13 +15,13 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
     GO_ARCH="${GO_ARCH:-linux-amd64}"
     GO_TAR="/tmp/go${GO_LATEST}.${GO_ARCH}.tar.gz"
     if _curl "https://go.dev/dl/go${GO_LATEST}.${GO_ARCH}.tar.gz" "$GO_TAR" 2>/dev/null; then
-      sudo rm -rf /usr/local/go 2>/dev/null || true
-      sudo tar -C /usr/local -xzf "$GO_TAR" && log "Go ${GO_LATEST} installed" || warn "Go tar extraction failed"
+      _sudo_run rm -rf /usr/local/go 2>/dev/null || true
+      _sudo_run tar -C /usr/local -xzf "$GO_TAR" && log "Go ${GO_LATEST} installed" || warn "Go tar extraction failed"
       rm -f "$GO_TAR"
       export PATH="/usr/local/go/bin:$PATH"
     else
       warn "Go download failed — trying apt fallback"
-      sudo apt-get install -y -qq golang-go 2>/dev/null && log "Go from apt" || warn "Go unavailable — install manually from https://go.dev/dl/"
+      _sudo_run apt-get install -y -qq golang-go 2>/dev/null && log "Go from apt" || warn "Go unavailable — install manually from https://go.dev/dl/"
     fi
     fi
   else
@@ -37,8 +37,8 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
       GO_ARCH="${GO_ARCH:-linux-amd64}"
       GO_TAR="/tmp/go${GO_LATEST}.${GO_ARCH}.tar.gz"
       if _curl "https://go.dev/dl/go${GO_LATEST}.${GO_ARCH}.tar.gz" "$GO_TAR" 2>/dev/null; then
-        sudo rm -rf /usr/local/go 2>/dev/null || true
-        sudo tar -C /usr/local -xzf "$GO_TAR" && log "Go upgraded to ${GO_LATEST}" || warn "Go upgrade failed"
+        _sudo_run rm -rf /usr/local/go 2>/dev/null || true
+        _sudo_run tar -C /usr/local -xzf "$GO_TAR" && log "Go upgraded to ${GO_LATEST}" || warn "Go upgrade failed"
         rm -f "$GO_TAR"
         export PATH="/usr/local/go/bin:$PATH"
       fi

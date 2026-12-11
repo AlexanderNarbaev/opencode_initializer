@@ -53,7 +53,7 @@ if [ -z "$ENABLED_SERVICES" ] && [ "${INTERACTIVE_DO_INFRA:-}" = "true" ]; then
 fi
 
 # ── Auto-enable core services if no selection ─────────────────────────────
-if [ -z "$ENABLED_SERVICES" ] && ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]); then
+if [ -z "$ENABLED_SERVICES" ] && ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]); then
   ENABLED_SERVICES="postgres qdrant redis prometheus grafana node_exporter memorylayer"
   info "Default infra services: postgres, qdrant, redis, prometheus, grafana, node_exporter, memorylayer"
 fi

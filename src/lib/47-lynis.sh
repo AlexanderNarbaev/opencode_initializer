@@ -22,14 +22,14 @@ _lynis_install() {
   _spin_start "Installing Lynis"
   # Supply-chain hardened: download key → verify → add repo
   _curl -fsSL "https://packages.cisofy.com/keys/cisofy-software-public.key" | \
-    sudo gpg --dearmor -o /usr/share/keyrings/cisofy-archive-keyring.gpg 2>/dev/null || {
+    _sudo_run gpg --dearmor -o /usr/share/keyrings/cisofy-archive-keyring.gpg 2>/dev/null || {
     _spin_stop "✗"
     warn "Lynis GPG key download failed — skipping Lynis"
     return 0
   }
   echo "deb [signed-by=/usr/share/keyrings/cisofy-archive-keyring.gpg] https://packages.cisofy.com/community/lynis/deb/ stable main" | \
-    sudo tee /etc/apt/sources.list.d/cisofy-lynis.list >/dev/null
-  sudo apt-get update -qq && sudo apt-get install -y -qq lynis
+    _sudo_run tee /etc/apt/sources.list.d/cisofy-lynis.list >/dev/null
+  sudo apt-get update -qq && _sudo_run apt-get install -y -qq lynis
   _spin_stop "✓"
   log "Lynis installed"
 }
@@ -42,7 +42,7 @@ _lynis_audit() {
   section "Lynis Security Audit"
   local report_file="${HOME}/.cache/opencode-setup/lynis-$(date +%Y%m%d-%H%M%S).log"
   _spin_start "Running Lynis quick audit"
-  sudo lynis audit system --quick --no-colors 2>/dev/null | tee "$report_file" || true
+  _sudo_run lynis audit system --quick --no-colors 2>/dev/null | tee "$report_file" || true
   _spin_stop "✓"
   local hardening_index
   hardening_index=$(grep "Hardening index" "$report_file" | grep -oE '[0-9]+' | head -1 || echo "0")
@@ -59,12 +59,12 @@ _lynis_setup_cron() {
     log "Lynis weekly cron already configured"
     return 0
   fi
-  sudo tee "$cron_file" >/dev/null <<'CRON'
+  _sudo_run tee "$cron_file" >/dev/null <<'CRON'
 #!/bin/bash
 # Weekly Lynis security audit — installed by opencode_initializer 47-lynis.sh
 /usr/sbin/lynis audit system --cronjob --no-colors > /var/log/lynis-weekly.log 2>&1
 CRON
-  sudo chmod +x "$cron_file"
+  _sudo_run chmod +x "$cron_file"
   log "Lynis weekly cron installed: $cron_file"
 }
 

@@ -119,7 +119,7 @@ _wal_pii_redacted() {
   _wal_agent_log "pii_redacted" "PII sanitized: ${detector_count} instance(s)" "$details" "1.0" "S1"
 }
 
-if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]; then
+if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]; then
   _wal_init
   _done=$(grep -oE 'DONE: [0-9]+' "$WAL_FILE" 2>/dev/null | grep -oE '[0-9]+' || echo "0")
   log "WAL resume: ${_done}/${WAL_TOTAL_MODULES} modules done"

@@ -11,7 +11,7 @@ if [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
   return 0
 fi
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_SYSTEM"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_SYSTEM"; then
   section "Auto-update system (topgrade + timer)"
 
   # ── topgrade — universal package updater ──────────────────────────────────

@@ -3,7 +3,7 @@
 set -euo pipefail
 trap '_trap_cleanup "10-dotnet"' ERR
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_DOTNET"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_DOTNET"; then
   section ".NET 10.0.302 SDK"
   if ! command -v dotnet &>/dev/null; then
     DOTNET_SCRIPT=$(mktemp /tmp/dotnet-install.XXXXXX.sh)
@@ -19,7 +19,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
       if [ "$PKG_MANAGER" = "brew" ]; then
         brew install --cask dotnet-sdk 2>/dev/null && log ".NET SDK from brew" || warn ".NET unavailable — install manually from https://dotnet.microsoft.com/"
       else
-        sudo apt-get install -y -qq dotnet-sdk-10.0 2>/dev/null && log ".NET 10.0.302 SDK from apt" || warn ".NET unavailable — install manually from https://dotnet.microsoft.com/"
+        _sudo_run apt-get install -y -qq dotnet-sdk-10.0 2>/dev/null && log ".NET 10.0.302 SDK from apt" || warn ".NET unavailable — install manually from https://dotnet.microsoft.com/"
       fi
     fi
   else

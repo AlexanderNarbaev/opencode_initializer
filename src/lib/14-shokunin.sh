@@ -3,7 +3,7 @@
 # Requires: MODE, PROJECT_DIR
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]) && _gate "INTERACTIVE_DO_SHOKUNIN"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_SHOKUNIN"; then
   section "Shokunin + Superpowers"
   if [ ! -d "$HOME/.shokunin" ]; then
     _download_verify "https://raw.githubusercontent.com/EliasOulkadi/shokunin/master/install.sh" /tmp/shokunin-install.sh && bash /tmp/shokunin-install.sh -y 2>/dev/null || true

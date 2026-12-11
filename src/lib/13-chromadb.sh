@@ -3,7 +3,7 @@
 # Requires: MODE
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]) && _gate "INTERACTIVE_DO_CHROMA"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_CHROMA"; then
   section "ChromaDB server"
   CHROMA_DATA="$HOME/.local/share/chroma"
   mkdir -p "$CHROMA_DATA"

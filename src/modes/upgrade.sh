@@ -6,20 +6,20 @@ set -euo pipefail
 section "UPGRADE: system packages"
 _pkg_update
 case "$PKG_MANAGER" in
-  apt) sudo apt-get full-upgrade -y -q -o APT::Get::Fix-Missing=true 2>/dev/null || true
-       sudo apt-get autoremove -y -q 2>/dev/null || true
-       sudo apt-get autoclean -y -q 2>/dev/null || true ;;
-  dnf) sudo dnf upgrade --refresh -y 2>/dev/null || true
-       sudo dnf autoremove -y 2>/dev/null || true ;;
-  pacman) sudo pacman -Syu --noconfirm 2>/dev/null || true ;;
-  apk) sudo apk upgrade --available 2>/dev/null || true ;;
-  zypper) sudo zypper --non-interactive dup 2>/dev/null || true ;;
+  apt) _sudo_run apt-get full-upgrade -y -q -o APT::Get::Fix-Missing=true 2>/dev/null || true
+       _sudo_run apt-get autoremove -y -q 2>/dev/null || true
+       _sudo_run apt-get autoclean -y -q 2>/dev/null || true ;;
+  dnf) _sudo_run dnf upgrade --refresh -y 2>/dev/null || true
+       _sudo_run dnf autoremove -y 2>/dev/null || true ;;
+  pacman) _sudo_run pacman -Syu --noconfirm 2>/dev/null || true ;;
+  apk) _sudo_run apk upgrade --available 2>/dev/null || true ;;
+  zypper) _sudo_run zypper --non-interactive dup 2>/dev/null || true ;;
   brew) brew upgrade 2>/dev/null || true ;;
 esac
 log "$PKG_MANAGER upgraded"
 
 section "UPGRADE: snap packages"
-command -v snap &>/dev/null && sudo snap refresh 2>/dev/null || true
+command -v snap &>/dev/null && _sudo_run snap refresh 2>/dev/null || true
 log "snap refreshed"
 
 section "UPGRADE: SDKMAN"
@@ -51,8 +51,8 @@ if command -v go &>/dev/null; then
     info "Go ${GO_CURRENT} → ${GO_LATEST}"
     GO_TAR="/tmp/go${GO_LATEST}.linux-amd64.tar.gz"
     curl -fsSL --connect-timeout 30 "https://go.dev/dl/go${GO_LATEST}.linux-amd64.tar.gz" -o "$GO_TAR" 2>/dev/null && \
-      sudo rm -rf /usr/local/go 2>/dev/null || true
-    sudo tar -C /usr/local -xzf "$GO_TAR" && log "Go ${GO_LATEST}" || warn "Go upgrade failed"
+      _sudo_run rm -rf /usr/local/go 2>/dev/null || true
+    _sudo_run tar -C /usr/local -xzf "$GO_TAR" && log "Go ${GO_LATEST}" || warn "Go upgrade failed"
     rm -f "$GO_TAR"
   else
     log "Go ${GO_CURRENT} (latest)"

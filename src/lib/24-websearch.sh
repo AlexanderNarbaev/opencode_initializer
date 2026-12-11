@@ -3,7 +3,7 @@
 # Installs SearXNG Docker container, sanitizer proxy, and mcp-searxng MCP server
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]) && _gate "INTERACTIVE_DO_SYSTEM"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_SYSTEM"; then
   section "SearXNG — Web Search Engine"
 
   SANITIZER_PORT=8888

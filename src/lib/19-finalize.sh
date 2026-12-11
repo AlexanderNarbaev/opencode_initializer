@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # ── STEP 15: Git config ─────────────────────────────────────────────────────
-if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
+if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]; then
   section "Git configuration"
   [ -n "$GIT_NAME" ] && git config --global user.name "$GIT_NAME"
   [ -n "$GIT_EMAIL" ] && git config --global user.email "$GIT_EMAIL"
@@ -15,7 +15,7 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
 fi
 
 # ── STEP 16: PATH persistence — single clean source ─────────────────────────
-if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
+if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]; then
   section "PATH persistence"
 
   PATH_LINE="export PATH=\"\$HOME/.npm-global/bin:\$HOME/.local/bin:\$HOME/.n/bin:\$HOME/.bun/bin:\$HOME/.cargo/bin:\$HOME/.jbang/bin:\$HOME/.dotnet:\$HOME/.dotnet/tools:\$HOME/go/bin:/usr/local/go/bin:\$PATH\""
@@ -100,7 +100,7 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
 fi
 
 # ── STEP 17: Fix .zshrc + P10k instant prompt ───────────────────────────────
-if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
+if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]; then
   section "Fixing .zshrc & P10k compatibility"
 
   P10K_FILE="$HOME/.p10k.zsh"
@@ -117,7 +117,7 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
 fi
 
 # ── STEP 18: Auth reminder ──────────────────────────────────────────────────
-if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
+if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]; then
   section "Authorization reminder"
   if [ -n "${DEEPSEEK_KEY:-}" ]; then
     info "DeepSeek API key configured — exported as DEEPSEEK_API_KEY in profile"
@@ -134,7 +134,7 @@ mkdir -p "$HOME/.config/opencode/sessions" 2>/dev/null || true
 chmod 700 "$HOME/.config/opencode/sessions" 2>/dev/null || true
 
 # ── STEP 18b: Config file + dev CLI ─────────────────────────────────────────
-if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]; then
+if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]; then
   section "Config file + dev CLI"
   CONFIG_FILE="${HOME}/.config/opencode-setup/setup.conf"
   mkdir -p "$(dirname "$CONFIG_FILE")"
@@ -161,7 +161,34 @@ fi
 # ── STEP 19: Verification ───────────────────────────────────────────────────
 section "Verification"
 PASS=0; FAIL=0
-_check() { if eval "$2" &>/dev/null; then log "$1 — OK"; PASS=$((PASS+1)); else warn "$1 — MISSING"; FAIL=$((FAIL+1)); fi; }
+# The count of the checks that do not apply to this machine.
+SKIP_COUNT=0
+
+# _check NAME COMMAND
+#
+# Whether the thing is there.
+#
+# On a machine without a network some of the things cannot be there -
+# the search engine, the sanitizer, the database that was never
+# installed because the machine has no network to install it from.
+# Such a check is not a failure: it is a check that does not apply.
+#
+# It used to be counted as a failure, so the run of a machine without a
+# network always ended with "the installation failed" - and the person
+# who read that had no way of knowing that the thing that failed to be
+# found was never supposed to be there.
+_check() {
+  if eval "$2" &>/dev/null; then
+    log "$1 — OK"
+    PASS=$((PASS+1))
+  elif [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
+    info "$1 — not applicable on this machine"
+    SKIP_COUNT=$((SKIP_COUNT+1))
+  else
+    warn "$1 — MISSING"
+    FAIL=$((FAIL+1))
+  fi
+}
 
 _check "Docker"        "docker --version"
 _check "Java"          "java -version 2>&1 | head -1"
@@ -235,8 +262,24 @@ _check "SearXNG API"        "curl -sf http://localhost:8080/search?q=test &>/dev
 _check "Sanitizer proxy"    "curl -sf http://localhost:8888/search?q=test &>/dev/null"
 
 echo
-log "Verification: $PASS passed, $FAIL failed"
-echo -e "  Providers: ${#PROVIDER_REGISTRY[@]} registered"
+if [ "${SKIP_COUNT:-0}" -gt 0 ]; then
+  log "Verification: $PASS passed, $FAIL failed, $SKIP_COUNT not applicable here"
+else
+  log "Verification: $PASS passed, $FAIL failed"
+fi
+# The registry of the providers is loaded by another module. On a run
+# where that module was not loaded - the headless mode, for one - the
+# array does not exist, and reading its length ended the run at the
+# very last line, after everything had already been done.
+#
+# The length is read through a variable that is always there: the array
+# itself is not, and "set -u" treats an unset array as an error before
+# the fallback is ever reached.
+_provider_count=0
+if declare -p PROVIDER_REGISTRY >/dev/null 2>&1; then
+  _provider_count="${#PROVIDER_REGISTRY[@]}"
+fi
+echo -e "  Providers: $_provider_count registered"
 
 echo -e "${GREEN}============================================================${NC}"
 echo -e "${GREEN}       BOOTSTRAP COMPLETE (${SCRIPT_VERSION}) · Mode: $MODE${NC}"

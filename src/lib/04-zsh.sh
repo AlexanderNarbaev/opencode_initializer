@@ -2,7 +2,7 @@
 # lib/04-zsh.sh — Zsh + Oh My Zsh + Powerlevel10k (STEP 3)
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]) && _gate "INTERACTIVE_DO_ZSH"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_ZSH"; then
   section "Zsh + Oh My Zsh + Powerlevel10k"
 
   ZSH_VER=$(zsh --version 2>/dev/null | awk '{print $2}' | cut -d. -f1,2 || echo "0")
@@ -13,7 +13,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]) && _gate "INTERACTIVE_DO_ZSH
     if [ "$PKG_MANAGER" = "brew" ]; then
       brew install zsh 2>/dev/null || true
     else
-      sudo apt-get install -y -qq zsh 2>/dev/null || true
+      _sudo_run apt-get install -y -qq zsh 2>/dev/null || true
     fi
   fi
   log "zsh $(zsh --version 2>/dev/null | awk '{print $2}')"

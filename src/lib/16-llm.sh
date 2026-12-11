@@ -7,7 +7,7 @@ trap '_trap_cleanup "16-llm"' ERR
 
 
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]) && _gate "INTERACTIVE_DO_LLM"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_LLM"; then
   section "Local LLM runtimes"
 
   # ── Hardware auto-detection ──────────────────────────────────────────────
@@ -93,7 +93,7 @@ with open(os.path.join(home, '.config/opencode/hardware.json'), 'w') as f:
     if [ "$PKG_MANAGER" = "brew" ]; then
       brew install --cask ollama 2>/dev/null || brew install ollama 2>/dev/null || true
     else
-      command -v zstd &>/dev/null || sudo apt-get install -y zstd 2>/dev/null || true
+      command -v zstd &>/dev/null || _sudo_run apt-get install -y zstd 2>/dev/null || true
       _curl "https://ollama.ai/install.sh" /tmp/ollama-install.sh 2>/dev/null && bash /tmp/ollama-install.sh 2>/dev/null || true
       rm -f /tmp/ollama-install.sh
     fi

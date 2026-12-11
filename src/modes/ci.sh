@@ -5,7 +5,9 @@
 # Non-interactive, zero GUI dependencies
 set -euo pipefail
 
-if [ "$MODE" != "ci" ]; then return 0; fi
+# The headless mode is a flag now, so it can be combined with the other
+# modes: a machine without a network is headless too.
+if [ "${CI_MODE:-false}" != "true" ]; then return 0; fi
 
 section "CI/CD Headless Mode — Minimal AI Agent Setup"
 if [ "${DRY_RUN:-false}" = "true" ]; then

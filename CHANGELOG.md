@@ -32,6 +32,42 @@
 
 ### Added
 
+* **The installer works on a machine that has never seen a network.**
+  The offline bundle now carries a Python, a Node and an OpenCode, each
+  verified against the checksum that the release published, and the
+  installation on a machine without a network is the same installation.
+
+  It was not. The bundle was created by copying the whole working
+  tree, and the copy failed on a compiled cache file that could not be
+  read - so the bundle was never created. The manifest listed itself,
+  and the verification reported the bundle as corrupt. The archive was
+  unpacked one directory too high, so the bundle was never where the
+  rest of the run expected it. The Python of the bundle was looked for
+  after the bundle was unpacked - and it was unpacked after the
+  question "is there a Python" had been answered. The checksum of the
+  OpenCode release was looked for a few lines ahead of the name of the
+  asset, which is a few dozen lines behind it.
+
+  The modes of the modules were "full", "reinit" and "update", so in
+  the air-gap mode the modules did nothing - and the run said "done"
+  for a step that had done nothing. The headless mode was a mode, so
+  "--airgap --ci" cancelled the air-gap part: the bundle was never
+  unpacked and the machine had no Python. The headless mode is a flag
+  now, and can be combined with the others.
+
+  A machine that is already root does not need sudo, and a sudo that is
+  not installed failed the run over a package that was wanted, not
+  needed. The escalation follows the machine now.
+
+  The checks at the end of the run say "not applicable here" for the
+  things a machine without a network cannot have, instead of counting
+  them as missing - so the end of the run says something true.
+
+  The installer also no longer stops on the first thing it cannot do:
+  a package without a name, a variable that was never set, a reading of
+  a configuration that does not exist. Each of those ended a run that
+  was otherwise fine.
+
 * **The panel shows the three things that needed a command and a reading
   of the output.** The budget - what has been spent against the limit and
   whether the next call may happen. What the agent did - the recent

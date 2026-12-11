@@ -3,7 +3,7 @@
 set -euo pipefail
 trap '_trap_cleanup "05-java"' ERR
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_JAVA"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_JAVA"; then
   section "Java 25 LTS + Gradle + Maven + jbang"
 
   if ! command -v java &>/dev/null; then
@@ -16,10 +16,10 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
     JAVA_TAR="/tmp/jdk${JAVA_MAJOR}.tar.gz"
     info "Downloading Java ${JAVA_MAJOR} from Adoptium..."
     if _curl "$ADOPTIUM_URL" "$JAVA_TAR" 2>/dev/null; then
-      sudo mkdir -p /usr/lib/jvm
-      sudo tar -xzf "$JAVA_TAR" -C /usr/lib/jvm 2>/dev/null && \
-        sudo update-alternatives --install /usr/bin/java java /usr/lib/jvm/jdk-${JAVA_MAJOR}*/bin/java 1 2>/dev/null && \
-        sudo update-alternatives --install /usr/bin/javac javac /usr/lib/jvm/jdk-${JAVA_MAJOR}*/bin/javac 1 2>/dev/null && \
+      _sudo_run mkdir -p /usr/lib/jvm
+      _sudo_run tar -xzf "$JAVA_TAR" -C /usr/lib/jvm 2>/dev/null && \
+        _sudo_run update-alternatives --install /usr/bin/java java /usr/lib/jvm/jdk-${JAVA_MAJOR}*/bin/java 1 2>/dev/null && \
+        _sudo_run update-alternatives --install /usr/bin/javac javac /usr/lib/jvm/jdk-${JAVA_MAJOR}*/bin/javac 1 2>/dev/null && \
         log "Java ${JAVA_MAJOR} (Adoptium)" || warn "Java Adoptium setup failed"
       rm -f "$JAVA_TAR"
     else
@@ -63,7 +63,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
       brew install zig 2>/dev/null && log "Zig via brew" || warn "Zig unavailable"
     else
     if command -v snap &>/dev/null; then
-      sudo snap install zig --classic 2>/dev/null && log "Zig from snap"
+      _sudo_run snap install zig --classic 2>/dev/null && log "Zig from snap"
     fi
     if ! command -v zig &>/dev/null; then
       ZIG_VER="0.15.2"; ZIG_TARGET=""
@@ -72,9 +72,9 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
       ZIG_DIR="/usr/local/lib/zig-$ZIG_VER"
       if [ ! -d "$ZIG_DIR" ]; then
         if _curl "$ZIG_URL" /tmp/zig.tar.xz 2>/dev/null; then
-          sudo mkdir -p "$ZIG_DIR" && \
-          sudo tar -xJf /tmp/zig.tar.xz -C "$ZIG_DIR" --strip-components=1 2>/dev/null && \
-          sudo ln -sf "$ZIG_DIR/zig" /usr/local/bin/zig && \
+          _sudo_run mkdir -p "$ZIG_DIR" && \
+          _sudo_run tar -xJf /tmp/zig.tar.xz -C "$ZIG_DIR" --strip-components=1 2>/dev/null && \
+          _sudo_run ln -sf "$ZIG_DIR/zig" /usr/local/bin/zig && \
           log "Zig $ZIG_VER installed (direct)" || warn "Zig direct install failed"
         else
           warn "Zig $ZIG_VER not released yet, trying apt..."
@@ -93,7 +93,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
       brew install --cask temurin 2>/dev/null || true
       brew install gradle maven 2>/dev/null && log "Gradle/Maven from brew" || warn "Java unavailable"
     else
-      sudo apt-get install -y -qq openjdk-25-jdk gradle maven 2>/dev/null && log "Java/Gradle/Maven from apt (JDK 25 LTS)" || warn "Java unavailable"
+      _sudo_run apt-get install -y -qq openjdk-25-jdk gradle maven 2>/dev/null && log "Java/Gradle/Maven from apt (JDK 25 LTS)" || warn "Java unavailable"
     fi
   fi
   _step_done step_java

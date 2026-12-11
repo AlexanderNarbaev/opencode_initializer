@@ -5,7 +5,7 @@
 # References: smixs/skill-conductor pattern (5-stage lifecycle).
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]) && _gate "INTERACTIVE_DO_BEST_PRACTICES"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_BEST_PRACTICES"; then
   section "Best Practices Skills (smixs curated)"
 
   SMIXS_SKILLS_DIR="$HOME/.config/opencode/skills/smixs"

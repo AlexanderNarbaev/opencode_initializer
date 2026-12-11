@@ -3,7 +3,7 @@
 # Requires: MODE, PROJECT_DIR
 set -euo pipefail
 
-if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "fix-config" ]; then
+if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "fix-config" ] || [ "$MODE" = "airgap" ]; then
   section "Generating opencode.json with all MCPs"
 
   generate_opencode_json() {

@@ -3,7 +3,7 @@
 # Requires: MODE
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]) && _gate "INTERACTIVE_DO_LLM"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_LLM"; then
   section "Open WebUI: user service"
 
   if ! command -v open-webui &>/dev/null; then

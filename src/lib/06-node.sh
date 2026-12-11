@@ -2,7 +2,7 @@
 # lib/06-node.sh — Node.js 24 via n (STEP 5)
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) && _gate "INTERACTIVE_DO_NODE"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_NODE"; then
   section "Node.js 24"
   N_PREFIX="${N_PREFIX:-$HOME/.n}"
   mkdir -p "$N_PREFIX" ~/.npm-global
@@ -19,7 +19,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]) &&
       if [ "$PKG_MANAGER" = "brew" ]; then
         brew install node 2>/dev/null && log "Node.js from brew" || warn "Node.js unavailable"
       else
-        sudo apt-get install -y -qq nodejs npm 2>/dev/null && log "Node.js from apt" || warn "Node.js unavailable"
+        _sudo_run apt-get install -y -qq nodejs npm 2>/dev/null && log "Node.js from apt" || warn "Node.js unavailable"
       fi
     }
   else

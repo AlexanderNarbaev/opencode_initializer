@@ -3,7 +3,7 @@
 # Integrates with Qdrant (from 30-infra.sh) for vector storage
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ]) && _gate "INTERACTIVE_DO_RAG"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_RAG"; then
   section "RAG System — Corporate Knowledge Assistant"
 
   RAG_DIR="${RAG_DIR:-$HOME/Projects/rag-system}"
