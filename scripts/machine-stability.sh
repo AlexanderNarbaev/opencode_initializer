@@ -298,6 +298,15 @@ SystemMaxUse=500M
 EOF
     systemctl restart systemd-journald >/dev/null 2>&1 && ok "journald limited to 500M" || warn "journald restart failed"
   fi
+
+  # 3e. The journal that is already written is not shortened by the
+  # limit above: the limit applies to what comes next. The files that
+  # are on the disk are vacuumed, so the space is given back now.
+  if have journalctl; then
+    journalctl --vacuum-size=500M >/dev/null 2>&1 \
+      && ok "journal vacuumed to 500M" \
+      || warn "journal vacuum failed"
+  fi
 }
 
 # ── Only the docker egress repair ────────────────────────────────────────

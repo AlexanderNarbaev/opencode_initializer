@@ -46,3 +46,8 @@ reports/
 _trash/
 .legacy-backup/
 .purge-state.md
+
+# The artifacts of the spec-driven work. They are written by the
+# specification mode of the project and they describe one piece of work
+# at a time, so they belong to the machine and not to the repository.
+specs/
