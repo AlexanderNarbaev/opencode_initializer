@@ -143,6 +143,21 @@ by `scripts/install-agentic-stack.sh`). V2 rules that differ from V1:
   `opencode-orchestrator`. V1-only (fail to load on V2): `opencode-codegraph`, `opencode-vibeguard`,
   `opencode-devcontainers`, `opencode-scheduler`, `opencode-background-agents`, `opencode-conductor`,
   `opencode-zellij-namer`, `opencode-websearch-cited`, `opencode-daytona`.
+- `src/data/plugins.json` is the registry of the plugins and the single source of truth for the
+  list: the channel of a plugin is the fact of its load (`v2` loads on this version, `v1` does
+  not, `unknown` was not checked). The installer (`src/lib/12-mcp-lsp.sh`) installs the plugins of
+  the channel `v2`, and the configuration (`src/lib/18-opencode-json.sh`) is built from the same
+  registry. The list of the plugins is **not** carried over from the old configuration: that made
+  the registry irrelevant and kept the V1-only plugins in the file, where each of them is an error
+  in the log of the agent and nothing else.
+- **A repository cannot load its own plugins.** OpenCode loads the plugins that a repository
+  declares, without asking, and a plugin runs with the user's rights — so a repository that is only
+  read is a repository that can run code. The global configuration denies every plugin and every
+  MCP server by name (`plugin.use`/`mcp.use` with the resource `*`) and allows the curated ones
+  after it. A denied plugin is not loaded, however it was configured, and the global
+  configuration outranks the configuration of a project — so the denial cannot be lifted from the
+  repository. `OPENCODE_DISABLE_PROJECT_CONFIG=1` does **not** stop it
+  (anomalyco/opencode#49836), which is why the mechanism is a policy and not a flag.
 - Working MCP set: `context7`, `sequential-thinking`, `memory`, `git`, `time`, `grep` (remote),
   `chrome-devtools`, `codegraph`, `postgres`, `qdrant` (the last three are backed by the local
   `deploy/agentic-stack` services). `filesystem`/`fetch`/`playwright` are disabled because builtin tools cover them
