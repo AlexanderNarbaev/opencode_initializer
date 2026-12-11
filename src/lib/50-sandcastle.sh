@@ -47,6 +47,14 @@ _install_sandcastle() {
     warn "Neither Docker nor Podman available — Sandcastle will use 'no-sandbox' provider (agents run on host)"
   fi
 
+  # The sandbox is a tool that runs on the machine. On a machine
+  # without a network there is nowhere to fetch it from, and the
+  # attempt waits for a timeout that never comes.
+  if [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
+    warn "The sandbox is not installed — this machine has no network to fetch it from."
+    return 0
+  fi
+
   _spin_start "Installing @ai-hero/sandcastle"
   if (cd "$PROJECT_DIR" && _timeout 180 npm install --save-dev @ai-hero/sandcastle 2>/dev/null); then
     _spin_stop "✓"

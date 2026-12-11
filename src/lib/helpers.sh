@@ -498,8 +498,15 @@ _npm_install_global() {
   cache="$(_mcp_cache_dir 2>/dev/null || echo "$MCP_CACHE")"
 
   if [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
+    # The name of the package may carry a version. "pkg@latest" is not
+    # the name of a file, and the file of the package in the cache is
+    # named after the package and its version: "pkg-1.2.3.tgz".
+    local spec="$pkg"
+    case "$spec" in
+      *@*) spec="${spec%@*}" ;;
+    esac
     local tarball
-    tarball="$(_latest_file "$cache/${pkg##*/}-"*.tgz)"
+    tarball="$(_latest_file "$cache/${spec##*/}-"*.tgz)"
     if [ -n "$tarball" ]; then
       _timeout 180 npm install -g "$tarball" --prefer-offline 2>/dev/null && return 0
     fi
@@ -523,11 +530,17 @@ _npm_install() {
   local cache
   cache="$(_mcp_cache_dir)"
   mkdir -p "$cache" 2>/dev/null || true
-  local tgz="$cache/${pkg_name}-latest.tgz"
-  [ -f "$tgz" ] && _timeout 120 npm install -g "$tgz" --prefer-offline 2>/dev/null && {
-    log "MCP: $name (cached)"
-    return 0
-  }
+  # The file of the package in the cache is named after the package and
+  # its version. It used to be looked for under the name "-latest", and
+  # the file of that name is never there - so the cache was never used.
+  local tgz
+  tgz="$(_latest_file "$cache/${pkg_name}-"*.tgz)"
+  if [ -n "$tgz" ]; then
+    _timeout 120 npm install -g "$tgz" --prefer-offline 2>/dev/null && {
+      log "MCP: $name (cached)"
+      return 0
+    }
+  fi
   # On a machine without a network there is nothing to fetch from.
   #
   # The attempt was made anyway, and every attempt waits for a timeout
