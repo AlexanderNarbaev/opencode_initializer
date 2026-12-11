@@ -1176,7 +1176,17 @@ if [ "${DRY_RUN:-false}" != "true" ] && [ "${PARALLEL_INSTALL:-true}" = "true" ]
   _run_step step_mise "mise tool manager" "$SCRIPT_DIR/src/lib/29-mise.sh" &
   _run_step step_just "just task runner" "$SCRIPT_DIR/src/lib/23-just.sh" &
   _run_step step_websearch "Web Search Engine" "$SCRIPT_DIR/src/lib/24-websearch.sh" &
-  wait
+  # The jobs are waited for by their own numbers.
+  #
+  # A bare "wait" waits for every background process of the shell, and
+  # one of them is the "tee" of the log: it holds the output of the
+  # run open, and it ends only when the run ends. So the run waited
+  # for the log to end, and the log ended when the run ended - and the
+  # installation never finished.
+  parallel_pids=($!)
+  for parallel_pid in "${parallel_pids[@]}"; do
+    wait "$parallel_pid" 2>/dev/null || true
+  done
 else
   _run_step step_rag "RAG System (optional)" "$SCRIPT_DIR/src/lib/21-rag.sh"
   _run_step step_webui "Open WebUI service" "$SCRIPT_DIR/src/lib/22-webui-service.sh"
