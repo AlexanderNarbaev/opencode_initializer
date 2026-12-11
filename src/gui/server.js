@@ -307,6 +307,106 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // --- The budget: what has been spent, and whether the next call may happen ---
+  //
+  // A budget that is only reported is not a limit. The panel shows what
+  // the limit is and whether the next call would happen, so the question
+  // is answered before the money is spent and not after.
+  if (api === '/budget') {
+    const registry = path.join(__dirname, '..', '..', 'src', 'data', 'routing.json');
+    let budget = null, spent = 0, ratio = null;
+    try {
+      const routing = JSON.parse(fs.readFileSync(registry, 'utf-8'));
+      const budgets = (routing.cost_policy || {}).monthly_budgets || {};
+      budget = budgets.deepseek || null;
+    } catch {}
+    // The spend comes from the token tracker, which records every call.
+    const tracker = path.join(HOME, '.config/opencode/logs/token-tracker/tokens.jsonl');
+    try {
+      const lines = fs.readFileSync(tracker, 'utf-8').split('\n');
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const record = JSON.parse(line);
+          if (record.provider === 'deepseek') spent += Number(record.cost) || 0;
+        } catch {}
+      }
+    } catch {}
+    if (budget) ratio = spent / budget;
+    json(res, {
+      provider: 'deepseek',
+      budget: budget,
+      spent: Number(spent.toFixed(6)),
+      ratio: ratio === null ? null : Number(ratio.toFixed(4)),
+      allowed: budget === null || spent < budget,
+    });
+    return;
+  }
+
+  // --- The trace: what the agent decided and what it did ---
+  //
+  // The complaint this answers is "the agent is a black box". The panel
+  // shows the recent sessions with the model and the cost, so the
+  // question can be asked from the same place everything else is.
+  if (api === '/trace') {
+    const tracker = path.join(HOME, '.config/opencode/logs/token-tracker/tokens.jsonl');
+    const sessions = path.join(HOME, '.config/opencode/logs/token-tracker/sessions.jsonl');
+    const titles = {};
+    try {
+      for (const line of fs.readFileSync(sessions, 'utf-8').split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const record = JSON.parse(line);
+          if (record.sessionId) titles[record.sessionId] = record.title || '';
+        } catch {}
+      }
+    } catch {}
+    const bySession = {};
+    try {
+      for (const line of fs.readFileSync(tracker, 'utf-8').split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const record = JSON.parse(line);
+          const id = record.sessionId;
+          if (!id) continue;
+          if (!bySession[id]) {
+            bySession[id] = { id, title: titles[id] || id, model: record.model, provider: record.provider, calls: 0, cost: 0, last: 0 };
+          }
+          bySession[id].calls += 1;
+          bySession[id].cost += Number(record.cost) || 0;
+          bySession[id].last = Math.max(bySession[id].last, Number(record._ts) || 0);
+        } catch {}
+      }
+    } catch {}
+    const list = Object.values(bySession).sort((a, b) => b.last - a.last).slice(0, 25)
+      .map(s => ({ ...s, cost: Number(s.cost.toFixed(6)) }));
+    json(res, { sessions: list });
+    return;
+  }
+
+  // --- What each route can actually do ---
+  //
+  // The registry of capabilities is made of measurements taken on this
+  // machine, and the panel shows them with the sample they came from:
+  // a number from two sessions is not a measurement, and saying so is
+  // part of the point.
+  if (api === '/capabilities') {
+    const registry = path.join(__dirname, '..', '..', 'src', 'data', 'model-capabilities.json');
+    let models = [];
+    try {
+      const data = JSON.parse(fs.readFileSync(registry, 'utf-8'));
+      models = Object.entries(data.models || {}).map(([name, entry]) => ({
+        name,
+        tool_calling: entry.tool_calling,
+        tool_calls_per_call: entry.tool_calls_per_call,
+        sessions_measured: entry.sessions_measured || 0,
+        prepaid: !!entry.prepaid,
+      }));
+    } catch {}
+    json(res, { models });
+    return;
+  }
+
   if (api === '/logs') {
     const logFile = path.join(HOME, '.cache/opencode-setup/setup.log');
     let logs = [];

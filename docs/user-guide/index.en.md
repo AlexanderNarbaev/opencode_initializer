@@ -346,6 +346,32 @@ The log tab reads the log of OpenCode itself, not only the journal of
 the services: the journal holds what the services wrote, and the file
 holds the record of what the agent did.
 
+### The Panel
+
+```bash
+dev gui start   # the web panel on port 4200
+```
+
+The panel shows the machine: the providers and whether they answer, the
+models that are installed, the MCP servers and the language servers that
+are really there, the infrastructure and its state, the metrics, and the
+backups.
+
+Three of its panels answer the questions that used to need a command and
+a reading of the output:
+
+- **The budget** - what has been spent against the limit, and whether
+  the next call may happen. A budget that is only reported is not a
+  limit; the panel shows the limit next to the spending, so the question
+  is answered before the money is spent.
+- **What the agent did** - the recent sessions with the model and the
+  cost of each. The complaint this answers is "the agent is a black
+  box"; the panel shows it from the same place everything else is shown.
+- **What each route can do** - the measured capability of every route,
+  with the sample the measurement came from. A number taken from two
+  sessions is not a measurement, and the panel says so rather than
+  showing the number as if it meant something.
+
 ## Working with AI
 
 ### Basic Code Generation

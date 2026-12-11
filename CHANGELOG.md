@@ -32,6 +32,19 @@
 
 ### Added
 
+* **The panel shows the three things that needed a command and a reading
+  of the output.** The budget - what has been spent against the limit and
+  whether the next call may happen. What the agent did - the recent
+  sessions with the model and the cost of each. And what each route can
+  do - the measured capability of every route, with the sample the
+  measurement came from.
+
+  The last one says "not enough sessions to say" where the sample is too
+  small, because a number taken from two sessions is not a measurement,
+  and showing it as if it meant something is the mistake the whole
+  capability registry exists to avoid.
+
+  Suite: 428 passed, 0 failed, 7 skipped.
 * **The route is chosen by what a model can do, not by the name of the
   task.** The complaint: "the local model is unreliable at tool calling",
   and the more general one behind it - a route was chosen by the name of

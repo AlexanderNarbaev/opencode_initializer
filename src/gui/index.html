@@ -173,6 +173,30 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
 <div class="card"><table id="infra-table"><thead><tr><th>Service</th><th>Port</th><th>Status</th><th>Actions</th></tr></thead><tbody></tbody></table></div>
 </div>
 
+<div class="section" id="budget">
+<h2>The Budget</h2>
+<div class="action-bar">
+  <button class="btn btn-primary" onclick="loadBudget()">🔄 Refresh</button>
+</div>
+<div class="card"><table id="budget-table"><thead><tr><th>Route</th><th>Spent</th><th>Budget</th><th>Next call</th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<div class="section" id="trace">
+<h2>What the Agent Did</h2>
+<div class="action-bar">
+  <button class="btn btn-primary" onclick="loadTrace()">🔄 Refresh</button>
+</div>
+<div class="card"><table id="trace-table"><thead><tr><th>Session</th><th>Model</th><th>Calls</th><th>Cost</th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<div class="section" id="capabilities">
+<h2>What Each Route Can Do</h2>
+<div class="action-bar">
+  <button class="btn btn-primary" onclick="loadCapabilities()">🔄 Refresh</button>
+</div>
+<div class="card"><table id="capabilities-table"><thead><tr><th>Route</th><th>Tool calling</th><th>Measured over</th><th>Paid</th></tr></thead><tbody></tbody></table></div>
+</div>
+
 <div class="section" id="metrics">
 <h2>Metrics — Grafana Dashboards</h2>
 <div class="action-bar">
@@ -290,7 +314,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadOverview();loadActiveModel();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();
+  loadOverview();loadActiveModel();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -416,6 +440,47 @@ async function loadLSP(){
       <td><span class="badge ${l.installed?'badge-ok':'badge-err'}">${l.installed?'Ready':'Missing'}</span></td>
       <td>${l.languages||'-'}</td>
     </tr>`).join('');
+  }catch(e){}
+}
+
+async function loadBudget(){
+  try{
+    const d=await fetch(API+'/budget').then(r=>r.json());
+    const spent=d.spent||0, budget=d.budget;
+    document.querySelector('#budget-table tbody').innerHTML=`<tr>
+      <td>${d.provider||'-'}</td>
+      <td>$${spent.toFixed(4)}</td>
+      <td>${budget===null?'not set':'$'+budget.toFixed(2)}</td>
+      <td><span class="badge ${d.allowed?'badge-ok':'badge-warn'}">${d.allowed?'allowed':'the budget is reached'}</span></td>
+    </tr>`;
+  }catch(e){}
+}
+
+async function loadTrace(){
+  try{
+    const d=await fetch(API+'/trace').then(r=>r.json());
+    document.querySelector('#trace-table tbody').innerHTML=(d.sessions||[]).map(s=>`<tr>
+      <td>${(s.title||s.id||'').slice(0,44)}</td>
+      <td>${s.model||'-'}</td>
+      <td>${s.calls||0}</td>
+      <td>$${(s.cost||0).toFixed(4)}</td>
+    </tr>`).join('') || '<tr><td colspan="4">No sessions recorded</td></tr>';
+  }catch(e){}
+}
+
+async function loadCapabilities(){
+  try{
+    const d=await fetch(API+'/capabilities').then(r=>r.json());
+    document.querySelector('#capabilities-table tbody').innerHTML=(d.models||[]).map(m=>{
+      const grade=m.tool_calling==='strong'?'badge-ok':(m.tool_calling==='unknown'?'badge-warn':'badge-info');
+      const sample=m.sessions_measured>=5?m.sessions_measured+' sessions':'not enough sessions to say';
+      return `<tr>
+        <td>${m.name}</td>
+        <td><span class="badge ${grade}">${m.tool_calling||'unknown'}</span></td>
+        <td>${sample}</td>
+        <td>${m.prepaid?'prepaid':'metered'}</td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="4">No registry</td></tr>';
   }catch(e){}
 }
 
