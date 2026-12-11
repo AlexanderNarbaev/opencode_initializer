@@ -724,6 +724,20 @@ while [[ $# -gt 0 ]]; do case $1 in
 esac
 done
 
+# ── Process skip flags (v3.5.0) ──────────────────────────────────────────────
+#
+# The flags are read here, right after the arguments are parsed, and not
+# later.
+#
+# The flags say which parts of the installation are not wanted, and a
+# flag that is read after the steps have run has already missed the
+# step it was meant to skip: the optional modules were installed while
+# the flag that named them was still unread.
+if [ -n "${SKIP_FLAGS:-}" ]; then
+  section "Skip Flags"
+  _process_skip_flags "$SKIP_FLAGS"
+fi
+
 # ── Early-exit modes ─────────────────────────────────────────────────────────
 # ── Step runner (defined EARLY: modes/*.sh call _run_step at source time) ──
 # Progress denominator = executed `_run_step` call sites (67 static minus the 5
@@ -1171,11 +1185,22 @@ _run_step step_autoupdate "Auto-update system" "$SCRIPT_DIR/src/lib/20-autoupdat
 # ── Parallel: independent optional modules (R17: Performance) ────────────────
 if [ "${DRY_RUN:-false}" != "true" ] && [ "${PARALLEL_INSTALL:-true}" = "true" ]; then
   info "Installing optional modules in parallel..."
+  # The number of every job is kept as it is started.
+  #
+  # "$!" holds the number of the last background process only, so a
+  # list built after the last start names one job and waits for one
+  # job - and the others are left running when the run ends.
+  parallel_pids=()
   _run_step step_rag "RAG System (optional)" "$SCRIPT_DIR/src/lib/21-rag.sh" &
+  parallel_pids+=("$!")
   _run_step step_webui "Open WebUI service" "$SCRIPT_DIR/src/lib/22-webui-service.sh" &
+  parallel_pids+=("$!")
   _run_step step_mise "mise tool manager" "$SCRIPT_DIR/src/lib/29-mise.sh" &
+  parallel_pids+=("$!")
   _run_step step_just "just task runner" "$SCRIPT_DIR/src/lib/23-just.sh" &
+  parallel_pids+=("$!")
   _run_step step_websearch "Web Search Engine" "$SCRIPT_DIR/src/lib/24-websearch.sh" &
+  parallel_pids+=("$!")
   # The jobs are waited for by their own numbers.
   #
   # A bare "wait" waits for every background process of the shell, and
@@ -1183,7 +1208,6 @@ if [ "${DRY_RUN:-false}" != "true" ] && [ "${PARALLEL_INSTALL:-true}" = "true" ]
   # run open, and it ends only when the run ends. So the run waited
   # for the log to end, and the log ended when the run ended - and the
   # installation never finished.
-  parallel_pids=($!)
   for parallel_pid in "${parallel_pids[@]}"; do
     wait "$parallel_pid" 2>/dev/null || true
   done
@@ -1325,12 +1349,6 @@ if [ "$MODE" = "airgap" ]; then
     warn "46-offline-bundle.sh not found — skipping offline bundle execution"
     info "Ensure the offline bundle is available at ~/.cache/opencode-setup/offline-bundle/"
   fi
-fi
-
-# ── Process skip flags (v3.5.0) ──────────────────────────────────────────────
-if [ -n "${SKIP_FLAGS:-}" ]; then
-  section "Skip Flags"
-  _process_skip_flags "$SKIP_FLAGS"
 fi
 
 # ── APM preparation (v3.5.0) ────────────────────────────────────────────────
