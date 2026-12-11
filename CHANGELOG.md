@@ -32,6 +32,17 @@
 
 ### Added
 
+* **The caches are warm when the installation ends.** A cold cache is
+  not slow because the work is heavy - it is slow because the work is
+  done at the moment the person needs the result. The same work done
+  during the installation is invisible: the user is reading the summary
+  of the steps, not waiting for the first call of the agent.
+
+  The MCP servers of the configuration are launched once, the packages of
+  npm are downloaded and the images of Docker are pulled. The health mode
+  reports what is still cold, so the first use of a tool is a known wait
+  and not a surprise.
+
 * **The bundle carries uv as well.** The MCP servers that work without a
   network are the local ones, and they are launched through uvx - so
   without uv there are no local MCP servers at all on the machine

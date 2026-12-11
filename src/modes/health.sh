@@ -80,6 +80,49 @@ _check "plugin-scheduler" "npm list -g opencode-scheduler &>/dev/null"
 _check "plugin-firecrawl" "npm list -g @lyculs/opencode-firecrawl &>/dev/null || [ -x \"$HOME/.bun/bin/opencode-firecrawl\" ]"
 _check "plugin-otel" "npm list -g @devtheops/opencode-plugin-otel &>/dev/null"
 
+# The caches that are cold.
+#
+# A cold cache is not slow because the work is heavy. It is slow
+# because the work is done at the moment the person needs the result.
+# The installation warms the caches it can, and this section says what
+# is still cold - so the first use of the tool is a known wait and not
+# a surprise.
+section "Cold caches"
+_cold_mcp=0
+for _pkg in mcp-server-git mcp-server-time mcp-server-fetch; do
+  if ! command -v "$_pkg" >/dev/null 2>&1 && ! ls "$HOME/.bun/bin/$_pkg" >/dev/null 2>&1; then
+    _cold_mcp=$((_cold_mcp + 1))
+  fi
+done
+if [ "$_cold_mcp" -gt 0 ]; then
+  _check "mcp-cache-warm" "false"
+  echo -e "  ${YELLOW}!${NC} $_cold_mcp MCP server package(s) are cold — the first start will download them."
+else
+  _check "mcp-cache-warm" "true"
+fi
+
+if [ ! -d "$HOME/.cache/opencode/packages" ] || [ -z "$(ls -A "$HOME/.cache/opencode/packages" 2>/dev/null)" ]; then
+  _check "plugin-cache-warm" "false"
+  echo -e "  ${YELLOW}!${NC} The packages of the plugins are cold — the first start will download them."
+else
+  _check "plugin-cache-warm" "true"
+fi
+
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  _cold_images=0
+  while IFS= read -r _image; do
+    [ -n "$_image" ] || continue
+    docker image inspect "$_image" >/dev/null 2>&1 || _cold_images=$((_cold_images + 1))
+  done < <(grep -oE '^\s*image:\s*\S+' "$SCRIPT_DIR/../deploy/agentic-stack/docker-compose.yml" 2>/dev/null \
+    | sed 's/^\s*image:\s*//' | sort -u)
+  if [ "$_cold_images" -gt 0 ]; then
+    _check "docker-cache-warm" "false"
+    echo -e "  ${YELLOW}!${NC} $_cold_images Docker image(s) are cold — the first start will pull them."
+  else
+    _check "docker-cache-warm" "true"
+  fi
+fi
+
 section "LSP Servers"
 _check "gopls"          "which gopls 2>/dev/null || [ -x \"$HOME/go/bin/gopls\" ]"
 _check "rust-analyzer"  "which rust-analyzer"

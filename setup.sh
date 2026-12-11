@@ -1236,6 +1236,7 @@ _run_step step_context_guard "Context Guard (compression)" "$SCRIPT_DIR/src/lib/
 _run_step step_provider_discovery "Provider Auto-Discovery" "$SCRIPT_DIR/src/lib/58-provider-discovery.sh"
 _run_step step_local_memory "Local Memory (opencode-mem, opt-in)" "$SCRIPT_DIR/src/lib/59-local-memory.sh"
 _run_step step_daytona "Daytona Environment Practice" "$SCRIPT_DIR/src/lib/61-daytona.sh"
+_run_step step_warmup "Warm the caches" "$SCRIPT_DIR/src/lib/64-warmup.sh"
 
 # ── Software Factory modules (v16.0.0 Waves 0-6) ────────────────────────────
 # v16.1.0: these 13 modules used to be ONLY sourced (zero _run_step calls), so the
