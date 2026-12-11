@@ -516,9 +516,13 @@ _npm_install_global() {
         *) package_name="${package_name##*/}" ;;
       esac
       if [ -d "$bundled_tree/$package_name" ]; then
-        local prefix
-        prefix="$(npm root -g 2>/dev/null || true)"
-        [ -n "$prefix" ] || prefix="$HOME/.npm-global/lib/node_modules"
+        # The place the plugins go is the one this project uses, and it
+        # is named here rather than asked of npm.
+        #
+        # npm was asked, and it answered with a place inside the
+        # bundle: the npm of the bundle has its own prefix, and the
+        # plugins were copied there - where the agent does not look.
+        local prefix="${NPM_GLOBAL:-$HOME/.npm-global}/lib/node_modules"
         mkdir -p "$prefix" 2>/dev/null || true
         if cp -r "$bundled_tree/$package_name" "$prefix/" 2>/dev/null; then
           log "Plugin: $package_name (from the bundle)"

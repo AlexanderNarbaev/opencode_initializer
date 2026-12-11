@@ -399,6 +399,9 @@ fi
 
 # ── PATH exports ────────────────────────────────────────────────────────────
 NPM_GLOBAL="$HOME/.npm-global"
+# The modules run in a subshell, and they have to know where the
+# packages of this machine go.
+export NPM_GLOBAL
 N_PREFIX="$HOME/.n"
 CORE_PATH="$NPM_GLOBAL/bin:$HOME/.local/bin:$HOME/.n/bin:$HOME/.bun/bin:$HOME/.cargo/bin:$HOME/.jbang/bin:$HOME/.dotnet:$HOME/go/bin:/usr/local/go/bin"
 export PATH="$CORE_PATH:$PATH"
