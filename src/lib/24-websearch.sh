@@ -414,7 +414,16 @@ PYPROXY
 
   # ── Start sanitizer proxy in background ────────────────────────────────────
   if ! curl -sf "http://localhost:${SANITIZER_PORT}/search?q=test" &>/dev/null 2>&1; then
-    "$SANITIZER_BIN" --port "$SANITIZER_PORT" --target "http://localhost:${SEARXNG_PORT}" &
+    # The output of the proxy goes to the journal, and not to the
+    # output of the step.
+    #
+    # A background process that keeps the output of the step open holds
+    # it open until it ends: the step collects the output of the module
+    # through a pipe, and the pipe is closed when every writer of it
+    # is gone. The proxy outlives the installation, so the installation
+    # waited for the proxy - and never finished.
+    "$SANITIZER_BIN" --port "$SANITIZER_PORT" --target "http://localhost:${SEARXNG_PORT}" \
+      >>"$SANITIZER_LOG" 2>&1 &
     SANITIZER_PID=$!
     disown $SANITIZER_PID 2>/dev/null || true
     sleep 1

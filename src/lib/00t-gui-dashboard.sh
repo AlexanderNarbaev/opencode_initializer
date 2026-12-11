@@ -8,6 +8,10 @@ _GUI_PORT="${GUI_PORT:-4200}"
 _GUI_HOST="${GUI_HOST:-localhost}"
 _GUI_DIR="${SCRIPT_DIR}/src/gui"
 _GUI_PID_FILE="${DL_CACHE}/gui.pid"
+# The output of the server goes here. The server outlives the
+# installation, and a background process that keeps the output of the
+# step open holds it open until it ends.
+_GUI_LOG="${DL_CACHE}/gui.log"
 
 # ── Generate dashboard HTML ─────────────────────────────────────────────────
 _gui_generate_dashboard() {
@@ -365,7 +369,11 @@ _gui_start() {
   fi
 
   # Start server
-  cd "$_GUI_DIR" && node server.js &
+  # The output of the server goes to the journal, and not to the output
+  # of the step: a background process that keeps the output of the step
+  # open holds it open until it ends, and the server outlives the
+  # installation.
+  cd "$_GUI_DIR" && node server.js >>"$_GUI_LOG" 2>&1 &
   local pid=$!
   echo "$pid" > "$_GUI_PID_FILE"
 

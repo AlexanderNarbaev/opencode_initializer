@@ -36,8 +36,19 @@ _spin_start() {
   _spin_pid=""
   printf "\r  ${CYAN}%s${NC} ${GRAY}%s${NC}" "${SPIN_CHARS:0:1}" "$msg"
   (
+    # The spinner ends when the shell that started it ends.
+    #
+    # The spinner writes to the output of the shell, and the output of
+    # a shell is collected through a pipe. The pipe is closed when every
+    # process that writes to it is gone - so a spinner that outlives
+    # the shell holds the pipe open, and the step that collects the
+    # output waits for a spinner that never stops.
+    #
+    # The shell that failed between the start and the stop is the case:
+    # the stop is never reached, and the spinner keeps going.
     local i=0
-    while true; do
+    local parent=$PPID
+    while kill -0 "$parent" 2>/dev/null; do
       printf "\r  ${CYAN}%s${NC} ${GRAY}%s${NC}" "${SPIN_CHARS:$((i % 10)):1}" "$msg"
       i=$((i + 1))
       sleep 0.1
