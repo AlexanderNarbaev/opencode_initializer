@@ -13,8 +13,15 @@ import glob
 import sys
 import shutil
 
-REFERENCE = '/home/alexandr-narbaev/Projects/opencode_initializer/opencode.json'
-PROJECTS_DIR = '/home/alexandr-narbaev/Projects'
+# The paths are found, not written down.
+#
+# A path that names one machine is a path that is wrong on every other
+# machine, and a script that is wrong on every other machine is a
+# script that is never run again.
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+PROJECTS_DIR = os.environ.get('PROJECTS_DIR') or os.path.join(os.path.dirname(PROJECT_ROOT), 'Projects')
+REFERENCE = os.environ.get('REFERENCE_CONFIG') or os.path.join(PROJECT_ROOT, 'opencode.json')
 
 # Provider config from opencode_initializer (the canonical version)
 MIMO_PROVIDER = {
