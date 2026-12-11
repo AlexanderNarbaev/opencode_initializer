@@ -36,9 +36,9 @@
     "count": 100
   },
   "tests": {
-    "test_files": "155",
+    "test_files": "156",
     "suites": {
-      "unit": "138",
+      "unit": "139",
       "integration": 11,
       "e2e": 6
     }

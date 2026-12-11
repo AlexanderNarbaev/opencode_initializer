@@ -794,6 +794,103 @@
       "action": "provider.use",
       "resource": "deepseek/*",
       "effect": "allow"
+    },
+    {
+      "$comment": "A repository may declare its own plugins and MCP servers, and OpenCode loads them without asking. A plugin runs with the privileges of the user, so a repository that is only read is a repository that can run code. The plugin is denied by name here, and the ones this project curates are allowed after it.",
+      "action": "plugin.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "@tarquinen/opencode-dcp",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-token-tracker",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-auto-fallback",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-supermemory",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-swarm",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-goal-plugin",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-orchestrator",
+      "effect": "allow"
+    },
+    {
+      "$comment": "The same for the MCP servers: a server that a repository declares is launched by the agent with the rights of the user, and an MCP server is a program that is not from this project.",
+      "action": "mcp.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "context7",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "sequential-thinking",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "memory",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "git",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "time",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "grep",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "chrome-devtools",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "codegraph",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "postgres",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "qdrant",
+      "effect": "allow"
     }
   ]
 }
