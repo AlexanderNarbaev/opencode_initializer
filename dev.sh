@@ -71,6 +71,7 @@ usage() {
   echo "  dev uninstall <preview|run>   Undo what the installer changed"
   echo "  dev cost <status|check>      The budget, and whether the next call may happen"
   echo "  dev trace <list|session|cost>  What the agent decided and what it did"
+  echo "  dev budget <check|apply>        The limit of the spend, and how it is kept"
   echo "  dev cockpit                    The terminal dashboard"
   echo "  dev update            Update all + run migrations + self-update"
   echo "  dev health            Full diagnostic (115+ checks, 11 sections)"
@@ -1069,6 +1070,35 @@ cmd_trace() {
   esac
 }
 
+# dev budget — the limit of the spend.
+#
+# The guard answers the question "may this call happen?", and it is
+# asked here. The answer is the limit of the month, read from the same
+# record of the spend that the report reads, so the two can never
+# disagree.
+#
+# With "--apply" the limit is written into the configuration of the
+# agent as a policy of the provider: OpenCode stops the calls of a
+# provider that is denied, and the policy of the global configuration
+# outranks the policy of a project.
+cmd_budget() {
+  local action="${2:-check}"
+  local guard="$SCRIPTS_DIR/scripts/cost-guard.py"
+  [ -f "$guard" ] || { err "The budget guard is missing: $guard"; return 1; }
+
+  case "$action" in
+    check)
+      python3 "$guard" --all
+      ;;
+    apply)
+      python3 "$guard" --all --apply
+      ;;
+    *)
+      err "Unknown: dev budget $action. Use: check|apply"
+      ;;
+  esac
+}
+
 # dev cockpit — the terminal dashboard.
 #
 # The installer builds it; this runs it. A dashboard that has to be
@@ -1456,6 +1486,7 @@ case "${1:-}" in
   uninstall) cmd_uninstall "${@}" ;;
   cost) cmd_cost "${@}" ;;
   trace) cmd_trace "${@}" ;;
+  budget) cmd_budget "${@}" ;;
   cockpit) cmd_cockpit "${@}" ;;
   bundle) cmd_bundle "${@}" ;;
   sandcastle) cmd_sandcastle "${@}" ;;

@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import sys
 from pathlib import Path
@@ -46,6 +47,18 @@ DEFAULT_ROUTING = Path(__file__).resolve().parents[1] / "src" / "data" / "routin
 
 # The token tracker writes one record per assistant message.
 DEFAULT_EVENTS = Path.home() / ".config" / "opencode" / "logs" / "token-tracker" / "tokens.jsonl"
+DEFAULT_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
+
+# The statement that stops the calls of a provider.
+#
+# The policy of the provider is what OpenCode 2.4 enforces, and the
+# policy of the global configuration outranks the policy of a project:
+# a repository cannot lift it.
+#
+# The limit is applied by the policy because there is no hook before
+# the call of a model (anomalyco/opencode#21240), so the policy is the
+# only place where the call can be stopped.
+LIMIT_STATEMENT = "cost-guard.budget-reached"
 
 
 def load_json(path: Path) -> dict:
@@ -109,12 +122,42 @@ def provider_of(record: dict) -> str:
 
 
 def cost_of(record: dict, cost_table: dict) -> float:
-    """The cost of one record, in the units the cost table uses."""
-    usage = record.get("usage") or record.get("tokens") or {}
+    """The cost of one record, in the units the cost table uses.
+
+    The record of the tracker carries the cost of the call, and that is
+    the number that is used. The table is the fallback for a record
+    that does not carry it.
+
+    The record used to be read as if it held a "usage" object with the
+    counters of the tokens, and the model was looked up in the table by
+    its name alone. The record holds the counters at the top level, and
+    the table names the model with its provider: so the cost of every
+    record was zero, and a budget of ten dollars was never reached.
+    """
+    # The cost of the record itself.
+    raw_cost = record.get("cost")
+    if isinstance(raw_cost, (int, float)) and raw_cost:
+        return float(raw_cost)
+
+    # The counters of the tokens.
+    #
+    # The record of the tracker holds them at the top level, and the
+    # record of another producer holds them in an object. The empty
+    # object is not a fallback: it is falsy, so it was chosen and the
+    # counters of the record were never read.
+    usage = record.get("usage")
     if not isinstance(usage, dict):
-        return 0.0
+        usage = record.get("tokens")
+    if not isinstance(usage, dict):
+        usage = record
     model = str(record.get("model") or "")
-    entry = cost_table.get(model)
+    provider = provider_of(record)
+
+    entry = None
+    for name in (model, f"{provider}/{model}" if provider else ""):
+        if name and name in cost_table:
+            entry = cost_table[name]
+            break
     if entry is None:
         # The table may name the model without its provider prefix.
         short = model.split("/")[-1]
@@ -161,6 +204,18 @@ def evaluate(
         }
 
     raw_budget = budgets.get(provider)
+    if raw_budget is None or isinstance(raw_budget, str):
+        # The table of the budgets carries the currency next to the
+        # budgets, and the currency is not a budget.
+        return {
+            "provider": provider,
+            "allowed": True,
+            "reason": "no budget is set for this provider",
+            "spent": None,
+            "budget": None,
+            "ratio": None,
+            "warning": False,
+        }
     if raw_budget is None:
         return {
             "provider": provider,
@@ -207,11 +262,104 @@ def evaluate(
     }
 
 
+def _strip_jsonc(raw: str) -> str:
+    """The JSON of a file that may hold comments."""
+    raw = re.sub(r"^\s*//.*$", "", raw, flags=re.M)
+    raw = re.sub(r"/\*[\s\S]*?\*/", "", raw)
+    return raw
+
+
+def apply_limit(verdict: dict, config_path: Path) -> bool:
+    """Write the limit into the configuration of the agent, or take it away.
+
+    The limit is a policy of the provider: OpenCode stops the calls of
+    a provider that is denied, and the policy of the global
+    configuration outranks the policy of a project, so a repository
+    cannot lift it.
+
+    Returns True when the configuration was changed.
+    """
+    provider = verdict["provider"]
+    allowed = verdict["allowed"]
+
+    if not config_path.is_file():
+        sys.stderr.write(f"cost-guard: no configuration at {config_path}\n")
+        return False
+
+    try:
+        raw = config_path.read_text()
+        data = json.loads(_strip_jsonc(raw))
+    except (OSError, json.JSONDecodeError) as error:
+        sys.stderr.write(f"cost-guard: cannot read {config_path}: {error}\n")
+        return False
+
+    policies = data.get("policies")
+    if not isinstance(policies, list):
+        policies = []
+        data["policies"] = policies
+
+    # The statements of this guard: the denial of the provider and the
+    # allowance of its models, so that the denial does not reach the
+    # models of the provider when the budget is lifted again.
+    mine = [
+        statement for statement in policies
+        if isinstance(statement, dict) and statement.get("$comment") == LIMIT_STATEMENT
+    ]
+    others = [
+        statement for statement in policies
+        if not (isinstance(statement, dict) and statement.get("$comment") == LIMIT_STATEMENT)
+    ]
+
+    if allowed:
+        # The budget is not reached: the statements of the guard are
+        # taken away, and the configuration is written only when there
+        # was something to take away.
+        if not mine:
+            return False
+        data["policies"] = others
+    else:
+        # The budget is reached: the provider is denied, and the denial
+        # comes after the statements of the other sources, because the
+        # last matching statement wins.
+        data["policies"] = others + [
+            {
+                "$comment": LIMIT_STATEMENT,
+                "action": "provider.use",
+                "resource": provider,
+                "effect": "deny",
+            }
+        ]
+
+    # The header of the file is kept: it says what the file is, and it
+    # is written by the generator of the configuration.
+    header = ""
+    try:
+        raw = config_path.read_text()
+    except OSError:
+        raw = ""
+    for line in raw.split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("//"):
+            header += line + "\n"
+        elif header:
+            break
+
+    try:
+        config_path.write_text(
+            header + json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        )
+    except OSError as error:
+        sys.stderr.write(f"cost-guard: cannot write {config_path}: {error}\n")
+        return False
+
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Check whether a call to a provider is within the budget."
     )
-    parser.add_argument("--provider", required=True, help="the provider that would be called")
+    parser.add_argument("--provider", help="the provider that would be called")
     parser.add_argument("--routing", default=str(DEFAULT_ROUTING), help="the routing registry")
     parser.add_argument("--events", default=str(DEFAULT_EVENTS), help="the spend record")
     parser.add_argument(
@@ -221,6 +369,21 @@ def main() -> int:
         help="warn when the spend reaches this percentage of the budget",
     )
     parser.add_argument("--json", action="store_true", help="print the verdict as JSON")
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="write the limit into the configuration of the agent, or take it away",
+    )
+    parser.add_argument(
+        "--config",
+        default=str(DEFAULT_CONFIG),
+        help="the configuration of the agent",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="check every provider that has a budget",
+    )
     parser.add_argument(
         "--quiet",
         action="store_true",
@@ -239,9 +402,44 @@ def main() -> int:
         sys.stderr.write(f"cost-guard: cannot read {routing_path}: {error}\n")
         return 2
 
+    if args.all and not args.provider:
+        # Every provider that has a budget is checked, and the limit is
+        # written for the ones that reached it.
+        policy = routing.get("cost_policy", {}) or {}
+        budgets = policy.get("monthly_budgets", {}) or {}
+        changed = False
+        blocked = []
+        for name in sorted(budgets.keys()):
+            # The table of the budgets carries the currency next to the
+            # budgets, and the currency is not a provider.
+            if isinstance(budgets[name], str):
+                continue
+            verdict = evaluate(name.lower(), routing, Path(args.events), args.warn_at)
+            if args.apply and apply_limit(verdict, Path(args.config)):
+                changed = True
+            if not verdict["allowed"]:
+                blocked.append(name)
+            if not args.quiet:
+                state = "blocked" if not verdict["allowed"] else verdict["reason"]
+                print(f"cost-guard: {name} — {state}")
+        if args.quiet:
+            return 1 if blocked else 0
+        return 1 if blocked else 0
+
+    if not args.provider:
+        parser.error("--provider is required unless --all is given")
+
     verdict = evaluate(
         args.provider.lower(), routing, Path(args.events), args.warn_at
     )
+
+    if args.apply:
+        changed = apply_limit(verdict, Path(args.config))
+        if changed:
+            action = "lifted" if verdict["allowed"] else "written"
+            print(f"cost-guard: the limit of {verdict['provider']} was {action}.")
+        elif not args.quiet:
+            print(f"cost-guard: the limit of {verdict['provider']} was already right.")
 
     if args.json:
         print(json.dumps(verdict, indent=2))
