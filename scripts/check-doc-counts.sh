@@ -95,6 +95,10 @@ CANONICAL=(
   docs/modules/core.md
   docs/modules/config.md
   docs/modules/logging.md
+  docs/portfolio-inventory.en.md
+  docs/portfolio-inventory.ru.md
+  docs/guides/skills-audit.en.md
+  docs/guides/skills-audit.ru.md
 )
 
 EXISTING=()
@@ -134,11 +138,21 @@ declare -a VOLATILE=(
   '[0-9]+[ -]LSP[ -]servers'
   '[0-9]+[ -]LSP[ -]серверов'
   '[0-9]+[ -]OpenCode plugins'
+  # The inventory in a cell of a table: "24 MCP + 21 plugins + 12 LSP".
+  #
+  # The unit has to be the last thing in the cell, so that a count of
+  # something else - a number of roles in a table of people, a number of
+  # extensions in a plan - is not mistaken for a count of what this
+  # project holds.
+  '[|][^|]*[0-9]+[ ]*(MCP|LSP|plugins|modules?|tests?|провайдер|модул|тест)[ ]*[|][ ]*$'
   '[0-9]+[ -]плагинов OpenCode'
   # orchestrator size
   '[0-9]+[ -]line orchestrator'
   '[0-9]+[ -]lines of Bash'
-  '[0-9]+[ -]строк'
+  # The size of the orchestrator. The word "строк" on its own is not an
+  # inventory claim: "a file of 400 lines" is a threshold of a tool, and
+  # it says nothing about how much of this project there is.
+  '[0-9]+[ -]строк[ -](кода|Bash|bash|в оркестраторе|в setup.sh|в модул)'
   # other inventory
   '[0-9]+[ ]*[+]?[ -]checks([^u]|$)'
   '[0-9]+[ ]*[+]?[ -]diagnostics'
@@ -172,7 +186,15 @@ for f in "${EXISTING[@]}"; do
   # Code fences are skipped: a command line legitimately contains numbers.
   # Tables are NOT skipped - that is where the inventory claims live.
   if [ ! -r "$f" ]; then continue; fi
-  INLINE_PATTERN="$(IFS='|'; printf '%s' "${VOLATILE[*]}")"
+  # The pattern is brought to the same case as the text it is matched
+  # against.
+  #
+  # The text is lowercased before the match, and a pattern that kept its
+  # capitals could never match it: "[0-9]+ lines of Bash" against
+  # "4200 lines of bash" is no match. Nine of the patterns were written
+  # that way, and every one of them was dead - the gate passed on the
+  # claims it was written to reject.
+  INLINE_PATTERN="$(IFS='|'; printf '%s' "${VOLATILE[*]}" | tr '[:upper:]' '[:lower:]')"
   # The pattern is passed through the environment, not through -v.
   #
   # -v processes escape sequences in its value, and the awk implementations

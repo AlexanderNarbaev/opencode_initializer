@@ -234,7 +234,7 @@ During setup, you'll see:
 | System | `01-system.sh` | System packages (cross-distro: apt/dnf/pacman/apk/zypper/brew) |
 | Docker | `02-docker.sh` | Docker Engine |
 | Chrome | `03-chrome.sh` | Google Chrome + ChromeDriver (WSL2-aware) |
-| ZSH | `04-zsh.sh` | Zsh + Oh My Zsh + Powerlevel10k + 14 plugins |
+| ZSH | `04-zsh.sh` | Zsh + Oh My Zsh + Powerlevel10k |
 | Java | `05-java.sh` | Java 25 (Adoptium) + Zig |
 | Node | `06-node.sh` | Node.js 24 (n) |
 | Python | `07-python.sh` | Python 3.14 + uv |
@@ -242,10 +242,10 @@ During setup, you'll see:
 | Rust | `09-rust.sh` | Rust stable (rustup) |
 | .NET | `10-dotnet.sh` | .NET 10 |
 | OpenCode | `11-opencode.sh` | OpenCode CLI + Bun |
-| MCP/LSP | `12-mcp-lsp.sh` | 24 MCP + 21 plugins + 12 LSP + Muninn |
-| Providers | `26-providers.sh` | 22 LLM providers (19 cloud + 3 local) |
+| MCP/LSP | `12-mcp-lsp.sh` | The MCP servers, the LSP servers and the plugins of OpenCode |
+| Providers | `26-providers.sh` | The catalogue of the cloud and the local providers |
 | Infrastructure | `30-infra.sh` | PostgreSQL + Qdrant + Redis + Prometheus + Grafana + MemoryLayer |
-| Cockpit | `31-cockpit.sh` | 8-tab TUI server management daemon |
+| Cockpit | `31-cockpit.sh` | The terminal view of the machine |
 | Isolated | `32-isolated.sh` | Air-gapped LLM mode (Ollama/vLLM/SGLang) |
 | Observability | `34-observability.sh` | Grafana + Prometheus stack |
 | GUI | `35-gui.sh` | Web management interface |

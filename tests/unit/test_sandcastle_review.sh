@@ -66,7 +66,10 @@ assert "workflow has steps" "grep -q 'steps:' '$WF'"
 assert "workflow runs the local contract test" "grep -Fq 'bash tests/unit/test_sandcastle_review.sh' '$WF'"
 assert "workflow checks the event before agent review" "grep -Fq 'if: github.event_name == ' '$WF'"
 assert "workflow calls the checked-in review CLI" "grep -Fq 'bash ./dev.sh sandcastle review' '$WF'"
-assert "workflow uses actions/checkout" "grep -q 'actions/checkout@v4' '$WF'"
+# The action is named, and the way it is pinned is checked by the gate
+# that keeps the actions pinned: this test only asks whether the
+# workflow checks the code out.
+assert "workflow uses actions/checkout" "grep -q 'actions/checkout@' '$WF'"
 assert "workflow sets node 24" "grep -q \"node-version: '24'\" '$WF'"
 
 echo "test_sandcastle_review: $TESTS_PASS passed, $TESTS_FAIL failed"

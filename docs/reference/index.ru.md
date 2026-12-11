@@ -241,7 +241,7 @@ step_mark "01-system"      # Отметить как сделанное
 | Rust | `09-rust.sh` | Rust stable (rustup) |
 | .NET | `10-dotnet.sh` | .NET 10 |
 | OpenCode | `11-opencode.sh` | OpenCode CLI + Bun |
-| MCP/LSP | `12-mcp-lsp.sh` | MCP + плагины + LSP + Muninn |
+| MCP/LSP | `12-mcp-lsp.sh` | MCP-серверы, LSP-серверы и плагины OpenCode |
 | ChromaDB | `13-chromadb.sh` | ChromaDB + systemd сервис |
 | Shokunin | `14-shokunin.sh` | Shokunin + Superpowers + Caveman |
 | Security | `15-security.sh` | Trivy, Qodana |

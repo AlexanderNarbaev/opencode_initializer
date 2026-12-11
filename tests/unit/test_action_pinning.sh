@@ -71,7 +71,13 @@ for workflow in "$WORKFLOW_DIR"/*.yml; do
     esac
     reference="$(printf '%s' "$line" | sed 's/.*uses:[[:space:]]*//' | sed 's/[[:space:]]*#.*$//' | tr -d '"'"'"' ')"
     [ -n "$reference" ] || continue
-    printf '%s' "$reference" | grep -qE '@[a-f0-9]{40}$' || unpinned=$((unpinned + 1))
+    # The match is written to a file and read from it: a pipe into
+    # "grep -q" cuts the producer off, and the exit status of the
+    # pipeline is then the status of the match and not the status of
+    # what was matched.
+    if ! printf '%s' "$reference" | grep -E '@[a-f0-9]{40}$' >/dev/null; then
+      unpinned=$((unpinned + 1))
+    fi
   done < "$workflow"
 done
 [ "$unpinned" -eq 0 ] && pass "no action of the repository is named by a tag" \
