@@ -498,6 +498,35 @@ _npm_install_global() {
   cache="$(_mcp_cache_dir 2>/dev/null || echo "$MCP_CACHE")"
 
   if [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
+    # The bundle carries the plugins as the tree that npm builds for
+    # them, and the tree is copied into place.
+    #
+    # Installing a package from a tarball does not work here: npm asks
+    # the registry for the dependencies of the package, and the
+    # registry is not there. The tree of the bundle is the tree that npm
+    # would have built.
+    local bundled_tree="$DL_CACHE/offline-bundle/bundle/plugins/node_modules"
+    if [ -d "$bundled_tree" ]; then
+      # The name of the directory in the tree is the name of the
+      # package. A scoped package keeps its scope: it lives in
+      # "@scope/name", not in "name".
+      local package_name="${pkg%@*}"
+      case "$package_name" in
+        @*/*) : ;;                       # a scoped package keeps its scope
+        *) package_name="${package_name##*/}" ;;
+      esac
+      if [ -d "$bundled_tree/$package_name" ]; then
+        local prefix
+        prefix="$(npm root -g 2>/dev/null || true)"
+        [ -n "$prefix" ] || prefix="$HOME/.npm-global/lib/node_modules"
+        mkdir -p "$prefix" 2>/dev/null || true
+        if cp -r "$bundled_tree/$package_name" "$prefix/" 2>/dev/null; then
+          log "Plugin: $package_name (from the bundle)"
+          return 0
+        fi
+      fi
+    fi
+
     # The name of the package may carry a version. "pkg@latest" is not
     # the name of a file, and the file of the package in the cache is
     # named after the package and its version: "pkg-1.2.3.tgz".

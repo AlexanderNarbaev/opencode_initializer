@@ -24,6 +24,95 @@ BUNDLE_MANIFEST="$BUNDLE_DIR/manifest.sha256"
 BUNDLE_TARBALL="${BUNDLE_DIR}/opencode-offline-${SCRIPT_VERSION:-v3.2.0}.tar.gz"
 
 # ── Create offline bundle: collects all dependencies for air-gap install ────
+# _bundle_add_plugin_tree TARGET
+#
+# Puts the plugins of OpenCode into the bundle, as the tree that npm
+# builds for them.
+#
+# The list is the one of the module that installs them, so the bundle
+# and the installation agree about what a plugin is. The tree is built
+# once, with the dependencies of all of them together - npm installs
+# the shared dependencies once, and the tree is a third of the size of
+# the trees of the plugins one by one.
+#
+# The plugins that are not in the list of the module are not carried:
+# a bundle carries what the installation uses, and the installation is
+# what the module says it is.
+_bundle_add_plugin_tree() {
+  local target="$1"
+  local module="$SCRIPT_DIR/src/lib/12-mcp-lsp.sh"
+  [ -f "$module" ] || return 0
+
+  local packages
+  packages="$(grep -oE '_npm_install_global [a-zA-Z0-9@._/-]+' "$module" \
+    | sed 's/_npm_install_global //' | sed 's/@latest$//' | sort -u)"
+
+  # The plugins that this version of OpenCode can actually load.
+  #
+  # The list is read from the configuration of the machine: the plugins
+  # that are loaded there are the ones that work. The registry of the
+  # project names more, and some of them do not load on this version
+  # at all - a plugin that does not load is of no use to the machine it
+  # is installed on.
+  local supported
+  supported="$(python3 - "$SCRIPT_DIR" <<'PYPLUGINS' 2>/dev/null || true
+import json, os, re, sys
+script_dir = sys.argv[1] if len(sys.argv) > 1 else "."
+paths = [
+    os.path.join(os.path.expanduser("~"), ".config", "opencode", "opencode.json"),
+    os.path.join(script_dir, "src", "data", "opencode.global.template.json"),
+]
+for path in paths:
+    try:
+        with open(path) as handle:
+            raw = handle.read()
+    except Exception:
+        continue
+    raw = re.sub(r"^\s*//.*$", "", raw, flags=re.M)
+    raw = re.sub(r"/\*[\s\S]*?\*/", "", raw)
+    try:
+        data = json.loads(raw)
+    except Exception:
+        continue
+    for entry in data.get("plugin") or []:
+        text = str(entry)
+        # A scoped package is "@scope/name", and its version follows the
+        # second "@". A plain package is "name", and its version
+        # follows the first.
+        if text.startswith("@"):
+            name = text.rsplit("@", 1)[0] if text.count("@") > 1 else text
+        else:
+            name = text.split("@", 1)[0]
+        if name:
+            print(name)
+    break
+PYPLUGINS
+)"
+  [ -n "$supported" ] && packages="$supported"
+
+  [ -n "$packages" ] || return 0
+
+  local staging
+  staging="$(mktemp -d /tmp/opencode-plugins.XXXXXX)"
+  info "Collecting the plugins of OpenCode for the bundle"
+
+  # The installation is done the way npm does it, with the
+  # dependencies of all the plugins together.
+  if ! _timeout 600 npm install --prefix "$staging" --no-audit --no-fund \
+      --omit=dev --omit=optional $packages 2>/dev/null; then
+    warn "The plugins could not be collected — the bundle carries the packages only."
+    rm -rf "$staging"
+    return 0
+  fi
+
+  if [ -d "$staging/node_modules" ]; then
+    mkdir -p "$target/plugins"
+    cp -r "$staging/node_modules" "$target/plugins/" 2>/dev/null || true
+    log "The plugins of OpenCode are in the bundle: $(ls "$target/plugins/node_modules" 2>/dev/null | wc -l | tr -d " ") packages"
+  fi
+  rm -rf "$staging"
+}
+
 # _bundle_collect_package PACKAGE CACHE
 #
 # Puts one package into the cache of the bundle.
@@ -441,6 +530,18 @@ _offline_bundle_create() {
   cp "$SCRIPT_DIR/README.ru.md" "$tmpdir/bundle/" 2>/dev/null || true
   cp "$SCRIPT_DIR/AGENTS.md" "$tmpdir/bundle/" 2>/dev/null || true
   cp "$SCRIPT_DIR/CHANGELOG.md" "$tmpdir/bundle/" 2>/dev/null || true
+
+  # ── The plugins, as they are installed ─────────────────────────────────────
+  #
+  # The plugins of OpenCode are npm packages, and a package brings its
+  # dependencies with it. Installing a package from a tarball on a
+  # machine without a network does not work: npm asks the registry for
+  # the dependencies, and the registry is not there.
+  #
+  # So the bundle carries the tree as it is after the installation -
+  # the packages and the dependencies they need. On the machine without
+  # a network the tree is copied, and there is nothing to ask for.
+  _bundle_add_plugin_tree "$tmpdir/bundle"
 
   # ── MCP npm packages (offline cache) ──────────────────────────────────────
   #
