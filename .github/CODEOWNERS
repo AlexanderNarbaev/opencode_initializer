@@ -1,0 +1,36 @@
+# The owners of the parts of the project that change the machine.
+#
+# A pull request that touches one of these paths is reviewed by the
+# person who owns it. The paths are the ones where a mistake is not
+# visible in the result: the installer writes to the machine, and the
+# configuration decides what the agent is allowed to do.
+
+* @AlexanderNarbaev
+
+# The installer and the modules it is built from.
+setup.sh
+dev.sh
+src/lib/
+src/modes/
+
+# The configuration of the agent: what it may do and what it may spend.
+src/data/opencode.global.template.json
+src/data/routing.json
+src/data/model-capabilities.json
+src/data/providers.json
+
+# The gates. A change here is a change of what is checked, and it is
+# reviewed by the person who owns the standard.
+scripts/check-*.sh
+scripts/audit-*.sh
+scripts/update-platform-manifest.sh
+scripts/scan-secrets.sh
+
+# The workflows: what runs on every change.
+.github/workflows/
+.github/actions/
+
+# The documents that tell a person what the project does.
+docs/
+README.md
+README.ru.md

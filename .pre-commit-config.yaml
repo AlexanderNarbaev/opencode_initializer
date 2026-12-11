@@ -88,6 +88,16 @@ repos:
         pass_filenames: false
         always_run: true
 
+      # A tag is a name that can be moved. A commit is not, and the
+      # workflows run with the permissions of the repository.
+      - id: action-pinning
+        name: Every action is pinned to a commit
+        entry: bash scripts/check-action-pinning.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+        files: ^\.github/workflows/
+
       # The scanner is optional locally, but when it is present its verdict is
       # the verdict: a failing Trivy must fail the commit.
       - id: trivy-critical
