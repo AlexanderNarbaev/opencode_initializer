@@ -35,15 +35,23 @@ grep -q 'opencode-router' "$MODULE" && pass "opencode-router wired by module" ||
 
 GEN="$PROJECT_DIR/src/lib/18-opencode-json.sh"
 [ -f "$GEN" ] && pass "18-opencode-json.sh exists" || fail "18-opencode-json.sh missing"
-if [ -f "$GEN" ] && grep -qF '"opencode-context"' "$GEN"; then
-  pass "opencode-context registered in generator plugin tier"
+# The list of the plugins of the configuration is read from the registry
+# of the project, so the registry is where a plugin is named.
+REGISTRY="$PROJECT_DIR/src/data/plugins.json"
+if [ -f "$GEN" ] && grep -q 'plugins.json' "$GEN"; then
+  pass "the generator reads the list of the plugins from the registry"
 else
-  fail "opencode-context missing from generator (expected since fe04857)"
+  fail "the generator reads the list of the plugins from the registry"
 fi
-if [ -f "$GEN" ] && grep -qF '"opencode-router"' "$GEN"; then
-  pass "opencode-router registered in generator plugin tier"
+if [ -f "$REGISTRY" ] && grep -qF '"opencode-context"' "$REGISTRY"; then
+  pass "opencode-context named in the registry"
 else
-  fail "opencode-router missing from generator (expected since fe04857)"
+  fail "opencode-context named in the registry"
+fi
+if [ -f "$REGISTRY" ] && grep -qF '"opencode-router"' "$REGISTRY"; then
+  pass "opencode-router named in the registry"
+else
+  fail "opencode-router named in the registry"
 fi
 
 # Test shared bundle.json is written (or at least the function exists)

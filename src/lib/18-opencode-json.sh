@@ -32,7 +32,15 @@ if os.path.exists(config_path):
         # the deprecated spelling and is ignored, so a configuration that
         # used it carried no agents at all - no permissions, no models, no
         # prompts.
-        for _k in ("permission", "agents", "instructions", "plugin", "provider", "model", "small_model", "share"):
+        # The list of the plugins is not kept.
+        #
+        # The list of the plugins is the list of the registry of the
+        # project, and the registry says which of them load on the
+        # version of OpenCode that is installed. Keeping the list of the
+        # configuration made the registry irrelevant: the plugins of
+        # the first version stayed in the configuration, and the
+        # policies of the plugins were written for them.
+        for _k in ("permission", "agents", "instructions", "provider", "model", "small_model", "share"):
             if _k in existing:
                 existing_keep[_k] = existing[_k]
     except Exception as _e:
@@ -59,9 +67,48 @@ def npx_available():
     return shutil.which("npx") is not None or shutil.which("bunx") is not None
 
 def pkg_installed(pkg_name):
-    """Check if npm package is installed globally (npm or bun)"""
+    """Is the package there?
+
+    There are three places where a package of OpenCode can be.
+
+    The global installation of npm or bun is one of them. The cache of
+    the packages of OpenCode is another: OpenCode installs the plugins
+    of its configuration itself, in a cache of its own, and the global
+    installation of npm knows nothing about them.
+
+    The cache was not looked at, so a plugin that OpenCode had
+    installed was not found - and the configuration was written without
+    it, while the plugin was installed and working.
+    """
     if cmd_exists(pkg_name):
         return True
+
+    # The cache of the packages of OpenCode: the name of the directory
+    # is the name of the package and its version.
+    #
+    # A scoped package lies one level deeper: the scope is a directory
+    # of its own, and the package is inside it. So "@scope/name" is
+    # found in "@scope/name@1.0.0", and the scope is a directory.
+    package_root = os.path.join(home, ".cache", "opencode", "packages")
+    if os.path.isdir(package_root):
+        try:
+            for entry in os.listdir(package_root):
+                if entry.startswith("@") and os.path.isdir(os.path.join(package_root, entry)):
+                    # A scope: the packages of it are inside.
+                    scope = entry
+                    for scoped_entry in os.listdir(os.path.join(package_root, scope)):
+                        name = scope + "/" + scoped_entry.split("@", 1)[0]
+                        if name == pkg_name:
+                            return True
+                    continue
+                # "opencode-token-tracker@2.0.0" is the package
+                # "opencode-token-tracker" with its version.
+                name = entry.split("@", 1)[0]
+                if name == pkg_name:
+                    return True
+        except Exception:
+            pass
+
     try:
         result = os.popen(f"npm list -g {pkg_name} 2>/dev/null").read()
         if pkg_name in result and "(empty)" not in result:
@@ -457,57 +504,51 @@ lsp_check("vscode-css-language-server", "css", ["vscode-css-language-server", "-
 lsp_check("vscode-html-language-server", "html", ["vscode-html-language-server", "--stdio"], [".html", ".htm"])
 lsp_check("vscode-json-language-server", "json", ["vscode-json-language-server", "--stdio"], [".json", ".jsonc"])
 
-# Plugins — read from tier-based registry (plugins.yml)
-plugins = ["opencode-codegraph"]
+# Plugins.
+#
+# The list is empty at first: the plugins of the registry are added
+# below, and the ones that are not there are not added at all. The list
+# used to start with one plugin that does not load on the version of
+# OpenCode this project installs.
+plugins = []
 plugin_registry_path = os.path.join(home, ".config", "opencode", "plugins.json")
 project_override = os.path.join(os.environ.get("PROJECT_DIR", os.path.join(home, "projects")), ".opencode", "plugins.json")
 
 # Built-in default: when no registry file exists, include all known plugins
 # (design intent from commit 4a665b6 — "without plugins.json, all plugins included as before")
-_DEFAULT_ALL_PLUGINS = [
-    "opencode-codegraph",
-    "opencode-goal-mode",
-    "opencode-swarm",
-    "open-orchestra",
-    "@tarquinen/opencode-dcp",
-    "opencode-background-agents",
-    "opencode-devcontainers",
-    "opencode-worktree",
-    "opencode-daytona",
-    "opencode-scheduler",
-    "opencode-conductor",
-    "opencode-token-tracker",
-    "opencode-vibeguard",
-    "opencode-supermemory",
-    "opencode-notify",
-    "opencode-orchestrator",
-    "opencode-pty",
-    "opencode-ignore",
-    "opencode-snip",
-    "opencode-snippets",
-    "envsitter-guard",
-    "opencode-command-inject",
-    "opencode-auto-fallback",
-    "opencode-goal-plugin",
-    "opencode-zellij-namer",
-    "@zenobius/opencode-skillful",
-    "@morphllm/opencode-morph-plugin",
-    "@lyculs/opencode-firecrawl",
-    "opencode-websearch-cited",
-    "@devtheops/opencode-plugin-otel",
-    "opencode-cache-injector",
-    "opencode-cache-switch",
-    "opencode-cache-ttl",
-    "@vikrant82/opencode-cache-keepalive",
-    "opencode-cache-hit",
-    "@skybluejacket/opencode-context-compress",
-    "opencode-context-guard",
-    "opencode-context-watch",
-    "opencode-models-discovery",
-    "opencode-provider-manager",
-    "opencode-context",
-    "opencode-router",
-]
+# The list of the plugins is read from the registry of the project.
+#
+# The registry names every plugin the project knows about, and says
+# which of them load on the version of OpenCode that is installed. A
+# plugin that is not installed is not in the configuration, so the
+# registry is the whole list.
+#
+# The list used to be written here, and it named the plugins of the
+# first version as well: nine of them do not load on the second one,
+# and each of them is an error in the log of the agent and nothing
+# else.
+_PLUGIN_REGISTRY_PATH = os.path.join(
+    os.environ.get("SCRIPT_DIR", "."), "src", "data", "plugins.json"
+)
+_DEFAULT_ALL_PLUGINS = []
+try:
+    with open(_PLUGIN_REGISTRY_PATH) as _registry_handle:
+        _registry = json.load(_registry_handle)
+    _registry_items = _registry if isinstance(_registry, list) else _registry.get("plugins", [])
+    # Only the plugins that load on the version of OpenCode that is
+    # installed are in the list.
+    #
+    # The plugins of the first version are installed on some machines,
+    # and a package that is installed used to be enough to put it in
+    # the configuration. Those plugins do not load: each of them is an
+    # error in the log of the agent and nothing else.
+    _DEFAULT_ALL_PLUGINS = [
+        item.get("name") for item in _registry_items
+        if isinstance(item, dict) and item.get("name")
+        and str(item.get("channel")) == "v2"
+    ]
+except Exception:
+    _DEFAULT_ALL_PLUGINS = []
 
 def load_plugin_registry():
     registry = {"tiers": {"always": [], "conditional": {}, "on_demand": []}}
@@ -559,8 +600,6 @@ registry = load_plugin_registry()
 
 # Always tier — always included if package installed
 for pkg in registry["tiers"].get("always", []):
-    if pkg == "opencode-codegraph":
-        continue  # already added
     npm_name = pkg
     if pkg_installed(npm_name):
         plugins.append(pkg)
@@ -586,25 +625,55 @@ for pkg in registry["tiers"].get("on_demand", []):
     if pkg_installed(npm_name):
         plugins.append(pkg)
 
-# Always add dcp with config if installed (legacy — will move to always tier)
-if pkg_installed("@tarquinen/opencode-dcp") and "opencode-dcp" not in plugins:
-    plugins.append(["opencode-dcp", {
-        "compress": {
-            "enabled": True,
-            "minContextLimit": 20000,
-            "maxContextLimit": 48000,
-            "autoCompaction": True
-        },
-        "prune": {
-            "enabled": True,
-            "protectTokens": 40000,
-            "minTokens": 20000
-        }
-    }])
+def _plugin_policy_name(entry):
+    """The name of the package of a plugin entry, without its version.
+
+    A scoped package is "@scope/name", and its version follows the
+    second "@". A plain package is "name", and its version follows the
+    first.
+    """
+    # An entry that is written as an object names its package in the
+    # key "package".
+    if isinstance(entry, dict):
+        entry = entry.get("package") or entry.get("name") or ""
+
+    text = str(entry)
+    if text.startswith("@"):
+        return text.rsplit("@", 1)[0] if text.count("@") > 1 else text
+    return text.split("@", 1)[0]
 
 
-def _build_policies(built_providers):
-    """The provider policy OpenCode 2.4 enforces.
+# The control plane of the agent, with its options.
+#
+# The entry is an object with the package and the options of it. The
+# older form - a list of the name and the options - is not read by
+# OpenCode 2.4, so the options were silently dropped and the entry was
+# read as a package with no name at all.
+#
+# The package is the one of the registry, with the scope: the unscoped
+# name is a package of its own, and the policy of the plugin was
+# written for it.
+dcp_options = {
+    "compress": {
+        "enabled": True,
+        "minContextLimit": 20000,
+        "maxContextLimit": 48000,
+        "autoCompaction": True
+    },
+    "prune": {
+        "enabled": True,
+        "protectTokens": 40000,
+        "minTokens": 20000
+    }
+}
+if pkg_installed("@tarquinen/opencode-dcp") and not any(
+    _plugin_policy_name(entry) == "@tarquinen/opencode-dcp" for entry in plugins
+):
+    plugins.append({"package": "@tarquinen/opencode-dcp", "options": dcp_options})
+
+
+def _build_policies(built_providers, plugins=None, mcps=None):
+    """The policies OpenCode 2.4 enforces.
 
     "enabled_providers" is not read by OpenCode 2.4: a configuration that
     used it carried no limit on which provider the agent may call. The
@@ -617,6 +686,15 @@ def _build_policies(built_providers):
     The providers that are configured but metered are denied as well: the
     machine has a prepaid route and a budgeted route, and the metered one
     is there for when the prepaid plan runs out - not as a silent default.
+
+    The plugins and the MCP servers are denied the same way.
+
+    OpenCode loads the plugins that a repository declares, without
+    asking, and a plugin runs with the rights of the user: a repository
+    that is only read is a repository that can run code. A denied plugin
+    is not loaded, however it was configured, and the global
+    configuration outranks the configuration of a project - so the
+    denial cannot be lifted by the repository.
     """
     policies = [
         {"action": "provider.use", "resource": "*", "effect": "deny"},
@@ -629,6 +707,17 @@ def _build_policies(built_providers):
         policies.append(
             {"action": "provider.use", "resource": provider + "/*", "effect": "allow"}
         )
+
+    policies.append({"action": "plugin.use", "resource": "*", "effect": "deny"})
+    for entry in plugins or []:
+        policies.append(
+            {"action": "plugin.use", "resource": _plugin_policy_name(entry), "effect": "allow"}
+        )
+
+    policies.append({"action": "mcp.use", "resource": "*", "effect": "deny"})
+    for name in sorted(mcps.keys() if isinstance(mcps, dict) else (mcps or [])):
+        policies.append({"action": "mcp.use", "resource": str(name), "effect": "allow"})
+
     return policies
 
 
@@ -888,7 +977,7 @@ config = {
     # The rule is a deny by default with an explicit allow for the
     # providers that are configured: a provider that is not on the list
     # cannot be called at all, and adding one is a deliberate act.
-    "policies": _build_policies(providers),
+    "policies": _build_policies(providers, plugins, mcps),
     "tool_output": {
         "max_lines": 2000,
         "max_bytes": 51200

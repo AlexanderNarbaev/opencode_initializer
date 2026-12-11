@@ -253,7 +253,7 @@ The mapping from the findings above to the decisions in this codebase.
 | 1.10 Runaway cost | `scripts/cost-guard.py` checks the budget **before** the call that would spend the money and does not make it when the budget is reached. `scripts/ai-usage.py` reports the billable and the prepaid spend separately, and `dev cost` shows whether the next call may happen. |
 | 1.11 Black-box agent | `dev trace session <id>` joins the calls and the tool calls by the session and prints the session as a story: what was called, what came back, what was refused and why, and what it cost. The audit trail in `src/lib/44-audit.sh` is the hash-chained record underneath it. |
 | 1.12 Permission fatigue | The deployment profile decides the shape of the agent's permissions, so the question does not have to be asked every time. The profile is written in the form OpenCode 2.4 applies - a list of rules - and the environment files that hold the keys are never readable. |
-| 1.13 Untrusted repository plugins | The plugin set is curated in `src/data/dsh/plugins.txt` and installed by an explicit step, not picked up from whatever repository is open. |
+| 1.13 Untrusted repository plugins | The global configuration denies every plugin and every MCP server by name and allows the ones this project curates after it. A denied plugin is not loaded, however it was configured, and the global configuration outranks the configuration of a project - so a repository cannot lift the denial. |
 
 ## 6. The gaps this research does not close
 

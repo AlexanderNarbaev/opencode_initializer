@@ -102,145 +102,51 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
 
   command -v ollama &>/dev/null && ollama pull mxbai-embed-large 2>/dev/null || true
 
-  # Plugins (actively maintained)
-  _npm_install_global opencode-codegraph@latest 2>/dev/null && log "Plugin: opencode-codegraph" || {
-    warn "Plugin FAILED: opencode-codegraph"
-    true
-  }
-  _npm_install_global opencode-orchestrator@latest 2>/dev/null && log "Plugin: opencode-orchestrator" || {
-    warn "Plugin FAILED: opencode-orchestrator"
-    true
-  }
-  _npm_install_global opencode-token-tracker@latest 2>/dev/null && log "Plugin: opencode-token-tracker" || {
-    warn "Plugin FAILED: token-tracker"
-    true
-  }
-  _npm_install_global opencode-notify@latest 2>/dev/null && log "Plugin: opencode-notify" || {
-    warn "Plugin FAILED: opencode-notify"
-    true
-  }
-  _npm_install_global opencode-pty@latest 2>/dev/null && log "Plugin: opencode-pty" || {
-    warn "Plugin FAILED: opencode-pty"
-    true
-  }
-  _npm_install_global opencode-ignore@latest 2>/dev/null && log "Plugin: opencode-ignore" || {
-    warn "Plugin FAILED: opencode-ignore"
-    true
-  }
-  _npm_install_global opencode-snip@latest 2>/dev/null && log "Plugin: opencode-snip" || {
-    warn "Plugin FAILED: opencode-snip"
-    true
-  }
-  _npm_install_global opencode-snippets@latest 2>/dev/null && log "Plugin: opencode-snippets" || {
-    warn "Plugin FAILED: opencode-snippets"
-    true
-  }
-  _npm_install_global envsitter-guard@latest 2>/dev/null && log "Plugin: envsitter-guard" || {
-    warn "Plugin FAILED: envsitter-guard"
-    true
-  }
-  _npm_install_global opencode-command-inject@latest 2>/dev/null && log "Plugin: opencode-command-inject" || {
-    warn "Plugin FAILED: opencode-command-inject"
-    true
-  }
-  _npm_install_global @tarquinen/opencode-dcp@latest 2>/dev/null && log "Plugin: opencode-dcp" || {
-    warn "Plugin FAILED: dcp"
-    true
-  }
-  _npm_install_global opencode-auto-fallback@latest 2>/dev/null && log "Plugin: opencode-auto-fallback" || {
-    warn "Plugin FAILED: auto-fallback"
-    true
-  }
-  _npm_install_global opencode-goal-mode@latest 2>/dev/null && log "Plugin: opencode-goal-mode" || {
-    warn "Plugin FAILED: goal-mode"
-    true
-  }
-  _npm_install_global opencode-swarm@latest 2>/dev/null && log "Plugin: opencode-swarm" || {
-    warn "Plugin FAILED: swarm"
-    true
-  }
-  _npm_install_global opencode-vibeguard@latest 2>/dev/null && log "Plugin: opencode-vibeguard" || {
-    warn "Plugin FAILED: vibeguard"
-    true
-  }
+  # Plugins.
+  #
+  # The list comes from the registry of the project, and the registry
+  # says which of them load on the version of OpenCode that is
+  # installed. The list used to be written here, and it named the
+  # plugins of the first version - nine of them do not load on the
+  # second one, and each of them is an error in the log of the agent
+  # and nothing else.
+  section "Plugins"
+  _plugin_registry="$SCRIPT_DIR/src/data/plugins.json"
+  if [ -f "$_plugin_registry" ]; then
+    _plugin_list="$(python3 - "$_plugin_registry" <<'PYPLUGINS' 2>/dev/null || true
+import json, sys
+try:
+    with open(sys.argv[1]) as handle:
+        data = json.load(handle)
+except Exception:
+    sys.exit(0)
+items = data if isinstance(data, list) else data.get("plugins", [])
+for item in items:
+    if not isinstance(item, dict):
+        continue
+    if str(item.get("channel")) != "v2":
+        continue
+    name = item.get("name") or ""
+    if name:
+        print(name)
+PYPLUGINS
+)"
+    if [ -n "$_plugin_list" ]; then
+      while IFS= read -r _plugin_name; do
+        [ -n "$_plugin_name" ] || continue
+        if _npm_install_global "${_plugin_name}@latest" 2>/dev/null; then
+          log "Plugin: $_plugin_name"
+        else
+          warn "Plugin FAILED: $_plugin_name"
+        fi
+      done <<< "$_plugin_list"
+    else
+      warn "The registry of the plugins named none that load on this version of OpenCode."
+    fi
+  else
+    warn "The registry of the plugins is not there — no plugin is installed."
+  fi
 
-  # Smart routing + AGENTS.md sync (optional dev tools)
-  _npm_install_global @blockrun/clawrouter@latest 2>/dev/null && log "Tool: clawrouter" || {
-    warn "Tool FAILED: clawrouter"
-    true
-  }
-  _npm_install_global agents-md-sync@latest 2>/dev/null && log "Tool: agents-md-sync" || {
-    warn "Tool FAILED: agents-md-sync"
-    true
-  }
-
-  # Infrastructure plugins
-  _npm_install_global opencode-daytona@latest 2>/dev/null && log "Plugin: daytona" || {
-    warn "Plugin FAILED: daytona"
-    true
-  }
-  _npm_install_global opencode-devcontainers@latest 2>/dev/null && log "Plugin: devcontainers" || {
-    warn "Plugin FAILED: devcontainers"
-    true
-  }
-  _npm_install_global opencode-worktree@latest 2>/dev/null && log "Plugin: worktree" || {
-    warn "Plugin FAILED: worktree"
-    true
-  }
-  _npm_install_global opencode-scheduler@latest 2>/dev/null && log "Plugin: scheduler" || {
-    warn "Plugin FAILED: scheduler"
-    true
-  }
-
-  # AI-enhancement plugins
-  _npm_install_global opencode-background-agents@latest 2>/dev/null && log "Plugin: background-agents" || {
-    warn "Plugin FAILED: background-agents"
-    true
-  }
-  _npm_install_global @zenobius/opencode-skillful@latest 2>/dev/null && log "Plugin: skillful" || {
-    warn "Plugin FAILED: skillful"
-    true
-  }
-  _npm_install_global opencode-goal-plugin@latest 2>/dev/null && log "Plugin: goal-plugin" || {
-    warn "Plugin FAILED: goal-plugin"
-    true
-  }
-  _npm_install_global opencode-conductor@latest 2>/dev/null && log "Plugin: conductor" || {
-    warn "Plugin FAILED: conductor"
-    true
-  }
-
-  # QoL plugins
-  _npm_install_global opencode-zellij-namer@latest 2>/dev/null && log "Plugin: zellij-namer" || {
-    warn "Plugin FAILED: zellij-namer"
-    true
-  }
-  _npm_install_global @morphllm/opencode-morph-plugin@latest 2>/dev/null && log "Plugin: morph-plugin" || {
-    warn "Plugin FAILED: morph-plugin"
-    true
-  }
-
-  # Memory/context plugins
-  _npm_install_global opencode-supermemory@latest 2>/dev/null && log "Plugin: supermemory" || {
-    warn "Plugin FAILED: supermemory"
-    true
-  }
-  _npm_install_global opencode-websearch-cited@latest 2>/dev/null && log "Plugin: websearch-cited" || {
-    warn "Plugin FAILED: websearch-cited"
-    true
-  }
-
-  # Utility
-  _npm_install_global @lyculs/opencode-firecrawl@latest 2>/dev/null && log "Plugin: firecrawl" || {
-    warn "Plugin FAILED: firecrawl"
-    true
-  }
-
-  # Telemetry & observability
-  _npm_install_global @devtheops/opencode-plugin-otel@latest 2>/dev/null && log "Plugin: otel" || {
-    warn "Plugin FAILED: otel"
-    true
-  }
 
   # Context7 official MCP (replaces community c7-mcp-server)
   _npm_install_global @upstash/context7-mcp@latest 2>/dev/null && log "MCP: context7-official" || {

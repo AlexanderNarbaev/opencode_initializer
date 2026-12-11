@@ -53,9 +53,27 @@ assert "Tier: conditional" "grep -q '\"conditional\"' \"$JSON_GEN\""
 assert "Tier: on_demand" "grep -q '\"on_demand\"' \"$JSON_GEN\""
 
 MCP_LSP="$PROJECT_DIR/src/lib/12-mcp-lsp.sh"
-EXPECTED_PLUGINS="opencode-codegraph opencode-dcp opencode-auto-fallback opencode-goal-mode opencode-swarm opencode-vibeguard opencode-daytona opencode-background-agents opencode-scheduler opencode-supermemory opencode-firecrawl opencode-conductor opencode-morph-plugin opencode-zellij-namer opencode-plugin-otel"
-for plug in $EXPECTED_PLUGINS; do
-  assert "Plugin installed by 12-mcp-lsp: $plug" "grep -q \"$plug\" \"$MCP_LSP\""
+REGISTRY="$PROJECT_DIR/src/data/plugins.json"
+
+# The list of the plugins is read from the registry of the project, and
+# the registry says which of them load on the version of OpenCode that
+# is installed.
+#
+# The list used to be written in the module, and it named the plugins
+# of the first version: nine of them do not load on the second one, and
+# each of them is an error in the log of the agent and nothing else.
+assert "the list of the plugins is read from the registry" "grep -q 'src/data/plugins.json' \"$MCP_LSP\""
+assert "the registry is read" "grep -q 'plugins.json' \"$MCP_LSP\""
+
+# The plugins that load are in the registry.
+for plug in "@tarquinen/opencode-dcp" opencode-token-tracker opencode-auto-fallback opencode-supermemory opencode-swarm opencode-goal-plugin opencode-orchestrator; do
+  assert "the registry names the plugin that loads: $plug" "grep -qF '\"$plug\"' \"$REGISTRY\""
+done
+
+# The plugins that do not load are in the registry as well - with the
+# channel that says so.
+for plug in opencode-codegraph opencode-vibeguard opencode-devcontainers opencode-scheduler opencode-background-agents opencode-conductor opencode-zellij-namer opencode-websearch-cited opencode-daytona; do
+  assert "the registry names the plugin that does not load: $plug" "grep -qF '\"$plug\"' \"$REGISTRY\""
 done
 
 # ── Provider config ─────────────────────────────────────────────────────────
