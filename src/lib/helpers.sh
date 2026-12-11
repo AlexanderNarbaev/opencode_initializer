@@ -527,20 +527,26 @@ _npm_install_global() {
       fi
     fi
 
-    # The name of the package may carry a version. "pkg@latest" is not
-    # the name of a file, and the file of the package in the cache is
-    # named after the package and its version: "pkg-1.2.3.tgz".
-    local spec="$pkg"
-    case "$spec" in
-      *@*) spec="${spec%@*}" ;;
-    esac
-    local tarball
-    tarball="$(_latest_file "$cache/${spec##*/}-"*.tgz)"
-    if [ -n "$tarball" ]; then
-      _timeout 180 npm install -g "$tarball" --prefer-offline 2>/dev/null && return 0
-    fi
-    warn "The package $pkg is not in the bundle — the machine has no network to fetch it from."
+    # The package is not in the tree of the bundle.
+    #
+    # Installing it from a tarball does not work here: npm asks the
+    # registry for the dependencies of the package, and the registry is
+    # not there. So it is not installed at all, and it is said so.
+    warn "The package $pkg is not in the bundle — it is not installed on this machine."
     return 1
+  fi
+
+  # The name of the package may carry a version. "pkg@latest" is not
+  # the name of a file, and the file of the package in the cache is
+  # named after the package and its version: "pkg-1.2.3.tgz".
+  local spec="$pkg"
+  case "$spec" in
+    *@*) spec="${spec%@*}" ;;
+  esac
+  local tarball
+  tarball="$(_latest_file "$cache/${spec##*/}-"*.tgz)"
+  if [ -n "$tarball" ]; then
+    _timeout 180 npm install -g "$tarball" --prefer-offline 2>/dev/null && return 0
   fi
 
   _timeout 180 npm install -g "$pkg" --prefer-offline 2>/dev/null
@@ -562,9 +568,13 @@ _npm_install() {
   # The file of the package in the cache is named after the package and
   # its version. It used to be looked for under the name "-latest", and
   # the file of that name is never there - so the cache was never used.
+  # On a machine without a network the package is not installed from a
+  # tarball: npm asks the registry for the dependencies of the package,
+  # and the registry is not there. The install waits for a timeout that
+  # never comes.
   local tgz
   tgz="$(_latest_file "$cache/${pkg_name}-"*.tgz)"
-  if [ -n "$tgz" ]; then
+  if [ -n "$tgz" ] && [ "${ISOLATED_CIRCUIT:-false}" != "true" ]; then
     _timeout 120 npm install -g "$tgz" --prefer-offline 2>/dev/null && {
       log "MCP: $name (cached)"
       return 0
