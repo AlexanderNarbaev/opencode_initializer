@@ -693,6 +693,26 @@ _offline_bundle_create() {
   # ── Keep manifest accessible ──────────────────────────────────────────────
   mkdir -p "$BUNDLE_DIR"
   cp "$tmpdir/bundle/manifest.sha256" "$BUNDLE_MANIFEST"
+
+  # ── The unpacked copy is brought up to date ───────────────────────────────
+  #
+  # The bundle is two things: the archive that a person carries to a
+  # machine without a network, and the unpacked copy that the
+  # installer runs from. The copy was left as it was when the archive
+  # was built, so it held the code of the build before - and the
+  # machine without a network ran the code of a day that had passed,
+  # while the archive next to it held the code of today.
+  #
+  # The verification reads the unpacked copy, so it said that everything
+  # was in order about a copy that nobody was going to use.
+  rm -rf "$BUNDLE_DIR/bundle"
+  mkdir -p "$BUNDLE_DIR"
+  tar -xzf "$output" -C "$BUNDLE_DIR" 2>/dev/null || true
+  rm -f "$BUNDLE_DIR/.unpacked-from"
+  # The stamp of the archive that was unpacked: the next run compares
+  # the archive with it and knows that there is nothing to do.
+  touch "$BUNDLE_DIR/.unpacked-from"
+
   rm -rf "$tmpdir"
   _step_done step_offline_bundle
   return 0

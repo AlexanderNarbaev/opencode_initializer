@@ -12,7 +12,13 @@ import json, os, shutil, subprocess, copy, sys
 import urllib.request
 
 home = os.path.expanduser("~")
+# The directory of the project that the installer is run from.
+#
+# It is where the files of the project live, and the registry names it
+# as "__PROJECT__", so that the registry says the same thing on every
+# machine.
 project_dir = os.environ.get("PROJECT_DIR", os.path.join(home, "projects"))
+_project_root = os.environ.get("OPENCODE_PROJECT_ROOT") or os.getcwd()
 # The file the configuration is written to.
 #
 # It can be named from the outside, so that the template of the project
@@ -1162,25 +1168,95 @@ _read_rules = {
 # because the template is given to a machine that is not this one, and
 # a template that names only the servers of this machine names the
 # wrong ones for every other machine.
+# The registry of the project.
+#
+# The registry names the whole stack: every MCP server, every language
+# server, every plugin, every provider - with the command that starts
+# it. The list of what is installed on this machine is a different list:
+# a server that is not installed is not in the configuration of this
+# machine, and it is in the registry.
+#
+# The template of the global configuration is written from the registry,
+# because the template is given to a machine that is not this one, and
+# a template that names only the servers of this machine names the
+# wrong ones for every other machine.
+#
+# The template is written on a machine and read on another, so it has
+# to be the same on every machine: everything that the machine decides
+# - which servers are installed, which keys are there - is taken from
+# the registry, and nothing is left to the machine that happened to
+# write the template.
 _registry_path = os.environ.get("OPENCODE_REGISTRY")
+_registry_data = {}
 if _registry_path and os.path.isfile(_registry_path):
     try:
         with open(_registry_path) as _rf:
-            _registry = json.load(_rf)
-        if isinstance(_registry.get("mcp"), dict) and _registry["mcp"]:
-            mcps = dict(_registry["mcp"])
-        if isinstance(_registry.get("lsp"), dict) and _registry["lsp"]:
-            lsp_config = dict(_registry["lsp"])
-        if isinstance(_registry.get("plugin"), list) and _registry["plugin"]:
-            plugins = list(_registry["plugin"])
+            _registry_data = json.load(_rf)
+        if isinstance(_registry_data.get("mcp"), dict) and _registry_data["mcp"]:
+            mcps = dict(_registry_data["mcp"])
+        if isinstance(_registry_data.get("lsp"), dict) and _registry_data["lsp"]:
+            lsp_config = dict(_registry_data["lsp"])
+        if isinstance(_registry_data.get("plugin"), list) and _registry_data["plugin"]:
+            plugins = list(_registry_data["plugin"])
     except Exception:
-        pass
+        _registry_data = {}
+
+# The providers of the template are the providers of the registry.
+#
+# The providers of a machine are the ones that have a key on it, and
+# the keys of this machine are not the keys of the machine that will
+# receive the template. The list of the providers of the template is
+# the list of the registry of the project, so that the template says
+# the same thing on every machine and the check that compares it with
+# the registry means something.
+if isinstance(_registry_data.get("provider"), dict) and _registry_data["provider"]:
+    providers = dict(_registry_data["provider"])
+
+# The placeholders of the registry are the paths of this machine.
+#
+# The registry is written with placeholders, so that it says the same
+# thing on every machine: a registry that holds the path of the machine
+# that wrote it cannot be read by another one.
+def _place_paths(value):
+    if isinstance(value, str):
+        return value.replace("__HOME__", home).replace("__PROJECT__", _project_root)
+    if isinstance(value, list):
+        return [_place_paths(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _place_paths(item) for key, item in value.items()}
+    return value
+
+mcps = _place_paths(mcps)
+lsp_config = _place_paths(lsp_config)
+plugins = _place_paths(plugins)
+providers = _place_paths(providers)
+
+# The routes that the policies are about.
+#
+# On a machine they are the providers that have a key on it. In the
+# template they are the routes of the registry, because the template is
+# given to a machine that is not this one.
+_policy_routes = providers
+if isinstance(_registry_data.get("enabled_providers"), list) and _registry_data["enabled_providers"]:
+    _policy_routes = {name: providers.get(name, {}) for name in _registry_data["enabled_providers"]}
 
 config = {
     "$schema": "https://opencode.ai/config.json",
     "model": "deepseek/deepseek-v4-pro",
     "small_model": "deepseek/deepseek-v4-flash",
     "default_agent": "build",
+    # The providers of the machine.
+    #
+    # The list is read from the registry when the template is written,
+    # so that the template names the same providers on every machine.
+    # The list itself is not read by OpenCode 2.4 - the policies are
+    # what is enforced - but it is what a person reads to know which
+    # routes the machine has.
+    "enabled_providers": (
+        list(_registry_data.get("enabled_providers") or [])
+        if _registry_data.get("enabled_providers")
+        else list(providers.keys())
+    ),
     "autoupdate": True,
     "compaction": {
         "auto": True,
@@ -1199,7 +1275,20 @@ config = {
     # The rule is a deny by default with an explicit allow for the
     # providers that are configured: a provider that is not on the list
     # cannot be called at all, and adding one is a deliberate act.
-    "policies": _build_policies(providers, plugins, mcps),
+    "policies": _build_policies(
+        # The policies name the routes of the machine, not the
+        # providers of the catalogue.
+        #
+        # A route is a plan of a provider: "minimax-coding-plan" is the
+        # prepaid plan of the provider "minimax". The policy that says
+        # which route the agent may take has to name the route, and a
+        # policy that names the provider instead names something the
+        # agent never asks for - so the route was named in the list and
+        # denied in the policy.
+        _policy_routes,
+        plugins,
+        mcps,
+    ),
     "tool_output": {
         "max_lines": 2000,
         "max_bytes": 51200

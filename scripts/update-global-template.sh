@@ -83,8 +83,15 @@ data = json.loads(raw)
 
 # The home of the machine is a placeholder: the template is rendered
 # for the machine that receives it.
+# The paths of the machine that wrote the template are the paths of
+# that machine, and the template is rendered for the machine that
+# receives it. The home of the machine is a placeholder, and so is the
+# directory of the project.
 home = os.path.expanduser("~")
-text = json.dumps(data, indent=2, ensure_ascii=False).replace(home, "__HOME__")
+project_root = os.environ.get("OPENCODE_PROJECT_ROOT") or os.getcwd()
+text = json.dumps(data, indent=2, ensure_ascii=False)
+text = text.replace(project_root, "__PROJECT__")
+text = text.replace(home, "__HOME__")
 data = json.loads(text)
 
 data["$comment"] = (

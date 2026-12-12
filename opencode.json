@@ -393,7 +393,7 @@
   "lsp": {
     "typescript": {
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/typescript-language-server",
+        "__HOME__/.bun/bin/typescript-language-server",
         "--stdio"
       ],
       "extensions": [
@@ -409,7 +409,7 @@
     },
     "pyright": {
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/pyright-langserver",
+        "__HOME__/.bun/bin/pyright-langserver",
         "--stdio"
       ],
       "extensions": [
@@ -419,7 +419,7 @@
     },
     "gopls": {
       "command": [
-        "/home/alexandr-narbaev/go/bin/gopls",
+        "__HOME__/go/bin/gopls",
         "serve"
       ],
       "extensions": [
@@ -428,7 +428,7 @@
     },
     "bash": {
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/bash-language-server",
+        "__HOME__/.bun/bin/bash-language-server",
         "start"
       ],
       "extensions": [
@@ -439,7 +439,7 @@
     },
     "yaml": {
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/yaml-language-server",
+        "__HOME__/.bun/bin/yaml-language-server",
         "--stdio"
       ],
       "extensions": [
@@ -449,7 +449,7 @@
     },
     "json": {
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/vscode-json-language-server",
+        "__HOME__/.bun/bin/vscode-json-language-server",
         "--stdio"
       ],
       "extensions": [
@@ -459,7 +459,7 @@
     },
     "css": {
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/vscode-css-language-server",
+        "__HOME__/.bun/bin/vscode-css-language-server",
         "--stdio"
       ],
       "extensions": [
@@ -470,7 +470,7 @@
     },
     "html": {
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/vscode-html-language-server",
+        "__HOME__/.bun/bin/vscode-html-language-server",
         "--stdio"
       ],
       "extensions": [
@@ -480,7 +480,7 @@
     },
     "dockerfile": {
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/docker-langserver",
+        "__HOME__/.bun/bin/docker-langserver",
         "--stdio"
       ],
       "extensions": [
@@ -489,7 +489,7 @@
     },
     "markdown": {
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/vscode-markdown-language-server",
+        "__HOME__/.bun/bin/vscode-markdown-language-server",
         "--stdio"
       ],
       "extensions": [
@@ -564,22 +564,22 @@
     "filesystem": {
       "type": "local",
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/mcp-server-filesystem",
-        "/home/alexandr-narbaev/Projects/opencode_initializer"
+        "__HOME__/.bun/bin/mcp-server-filesystem",
+        "__PROJECT__"
       ],
       "enabled": false
     },
     "playwright": {
       "type": "local",
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/playwright-mcp"
+        "__HOME__/.bun/bin/playwright-mcp"
       ],
       "enabled": false
     },
     "github": {
       "type": "local",
       "command": [
-        "/home/alexandr-narbaev/.local/bin/github-mcp-server",
+        "__HOME__/.local/bin/github-mcp-server",
         "stdio"
       ],
       "enabled": false,
@@ -590,7 +590,7 @@
     "sequential-thinking": {
       "type": "local",
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/mcp-server-sequential-thinking"
+        "__HOME__/.bun/bin/mcp-server-sequential-thinking"
       ]
     },
     "chrome-devtools": {
@@ -633,7 +633,7 @@
     "codegraph": {
       "type": "local",
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/codegraph",
+        "__HOME__/.bun/bin/codegraph",
         "serve",
         "--mcp"
       ],
@@ -642,7 +642,7 @@
     "qdrant": {
       "type": "local",
       "command": [
-        "/home/alexandr-narbaev/.local/bin/mcp-server-qdrant"
+        "__HOME__/.local/bin/mcp-server-qdrant"
       ],
       "environment": {
         "QDRANT_URL": "http://127.0.0.1:6333",
@@ -654,7 +654,7 @@
     "postgres": {
       "type": "local",
       "command": [
-        "/home/alexandr-narbaev/.bun/bin/bunx",
+        "__HOME__/.bun/bin/bunx",
         "-y",
         "@modelcontextprotocol/server-postgres",
         "postgresql://opencode:opencode@127.0.0.1:5432/opencode"

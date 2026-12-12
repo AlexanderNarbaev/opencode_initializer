@@ -196,7 +196,10 @@ else
   fi
 
   [ -f "$CONFIG_FILE" ] && cp -a "$CONFIG_FILE" "$CONFIG_FILE.bak-$(date +%Y%m%dT%H%M%S)"
-  sed "s|__HOME__|$HOME_DIR|g" "$TEMPLATE" > "$CONFIG_FILE.tmp"
+  # The placeholders of the template are the paths of the machine that
+  # receives it: the home of the machine and the directory of the
+  # project.
+  sed -e "s|__HOME__|$HOME_DIR|g" -e "s|__PROJECT__|$SCRIPT_DIR|g" "$TEMPLATE" > "$CONFIG_FILE.tmp"
   if jq empty "$CONFIG_FILE.tmp" 2>/dev/null; then
     mv "$CONFIG_FILE.tmp" "$CONFIG_FILE"; ok "config rendered: $CONFIG_FILE"
   else

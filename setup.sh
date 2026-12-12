@@ -82,12 +82,14 @@ Options:
   --isolated          Enable Isolated Circuit Mode (local LLM only, no cloud)
   --no-isolated       Disable Isolated Circuit Mode
   -p, --project-dir   Project directory (default: ~/projects)
-  -k, --api-key       OpenCode Go API key
+  -k, --api-key       OpenCode Go API key (the subscription is not renewed - the
+                      key is stored, the route stays closed until it is)
   --deepseek-key      DeepSeek API key
   --zai-key           z.ai GLM API key
   --openrouter-key    OpenRouter API key
   --xai-key           xAI Grok API key
-  --mimo-key          Xiaomi MiMo API key
+  --mimo-key          Xiaomi MiMo API key (the subscription is not renewed - the
+                      key is stored, the route stays closed until it is)
   --minimax-key       MiniMax M3 API key
   --openai-key        OpenAI API key
   --anthropic-key     Anthropic Claude API key

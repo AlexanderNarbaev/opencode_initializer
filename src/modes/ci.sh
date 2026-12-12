@@ -80,9 +80,43 @@ import json, os
 config = {
     'model': os.environ.get('OPENCODE_MODEL', 'deepseek/deepseek-v4-pro'),
     'small_model': 'deepseek/deepseek-v4-flash',
+    'default_agent': 'build',
     'provider': {'deepseek': {}},
     'mcp': {},
     'plugin': [],
+    # The rules of the agent and the limit on the providers.
+    #
+    # A configuration without them gave the agent everything: no agent
+    # carried a rule, and nothing limited which provider it could call.
+    # The runner of the pipeline is a machine like any other, and a
+    # repository that is built there is a repository that could load a
+    # plugin of its own.
+    'agents': {
+        'build': {
+            'mode': 'primary',
+            'model': os.environ.get('OPENCODE_MODEL', 'deepseek/deepseek-v4-pro'),
+            'temperature': 0.2,
+            'permissions': [
+                {'action': 'read', 'resource': '*', 'effect': 'allow'},
+                {'action': 'read', 'resource': '*.env', 'effect': 'deny'},
+                {'action': 'read', 'resource': '*.env.*', 'effect': 'deny'},
+                {'action': 'glob', 'resource': '*', 'effect': 'allow'},
+                {'action': 'grep', 'resource': '*', 'effect': 'allow'},
+                {'action': 'edit', 'resource': '*', 'effect': 'allow'},
+                {'action': 'write', 'resource': '*', 'effect': 'allow'},
+                {'action': 'bash', 'resource': '*', 'effect': 'ask'},
+                {'action': 'webfetch', 'resource': '*', 'effect': 'allow'},
+            ],
+        },
+    },
+    'policies': [
+        # A repository cannot load its own plugins.
+        {'action': 'plugin.use', 'resource': '*', 'effect': 'deny'},
+        {'action': 'mcp.use', 'resource': '*', 'effect': 'deny'},
+        {'action': 'provider.use', 'resource': '*', 'effect': 'deny'},
+        {'action': 'provider.use', 'resource': 'deepseek', 'effect': 'allow'},
+        {'action': 'provider.use', 'resource': 'deepseek/*', 'effect': 'allow'},
+    ],
 }
 bun_bin = os.path.expanduser('~/.bun/bin')
 if os.path.exists(f'{bun_bin}/mcp-server-filesystem'):

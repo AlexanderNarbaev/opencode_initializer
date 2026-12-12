@@ -3,6 +3,10 @@
   "model": "deepseek/deepseek-v4-pro",
   "small_model": "deepseek/deepseek-v4-flash",
   "default_agent": "build",
+  "enabled_providers": [
+    "minimax-coding-plan",
+    "deepseek"
+  ],
   "autoupdate": true,
   "compaction": {
     "auto": true,
@@ -17,45 +21,19 @@
         "chunkTimeout": 60000,
         "setCacheKey": true
       },
-      "default_model": "deepseek/deepseek-v4-pro",
-      "small_model": "deepseek/deepseek-v4-flash"
+      "fallback": [
+        "opencode",
+        "zai",
+        "openrouter",
+        "minimax"
+      ]
     },
     "opencode": {
-      "options": {
-        "timeout": 600000,
-        "chunkTimeout": 60000,
-        "setCacheKey": true
-      },
-      "default_model": "opencode/opencode-go",
-      "small_model": "opencode/opencode-go",
-      "api_key": "${OPENCODE_API_KEY}",
       "fallback": [
-        "deepseek"
-      ]
-    },
-    "zai": {
-      "options": {
-        "timeout": 600000,
-        "chunkTimeout": 60000,
-        "setCacheKey": true,
-        "baseURL": "https://api.z.ai/api/paas/v4"
-      },
-      "default_model": "zai/glm-5.2",
-      "small_model": "zai/glm-4-flash",
-      "fallback": [
-        "deepseek"
-      ]
-    },
-    "xai": {
-      "options": {
-        "timeout": 600000,
-        "chunkTimeout": 60000,
-        "setCacheKey": true
-      },
-      "default_model": "xai/grok-4.3",
-      "small_model": "xai/grok-4.3",
-      "fallback": [
-        "deepseek"
+        "deepseek",
+        "zai",
+        "openrouter",
+        "minimax"
       ]
     },
     "minimax": {
@@ -63,10 +41,340 @@
         "timeout": 600000,
         "chunkTimeout": 60000,
         "setCacheKey": true,
-        "baseURL": "https://api.minimax.io/v1"
+        "baseURL": "https://api.minimax.io/v1",
+        "apiKey": "{env:MINIMAX_API_KEY}"
       },
-      "default_model": "minimax/MiniMax-M3",
-      "small_model": "minimax/MiniMax-M3",
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "zai"
+      ]
+    },
+    "mimo": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:MIMO_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "zai"
+      ],
+      "models": {
+        "mimo-v2.6-pro": {
+          "limit": {
+            "context": 1000000,
+            "output": 65536
+          }
+        }
+      }
+    },
+    "zai": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "baseURL": "https://api.z.ai/api/paas/v4",
+        "apiKey": "{env:ZAI_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "openrouter"
+      ]
+    },
+    "openrouter": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:OPENROUTER_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "zai"
+      ]
+    },
+    "xai": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:XAI_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "zai"
+      ]
+    },
+    "openai": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:OPENAI_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "anthropic"
+      ]
+    },
+    "anthropic": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:ANTHROPIC_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "openai"
+      ]
+    },
+    "google": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:GOOGLE_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "zai"
+      ]
+    },
+    "mistral": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:MISTRAL_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "openai"
+      ]
+    },
+    "groq": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:GROQ_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "zai"
+      ]
+    },
+    "together": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:TOGETHER_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "groq"
+      ]
+    },
+    "cohere": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:COHERE_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "zai"
+      ]
+    },
+    "fireworks": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "baseURL": "https://api.fireworks.ai/inference/v1",
+        "apiKey": "{env:FIREWORKS_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "together"
+      ]
+    },
+    "cerebras": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:CEREBRAS_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "groq"
+      ]
+    },
+    "perplexity": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:PERPLEXITY_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "openai"
+      ]
+    },
+    "alibaba": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "apiKey": "{env:ALIBABA_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "zai"
+      ]
+    },
+    "deepinfra": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "baseURL": "https://api.deepinfra.com/v1/openai",
+        "apiKey": "{env:DEEPINFRA_API_KEY}"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode",
+        "zai"
+      ]
+    },
+    "ollama": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "baseURL": "http://localhost:11434/v1"
+      },
+      "fallback": [
+        "deepseek",
+        "opencode"
+      ]
+    },
+    "vllm": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "baseURL": "http://localhost:8000/v1"
+      },
+      "fallback": [
+        "ollama",
+        "deepseek",
+        "opencode"
+      ]
+    },
+    "sglang": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "baseURL": "http://localhost:30000/v1"
+      },
+      "fallback": [
+        "ollama",
+        "deepseek",
+        "opencode"
+      ]
+    },
+    "moonshotai": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "baseURL": "http://127.0.0.1:9876/v1",
+        "apiKey": "not-needed-proxy-injects-key"
+      },
+      "default_model": "moonshotai/kimi-k3",
+      "small_model": "moonshotai/kimi-k2.7-code",
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Moonshot Kimi (via local proxy)",
+      "models": {
+        "kimi-k3": {
+          "name": "Kimi K3",
+          "temperature": true,
+          "reasoning": true,
+          "tool_call": false,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 65536
+          }
+        },
+        "kimi-k2.7-code": {
+          "name": "Kimi K2.7 Code",
+          "temperature": true,
+          "reasoning": true,
+          "tool_call": false,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 65536
+          }
+        },
+        "kimi-k2.7-code-highspeed": {
+          "name": "Kimi K2.7 Code Highspeed",
+          "temperature": true,
+          "reasoning": true,
+          "tool_call": false,
+          "modalities": {
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 65536
+          }
+        }
+      },
       "fallback": [
         "deepseek"
       ]
@@ -90,42 +398,12 @@
     },
     {
       "action": "provider.use",
-      "resource": "minimax",
+      "resource": "minimax-coding-plan",
       "effect": "allow"
     },
     {
       "action": "provider.use",
-      "resource": "minimax/*",
-      "effect": "allow"
-    },
-    {
-      "action": "provider.use",
-      "resource": "opencode",
-      "effect": "allow"
-    },
-    {
-      "action": "provider.use",
-      "resource": "opencode/*",
-      "effect": "allow"
-    },
-    {
-      "action": "provider.use",
-      "resource": "xai",
-      "effect": "allow"
-    },
-    {
-      "action": "provider.use",
-      "resource": "xai/*",
-      "effect": "allow"
-    },
-    {
-      "action": "provider.use",
-      "resource": "zai",
-      "effect": "allow"
-    },
-    {
-      "action": "provider.use",
-      "resource": "zai/*",
+      "resource": "minimax-coding-plan/*",
       "effect": "allow"
     },
     {
@@ -460,7 +738,7 @@
       "type": "local",
       "command": [
         "__HOME__/.bun/bin/mcp-server-filesystem",
-        "__HOME__/Projects/opencode_initializer"
+        "__PROJECT__"
       ],
       "enabled": false
     },

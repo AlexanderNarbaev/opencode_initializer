@@ -305,6 +305,29 @@ for cfg in opencode.json src/data/opencode.global.template.json; do
   fi
 done
 
+# The configuration of the runner of the pipeline carries the rules of
+# the agent and the limit on the providers.
+#
+# The runner of the pipeline is a machine like any other, and a
+# repository that is built there is a repository that could load a
+# plugin of its own. A configuration without the rules gave the agent
+# everything, and nothing said so.
+CI_CFG_TEMPLATE="src/modes/ci.sh"
+if [ -f "$CI_CFG_TEMPLATE" ]; then
+  if ! grep -q "'action': 'plugin.use'" "$CI_CFG_TEMPLATE"; then
+    violation "$CI_CFG_TEMPLATE writes no rule that stops a repository from loading its own plugins"
+  fi
+  if ! grep -q "'action': 'mcp.use'" "$CI_CFG_TEMPLATE"; then
+    violation "$CI_CFG_TEMPLATE writes no rule that stops a repository from loading its own MCP servers"
+  fi
+  if ! grep -q "'agents': {" "$CI_CFG_TEMPLATE"; then
+    violation "$CI_CFG_TEMPLATE writes no agents — the rules of the agent would not be read"
+  fi
+  if ! grep -q "'policies': \[" "$CI_CFG_TEMPLATE"; then
+    violation "$CI_CFG_TEMPLATE writes no policies — nothing would limit which provider the agent may call"
+  fi
+fi
+
 # The capability registry has to agree with the routing registry.
 #
 # A route that is in the registry of what the machine can do, but not in
