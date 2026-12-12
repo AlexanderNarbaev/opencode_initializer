@@ -184,7 +184,6 @@ nav:
       - Context Budget: guides/context-budget.md
   - Operations:
       - Manual Steps: manual-steps.md
-      - Orchestrator Patch: operations/orchestrator-patch.md
       - Versions Registry: VERSIONS.md
       - Runbook: runbook/operations-runbook.md
       - Container: container/README.md

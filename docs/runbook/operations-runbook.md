@@ -256,6 +256,41 @@ for t in tests/unit/test_*.sh; do
 done
 ```
 
+### Problem: An Agent Runs as a Subagent After a Plugin Update
+
+**Symptom:** `opencode debug agents` shows `build` or `plan` as a
+subagent, or a plugin brings an agent of its own as the primary one.
+
+**Why:** a plugin of OpenCode may register its own agents and change the
+mode of the built-in ones in its configuration hook. The hook runs
+after the configuration is read, so the file says one thing and the
+agent runs as another.
+
+**Solution:**
+```bash
+# What the agent actually runs as
+opencode debug agents | python3 -c "
+import json, sys
+raw = sys.stdin.read()
+for agent in json.loads(raw[raw.index('['):]):
+    print(agent.get('id'), '->', agent.get('mode'))
+"
+
+# Which plugin changed the configuration
+opencode plugin list
+```
+
+The plugin that demotes the built-in agents is patched in its own
+distribution, and the patch is gone after the next update of that
+plugin. The patch is not part of the project: the configuration is
+written from the registry, and the modes of the agents are part of it -
+so a mode that the file names is the mode the agent runs as.
+
+If a plugin has to be patched, the change is in the distribution of
+that plugin and not in the configuration of the machine. The
+configuration of the machine is written again by the installer, and
+whatever was changed in it by hand is lost.
+
 ---
 
 ## Maintenance
