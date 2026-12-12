@@ -1,5 +1,6 @@
 {
   "name": "opencode-initializer",
+  "private": true,
   "version": "16.1.0",
   "description": "Universal Dev Machine Bootstrap — one-command AI-enhanced dev machine setup",
   "scripts": {

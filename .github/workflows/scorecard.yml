@@ -7,7 +7,14 @@ on:
     - cron: '0 6 * * 1'  # Weekly on Monday at 6am UTC
   workflow_dispatch:
 
-permissions: read-all
+# The rights of the workflow are the least that the job needs.
+#
+# The workflow asked for every right there is, and the job that runs
+# under it asked for the rights it needs. The check of the rights
+# looks at what the workflow asks for, and a workflow that asks for
+# everything asks for nothing in particular.
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
