@@ -437,27 +437,17 @@ PYPROXY
   fi
 
   # ── Systemd user service for sanitizer auto-start ──────────────────────────
+  #
+  # The unit is written by the installer of the services, and not here:
+  # the unit written here had no path of the machine in it, and the
+  # proxy it starts needs the path to find what it runs on.
   if command -v systemctl &>/dev/null; then
-    mkdir -p "$HOME/.config/systemd/user"
-    cat > "$HOME/.config/systemd/user/search-sanitizer.service" << SVCUNIT
-[Unit]
-Description=Search Sanitizer Proxy (SearXNG filter)
-After=network.target docker.service
-
-[Service]
-Type=simple
-ExecStart=$SANITIZER_BIN --port $SANITIZER_PORT --target http://localhost:$SEARXNG_PORT
-ExecStartPost=/bin/bash -c 'for i in \$(seq 1 10); do curl -sf http://127.0.0.1:$SANITIZER_PORT/search?q=test 2>/dev/null && exit 0; sleep 1; done; exit 0'
-Restart=on-failure
-RestartSec=5
-Environment=PYTHONUNBUFFERED=1
-
-[Install]
-WantedBy=default.target
-SVCUNIT
-    systemctl --user daemon-reload 2>/dev/null || true
-    systemctl --user enable search-sanitizer.service 2>/dev/null || true
-    log "Sanitizer systemd service installed"
+    _service_install "search-sanitizer" \
+      "$SANITIZER_BIN --port $SANITIZER_PORT --target http://localhost:$SEARXNG_PORT" \
+      "Search Sanitizer Proxy (SearXNG filter)" \
+      "PYTHONUNBUFFERED=1" >/dev/null 2>&1 \
+      && log "Sanitizer systemd service installed" \
+      || warn "Sanitizer systemd service was not installed"
   fi
 
   _step_done step_websearch

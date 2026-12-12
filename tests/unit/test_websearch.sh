@@ -69,12 +69,22 @@ a "has mcp-searxng install" "grep -q 'mcp-searxng' '$W'"
 a "has _npm_install call" "grep -q '_npm_install' '$W'"
 
 # ── Systemd service ───────────────────────────────────────────────────────────
-a "has search-sanitizer.service" "grep -q 'search-sanitizer.service' '$W'"
-a "service has Description=Search Sanitizer" "grep -q 'Description=Search Sanitizer' '$W'"
-a "service has After=network.target" "grep -q 'After=network.target' '$W'"
-a "service has Type=simple" "grep -q 'Type=simple' '$W'"
-a "service has ExecStart" "grep -q 'ExecStart=' '$W'"
-a "service has Restart=on-failure" "grep -q 'Restart=on-failure' '$W'"
+#
+# The unit is written by the installer of the services, and not by the
+# module: the unit that was written here had no path of the machine in
+# it, and the proxy it starts needs the path to find what it runs on.
+#
+# So the module has to call the installer, and the installer has to
+# write a unit that the machine accepts.
+H="$P/src/lib/helpers.sh"
+
+a "registers the sanitizer service" "grep -q '_service_install.*search-sanitizer' '$W'"
+a "names the service in the description" "grep -q 'Search Sanitizer' '$W'"
+a "the installer writes the unit" "grep -q 'Description=' '$H'"
+a "the unit starts after the network" "grep -q 'After=network.target' '$H'"
+a "the unit is of type simple" "grep -q 'Type=simple' '$H'"
+a "the unit starts a program" "grep -q 'ExecStart=' '$H'"
+a "the unit is restarted on a failure" "grep -q 'Restart=on-failure' '$H'"
 
 # ── Step completion ───────────────────────────────────────────────────────────
 a "has _step_done step_websearch" "grep -q '_step_done step_websearch' '$W'"

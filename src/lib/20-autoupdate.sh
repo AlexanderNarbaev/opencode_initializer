@@ -48,6 +48,12 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+# The path of the machine is the path of the project and the path of
+# the system. The command below sets it again for the shell it runs
+# in, but the tools that the update needs are in the directories of the
+# project - and the ones that were missing were the ones that the
+# update itself installs.
+Environment=PATH=%h/.npm-global/bin:%h/.local/bin:%h/.n/bin:%h/.bun/bin:%h/.cargo/bin:%h/.jbang/bin:%h/.dotnet:%h/go/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
 ExecStartPre=/bin/mkdir -p %h/.cache/opencode-setup
 ExecStart=/bin/sh -c 'export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/usr/local/bin:$PATH"; if command -v topgrade >/dev/null 2>&1; then topgrade --yes --no-retry --skip-notify 2>&1; else echo "topgrade not found" >&2; fi'
 TimeoutStartSec=7200

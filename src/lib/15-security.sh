@@ -46,6 +46,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+Environment=PATH=%h/.local/bin:%h/.npm-global/bin:%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/bin/sh -c 'trivy filesystem --scanners vuln,secret --severity CRITICAL,HIGH --no-progress / 2>&1 | tee %h/.cache/opencode-setup/trivy-scan.log'
 TimeoutStartSec=3600
 StandardOutput=journal
