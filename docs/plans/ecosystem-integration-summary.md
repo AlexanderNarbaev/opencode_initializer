@@ -26,7 +26,7 @@
 
 ### Files Created
 1. `119-ecosystem-integration.sh` — Integration module for agent frameworks, MCP servers, LSP servers, and development tools
-2. `ECOSYSTEM-INTEGRATION-GUIDE.md` — Comprehensive guide for ecosystem integration
+2. `plans/ecosystem-integration-guide.md` — Comprehensive guide for ecosystem integration
 3. `opencode-comprehensive.toml` — Complete configuration file for OpenCode
 
 ### Key Features

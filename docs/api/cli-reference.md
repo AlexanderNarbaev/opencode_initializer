@@ -2,7 +2,7 @@
 
 ## Overview
 
-OpenCode Initializer provides 141 modules organized in 8 phases. Each module exposes CLI commands via `cmd_*` functions.
+OpenCode Initializer provides a set of shell modules organized in phases. Each module exposes CLI commands via `cmd_*` functions.
 
 ## Skill Management (62-65)
 

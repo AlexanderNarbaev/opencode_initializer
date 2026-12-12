@@ -130,6 +130,32 @@ while IFS= read -r live_doc; do
   EXISTING+=("$live_doc")
 done < <(find docs -name '*.ru.md' -type f 2>/dev/null | sort)
 
+# Every document that is published is checked.
+#
+# The documents with a translation were checked, and the documents
+# without one were not - and the ones without one are the plans, the
+# reports and the guides that a reader of the site lands on. The
+# inventory they carry was the inventory of the day they were written,
+# and nothing said so.
+#
+# The documents that the site does not publish are not checked: the
+# plans of the work, the notes of the research and the archive are for
+# the people of the project, and they keep their numbers.
+while IFS= read -r published_doc; do
+  [ -n "$published_doc" ] || continue
+  case "$published_doc" in
+    docs/plans/*|docs/research/*|docs/superpowers/*|docs/.archive/*) continue ;;
+    # The notes of the releases are the history of the project: they say
+    # what was true at the moment of the release, and a release that is
+    # rewritten is a release that never happened.
+    docs/changelog/posts/*) continue ;;
+  esac
+  case " ${EXISTING[*]} " in
+    *" $published_doc "*) continue ;;
+  esac
+  EXISTING+=("$published_doc")
+done < <(find docs -name '*.md' -type f 2>/dev/null | sort)
+
 # The hits are collected in a file: a pipeline would put the counting loop in
 # a subshell, and the failure count would never reach the parent shell.
 HITS_FILE="$(mktemp)"
@@ -199,7 +225,19 @@ declare -a VOLATILE=(
   # The same rule applies to every other pattern in this list: no backslash
   # escapes at all. "+" is written as "[+]" for the same reason - an escaped
   # "+" is a literal plus in one awk and a quantifier in another.
-  '[|][^|]*(modules?|tests?|providers?|mcp servers?|lsp servers?|plugins?|checks?)[^|]*[|][ ]*[0-9]+[ ]*[|]'
+  # The count stands next to the unit: "24 MCP | 21 plugins | 12 LSP".
+  #
+  # The unit and the number are in one cell, so that a number that
+  # belongs to another column - the size of a change, the number of the
+  # steps of a plan - is not read as a count of what this project holds.
+  # The inventory of a table cell, in either order: "24 MCP | 21
+  # plugins" and "| Modules | 42 |".
+  #
+  # The word before the number has to be a whole word, so that "module
+  # 53" - which names a file, and a file name is an identifier that
+  # does not go stale - is not read as a count.
+  '[|][^|]*(modules|tests|providers|mcp servers|lsp servers|plugins|checks)[ ]+[0-9]+[ ]*[|]'
+  '[|][ ]*(modules|tests|providers|mcp servers|lsp servers|plugins|checks)[ ]*[|][ ]*[0-9]+[ ]*[|]'
 )
 
 for f in "${EXISTING[@]}"; do

@@ -479,11 +479,11 @@ opencode_initializer/
 │   ├── integration/
 │   └── e2e/
 ├── docs/                         # Documentation
-│   ├── DEVELOPMENT-PLAN-2027.md
-│   ├── VISION-2027.md
-│   ├── AIPDLC-INTEGRATION.md
-│   ├── DEEP-INTEGRATION-PLAN.md
-│   └── MASTER-IMPLEMENTATION-PLAN.md
+│   ├── plans/development-plan-2027.md
+│   ├── plans/vision-2027.md
+│   ├── plans/aipdlc-integration.md
+│   ├── plans/deep-integration-plan.md
+│   └── plans/master-implementation-plan.md
 └── config/                       # Configuration
     ├── sandbox-policies.json
     ├── security-policies/

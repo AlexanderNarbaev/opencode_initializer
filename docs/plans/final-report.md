@@ -173,13 +173,13 @@ OpenCode Initializer v15.0.0 (143 modules)
 | `CHANGELOG.md` | Version history |
 | `AGENTS.md` | Agent instructions |
 | `docs/api/cli-reference.md` | Complete CLI reference |
-| `docs/DEVELOPMENT-PLAN-2027.md` | Strategic plan |
-| `docs/VISION-2027.md` | Strategic vision |
-| `docs/AIPDLC-INTEGRATION.md` | Architecture |
-| `docs/DEEP-INTEGRATION-PLAN.md` | Integration plan |
-| `docs/MASTER-IMPLEMENTATION-PLAN.md` | Implementation plan |
-| `docs/PROJECT-REVIEW.md` | Project review |
-| `docs/IMPLEMENTATION-PLAN-2026.md` | Implementation plan |
+| `plans/development-plan-2027.md` | Strategic plan |
+| `plans/vision-2027.md` | Strategic vision |
+| `plans/aipdlc-integration.md` | Architecture |
+| `plans/deep-integration-plan.md` | Integration plan |
+| `plans/master-implementation-plan.md` | Implementation plan |
+| `plans/project-review.md` | Project review |
+| `plans/implementation-plan-2026.md` | Implementation plan |
 
 ---
 

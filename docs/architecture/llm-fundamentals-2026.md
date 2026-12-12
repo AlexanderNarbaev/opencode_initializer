@@ -3,7 +3,7 @@
 > **Status:** Architecture reference (living document)
 > **Scope:** How transformer-era language models actually work, what changed in 2026, what the hardware/economics look like, and — most importantly — how every concept maps onto a concrete module in `opencode_initializer`.
 > **Canonical version:** v16.1.0
-> **Companion docs:** [AIPDLC Integration](../AIPDLC-INTEGRATION.md), [Multi-Agent Framework v3 ADR](adr/multi-agent-framework-v3.md), [Hybrid AI Architecture ADR](adr/hybrid-ai-architecture.md)
+> **Companion docs:** [AIPDLC Integration](../plans/aipdlc-integration.md), [Multi-Agent Framework v3 ADR](adr/multi-agent-framework-v3.md), [Hybrid AI Architecture ADR](adr/hybrid-ai-architecture.md)
 
 This document is written for an engineer who needs to *reason* about LLM cost/latency/quality trade-offs when running an agent harness. Every section ends with "**In opencode_initializer**" — the concrete place in this repo where the concept is implemented, so the theory is never detached from the system.
 
@@ -226,7 +226,7 @@ The pragmatic 2026 default: **cloud API for reasoning + local quantized models f
 
 ## 4. AIPDLC Integration
 
-AIPDLC = **AI-Product Development Life Cycle** — the governing methodology that turns a raw LLM into a *supervised, auditable, isolated* engineering workforce. The full treatment is in [AIPDLC-INTEGRATION.md](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/AIPDLC-INTEGRATION.md) and [agent-system.en.md](agent-system.md); this section maps the LLM mechanics to the control structure.
+AIPDLC = **AI-Product Development Life Cycle** — the governing methodology that turns a raw LLM into a *supervised, auditable, isolated* engineering workforce. The full treatment is in [plans/aipdlc-integration.md](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/plans/aipdlc-integration.md) and [agent-system.en.md](agent-system.md); this section maps the LLM mechanics to the control structure.
 
 ### 4.1 Control Plane
 
@@ -477,7 +477,7 @@ The harness already emits per-turn token counts and per-provider cost (context/t
 
 ### Companion docs
 
-- [AIPDLC Integration](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/AIPDLC-INTEGRATION.md)
+- [AIPDLC Integration](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/plans/aipdlc-integration.md)
 - [Agent System (EN)](agent-system.md) / [(RU)](agent-system.md)
 - [Multi-Agent Framework v3 ADR](adr/multi-agent-framework-v3.md)
 - [Hybrid AI Architecture ADR](adr/hybrid-ai-architecture.md)

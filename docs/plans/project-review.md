@@ -228,11 +228,11 @@ OpenCode Initializer v15.0.0 (141 modules)
 | `README.ru.md` | ✅ | High | Russian translation |
 | `AGENTS.md` | ✅ | High | Agent instructions |
 | `CHANGELOG.md` | ✅ | High | Version history |
-| `DEVELOPMENT-PLAN-2027.md` | ✅ | High | Strategic plan |
-| `VISION-2027.md` | ✅ | High | Strategic vision |
-| `AIPDLC-INTEGRATION.md` | ✅ | High | Architecture |
-| `DEEP-INTEGRATION-PLAN.md` | ✅ | High | Integration plan |
-| `MASTER-IMPLEMENTATION-PLAN.md` | ✅ | High | Implementation plan |
+| `plans/development-plan-2027.md` | ✅ | High | Strategic plan |
+| `plans/vision-2027.md` | ✅ | High | Strategic vision |
+| `plans/aipdlc-integration.md` | ✅ | High | Architecture |
+| `plans/deep-integration-plan.md` | ✅ | High | Integration plan |
+| `plans/master-implementation-plan.md` | ✅ | High | Implementation plan |
 
 ### Documentation Quality
 

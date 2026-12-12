@@ -185,7 +185,6 @@ nav:
   - Operations:
       - Manual Steps: manual-steps.md
       - Orchestrator Patch: operations/orchestrator-patch.md
-      - Full Audit (2026-08-22): audit/full-audit.md
       - Versions Registry: VERSIONS.md
       - Runbook: runbook/operations-runbook.md
       - Container: container/README.md

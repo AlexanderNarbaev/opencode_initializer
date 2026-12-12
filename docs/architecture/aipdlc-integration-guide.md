@@ -345,7 +345,7 @@ default and enabled only when the task profile demands them:
 ### 4.3 LSP integration
 
 LSP servers are selected in the same manifest (`lsp` arrays per task profile). `12-mcp-lsp.sh`
-installs 12 LSP servers; `52-context-selector.sh` reads `task_profiles.lsp` to attach only the
+installs the language servers of the machine; `52-context-selector.sh` reads `task_profiles.lsp` to attach only the
 relevant language servers, keeping token/context overhead low.
 
 ### 4.4 Tool execution

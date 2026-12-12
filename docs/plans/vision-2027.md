@@ -167,4 +167,4 @@ Become the **enterprise-grade, open-source platform** for AI-native development 
 
 ---
 
-*Full plan: [DEVELOPMENT-PLAN-2027.md](./DEVELOPMENT-PLAN-2027.md)*
+*Full plan: [plans/development-plan-2027.md](development-plan-2027.md)*

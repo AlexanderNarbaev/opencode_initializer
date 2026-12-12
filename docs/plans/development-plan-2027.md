@@ -648,4 +648,4 @@ The plan is **incremental** — each phase delivers standalone value while build
 
 *Research sources: Tessl, Claude Code, Aider, Goose, Continue, MCP, Microsoft APM, Agyn, Dify, VibeVM, BoxLite, OpenAI Codex, Team Topologies, Polomodov, Fowler, Martin*  
 *Date: 2026-09-14*  
-*AIPDLC Integration: [AIPDLC-INTEGRATION.md](./AIPDLC-INTEGRATION.md)*
+*AIPDLC Integration: [plans/aipdlc-integration.md](aipdlc-integration.md)*

@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-Полный план реализации всех рекомендаций из PROJECT-REVIEW.md, включая:
+Полный план реализации всех рекомендаций из plans/project-review.md, включая:
 - Интеграционные тесты
 - Performance benchmarks
 - Улучшение ошибок
