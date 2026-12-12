@@ -28,24 +28,37 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "airgap" ]; the
 
   # Store API keys in secrets.env (chmod 600), NOT in .bashrc/.zshrc
   touch "$SECRETS_FILE" && chmod 600 "$SECRETS_FILE"
-  _sed_i "/DEEPSEEK_API_KEY=/d" "$SECRETS_FILE" 2>/dev/null || true
-  _sed_i "/OPENCODE_API_KEY=/d" "$SECRETS_FILE" 2>/dev/null || true
-  _sed_i "/XAI_API_KEY=/d" "$SECRETS_FILE" 2>/dev/null || true
-  _sed_i "/MIMO_API_KEY=/d" "$SECRETS_FILE" 2>/dev/null || true
-  _sed_i "/MINIMAX_API_KEY=/d" "$SECRETS_FILE" 2>/dev/null || true
-  _sed_i "/GITHUB_TOKEN=/d" "$SECRETS_FILE" 2>/dev/null || true
-  _sed_i "/GITLAB_TOKEN=/d" "$SECRETS_FILE" 2>/dev/null || true
-  _sed_i "/GITVERSE_TOKEN=/d" "$SECRETS_FILE" 2>/dev/null || true
-  _sed_i "/GOOGLE_MAPS_API_KEY=/d" "$SECRETS_FILE" 2>/dev/null || true
-  [ -n "${DEEPSEEK_KEY:-}" ] && echo "export DEEPSEEK_API_KEY=\"$DEEPSEEK_KEY\"" >> "$SECRETS_FILE"
-  [ -n "${API_KEY:-}" ] && echo "export OPENCODE_API_KEY=\"$API_KEY\"" >> "$SECRETS_FILE"
-  [ -n "${XAI_KEY:-}" ] && echo "export XAI_API_KEY=\"$XAI_KEY\"" >> "$SECRETS_FILE"
-  [ -n "${MIMO_KEY:-}" ] && echo "export MIMO_API_KEY=\"$MIMO_KEY\"" >> "$SECRETS_FILE"
-  [ -n "${MINIMAX_KEY:-}" ] && echo "export MINIMAX_API_KEY=\"$MINIMAX_KEY\"" >> "$SECRETS_FILE"
-  [ -n "${GITHUB_TOKEN:-}" ] && echo "export GITHUB_TOKEN=\"$GITHUB_TOKEN\"" >> "$SECRETS_FILE"
-  [ -n "${GITLAB_TOKEN:-}" ] && echo "export GITLAB_TOKEN=\"$GITLAB_TOKEN\"" >> "$SECRETS_FILE"
-  [ -n "${GITVERSE_TOKEN:-}" ] && echo "export GITVERSE_TOKEN=\"$GITVERSE_TOKEN\"" >> "$SECRETS_FILE"
-  [ -n "${GOOGLE_MAPS_KEY:-}" ] && echo "export GOOGLE_MAPS_API_KEY=\"$GOOGLE_MAPS_KEY\"" >> "$SECRETS_FILE"
+
+  # A key is replaced, and it is not removed.
+  #
+  # The file used to have every key of the run taken away before the
+  # new ones were written - and a key that was given to the machine on
+  # an earlier run, and not given again on this one, was gone. The
+  # person who gave the key once had to give it again on every run, and
+  # the keys of the providers that are not on the command line were
+  # simply lost.
+  #
+  # The key is taken away only when there is a new one to put in its
+  # place.
+  _replace_secret() { # <name of the variable> <the new value>
+    local _name="$1" _value="$2"
+    if [ -z "$_value" ]; then
+      return 0
+    fi
+    _sed_i "/^export[[:space:]]\+${_name}=/d" "$SECRETS_FILE" 2>/dev/null || true
+    _sed_i "/^${_name}=/d" "$SECRETS_FILE" 2>/dev/null || true
+    echo "export ${_name}=\"$_value\"" >> "$SECRETS_FILE"
+  }
+
+  _replace_secret DEEPSEEK_API_KEY   "${DEEPSEEK_KEY:-}"
+  _replace_secret OPENCODE_API_KEY   "${API_KEY:-}"
+  _replace_secret XAI_API_KEY        "${XAI_KEY:-}"
+  _replace_secret MIMO_API_KEY       "${MIMO_KEY:-}"
+  _replace_secret MINIMAX_API_KEY    "${MINIMAX_KEY:-}"
+  _replace_secret GITHUB_TOKEN       "${GITHUB_TOKEN:-}"
+  _replace_secret GITLAB_TOKEN       "${GITLAB_TOKEN:-}"
+  _replace_secret GITVERSE_TOKEN     "${GITVERSE_TOKEN:-}"
+  _replace_secret GOOGLE_MAPS_API_KEY "${GOOGLE_MAPS_KEY:-}"
   # Export for current shell so opencode verification works immediately
   [ -n "${DEEPSEEK_KEY:-}" ] && export DEEPSEEK_API_KEY="$DEEPSEEK_KEY"
   [ -n "${API_KEY:-}" ] && export OPENCODE_API_KEY="$API_KEY"

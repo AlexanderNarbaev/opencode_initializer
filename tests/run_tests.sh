@@ -18,7 +18,13 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-export SKIP_MIRROR_RESOLVE=true  # skip expensive network mirror probes in tests
+# The mirrors are not resolved in a test.
+#
+# The resolution asks the network eight times, and a machine whose
+# network answers slowly makes every test that loads the installer wait
+# for it. A test that waits for the network is a test that fails for a
+# reason that has nothing to do with the code.
+export SKIP_MIRROR_RESOLVE=true
 
 RUN_E2E="${RUN_E2E:-0}"
 RUN_CONTAINER="${RUN_CONTAINER:-0}"

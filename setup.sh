@@ -843,7 +843,13 @@ if [ "$MODE" = "print-config" ]; then
   exit 0
 fi
 if [ "$MODE" = "upgrade" ]; then source "$SCRIPT_DIR/src/modes/upgrade.sh"; fi
-if [ "$MODE" = "interactive" ]; then source "$SCRIPT_DIR/src/modes/interactive.sh"; fi
+if [ "$MODE" = "interactive" ]; then
+  source "$SCRIPT_DIR/src/modes/interactive.sh"
+  # The wizard can be asked for the plan alone, and then the machine is
+  # not changed: the run ends here, before the tools are installed and
+  # before the password of the administrator is asked for.
+  [ "${WIZARD_PLAN_ONLY:-false}" = "true" ] && exit 0
+fi
 
 # ── Agentic stack mode — delegates to the v2 installer/verifier ─────────────
 if [ "$MODE" = "agentic" ] || [ "$MODE" = "agentic-check" ]; then
@@ -894,14 +900,25 @@ _sudo_prompt_ok() {
 case "$MODE" in
   # Modes that make no system changes must not require sudo
   # (dry-run is a preview; help is usage text)
+  #
+  # The plan of the wizard is a preview as well: the machine is not
+  # changed, and asking for the password of the administrator to show
+  # a plan is a question that has no answer to give.
   new|fix-config|health|ci|fix-zshrc|dry-run|help) ;;
+  interactive)
+    [ "${WIZARD_PLAN_ONLY:-false}" = "true" ] || {
+      if ! _sudo_prompt_ok; then
+        err "sudo unavailable. Run with --ci, set SUDO_PASS, or configure NOPASSWD."
+      fi
+    }
+    ;;
   *)
     if ! _sudo_prompt_ok; then
       err "sudo unavailable. Run with --ci, set SUDO_PASS, or configure NOPASSWD."
     fi
     ;;
 esac
-sudo -v 2>/dev/null || true
+[ "${WIZARD_PLAN_ONLY:-false}" = "true" ] || sudo -v 2>/dev/null || true
 
 # ── DNS + CA certs — after interactive (which may change MODE to full) ──────
 if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ]; then

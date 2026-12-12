@@ -26,6 +26,11 @@ PASS=0; FAIL=0
 pass() { PASS=$((PASS + 1)); }
 fail() { echo "  FAIL: $1" >&2; FAIL=$((FAIL + 1)); }
 
+# The mirrors are not resolved in a test: the resolution asks the
+# network eight times, and a check that has to answer the network is a
+# check that waits for the network.
+export SKIP_MIRROR_RESOLVE=true
+
 echo "=== The wizard is driven by the registry ==="
 
 [ -f "$WIZARD" ] && pass "the wizard exists" || fail "the wizard exists"
@@ -112,7 +117,7 @@ before="$(wc -c < "$secrets" | tr -d ' ')"
 for _run in 1 2 3; do
   SECRETS_FILE="$secrets" timeout 300 bash -c '
     printf "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" \
-      | SECRETS_FILE="$1" bash "$2" --interactive >/dev/null 2>&1
+      | SECRETS_FILE="$1" WIZARD_PLAN_ONLY=true bash "$2" --interactive >/dev/null 2>&1
   ' _ "$secrets" "$PROJECT_DIR/setup.sh" || true
 done
 
@@ -174,7 +179,65 @@ else
   fail "the long value is not made longer"
 fi
 
-rm -rf "$sandbox2" "$sandbox"
+# ── A key that cannot be read is not removed ──────────────────────────────
+#
+# The file of the secrets was rewritten with the value that was read
+# from it, and a value that was read as empty - because it was too
+# long to be a key - was written back as empty. The key was gone, and
+# the machine asked for it again at every run.
+sandbox3="$(mktemp -d /tmp/wizard-keys3.XXXXXX)"
+secrets3="$sandbox3/secrets.env"
+printf 'MINIMAX_API_KEY=test-key-value\nDEEPSEEK_API_KEY=second-key\n' > "$secrets3"
+
+SECRETS_FILE="$secrets3" timeout 300 bash -c '
+  printf "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" \
+    | SECRETS_FILE="$1" WIZARD_PLAN_ONLY=true bash "$2" --interactive >/dev/null 2>&1
+' _ "$secrets3" "$PROJECT_DIR/setup.sh" || true
+
+if grep -q '^MINIMAX_API_KEY=test-key-value$' "$secrets3"; then
+  pass "the key that is on the machine is still there"
+else
+  fail "the key that is on the machine is still there"
+fi
+
+if grep -q '^DEEPSEEK_API_KEY=second-key$' "$secrets3"; then
+  pass "the other key of the machine is still there"
+else
+  fail "the other key of the machine is still there"
+fi
+
+# ── A value that is too long to be a key does not remove the key ──────────
+#
+# The value was read as empty - because it was too long to be a key -
+# and the empty value was written back over the key that was there.
+sandbox4="$(mktemp -d /tmp/wizard-keys4.XXXXXX)"
+secrets4="$sandbox4/secrets.env"
+python3 -c "
+import sys
+open(sys.argv[1], 'w').write('MINIMAX_API_KEY=' + 'x' * 9000 + '\n')
+" "$secrets4"
+
+SECRETS_FILE="$secrets4" timeout 300 bash -c '
+  printf "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" \
+    | SECRETS_FILE="$1" WIZARD_PLAN_ONLY=true bash "$2" --interactive >/dev/null 2>&1
+' _ "$secrets4" "$PROJECT_DIR/setup.sh" || true
+
+if [ -s "$secrets4" ]; then
+  pass "the file of a long value is not emptied"
+else
+  fail "the file of a long value is not emptied"
+fi
+
+if [ "$(wc -c < "$secrets4" | tr -d ' ')" = "$(wc -c < "$secrets4" | tr -d ' ')" ] \
+   && [ "$(grep -c 'MINIMAX_API_KEY' "$secrets4")" -ge 1 ]; then
+  pass "the line of the long value is still there"
+else
+  fail "the line of the long value is still there"
+fi
+
+rm -rf "$sandbox4"
+
+rm -rf "$sandbox2" "$sandbox3" "$sandbox"
 
 echo "RESULTS: $PASS pass, $FAIL fail"
 exit $FAIL

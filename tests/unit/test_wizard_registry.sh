@@ -30,6 +30,11 @@ fail() { echo "  FAIL: $1" >&2; FAIL=$((FAIL + 1)); }
 # A pipeline that ends in "grep -q" stops the reader at the first
 # match: the writer dies of the signal, and under "pipefail" the
 # pipeline fails - so the check reports the opposite of what it found.
+# The mirrors are not resolved in a test: the resolution asks the
+# network eight times, and a check that has to answer the network is a
+# check that waits for the network.
+export SKIP_MIRROR_RESOLVE=true
+
 echo "=== The wizard offers what the registry holds ==="
 
 [ -f "$WIZARD" ] && pass "the wizard exists" || fail "the wizard exists"
@@ -148,7 +153,7 @@ fi
 # question. It has to reach the plan, which is what the person reads
 # before anything changes.
 output="$(printf '\n\n\n\n\n\n\n\n\n\n\n' \
-  | timeout 240 bash "$PROJECT_DIR/setup.sh" --interactive 2>&1 || true)"
+  | WIZARD_PLAN_ONLY=true timeout 240 bash "$PROJECT_DIR/setup.sh" --interactive 2>&1 || true)"
 
 _out_file="$(mktemp)"
 printf '%s' "$output" > "$_out_file"

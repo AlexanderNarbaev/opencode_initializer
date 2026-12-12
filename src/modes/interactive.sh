@@ -828,6 +828,18 @@ if [ -n "$KEY_VALUE" ]; then
   fi
 fi
 
+# The plan can be read without the installation running.
+#
+# A person who wants to see what would change asks for it, and a check
+# that needs the plan of the wizard does not need the machine to change
+# as well - which takes a minute on a machine that answers the network
+# slowly, and ten minutes on one that does not answer it at all.
+if [ "${WIZARD_PLAN_ONLY:-false}" = "true" ]; then
+  printf '\n'
+  _wiz_paint "$GREEN" "  The plan is what was asked for — the machine is not changed."
+  return 0
+fi
+
 printf '\n'
 _wiz_paint "$GREEN" "  Starting the installation."
 _wiz_paint "$CYAN" "  The run continues in this terminal. A failure in one component"
