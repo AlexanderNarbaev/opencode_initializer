@@ -82,6 +82,10 @@ Options:
   --isolated          Enable Isolated Circuit Mode (local LLM only, no cloud)
   --no-isolated       Disable Isolated Circuit Mode
   -p, --project-dir   Project directory (default: ~/projects)
+  --keys-file FILE    The keys of every provider, one pair on a line. A key
+                      that is given as an argument is visible to every
+                      other process of the machine; a key that is read
+                      from a file is not.
   -k, --api-key       OpenCode Go API key (the subscription is not renewed - the
                       key is stored, the route stays closed until it is)
   --deepseek-key      DeepSeek API key
@@ -175,6 +179,7 @@ Options:
   --isolated          Enable Isolated Circuit Mode (local LLM only, no cloud)
   --no-isolated       Disable Isolated Circuit Mode
   -p, --project-dir   Project directory (default: ~/projects)
+  --keys-file FILE    The keys of every provider, one pair on a line
   -k, --api-key       OpenCode Go API key
   --deepseek-key      DeepSeek API key
   --zai-key           z.ai GLM API key
@@ -292,6 +297,45 @@ CI_MODE="false"
 export ISOLATED_CIRCUIT="${ISOLATED_CIRCUIT:-}"
 NEW_PROJECT_DIR=""
 # shellcheck disable=SC2034  # API key vars assigned from CLI args, exported for child processes at ~L490
+# The keys are read from a file before the arguments are read.
+#
+# A key that is given as an argument is visible to every other process
+# of the machine: it is in the list of the processes, in the history of
+# the shell and in the log of the pipeline. The file is not.
+#
+# The file holds one pair on a line: the name of the variable and the
+# value, separated by an equal sign. A line that starts with a hash is
+# a comment.
+_read_keys_file() {
+  local file="$1" line name value
+  [ -f "$file" ] || { warn "The file of the keys is not there: $file"; return 1; }
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in
+      ""|'#'*) continue ;;
+    esac
+    if [[ "$line" != *=* ]]; then
+      warn "The line of the file of the keys has no equal sign: ${line:0:30}"
+      continue
+    fi
+    name="${line%%=*}"
+    value="${line#*=}"
+    name="${name%"${name##*[![:space:]]}"}"
+    case "$name" in
+      ''|*[!A-Za-z_]*) warn "The name of a key is not a name: ${name:0:30}"; continue ;;
+    esac
+    # The value may be written between quotes, and the quotes are not
+    # part of the value.
+    case "$value" in
+      \"*\") value="${value:1:${#value}-2}" ;;
+      \'*\') value="${value:1:${#value}-2}" ;;
+    esac
+    export "$name=$value"
+  done < "$file"
+  chmod 600 "$file" 2>/dev/null || true
+  log "The keys are read from $file"
+}
+
 while [[ $# -gt 0 ]]; do case $1 in
   --full)
     MODE="full"
@@ -544,6 +588,19 @@ while [[ $# -gt 0 ]]; do case $1 in
     ;;
   -k | --api-key)
     API_KEY="$2"
+    shift 2
+    ;;
+  --keys-file)
+    # The keys of every provider, one pair on a line.
+    _read_keys_file "$2"
+    shift 2
+    ;;
+  --deepseek-key-file)
+    DEEPSEEK_KEY="$(sed -n 's/^DEEPSEEK_KEY=//p' "$2" | head -1)"
+    shift 2
+    ;;
+  --minimax-key-file)
+    MINIMAX_KEY="$(sed -n 's/^MINIMAX_KEY=//p' "$2" | head -1)"
     shift 2
     ;;
   --deepseek-key)

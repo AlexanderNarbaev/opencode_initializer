@@ -32,6 +32,11 @@
 
 ### Added
 
+* **The keys of the providers are read from a file.** A key that is
+  given as an argument is visible to every other process of the
+  machine: it is in the list of the processes, in the history of the
+  shell and in the log of the pipeline. The file of the keys is not.
+
 * **The caches are warm when the installation ends.** A cold cache is
   not slow because the work is heavy - it is slow because the work is
   done at the moment the person needs the result. The same work done
