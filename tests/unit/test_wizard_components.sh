@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# test_wizard_components.sh — the wizard is driven by the registry, and
+# it does not grow the file of the secrets.
+#
+# The wizard is the first thing a person sees, and the first thing that
+# has to be right: it asks the questions, and the answers decide what
+# the machine becomes.
+#
+# Two things were wrong:
+#
+#   * the components were named in the code, so a component that was
+#     added to the project was not offered until the wizard was changed
+#     too, and the two lists drifted apart;
+#   * the file of the secrets was rewritten on every run, with the
+#     value that was read from it - and a value that was written twice
+#     grew with every run, until the file was so big that every
+#     command of the machine failed with "argument list too long".
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"
+WIZARD="$PROJECT_DIR/src/modes/interactive.sh"
+REGISTRY="$PROJECT_DIR/src/data/components.json"
+
+PASS=0; FAIL=0
+pass() { PASS=$((PASS + 1)); }
+fail() { echo "  FAIL: $1" >&2; FAIL=$((FAIL + 1)); }
+
+echo "=== The wizard is driven by the registry ==="
+
+[ -f "$WIZARD" ] && pass "the wizard exists" || fail "the wizard exists"
+[ -f "$REGISTRY" ] && pass "the registry of the components exists" || fail "the registry of the components exists"
+
+# ── The registry is read ───────────────────────────────────────────────────
+if grep -q 'COMPONENTS_JSON' "$WIZARD"; then
+  pass "the wizard reads the registry of the components"
+else
+  fail "the wizard reads the registry of the components"
+fi
+
+# ── Every component of the registry has a variable and a title ────────────
+if command -v jq >/dev/null 2>&1; then
+  missing="$(jq -r '
+    (.components // [])[]
+    | select((.id // "") == "" or (.title // "") == ""
+             or (.variable // "") == "" or (.description // "") == "")
+    | .id' "$REGISTRY" 2>/dev/null)"
+  if [ -z "$missing" ]; then
+    pass "every component of the registry is complete"
+  else
+    fail "every component of the registry is complete ($missing)"
+  fi
+
+  # The variable of a component is unique: two components with the same
+  # variable answer each other.
+  dupes="$(jq -r '
+    (.components // [])[] | (.variable // ("DO_" + (.id | ascii_upcase)))
+    | select(. != null)' "$REGISTRY" 2>/dev/null | sort | uniq -d)"
+  if [ -z "$dupes" ]; then
+    pass "the variable of every component is its own"
+  else
+    fail "the variable of every component is its own ($dupes)"
+  fi
+fi
+
+# ── The groups are asked in the order of the registry ─────────────────────
+if grep -q '_wiz_group "\$_title"' "$WIZARD"; then
+  pass "the groups are asked from the registry"
+else
+  fail "the groups are asked from the registry"
+fi
+
+# ── The plan shows the components of the registry ─────────────────────────
+if grep -q '_wiz_show "\$_short"' "$WIZARD"; then
+  pass "the plan shows the components of the registry"
+else
+  fail "the plan shows the components of the registry"
+fi
+
+# ── The plan reads the value of the variable that was set ─────────────────
+#
+# The indirect expansion of bash was used: "${!2}" is the value of the
+# variable whose name is held in the second argument - and there is no
+# variable called "2" - so every component of the plan was shown as
+# "no" and the answer of the person was lost.
+if grep -vE '^\s*#' "$WIZARD" | grep -qE '\$\{![0-9]'; then
+  fail "the plan reads the value of the variable"
+else
+  pass "the plan reads the value of the variable"
+fi
+
+if grep -q '_wiz_var_value "\$2"' "$WIZARD"; then
+  pass "the plan reads the value through the helper"
+else
+  fail "the plan reads the value through the helper"
+fi
+
+# ── The wizard runs, and the file of the secrets does not grow ────────────
+#
+# The file of the secrets is the one that grew: it was rewritten with
+# the value that was read from it, and every run made it longer until
+# every command of the machine failed with "argument list too long".
+sandbox="$(mktemp -d /tmp/wizard-keys.XXXXXX)"
+secrets="$sandbox/secrets.env"
+printf 'MINIMAX_API_KEY=test-key-value\n' > "$secrets"
+
+before="$(wc -c < "$secrets" | tr -d ' ')"
+
+# The wizard is run three times: a file that grows with every run is a
+# file that nobody notices until every command of the machine fails with
+# "argument list too long".
+for _run in 1 2 3; do
+  SECRETS_FILE="$secrets" timeout 300 bash -c '
+    printf "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" \
+      | SECRETS_FILE="$1" bash "$2" --interactive >/dev/null 2>&1
+  ' _ "$secrets" "$PROJECT_DIR/setup.sh" || true
+done
+
+after="$(wc -c < "$secrets" | tr -d ' ')"
+
+if [ "$before" = "$after" ]; then
+  pass "the file of the secrets does not grow ($before bytes)"
+else
+  fail "the file of the secrets does not grow ($before -> $after)"
+fi
+
+# The key is still there, and it is still the key.
+if grep -q '^MINIMAX_API_KEY=test-key-value$' "$secrets"; then
+  pass "the key is still in the file"
+else
+  fail "the key is still in the file"
+fi
+
+# The mode of the file is restrictive.
+mode="$(stat -c '%a' "$secrets" 2>/dev/null || stat -f '%Lp' "$secrets" 2>/dev/null || echo '')"
+if [ "$mode" = "600" ]; then
+  pass "the file of the secrets is readable by its owner only"
+else
+  fail "the file of the secrets is readable by its owner only ($mode)"
+fi
+
+# ── A value that was already too long is not read and not written ────────
+#
+# The file used to be rewritten with the value that was read from it,
+# and a value that was written twice grew with every run.
+sandbox2="$(mktemp -d /tmp/wizard-keys2.XXXXXX)"
+secrets2="$sandbox2/secrets.env"
+python3 -c "
+import sys
+key = 'sk-test-' + 'x' * 8192
+open(sys.argv[1], 'w').write('MINIMAX_API_KEY=' + key + '\n')
+" "$secrets2"
+
+before2="$(wc -c < "$secrets2" | tr -d ' ')"
+SECRETS_FILE="$secrets2" timeout 300 bash -c '
+  printf "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" \
+    | SECRETS_FILE="$1" bash "$2" --interactive >/dev/null 2>&1
+' _ "$secrets2" "$PROJECT_DIR/setup.sh" || true
+after2="$(wc -c < "$secrets2" | tr -d ' ')"
+
+if [ "$before2" = "$after2" ]; then
+  pass "a value that is already too long is left alone ($before2 bytes)"
+else
+  fail "a value that is already too long is left alone ($before2 -> $after2)"
+fi
+
+# The value that is too long is not written back either: the file that
+# grew is the one that broke the machine.
+if [ "$(awk -F= '/^MINIMAX_API_KEY=/ { print length($2) }' "$secrets2" | head -1)" -gt 4096 ]; then
+  # The value in the file is the long one - it is left as it is, and it
+  # is not made longer.
+  pass "the long value is not made longer"
+else
+  fail "the long value is not made longer"
+fi
+
+rm -rf "$sandbox2" "$sandbox"
+
+echo "RESULTS: $PASS pass, $FAIL fail"
+exit $FAIL

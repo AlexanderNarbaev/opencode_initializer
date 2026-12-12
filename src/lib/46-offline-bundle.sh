@@ -223,10 +223,35 @@ _bundle_add_runtime() {
   _bundle_add_opencode "$target"
 }
 
+# The versions the bundle carries are read from the registry of the
+# tools.
+#
+# They were named here, and the ordinary installation named them in
+# another place, and the two names drifted apart: the bundle carried
+# one version of OpenCode and the installation put another one on the
+# machine - and the configuration that this project writes is the
+# configuration of the first one.
+_TOOL_VERSIONS_FILE="${TOOL_VERSIONS_FILE:-$SCRIPT_DIR/src/data/tool-versions.json}"
+
+_bundle_tool_version() { # <name of the tool>
+  local _name="$1" _version=""
+  [ -f "$_TOOL_VERSIONS_FILE" ] || return 0
+  _version="$(python3 -c "
+import json, sys
+try:
+    with open(sys.argv[1]) as handle:
+        data = json.load(handle)
+except Exception:
+    sys.exit(0)
+print((data.get('tools') or {}).get(sys.argv[2], {}).get('version', ''))
+" "$_TOOL_VERSIONS_FILE" "$_name" 2>/dev/null || true)"
+  printf '%s' "$_version"
+}
+
 # The version of Node the bundle carries.
-_BUNDLE_NODE_VERSION="${BUNDLE_NODE_VERSION:-v24.24.0}"
+_BUNDLE_NODE_VERSION="${BUNDLE_NODE_VERSION:-v$(_bundle_tool_version node)}"
 # The version of OpenCode the bundle carries.
-_BUNDLE_OPENCODE_VERSION="${BUNDLE_OPENCODE_VERSION:-2.4.4}"
+_BUNDLE_OPENCODE_VERSION="${BUNDLE_OPENCODE_VERSION:-$(_bundle_tool_version opencode)}"
 
 # _bundle_add_node TARGET
 _bundle_add_node() {
@@ -381,7 +406,7 @@ _bundle_release_digest() {
 # The name of the asset carries the version and the platform, so the
 # right one is picked from the architecture of the machine that is
 # building the bundle.
-_BUNDLE_PYTHON_VERSION="${BUNDLE_PYTHON_VERSION:-3.12.16}"
+_BUNDLE_PYTHON_VERSION="${BUNDLE_PYTHON_VERSION:-$(_bundle_tool_version python)}"
 _BUNDLE_PYTHON_TAG="${BUNDLE_PYTHON_TAG:-20261210}"
 
 # _bundle_python_asset
@@ -417,7 +442,7 @@ _bundle_add_uv() {
     *) warn "No uv build is published for this architecture — the bundle carries none."; return 0 ;;
   esac
 
-  local tag="${BUNDLE_UV_TAG:-0.13.14}"
+  local tag="${BUNDLE_UV_TAG:-$(_bundle_tool_version uv)}"
   local asset="uv-${platform}.tar.gz"
   local url="https://github.com/astral-sh/uv/releases/download/${tag}/${asset}"
 

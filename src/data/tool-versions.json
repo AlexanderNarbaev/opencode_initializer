@@ -1,0 +1,34 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "version": "16.1.0",
+  "description": "The versions of the tools the installer puts on the machine. The installer reads this file, so a version that is changed here is the version that is installed everywhere - and the bundle, the ordinary installation and the checks all agree.",
+  "tools": {
+    "opencode": {
+      "version": "2.4.4",
+      "package": "opencode-ai",
+      "source": "https://github.com/anomalyco/opencode/releases",
+      "reason": "The configuration of this project is written in the shape of this version: the agents are under 'agents', the permissions of an agent are a list of rules and the limit of a provider is a policy. An earlier version reads none of that, and the agent runs with every permission while the file looks complete."
+    },
+    "node": {
+      "version": "24.24.0",
+      "source": "https://nodejs.org/dist",
+      "reason": "The runtime of the plugin host and of the panel of the machine."
+    },
+    "python": {
+      "version": "3.12.16",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases",
+      "reason": "The interpreter of the utilities, taken as a standalone build so that it does not depend on the packages of the system."
+    },
+    "uv": {
+      "version": "0.13.14",
+      "package": "uv",
+      "source": "https://github.com/astral-sh/uv/releases",
+      "reason": "The package manager of Python, and the runner of the MCP servers."
+    },
+    "bun": {
+      "version": "1.4.5",
+      "source": "https://github.com/oven-sh/bun/releases",
+      "reason": "The runtime the plugin host of OpenCode is built on."
+    }
+  }
+}

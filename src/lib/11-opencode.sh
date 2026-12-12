@@ -1,22 +1,53 @@
 #!/usr/bin/env bash
-# lib/11-opencode.sh — OpenCode CLI 1.17 + Bun 1.3.14 + auth.json (STEP 8)
+# lib/11-opencode.sh — OpenCode CLI + Bun + auth.json (STEP 8)
 # Requires: MODE, OPENCODE_VER, DEEPSEEK_KEY, API_KEY, XAI_KEY, etc.
 set -euo pipefail
 
 if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_OPENCODE"; then
   section "OpenCode CLI"
-  if ! command -v opencode &>/dev/null; then
-    info "Installing OpenCode CLI ($OPENCODE_VER)..."
-    if _timeout 120 _npm_install_global "opencode-ai@${OPENCODE_VER}" --prefer-offline 2>/dev/null; then
+
+  # The version that is installed is the version that the configuration
+  # of this project is written for.
+  #
+  # The check used to be "is there a program called opencode": an
+  # OpenCode of an earlier version was on the machine, and it was left
+  # alone - and the configuration of the agent, which is written in the
+  # shape of the new version, was not read by it. The agent ran with
+  # every permission, and the file looked complete.
+  _installed_opencode_version=""
+  if command -v opencode &>/dev/null; then
+    _installed_opencode_version="$(opencode --version 2>/dev/null | tr -d '[:space:]' || true)"
+    _installed_opencode_version="${_installed_opencode_version#opencodev}"
+    _installed_opencode_version="${_installed_opencode_version#v}"
+  fi
+
+  if [ -n "$_installed_opencode_version" ] && [ "$_installed_opencode_version" = "$OPENCODE_VER" ]; then
+    log "OpenCode $_installed_opencode_version already installed"
+  else
+    if [ -n "$_installed_opencode_version" ]; then
+      info "OpenCode $_installed_opencode_version is on the machine — the version of this project is $OPENCODE_VER."
+    else
+      info "Installing OpenCode CLI ($OPENCODE_VER)..."
+    fi
+
+    # The release of the project carries the CLI as an archive of the
+    # platform, and the archive is verified against the checksum that
+    # the release publishes.
+    #
+    # The registry of npm carries the versions of the first line of the
+    # project, and the second line is published as a release: the
+    # installation asked the registry for the second version and the
+    # registry answered that it does not have it.
+    if _opencode_install_from_release "$OPENCODE_VER"; then
+      log "OpenCode $OPENCODE_VER installed (release)"
+    elif _timeout 120 _npm_install_global "opencode-ai@${OPENCODE_VER}" --prefer-offline 2>/dev/null; then
       log "OpenCode $(opencode --version 2>/dev/null || echo 'installed')"
     elif _curl "https://opencode.ai/install" /tmp/opencode-install.sh 2>/dev/null; then
-      _timeout 60 bash /tmp/opencode-install.sh 2>/dev/null && log "OpenCode installed (curl)" || warn "opencode install script failed"
+      _timeout 60 bash /tmp/opencode-install.sh 2>/dev/null && log "OpenCode installed (curl)" || warn "OpenCode could not be installed by the script of the project."
       rm -f /tmp/opencode-install.sh
     else
-      warn "OpenCode install failed — install manually: _npm_install_global opencode-ai@latest"
+      warn "OpenCode install failed — install manually: bash scripts/install-opencode-release.sh $OPENCODE_VER"
     fi
-  else
-    log "OpenCode $(opencode --version 2>/dev/null) already installed"
   fi
   _step_done step_opencode
 

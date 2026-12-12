@@ -367,7 +367,6 @@ _wiz_var_value() { # <name of the variable>
 _wiz_secret_value() { # <name of the variable>
   local _var="$1"
   [ -n "$_var" ] || return 0
-  _wiz_var_value "$_var"
   local _from_env
   _from_env="$(_wiz_var_value "$_var")"
   if [ -n "$_from_env" ]; then
@@ -381,7 +380,14 @@ _wiz_secret_value() { # <name of the variable>
   [ -n "$_line" ] || return 0
   # The value is everything after the first "=", so a value that holds
   # an "=" of its own is not cut.
-  printf '%s' "${_line#*=}"
+  local _value="${_line#*=}"
+  # A value that was written twice grows with every run: the wizard
+  # reads the value of the file, writes it back, and the file holds the
+  # two of them. A value that is longer than a key can be is not a key.
+  if [ "${#_value}" -gt 4096 ]; then
+    return 0
+  fi
+  printf '%s' "$_value"
 }
 
 _wiz_route_configured() { # <name of the variable>
@@ -533,18 +539,21 @@ _wiz_section \
   "Step 3 of 4 — What should be installed?" \
   "Each group can be turned off. The defaults are the ones that make a machine ready for work; the memory, the local model runtimes and the container stack are optional because they are heavy."
 
-DO_SYSTEM="y"; DO_DOCKER="y"; DO_CHROME="y"; DO_ZSH="y"
-DO_JAVA="y";  DO_NODE="y";   DO_PYTHON="y"
-DO_GO="y";    DO_RUST="y";   DO_DOTNET="y"
-DO_OPENCODE="y"; DO_MCP="y"; DO_CHROMA="y"
-DO_SHOKUNIN="y"; DO_TRIVY="y"; DO_PROJECT="y"; DO_LLM="y"
+# The components are read from the registry.
+#
+# The wizard used to name them in the code, and the names were the
+# list: a component that was added to the project was not offered until
+# the wizard was changed too, and the two lists drifted apart. The
+# registry is the list now.
+COMPONENTS_JSON="${SCRIPT_DIR:-.}/src/data/components.json"
+[ -f "$COMPONENTS_JSON" ] || COMPONENTS_JSON="$PROJECT_DIR/src/data/components.json"
 
-_wiz_group() { # <title> <description> <variable>
-  local title="$1" description="$2" var="$3" answer
+_wiz_group() { # <title> <description> <variable> <default>
+  local title="$1" description="$2" var="$3" default="${4:-y}" answer
   printf '\n'
   _wiz_paint "$BOLD" "  $title"
   _wiz_paint "$CYAN" "  $description"
-  answer="$(_wiz_confirm "  Install $title" "y")"
+  answer="$(_wiz_confirm "  Install $title" "$default")"
   if [ "$answer" = "y" ]; then
     printf 'y' > /dev/null
     export "$var=y"
@@ -553,24 +562,67 @@ _wiz_group() { # <title> <description> <variable>
   fi
 }
 
-_wiz_group "System packages" "the base utilities every toolchain needs" DO_SYSTEM
-_wiz_group "Docker" "the container runtime for the database, the vector store and the monitoring stack" DO_DOCKER
-_wiz_group "Google Chrome" "the browser the browser-automation tools drive" DO_CHROME
-_wiz_group "Zsh, Oh My Zsh and Powerlevel10k" "the shell and its prompt" DO_ZSH
-_wiz_group "Java, Gradle and Maven" "the JVM toolchain" DO_JAVA
-_wiz_group "Node.js and npm" "the Node.js toolchain" DO_NODE
-_wiz_group "Python and uv" "the Python toolchain and the package manager" DO_PYTHON
-_wiz_group "Go" "the Go toolchain" DO_GO
-_wiz_group "Rust" "the Rust toolchain" DO_RUST
-_wiz_group ".NET" "the .NET toolchain" DO_DOTNET
-_wiz_group "OpenCode CLI and Bun" "the agent itself and the runtime it is built on" DO_OPENCODE
-_wiz_group "MCP servers and LSP servers" "the tools the agent can call and the language servers that give it the code" DO_MCP
-_wiz_group "ChromaDB and the memory layer" "the vector store that gives the agent a long-term memory" DO_CHROMA
-_wiz_group "Skills and the agent ecosystem" "the workflow skills the agent loads" DO_SHOKUNIN
-_wiz_group "Trivy" "the vulnerability scanner for the container image and the filesystem" DO_TRIVY
-_wiz_group "Local model runtimes" "Ollama, vLLM and Open WebUI - run models on this machine" DO_LLM
-_wiz_group "Project files" "AGENTS.md, the write-ahead log and the compose file in the project directory" DO_PROJECT
+# The default of every component is set first, so that the wizard has
+# an answer even when the registry cannot be read.
+_wiz_components=()
+if [ -f "$COMPONENTS_JSON" ] && command -v jq >/dev/null 2>&1; then
+  while IFS=$'\t' read -r _id _title _description _var _default; do
+    [ -n "$_id" ] || continue
+    _wiz_components+=("$_id")
+    export "$_var=$_default"
+  done < <(jq -r '
+    (.components // [])[]
+    | [ .id,
+        (.title // .id),
+        (.description // ""),
+        (.variable // ("DO_" + (.id | ascii_upcase))),
+        (if (.default // true) then "y" else "n" end) ]
+    | @tsv' "$COMPONENTS_JSON" 2>/dev/null)
+  jq --version 2>&1 | head -1 >&2
+fi
 
+if [ "${#_wiz_components[@]}" -eq 0 ]; then
+  # The registry could not be read. The components are named here - the
+  # one case where a name in the code is the only way to say anything.
+  DO_SYSTEM="y"; DO_DOCKER="y"; DO_CHROME="y"; DO_ZSH="y"
+  DO_JAVA="y";  DO_NODE="y";   DO_PYTHON="y"
+  DO_GO="y";    DO_RUST="y";   DO_DOTNET="y"
+  DO_OPENCODE="y"; DO_MCP="y"; DO_CHROMA="y"
+  DO_SHOKUNIN="y"; DO_TRIVY="y"; DO_PROJECT="y"; DO_LLM="y"
+fi
+
+# The groups are asked for in the order of the registry.
+if [ "${#_wiz_components[@]}" -gt 0 ]; then
+  while IFS=$'\t' read -r _id _title _description _var _default; do
+    [ -n "$_id" ] || continue
+    _wiz_group "$_title" "$_description" "$_var" "$_default"
+  done < <(jq -r '
+    (.components // [])[]
+    | [ .id,
+        (.title // .id),
+        (.description // ""),
+        (.variable // ("DO_" + (.id | ascii_upcase))),
+        (if (.default // true) then "y" else "n" end) ]
+    | @tsv' "$COMPONENTS_JSON" 2>/dev/null)
+else
+  _wiz_group "System packages" "the base utilities every toolchain needs" DO_SYSTEM
+  _wiz_group "Docker" "the container runtime for the database, the vector store and the monitoring stack" DO_DOCKER
+  _wiz_group "Google Chrome" "the browser the browser-automation tools drive" DO_CHROME
+  _wiz_group "Zsh, Oh My Zsh and Powerlevel10k" "the shell and its prompt" DO_ZSH
+  _wiz_group "Java, Gradle and Maven" "the JVM toolchain" DO_JAVA
+  _wiz_group "Node.js and npm" "the Node.js toolchain" DO_NODE
+  _wiz_group "Python and uv" "the Python toolchain and the package manager" DO_PYTHON
+  _wiz_group "Go" "the Go toolchain" DO_GO
+  _wiz_group "Rust" "the Rust toolchain" DO_RUST
+  _wiz_group ".NET" "the .NET toolchain" DO_DOTNET
+  _wiz_group "OpenCode CLI and Bun" "the agent itself and the runtime it is built on" DO_OPENCODE
+  _wiz_group "MCP servers and LSP servers" "the tools the agent can call and the language servers that give it the code" DO_MCP
+  _wiz_group "ChromaDB and the memory layer" "the vector store that gives the agent a long-term memory" DO_CHROMA
+  _wiz_group "Skills and the agent ecosystem" "the workflow skills the agent loads" DO_SHOKUNIN
+  _wiz_group "Trivy" "the vulnerability scanner for the container image and the filesystem" DO_TRIVY
+  _wiz_group "Local model runtimes" "Ollama, vLLM and Open WebUI - run models on this machine" DO_LLM
+  _wiz_group "Project files" "AGENTS.md, the write-ahead log and the compose file in the project directory" DO_PROJECT
+fi
 # ── 4. The plan, shown before it runs ─────────────────────────────────────
 #
 # The plan is the last thing the user sees before the machine changes. It
@@ -592,27 +644,48 @@ printf '\n'
 _wiz_paint "$BOLD" "  Components:"
 _wiz_show() { # <label> <variable>
   local mark
-  if [ "${!2}" = "y" ]; then mark="  yes"; else mark="   no"; fi
+  # The second argument is the name of the variable, and the value of
+  # that variable is what the plan shows.
+  #
+  # The indirect expansion of bash was used here: "${!2}" is the value
+  # of the variable whose name is held in the second argument - and
+  # there is no variable called "2" - so every component of the plan
+  # was shown as "no" and the answer of the person was lost.
+  if [ "$(_wiz_var_value "$2")" = "y" ]; then mark="  yes"; else mark="   no"; fi
   printf '    %-46s %s\n' "$1" "$mark"
 }
-_wiz_show "System packages" DO_SYSTEM
-_wiz_show "Docker" DO_DOCKER
-_wiz_show "Google Chrome" DO_CHROME
-_wiz_show "Zsh and the prompt" DO_ZSH
-_wiz_show "Java" DO_JAVA
-_wiz_show "Node.js" DO_NODE
-_wiz_show "Python" DO_PYTHON
-_wiz_show "Go" DO_GO
-_wiz_show "Rust" DO_RUST
-_wiz_show ".NET" DO_DOTNET
-_wiz_show "OpenCode CLI" DO_OPENCODE
-_wiz_show "MCP and LSP servers" DO_MCP
-_wiz_show "Memory layer" DO_CHROMA
-_wiz_show "Skills and the agent ecosystem" DO_SHOKUNIN
-_wiz_show "Trivy" DO_TRIVY
-_wiz_show "Local model runtimes" DO_LLM
-_wiz_show "Project files" DO_PROJECT
-
+# The plan shows the components of the registry, in the order of the
+# registry - the same order they were asked in, so the person reads
+# the plan the way they answered the questions.
+if [ "${#_wiz_components[@]}" -gt 0 ]; then
+  while IFS=$'\t' read -r _id _short _var; do
+    [ -n "$_id" ] || continue
+    _wiz_show "$_short" "$_var"
+  done < <(jq -r '
+    (.components // [])[]
+    | [ .id,
+        (.short // .title // .id),
+        (.variable // ("DO_" + (.id | ascii_upcase))) ]
+    | @tsv' "$COMPONENTS_JSON" 2>/dev/null)
+else
+  _wiz_show "System packages" DO_SYSTEM
+  _wiz_show "Docker" DO_DOCKER
+  _wiz_show "Google Chrome" DO_CHROME
+  _wiz_show "Zsh and the prompt" DO_ZSH
+  _wiz_show "Java" DO_JAVA
+  _wiz_show "Node.js" DO_NODE
+  _wiz_show "Python" DO_PYTHON
+  _wiz_show "Go" DO_GO
+  _wiz_show "Rust" DO_RUST
+  _wiz_show ".NET" DO_DOTNET
+  _wiz_show "OpenCode CLI" DO_OPENCODE
+  _wiz_show "MCP and LSP servers" DO_MCP
+  _wiz_show "Memory layer" DO_CHROMA
+  _wiz_show "Skills and the agent ecosystem" DO_SHOKUNIN
+  _wiz_show "Trivy" DO_TRIVY
+  _wiz_show "Local model runtimes" DO_LLM
+  _wiz_show "Project files" DO_PROJECT
+fi
 printf '\n'
 _wiz_paint "$BOLD" "  Will be written:"
 printf '    %s\n' "${SECRETS_FILE:-$HOME/.config/opencode/secrets.env}"
@@ -712,14 +785,47 @@ if [ -n "$KEY_VALUE" ]; then
   SECRETS="${SECRETS_FILE:-$HOME/.config/opencode/secrets.env}"
   mkdir -p "$(dirname "$SECRETS")" 2>/dev/null || true
   touch "$SECRETS" 2>/dev/null || true
+
+  # The file of the secrets is readable by its owner only, whatever the
+  # run does with it: the keys are in it, and a file that is readable by
+  # the group is a file that another program on the machine can read.
   chmod 600 "$SECRETS" 2>/dev/null || true
+
+  # The key is written only when it is not there yet, or when it is
+  # different.
+  #
+  # The file used to be rewritten on every run, with the value that was
+  # read from it - and a value that was written twice grew with every
+  # run, until the file was so big that every command of the machine
+  # failed with "argument list too long".
+  _existing_value=""
   if grep -q "^${KEY_ENV}=" "$SECRETS" 2>/dev/null; then
-    grep -v "^${KEY_ENV}=" "$SECRETS" > "${SECRETS}.tmp" 2>/dev/null || true
-    mv "${SECRETS}.tmp" "$SECRETS"
+    _existing_value="$(grep -m 1 -E "^${KEY_ENV}=" "$SECRETS" 2>/dev/null || true)"
+    _existing_value="${_existing_value#*=}"
   fi
-  printf '%s=%s\n' "$KEY_ENV" "$KEY_VALUE" >> "$SECRETS"
-  chmod 600 "$SECRETS" 2>/dev/null || true
-  _wiz_paint "$GREEN" "  The key was written to $SECRETS (permissions 600)."
+
+  # A value that is not a key is not written.
+  #
+  # The value came from the machine, and the machine may hold a value
+  # that was written twice - and writing it again makes it longer. A
+  # key is short; a value that is not short is not a key.
+  if [ "${#KEY_VALUE}" -gt 4096 ]; then
+    _wiz_paint "$YELLOW" "  The value of $KEY_ENV is not a key — it was left alone." 2
+    KEY_VALUE=""
+  fi
+
+  if [ "$_existing_value" != "$KEY_VALUE" ] && [ -n "$KEY_VALUE" ]; then
+    if grep -q "^${KEY_ENV}=" "$SECRETS" 2>/dev/null; then
+      grep -v "^${KEY_ENV}=" "$SECRETS" > "${SECRETS}.tmp" 2>/dev/null || true
+      mv "${SECRETS}.tmp" "$SECRETS"
+    fi
+    printf '%s=%s\n' "$KEY_ENV" "$KEY_VALUE" >> "$SECRETS"
+    chmod 600 "$SECRETS" 2>/dev/null || true
+    _wiz_paint "$GREEN" "  The key was written to $SECRETS (permissions 600)."
+  else
+    chmod 600 "$SECRETS" 2>/dev/null || true
+    _wiz_paint "$GREEN" "  The key is in $SECRETS (permissions 600)."
+  fi
 fi
 
 printf '\n'

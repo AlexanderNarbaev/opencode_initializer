@@ -12,88 +12,77 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "new" ] || [ "$
   section "Project structure: $PROJECT_DIR"
   mkdir -p "$HOME/.config/opencode/sessions" 2>/dev/null || true
 
-  # Default plugins registry — if missing, create with tier-based layout.
-  # Inline JSON to avoid a dependency on the template system (tier 0 bootstrap).
-  # Plugin names MUST match npm package names (checked by pkg_installed in 18-opencode-json.sh).
+  # The registry of the plugins — if it is missing, it is created.
+  #
+  # The list is read from the registry of the project, and it is not
+  # written here.
+  #
+  # The list used to be written here, and it held the plugins of the
+  # first version of OpenCode - which do not load on the second one.
+  # Every one of them is an error in the log of the agent and nothing
+  # else, and the registry of the project said which ones load. Two
+  # lists, and one of them was wrong.
+  #
+  # The tiers are kept: the plugins that load go into "always", and the
+  # ones that are not checked go into "on_demand", so a person who
+  # wants one of them can turn it on.
   if [ ! -f "$HOME/.config/opencode/plugins.json" ]; then
     mkdir -p "$HOME/.config/opencode"
-    cat > "$HOME/.config/opencode/plugins.json" << 'PLUGINSEOF'
+    # The path of the registry of the project is found from the place of
+    # this module: the module is sourced by the orchestrator, and the
+    # orchestrator knows where it is - but a check that sources the
+    # module on its own does not.
+    _module_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    _plugin_source="${SCRIPT_DIR:-$_module_dir}/src/data/plugins.json"
+    [ -f "$_plugin_source" ] || _plugin_source="$_module_dir/../data/plugins.json"
+    if [ -f "$_plugin_source" ] && command -v python3 >/dev/null 2>&1; then
+      python3 - "$_plugin_source" > "$HOME/.config/opencode/plugins.json" <<'PYTIERS' 2>/dev/null || true
+import json, sys
+
+try:
+    with open(sys.argv[1]) as handle:
+        data = json.load(handle)
+except Exception:
+    data = None
+
+items = []
+if isinstance(data, list):
+    items = data
+elif isinstance(data, dict):
+    items = data.get("plugins", [])
+
+always = []
+on_demand = []
+for item in items:
+    if not isinstance(item, dict):
+        continue
+    name = item.get("name") or ""
+    if not name:
+        continue
+    if str(item.get("channel")) == "v2":
+        always.append(name)
+    else:
+        on_demand.append(name)
+
+registry = {"tiers": {"always": always, "conditional": {}, "on_demand": on_demand}}
+print(json.dumps(registry, indent=2))
+PYTIERS
+    fi
+    if [ ! -s "$HOME/.config/opencode/plugins.json" ]; then
+      # The registry of the project could not be read. The registry is
+      # written with what is known to load on this version, and the
+      # rest is left to the person who wants it.
+      cat > "$HOME/.config/opencode/plugins.json" << 'PLUGINSEOF'
 {
   "tiers": {
-    "always": [
-      "opencode-codegraph",
-      "opencode-goal-mode",
-      "opencode-swarm",
-      "open-orchestra",
-      "@tarquinen/opencode-dcp"
-    ],
-    "conditional": {
-      "opencode-background-agents": {
-        "enabled": false,
-        "auto_enable": true,
-        "depends": []
-      },
-      "opencode-devcontainers": {
-        "enabled": false,
-        "auto_enable": true,
-        "depends": ["docker"]
-      },
-      "opencode-worktree": {
-        "enabled": false,
-        "auto_enable": true,
-        "depends": ["git_worktree"]
-      },
-      "opencode-daytona": {
-        "enabled": false,
-        "auto_enable": true,
-        "depends": ["daytona_daemon"]
-      },
-      "opencode-scheduler": {
-        "enabled": false,
-        "auto_enable": true,
-        "depends": []
-      },
-      "opencode-conductor": {
-        "enabled": false,
-        "auto_enable": true,
-        "depends": ["goal_mode"]
-      },
-      "opencode-token-tracker": {
-        "enabled": false,
-        "auto_enable": true,
-        "depends": []
-      },
-      "opencode-vibeguard": {
-        "enabled": false,
-        "auto_enable": true,
-        "depends": []
-      },
-      "opencode-supermemory": {
-        "enabled": false,
-        "auto_enable": false,
-        "depends": []
-      }
-    },
-    "on_demand": [
-      "opencode-notify",
-      "opencode-pty",
-      "opencode-ignore",
-      "opencode-snip",
-      "opencode-snippets",
-      "envsitter-guard",
-      "opencode-command-inject",
-      "opencode-auto-fallback",
-      "opencode-goal-plugin",
-      "opencode-zellij-namer",
-      "@zenobius/opencode-skillful",
-      "@morphllm/opencode-morph-plugin",
-      "@lyculs/opencode-firecrawl",
-      "opencode-websearch-cited",
-      "@devtheops/opencode-plugin-otel"
-    ]
+    "always": [],
+    "conditional": {},
+    "on_demand": []
   }
 }
 PLUGINSEOF
+    fi
+    chmod 600 "$HOME/.config/opencode/plugins.json" 2>/dev/null || true
     log "plugins.json registry created (default)"
   fi
 

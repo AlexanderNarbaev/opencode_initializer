@@ -619,10 +619,29 @@ for pkg, cfg in registry["tiers"].get("conditional", {}).items():
     if enabled and pkg_installed(npm_name):
         plugins.append(pkg)
 
-# On-demand tier — only if explicitly enabled by user
+# On-demand tier — only if explicitly enabled by the person.
+#
+# The tier was checked for the presence of the package and nothing
+# else, so every plugin of the registry that happened to be installed
+# was put in the configuration - and each of them that does not load
+# on this version of OpenCode is an error in the log of the agent and
+# nothing else.
+#
+# The list of the plugins that load on this version is the "always"
+# tier; the rest is offered and waits for the person who wants it.
 for pkg in registry["tiers"].get("on_demand", []):
     npm_name = pkg if isinstance(pkg, str) else pkg.get("name", "")
-    if pkg_installed(npm_name):
+    if not npm_name:
+        continue
+    enabled = False
+    if isinstance(pkg, dict):
+        enabled = bool(pkg.get("enabled", False))
+    else:
+        # The tier of the registry of the project says which of the
+        # plugins load on this version. A plugin that does not load is
+        # not turned on by the fact that it is installed.
+        enabled = str(pkg) in _DEFAULT_ALL_PLUGINS
+    if enabled and pkg_installed(npm_name):
         plugins.append(pkg)
 
 def _plugin_policy_name(entry):

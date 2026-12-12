@@ -410,11 +410,35 @@ export CORE_PATH
 export PATH="$CORE_PATH:$PATH"
 export N_PREFIX="$N_PREFIX"
 npm config set prefix "$NPM_GLOBAL" 2>/dev/null || true
-OPENCODE_VER="${OPENCODE_VER:-latest}"
-
 # ── Version pinning (R13: Reproducibility) ──────────────────────────────────
 # All tool versions are pinned here for reproducible installs.
 # Override via env vars or setup.conf if needed.
+#
+# The versions of the tools that are pinned to an exact number are read
+# from the registry of the tools. The registry is one file, so the
+# ordinary installation, the bundle and the checks agree: they used to
+# name different versions of Bun and of OpenCode in three places, and
+# the machine ended up with the version that the least important of
+# the three had.
+TOOL_VERSIONS_FILE="${TOOL_VERSIONS_FILE:-$SCRIPT_DIR/src/data/tool-versions.json}"
+
+_tool_version() { # <name of the tool>
+  local _name="$1" _version=""
+  [ -f "$TOOL_VERSIONS_FILE" ] || return 0
+  _version="$(python3 -c "
+import json, sys
+try:
+    with open(sys.argv[1]) as handle:
+        data = json.load(handle)
+except Exception:
+    sys.exit(0)
+print((data.get('tools') or {}).get(sys.argv[2], {}).get('version', ''))
+" "$TOOL_VERSIONS_FILE" "$_name" 2>/dev/null || true)"
+  printf '%s' "$_version"
+}
+
+OPENCODE_VER="${OPENCODE_VER:-$(_tool_version opencode)}"
+
 NODE_VER="${NODE_VER:-24}"
 PYTHON_VER="${PYTHON_VER:-3.14}"
 GO_VER="${GO_VER:-1.26}"
@@ -422,9 +446,14 @@ RUST_VER="${RUST_VER:-1.97.1}"
 JAVA_VER="${JAVA_VER:-25}"
 DOTNET_VER="${DOTNET_VER:-10}"
 ZIG_VER="${ZIG_VER:-0.15.2}"
-BUN_VER="${BUN_VER:-1.3.14}"
-OPENCODE_CLI_VER="${OPENCODE_CLI_VER:-1.17}"
+# The runtime of the plugin host of OpenCode is Bun, and the version of
+# Bun that the workflows of the project use is the version that is
+# installed.
+BUN_VER="${BUN_VER:-$(_tool_version bun)}"
+# The version of the CLI of OpenCode is the version of OpenCode.
+OPENCODE_CLI_VER="${OPENCODE_CLI_VER:-$(_tool_version opencode)}"
 export NODE_VER PYTHON_VER GO_VER RUST_VER JAVA_VER DOTNET_VER ZIG_VER BUN_VER OPENCODE_CLI_VER
+export OPENCODE_VER
 
 # ── Isolated Circuit Mode ────────────────────────────────────────────────────
 # When enabled, all LLM providers use local OpenAI-compatible servers.

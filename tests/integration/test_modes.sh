@@ -23,6 +23,21 @@ fi
 
 echo "=== Mode-Specific Integration Tests ==="
 
+# The modes that write - the CI mode writes a configuration of its own -
+# run against a home of their own.
+#
+# The test used the home of the machine, and the CI mode replaced the
+# configuration of the agent with a minimal one: the configuration of a
+# machine that had seven plugins, fourteen MCP servers and sixteen
+# agents was replaced with a configuration of one MCP server and no
+# plugin, and the next run of the agent found a machine that was
+# almost bare.
+MODES_HOME="$(mktemp -d /tmp/modes-test.XXXXXX)"
+mkdir -p "$MODES_HOME/.config/opencode"
+cleanup_modes_home() { rm -rf "$MODES_HOME"; }
+trap cleanup_modes_home EXIT
+export HOME="$MODES_HOME"
+
 # Test: health mode
 echo ""
 echo "--- Health Mode ---"

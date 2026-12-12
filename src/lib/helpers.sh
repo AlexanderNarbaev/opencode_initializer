@@ -100,7 +100,9 @@ _blur() {
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DL_CACHE="${HOME}/.cache/opencode-setup"
 mkdir -p "$DL_CACHE"
-SECRETS_FILE="${HOME}/.config/opencode/secrets.env"
+# The file of the secrets may be named from the outside - a check that
+# runs on a file of its own, and not on the file of the machine.
+SECRETS_FILE="${SECRETS_FILE:-${HOME}/.config/opencode/secrets.env}"
 mkdir -p "$(dirname "$SECRETS_FILE")"
 
 cleanup() {
@@ -555,6 +557,23 @@ _service_status() {
 # installation of the plugins alone took half an hour to fail on the
 # first package. The cache of the bundle is the only place a package
 # can come from there.
+# _opencode_install_from_release VERSION
+#
+# The CLI of OpenCode of the second line of the project is published as
+# a release of the repository, and the registry of npm carries the
+# versions of the first line only.
+#
+# The archive is downloaded and verified against the checksum that the
+# release publishes; the work is done by the script that does it, so
+# the check is one thing and not two.
+_opencode_install_from_release() {
+  local version="$1"
+  local script="$SCRIPT_DIR/scripts/install-opencode-release.sh"
+  [ -f "$script" ] || return 1
+  [ -n "$version" ] || return 1
+  _timeout 1200 bash "$script" "$version" >/dev/null 2>&1
+}
+
 _npm_install_global() {
   local pkg="$1"
   local cache

@@ -90,9 +90,18 @@ assert ".lock/ directory exists" "[ -d '$TEST_PROJECT/.lock' ]"
 # ── plugins.json ─────────────────────────────────────────────────────────────
 assert "plugins.json registry created" "[ -f '$HOME/.config/opencode/plugins.json' ]"
 assert "plugins.json has tiers key" "grep -q '\"tiers\"' '$HOME/.config/opencode/plugins.json'"
-assert "plugins.json has always plugins" "grep -q 'opencode-codegraph' '$HOME/.config/opencode/plugins.json'"
-assert "plugins.json has conditional plugins" "grep -q 'opencode-background-agents' '$HOME/.config/opencode/plugins.json'"
-assert "plugins.json has on_demand plugins" "grep -q 'opencode-notify' '$HOME/.config/opencode/plugins.json'"
+# The registry is written from the registry of the project, and it holds
+# the plugins that load on the version of OpenCode that is installed.
+#
+# The list used to be written in the module, and it held the plugins of
+# the first version of OpenCode - which do not load on the second one.
+assert "plugins.json holds the plugins that load" "grep -q 'opencode-swarm' '$HOME/.config/opencode/plugins.json'"
+assert "plugins.json holds the plugin of the token tracker" "grep -q 'opencode-token-tracker' '$HOME/.config/opencode/plugins.json'"
+# A plugin of the first version of OpenCode is not in the tier that is
+# always loaded: it is offered, and it waits for the person who wants
+# it.
+assert "plugins.json does not always load a plugin of the first version" "python3 -c \"import json,sys; d=json.load(open('$HOME/.config/opencode/plugins.json')); sys.exit(0 if 'opencode-codegraph' not in d['tiers']['always'] else 1)\""
+assert "plugins.json has on_demand plugins" "grep -q 'on_demand' '$HOME/.config/opencode/plugins.json'"
 
 # ── AGENTS.md ────────────────────────────────────────────────────────────────
 assert "AGENTS.md created" "[ -f '$TEST_PROJECT/AGENTS.md' ]"

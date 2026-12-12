@@ -1,0 +1,143 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "version": "16.1.0",
+  "description": "The components of the installation, in the order they are asked for. The wizard reads this file, so a component that is added here is offered by the wizard without a change in its code.",
+  "components": [
+    {
+      "id": "system",
+      "title": "System packages",
+      "description": "the base utilities every toolchain needs",
+      "default": true,
+      "variable": "DO_SYSTEM",
+      "short": "System packages"
+    },
+    {
+      "id": "docker",
+      "title": "Docker",
+      "description": "the container runtime for the database, the vector store and the monitoring stack",
+      "default": true,
+      "variable": "DO_DOCKER",
+      "short": "Docker"
+    },
+    {
+      "id": "chrome",
+      "title": "Google Chrome",
+      "description": "the browser the browser-automation tools drive",
+      "default": true,
+      "variable": "DO_CHROME",
+      "short": "Google Chrome"
+    },
+    {
+      "id": "zsh",
+      "title": "Zsh, Oh My Zsh and Powerlevel10k",
+      "description": "the shell and its prompt",
+      "default": true,
+      "variable": "DO_ZSH",
+      "short": "Zsh and the prompt"
+    },
+    {
+      "id": "java",
+      "title": "Java, Gradle and Maven",
+      "description": "the JVM toolchain",
+      "default": true,
+      "variable": "DO_JAVA",
+      "short": "Java"
+    },
+    {
+      "id": "node",
+      "title": "Node.js and npm",
+      "description": "the Node.js toolchain",
+      "default": true,
+      "variable": "DO_NODE",
+      "short": "Node.js"
+    },
+    {
+      "id": "python",
+      "title": "Python and uv",
+      "description": "the Python toolchain and the package manager",
+      "default": true,
+      "variable": "DO_PYTHON",
+      "short": "Python"
+    },
+    {
+      "id": "go",
+      "title": "Go",
+      "description": "the Go toolchain",
+      "default": true,
+      "variable": "DO_GO",
+      "short": "Go"
+    },
+    {
+      "id": "rust",
+      "title": "Rust",
+      "description": "the Rust toolchain",
+      "default": true,
+      "variable": "DO_RUST",
+      "short": "Rust"
+    },
+    {
+      "id": "dotnet",
+      "title": ".NET",
+      "description": "the .NET toolchain",
+      "default": true,
+      "variable": "DO_DOTNET",
+      "short": ".NET"
+    },
+    {
+      "id": "opencode",
+      "title": "OpenCode CLI and Bun",
+      "description": "the agent itself and the runtime it is built on",
+      "default": true,
+      "variable": "DO_OPENCODE",
+      "short": "OpenCode CLI"
+    },
+    {
+      "id": "mcp",
+      "title": "MCP servers and LSP servers",
+      "description": "the tools the agent can call and the language servers that give it the code",
+      "default": true,
+      "variable": "DO_MCP",
+      "short": "MCP and LSP servers"
+    },
+    {
+      "id": "chroma",
+      "title": "ChromaDB and the memory layer",
+      "description": "the vector store that gives the agent a long-term memory",
+      "default": true,
+      "variable": "DO_CHROMA",
+      "short": "Memory layer"
+    },
+    {
+      "id": "skills",
+      "title": "Skills and the agent ecosystem",
+      "description": "the workflow skills the agent loads",
+      "default": true,
+      "variable": "DO_SHOKUNIN",
+      "short": "Skills and the agent ecosystem"
+    },
+    {
+      "id": "trivy",
+      "title": "Trivy",
+      "description": "the vulnerability scanner for the container image and the filesystem",
+      "default": true,
+      "variable": "DO_TRIVY",
+      "short": "Trivy"
+    },
+    {
+      "id": "llm",
+      "title": "Local model runtimes",
+      "description": "Ollama, vLLM and Open WebUI - run models on this machine",
+      "default": true,
+      "variable": "DO_LLM",
+      "short": "Local model runtimes"
+    },
+    {
+      "id": "project",
+      "title": "Project files",
+      "description": "AGENTS.md, the write-ahead log and the compose file in the project directory",
+      "default": true,
+      "variable": "DO_PROJECT",
+      "short": "Project files"
+    }
+  ]
+}
