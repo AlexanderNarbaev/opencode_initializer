@@ -705,7 +705,19 @@ _offline_bundle_create() {
   #
   # The verification reads the unpacked copy, so it said that everything
   # was in order about a copy that nobody was going to use.
-  rm -rf "$BUNDLE_DIR/bundle"
+  # The copy of the bundle is taken away before the new one is put in
+  # its place.
+  #
+  # The Python of the bundle is read-only - it is a runtime that is
+  # carried from one machine to another, and it is made read-only so
+  # that nothing writes into it by accident. A plain removal does not
+  # remove a file that cannot be written to, so the flag is taken off
+  # first. Without that, the copy of the day before stayed where it
+  # was, and the new one was put next to it.
+  if [ -d "$BUNDLE_DIR/bundle" ]; then
+    chmod -R u+w "$BUNDLE_DIR/bundle" 2>/dev/null || true
+    rm -rf "$BUNDLE_DIR/bundle" 2>/dev/null || true
+  fi
   mkdir -p "$BUNDLE_DIR"
   tar -xzf "$output" -C "$BUNDLE_DIR" 2>/dev/null || true
   rm -f "$BUNDLE_DIR/.unpacked-from"
