@@ -398,12 +398,35 @@ try:
 except OSError:
     entries = []
 
+
+def _has_versioned(directory, package):
+    """Is there an archive of a version of this package?
+
+    The archive of the newest version and the archive of the version
+    that is named are two copies of the same plugin, and the agent
+    loads both.
+    """
+    scope, _, name = package.rpartition("/")
+    scope_dir = os.path.join(directory, scope) if scope else directory
+    if not os.path.isdir(scope_dir):
+        return False
+    try:
+        names = os.listdir(scope_dir)
+    except OSError:
+        return False
+    for entry in names:
+        if entry == name:
+            continue
+        base, _, _version = entry.rpartition("@")
+        if base and (base == name or (scope and base == package)):
+            return True
+    return False
+
+
 for entry in entries:
     path = os.path.join(cache, entry)
     if entry.startswith("@"):
         scope_dir = os.path.join(cache, entry)
-        if not os.path.isdir(scope_dir):
-            continue
         try:
             names = os.listdir(scope_dir)
         except OSError:
@@ -425,6 +448,10 @@ for entry in entries:
     if current and current != version:
         shutil.rmtree(path, ignore_errors=True)
         removed += 1
+    elif version == "latest" and _has_versioned(cache, base):
+        shutil.rmtree(path, ignore_errors=True)
+        removed += 1
+
 
 if removed:
     sys.stderr.write("  [cache] removed %d stale download(s)\n" % removed)

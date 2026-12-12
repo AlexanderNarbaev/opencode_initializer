@@ -101,6 +101,26 @@ else
   _check "mcp-cache-warm" "true"
 fi
 
+# The plugins of the agent, and whether each of them is loaded once.
+#
+# OpenCode loads a plugin from its cache as well as from the global
+# installation, and the cache held the archives of the newest version
+# and of the version that is named - two copies of the same plugin. The
+# agent ran both, and the list of the plugins showed each of them
+# twice.
+_duplicate_plugins=0
+if command -v opencode >/dev/null 2>&1; then
+  _plugin_listing="$(timeout 60 opencode plugin list 2>/dev/null | tail -n +2 | awk '{print $1}' | sort | uniq -d | wc -l | tr -d ' ')"
+  _duplicate_plugins="${_plugin_listing:-0}"
+fi
+if [ "$_duplicate_plugins" -gt 0 ]; then
+  _check "plugin-load-once" "false"
+  echo -e "  ${YELLOW}!${NC} $_duplicate_plugins plugin(s) are loaded twice — the cache holds a second copy"
+  echo -e "      ${GRAY}Fix: bash setup.sh --fix-config${NC}"
+else
+  _check "plugin-load-once" "true"
+fi
+
 if [ ! -d "$HOME/.cache/opencode/packages" ] || [ -z "$(ls -A "$HOME/.cache/opencode/packages" 2>/dev/null)" ]; then
   _check "plugin-cache-warm" "false"
   echo -e "  ${YELLOW}!${NC} The packages of the plugins are cold — the first start will download them."
