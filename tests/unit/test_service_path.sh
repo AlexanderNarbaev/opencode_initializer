@@ -130,5 +130,23 @@ for unit_file in "$PROJECT_DIR"/src/systemd/*.service; do
   fi
 done
 
+# ── The agent of macOS carries the path as well ────────────────────────────
+#
+# The path of a program is the path of the session of the user, and it
+# is short: it holds the tools of the system and nothing else. An agent
+# that starts a program of this project does not find the tools of this
+# project.
+if grep -q '<key>EnvironmentVariables</key>' "$HELPERS"; then
+  pass "the agent of macOS carries the path"
+else
+  fail "the agent of macOS carries the path"
+fi
+
+if grep -q 'CORE_PATH:+\$CORE_PATH:\}\$PATH' "$HELPERS"; then
+  pass "the agent of macOS carries the path of the system"
+else
+  fail "the agent of macOS carries the path of the system"
+fi
+
 echo "RESULTS: $PASS pass, $FAIL fail"
 exit $FAIL

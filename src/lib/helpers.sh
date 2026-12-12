@@ -388,15 +388,24 @@ _service_install() {
       echo '    <string>-c</string>'
       echo "    <string>exec $(_service_xml_escape "$exec_start")</string>"
       echo '  </array>'
-      if [ $# -gt 0 ]; then
+      # The path of the machine is in the agent.
+      #
+      # The path of a program is the path of the session of the user,
+      # and it is short: it holds the tools of the system and nothing
+      # else. An agent that starts a program of this project does not
+      # find the tools of this project - the same thing that was wrong
+      # with the units of systemd.
+      {
         echo '  <key>EnvironmentVariables</key>'
         echo '  <dict>'
+        echo '    <key>PATH</key>'
+        echo "    <string>$(_service_xml_escape "${SERVICE_PATH:-${CORE_PATH:+$CORE_PATH:}$PATH}")</string>"
         for pair in "$@"; do
           echo "    <key>${pair%%=*}</key>"
           echo "    <string>$(_service_xml_escape "${pair#*=}")</string>"
         done
         echo '  </dict>'
-      fi
+      }
       echo '  <key>RunAtLoad</key>'
       echo '  <true/>'
       echo '  <key>KeepAlive</key>'
