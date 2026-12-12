@@ -140,6 +140,19 @@ PYPLUGINS
           warn "Plugin FAILED: $_plugin_name"
         fi
       done <<< "$_plugin_list"
+
+      # The cache of the plugins of OpenCode is cleared of the versions
+      # that are not the ones that are installed.
+      #
+      # OpenCode installs the plugins of its configuration into a cache
+      # of its own, and it loads the plugin from that cache as well as
+      # from the global installation. A cache that holds an older
+      # version loads the older version too - and the agent ran two
+      # copies of the same plugin, one of them from a version that was
+      # replaced weeks ago.
+      #
+      # The cache keeps what the machine has and nothing else.
+      _prune_plugin_cache
     else
       warn "The registry of the plugins named none that load on this version of OpenCode."
     fi
@@ -241,3 +254,179 @@ EOF
     go env -w GOPROXY="${GOPROXY:-https://goproxy.io,direct}" 2>/dev/null || true
   fi
 fi
+
+
+# _prune_plugin_cache
+#
+# Removes from the cache of the plugins of OpenCode the entries that are
+# not the version that is installed.
+_prune_plugin_cache() {
+  local cache_dir="${HOME}/.cache/opencode/packages"
+  [ -d "$cache_dir" ] || return 0
+  python3 - "$cache_dir" <<'PYPRUNE' 2>/dev/null || true
+import json, os, shutil, sys
+
+cache = sys.argv[1]
+global_root = os.path.expanduser("~")
+installed = {}
+
+
+def _version_of(directory):
+    try:
+        with open(os.path.join(directory, "package.json")) as handle:
+            return json.load(handle).get("version")
+    except Exception:
+        return None
+
+
+for root in (os.path.join(global_root, ".npm-global", "lib", "node_modules"),
+             os.path.join(global_root, ".bun", "install", "global", "node_modules")):
+    if not os.path.isdir(root):
+        continue
+    try:
+        entries = os.listdir(root)
+    except OSError:
+        continue
+    for entry in entries:
+        if entry.startswith("@"):
+            scope_dir = os.path.join(root, entry)
+            if not os.path.isdir(scope_dir):
+                continue
+            try:
+                names = os.listdir(scope_dir)
+            except OSError:
+                continue
+            for name in names:
+                version = _version_of(os.path.join(scope_dir, name))
+                if version:
+                    installed[entry + "/" + name] = version
+        else:
+            version = _version_of(os.path.join(root, entry))
+            if version:
+                installed[entry] = version
+
+removed = 0
+try:
+    entries = os.listdir(cache)
+except OSError:
+    entries = []
+
+for entry in entries:
+    path = os.path.join(cache, entry)
+    if entry.startswith("@"):
+        scope_dir = os.path.join(cache, entry)
+        try:
+            names = os.listdir(scope_dir)
+        except OSError:
+            continue
+        for name in names:
+            base, _, version = name.rpartition("@")
+            if not base:
+                continue
+            package = entry + "/" + base
+            current = installed.get(package)
+            if current and current != version:
+                shutil.rmtree(os.path.join(scope_dir, name), ignore_errors=True)
+                removed += 1
+        continue
+    base, _, version = entry.rpartition("@")
+    if not base:
+        continue
+    current = installed.get(base)
+    if current and current != version:
+        shutil.rmtree(path, ignore_errors=True)
+        removed += 1
+
+if removed:
+    sys.stderr.write("  [cache] removed %d stale plugin version(s)\n" % removed)
+PYPRUNE
+
+  # The cache of the downloads is cleared as well.
+  #
+  # It holds the archives of the versions that were installed once. A
+  # version that is not the one that is installed is an archive that is
+  # never read again, and it is the archive that OpenCode unpacks when
+  # it installs a plugin of its own.
+  local npm_cache="${HOME}/.cache/opencode/npm"
+  [ -d "$npm_cache" ] || return 0
+
+  python3 - "$npm_cache" <<'PYNPMPRUNE' 2>/dev/null || true
+import json, os, shutil, sys
+
+cache = sys.argv[1]
+global_root = os.path.expanduser("~")
+installed = {}
+
+
+def _version_of(directory):
+    try:
+        with open(os.path.join(directory, "package.json")) as handle:
+            return json.load(handle).get("version")
+    except Exception:
+        return None
+
+
+for root in (os.path.join(global_root, ".npm-global", "lib", "node_modules"),
+             os.path.join(global_root, ".bun", "install", "global", "node_modules")):
+    if not os.path.isdir(root):
+        continue
+    try:
+        entries = os.listdir(root)
+    except OSError:
+        continue
+    for entry in entries:
+        if entry.startswith("@"):
+            scope_dir = os.path.join(root, entry)
+            if not os.path.isdir(scope_dir):
+                continue
+            try:
+                names = os.listdir(scope_dir)
+            except OSError:
+                continue
+            for name in names:
+                version = _version_of(os.path.join(scope_dir, name))
+                if version:
+                    installed[entry + "/" + name] = version
+        else:
+            version = _version_of(os.path.join(root, entry))
+            if version:
+                installed[entry] = version
+
+removed = 0
+try:
+    entries = os.listdir(cache)
+except OSError:
+    entries = []
+
+for entry in entries:
+    path = os.path.join(cache, entry)
+    if entry.startswith("@"):
+        scope_dir = os.path.join(cache, entry)
+        if not os.path.isdir(scope_dir):
+            continue
+        try:
+            names = os.listdir(scope_dir)
+        except OSError:
+            continue
+        for name in names:
+            base, _, version = name.rpartition("@")
+            if not base:
+                continue
+            package = entry + "/" + base
+            current = installed.get(package)
+            if current and current != version:
+                shutil.rmtree(os.path.join(scope_dir, name), ignore_errors=True)
+                removed += 1
+        continue
+    base, _, version = entry.rpartition("@")
+    if not base:
+        continue
+    current = installed.get(base)
+    if current and current != version:
+        shutil.rmtree(path, ignore_errors=True)
+        removed += 1
+
+if removed:
+    sys.stderr.write("  [cache] removed %d stale download(s)\n" % removed)
+PYNPMPRUNE
+}
