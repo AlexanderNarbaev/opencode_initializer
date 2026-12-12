@@ -22,7 +22,16 @@ pii_sanitize() {
   for pattern in "${_PII_PATTERNS[@]}"; do
     local name="${pattern%%:*}"
     local regex="${pattern#*:}"
-    sanitized=$(echo "$sanitized" | sed -E "s/$regex/[REDACTED_${name^^}]/g")
+    # The name is made uppercase by "tr" and not by the shell.
+    #
+    # The shell that makes a name uppercase is the shell of the fourth
+    # version, and the shell of a machine of Apple is the shell of the
+    # third - so the guard of the personal data wrote its name in
+    # small letters on a machine of Apple and the marker of the
+    # redaction was not the marker of the redaction.
+    local upper_name
+    upper_name="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
+    sanitized=$(echo "$sanitized" | sed -E "s/$regex/[REDACTED_${upper_name}]/g")
   done
   
   echo "$sanitized"
