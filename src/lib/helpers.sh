@@ -427,23 +427,66 @@ _service_install() {
       echo 'Wants=network.target'
       echo ''
       echo '[Service]'
-      echo 'Type=simple'
+      # A service that starts a program and stays is "simple"; a
+      # service that starts a program and leaves is "oneshot".
+      if [ -n "${SERVICE_STOP_CMD:-}" ]; then
+        echo 'Type=oneshot'
+        echo 'RemainAfterExit=yes'
+      else
+        echo 'Type=simple'
+      fi
+      # The path of the machine is in the unit.
+      #
+      # The manager of the session has a short path - it does not have
+      # the directories of the tools of this project in it - and a
+      # service that starts with that path does not find the tools it
+      # was installed for. The panel of the machine said that the
+      # language servers were missing, and they were there.
+      # The path of the machine is the path of the project and the path
+      # of the system.
+      #
+      # The path of the project alone is not enough: it holds the tools
+      # of this project and nothing else, and "which" and "node" are
+      # not in it - so the panel of the machine said that every server
+      # was missing, and they were there.
+      echo "Environment=\"PATH=${SERVICE_PATH:-${CORE_PATH:+$CORE_PATH:}$PATH}\""
       for pair in "$@"; do
         echo "Environment=\"$pair\""
       done
-      echo "ExecStart=$exec_start"
-      echo 'Restart=on-failure'
-      echo 'RestartSec=5'
+      # The path of the home is written out.
+      #
+      # systemd does not expand "$HOME" in a command: it starts the
+      # program named "$HOME/.opencode/bin/opencode", and there is no
+      # such program - so the unit was refused and the background
+      # server of OpenCode never started.
+      local exec_start_path="$exec_start"
+      local exec_stop_path="${SERVICE_STOP_CMD:-}"
+      exec_start_path="${exec_start_path//\$HOME/$HOME}"
+      [ -n "$exec_stop_path" ] && exec_stop_path="${exec_stop_path//\$HOME/$HOME}"
+      echo "ExecStart=$exec_start_path"
+      if [ -n "$exec_stop_path" ]; then
+        echo "ExecStop=$exec_stop_path"
+      else
+        echo 'Restart=on-failure'
+        echo 'RestartSec=5'
+      fi
       echo ''
       echo '[Install]'
       echo 'WantedBy=default.target'
     } > "$unit_dir/$name.service"
     systemctl --user daemon-reload 2>/dev/null || true
     systemctl --user enable "$name.service" 2>/dev/null || true
-    if systemctl --user start "$name.service" 2>/dev/null; then
+    # The service is restarted, and not started.
+    #
+    # "start" leaves a running service alone: the process keeps the
+    # environment it was started with, and the unit that was just
+    # written - with the path of the machine in it - was never read.
+    # "restart" reads the unit again and starts the service when it was
+    # not running.
+    if systemctl --user restart "$name.service" 2>/dev/null; then
       log "Service '$name' installed (systemd user unit)"
     else
-      warn "Service '$name': systemctl start failed"
+      warn "Service '$name': systemctl restart failed"
     fi
   else
     warn "No supported service manager (systemd/launchd) — '$name' not installed"

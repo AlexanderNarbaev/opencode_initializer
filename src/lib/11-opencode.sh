@@ -124,4 +124,24 @@ if dk or ak or xk or mk or msk or mmk or ghk or glk or gmk:
     log "NODE_PATH set to $NPM_GLOBAL"
   fi
   _step_done step_ai_sdk
+
+  # The background server of OpenCode.
+  #
+  # The unit is installed here and not by hand: a unit that was put on
+  # the machine once is a unit that the next machine does not have, and
+  # the background server is what the panel and the metrics talk to.
+  section "OpenCode background service"
+  _opencode_bin="$(command -v opencode 2>/dev/null || true)"
+  if [ -z "$_opencode_bin" ] && [ -x "$HOME/.opencode/bin/opencode" ]; then
+    _opencode_bin="$HOME/.opencode/bin/opencode"
+  fi
+  if [ -n "$_opencode_bin" ] && command -v systemctl >/dev/null 2>&1; then
+    # The service leaves the program running, so it is stopped by a
+    # command of its own.
+    SERVICE_STOP_CMD="$_opencode_bin service stop" \
+      _service_install "opencode-serve" "$_opencode_bin service start" \
+      "OpenCode background server (v2 API + web)" || warn "The background service of OpenCode was not installed"
+  elif [ -z "$_opencode_bin" ]; then
+    warn "OpenCode is not on the path — the background service is not installed."
+  fi
 fi

@@ -5,10 +5,13 @@ Wants=network.target opencode-infra.service
 
 [Service]
 Type=simple
-Environment=PATH=%h/.local/bin:%h/.n/bin:%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=%h/.local/bin:%h/.local/node24/bin:%h/.npm-global/bin:%h/.n/bin:%h/.bun/bin:%h/.cargo/bin:%h/.jbang/bin:%h/.dotnet:%h/go/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
 Environment=METRICS_EXPORTER_PORT=9464
 Environment=DEPLOYMENT_PROFILE=personal
-ExecStart=python3 %h/Projects/opencode_initializer/scripts/oc-metrics.py
+# The exporter lives in the repository of the project, and the
+# repository is not at a fixed place on every machine.
+ExecStart=/bin/sh -c 'exec python3 "$(dirname "$0")/../../scripts/oc-metrics.py"'
+WorkingDirectory=%h/Projects/opencode_initializer
 Restart=on-failure
 RestartSec=10
 StandardOutput=journal

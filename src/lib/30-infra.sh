@@ -313,7 +313,6 @@ if [ -f "$SCRIPT_DIR/scripts/oc-metrics.py" ]; then
   METRICS_PORT="${METRICS_EXPORTER_PORT:-9464}"
   _service_install "opencode-metrics" "$(command -v python3 || echo python3) $SCRIPT_DIR/scripts/oc-metrics.py" \
     "OpenCode Metrics Exporter (Prometheus)" \
-    "PATH=$HOME/.local/bin:$HOME/.n/bin:$HOME/.bun/bin:/usr/local/bin:/usr/bin:/bin" \
     "METRICS_EXPORTER_PORT=$METRICS_PORT" \
     "DEPLOYMENT_PROFILE=${DEPLOYMENT_PROFILE:-personal}" || warn "Metrics exporter service install failed"
   log "Metrics exporter installed on port $METRICS_PORT"

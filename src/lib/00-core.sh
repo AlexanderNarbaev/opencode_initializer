@@ -404,6 +404,9 @@ NPM_GLOBAL="$HOME/.npm-global"
 export NPM_GLOBAL
 N_PREFIX="$HOME/.n"
 CORE_PATH="$NPM_GLOBAL/bin:$HOME/.local/bin:$HOME/.n/bin:$HOME/.bun/bin:$HOME/.cargo/bin:$HOME/.jbang/bin:$HOME/.dotnet:$HOME/go/bin:/usr/local/go/bin"
+# The path of the project is exported: the services that are installed
+# need it, and the manager of the session does not have it.
+export CORE_PATH
 export PATH="$CORE_PATH:$PATH"
 export N_PREFIX="$N_PREFIX"
 npm config set prefix "$NPM_GLOBAL" 2>/dev/null || true
