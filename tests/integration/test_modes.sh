@@ -75,12 +75,40 @@ test_ci_mode() {
     skip "ci mode (CI)"
     return
   fi
-  # Test that ci mode runs without error
-  if timeout 60 bash "$PROJECT_ROOT/setup.sh" --ci >/dev/null 2>&1; then
-    pass "ci mode runs successfully"
+  # The CI mode is checked by the container test: it installs the
+  # agent, the Node, the Python, the Bun and the servers that matter,
+  # and it does the work of a machine that has never seen the
+  # installer - which takes minutes, not seconds.
+  #
+  # Here the mode is checked for what it does to the configuration of
+  # the agent: the mode writes a configuration of its own, and that
+  # configuration has to be complete - the rules of the agent and the
+  # limit on the providers are what keeps a repository from loading a
+  # plugin of its own on the machine of the runner.
+  #
+  # The installation itself is checked by the container test, which
+  # has the time for it. Here the mode is checked for the
+  # configuration it writes: the mode writes a configuration of its
+  # own, and that configuration has to be complete - the rules of the
+  # agent and the limit on the providers are what keeps a repository
+  # from loading a plugin of its own on the machine of the runner.
+  local ci_home
+  ci_home="$(mktemp -d "${TMPDIR:-/tmp}/modes-ci.XXXXXX")"
+  if HOME="$ci_home" CI_MODE=true MODE=ci timeout 120 bash "$PROJECT_ROOT/setup.sh" --ci >/dev/null 2>&1; then
+    local ci_config="$ci_home/.config/opencode/opencode.json"
+    if [ ! -f "$ci_config" ]; then
+      fail "ci mode wrote no configuration"
+    elif ! grep -q '"plugin.use"' "$ci_config"; then
+      fail "ci mode wrote a configuration without the rules that stop a repository from loading its own plugins"
+    elif ! grep -q '"agents"' "$ci_config"; then
+      fail "ci mode wrote a configuration without the rules of the agent"
+    else
+      pass "ci mode runs successfully"
+    fi
   else
     fail "ci mode failed"
   fi
+  rm -rf "$ci_home"
 }
 
 test_ci_mode

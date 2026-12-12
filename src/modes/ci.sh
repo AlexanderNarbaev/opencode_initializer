@@ -16,7 +16,7 @@ fi
 log "CI mode: OpenCode CLI + Bun + essential MCPs only"
 log "Skipping: ZSH, Docker, Chrome, GUI tools, LLM runtimes, RAG"
 
-export TOTAL_STEPS=5
+export TOTAL_STEPS=6
 
 # Only install what CI/CD needs
 export INTERACTIVE_DO_SYSTEM=false
@@ -32,9 +32,16 @@ _run_step step_system "System essentials" "$SCRIPT_DIR/src/lib/01-system.sh" || 
 
 # ── Step 2: Node.js (OpenCode depends on Node) ───────────────────────────
 export INTERACTIVE_DO_NODE=true
+export INTERACTIVE_DO_PYTHON=true
 _run_step step_node "Node.js" "$SCRIPT_DIR/src/lib/06-node.sh" || true
 
 # ── Step 3: OpenCode CLI + Bun ───────────────────────────────────────────
+# The Python comes before the agent.
+#
+# The registry of the versions of the tools is read by a Python
+# program, so the version of the agent is unknown until the Python is
+# there - and the agent was installed without a version, or not at all.
+_run_step step_python "Python" "$SCRIPT_DIR/src/lib/07-python.sh" || true
 _run_step step_opencode "OpenCode CLI" "$SCRIPT_DIR/src/lib/11-opencode.sh" || true
 
 # ── Step 4: Essential MCPs only (filesystem, context7) ───────────────────

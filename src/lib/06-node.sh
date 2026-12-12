@@ -2,7 +2,7 @@
 # lib/06-node.sh — Node.js 24 via n (STEP 5)
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_NODE"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ] || [ "${CI_MODE:-false}" = "true" ]) && _gate "INTERACTIVE_DO_NODE"; then
   section "Node.js 24"
   N_PREFIX="${N_PREFIX:-$HOME/.n}"
   mkdir -p "$N_PREFIX" ~/.npm-global

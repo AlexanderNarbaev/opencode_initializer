@@ -385,7 +385,16 @@ _gate() {
   local flag_var="$1"
   if [ "${MODE:-}" = "full" ] && [ -n "${INTERACTIVE_DO_SYSTEM:-}" ]; then
     local flag_val="${!flag_var}"
-    [ "$flag_val" = "y" ] && return 0 || return 1
+    # The answer of the person is "y", and the answer of the mode of a
+    # runner is "true".
+    #
+    # The gate knew only the first one, so the mode of a runner was
+    # read as a refusal: the modules that the mode of a runner asks
+    # for were skipped, and the run reported every step as done.
+    case "$flag_val" in
+      y|Y|yes|YES|true|TRUE|on|ON|1) return 0 ;;
+      *) return 1 ;;
+    esac
   fi
   return 0
 }
@@ -437,7 +446,31 @@ print((data.get('tools') or {}).get(sys.argv[2], {}).get('version', ''))
   printf '%s' "$_version"
 }
 
-OPENCODE_VER="${OPENCODE_VER:-$(_tool_version opencode)}"
+# The version is read from the registry of the tools, and the registry
+# is read by a Python program.
+#
+# The version was read when this module was loaded - and the Python is
+# installed later in the run, so on a machine that has never seen the
+# installer the version was empty: the agent was installed without a
+# version, or not at all, and the run said that every step was done.
+#
+# The version is therefore read when it is asked for, and read again
+# if it was empty the first time.
+_tool_version_or_empty() { # <name of the variable> <name of the tool>
+  # The name of the variable is checked before it is used: the name
+  # comes from the code of the project, but a name that is not a name
+  # is a command, and a command is not read from a variable.
+  case "$1" in
+    [A-Za-z_][A-Za-z0-9_]*) ;;
+    *) return 0 ;;
+  esac
+  local _value=""
+  eval "_value=\${$1-}"
+  if [ -z "$_value" ]; then
+    _value="$(_tool_version "$2")"
+  fi
+  printf '%s' "$_value"
+}
 
 NODE_VER="${NODE_VER:-24}"
 PYTHON_VER="${PYTHON_VER:-3.14}"
@@ -449,9 +482,18 @@ ZIG_VER="${ZIG_VER:-0.15.2}"
 # The runtime of the plugin host of OpenCode is Bun, and the version of
 # Bun that the workflows of the project use is the version that is
 # installed.
-BUN_VER="${BUN_VER:-$(_tool_version bun)}"
+# The versions are read when they are asked for.
+#
+# They were read when this module was loaded, and the Python that
+# reads the registry of the tools is installed in the middle of the
+# run: on a machine that has never seen the installer the versions
+# were empty, and the agent was installed without a version - or not
+# at all - while the run reported every step as done.
+OPENCODE_VER="${OPENCODE_VER:-}"
+BUN_VER="${BUN_VER:-}"
+OPENCODE_CLI_VER="${OPENCODE_CLI_VER:-}"
 # The version of the CLI of OpenCode is the version of OpenCode.
-OPENCODE_CLI_VER="${OPENCODE_CLI_VER:-$(_tool_version opencode)}"
+
 export NODE_VER PYTHON_VER GO_VER RUST_VER JAVA_VER DOTNET_VER ZIG_VER BUN_VER OPENCODE_CLI_VER
 export OPENCODE_VER
 

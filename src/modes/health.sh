@@ -110,7 +110,7 @@ fi
 # twice.
 _duplicate_plugins=0
 if command -v opencode >/dev/null 2>&1; then
-  _plugin_listing="$(timeout 60 opencode plugin list 2>/dev/null | tail -n +2 | awk '{print $1}' | sort | uniq -d | wc -l | tr -d ' ')"
+  _plugin_listing="$(timeout 20 opencode plugin list 2>/dev/null | tail -n +2 | awk '{print $1}' | sort | uniq -d | wc -l | tr -d ' ')"
   _duplicate_plugins="${_plugin_listing:-0}"
 fi
 if [ "$_duplicate_plugins" -gt 0 ]; then

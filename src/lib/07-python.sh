@@ -2,7 +2,7 @@
 # lib/07-python.sh — Python 3.14.6 + uv (STEP 6)
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_PYTHON"; then
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ] || [ "${CI_MODE:-false}" = "true" ]) && _gate "INTERACTIVE_DO_PYTHON"; then
   section "Python 3.14.6 + uv"
   if ! command -v uv &>/dev/null; then
     UV_SCRIPT=$(mktemp /tmp/uv-install.XXXXXX.sh)

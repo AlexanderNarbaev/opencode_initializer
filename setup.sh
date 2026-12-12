@@ -344,6 +344,10 @@ while [[ $# -gt 0 ]]; do case $1 in
     # never unpacked, and the machine without a network had no Python.
     # The order of the flags decided what the machine became.
     CI_MODE="true"
+    # The flag has to reach the modules: they run in a subshell, and
+    # the module that installs the agent asks whether the run is the
+    # run of a pipeline.
+    export CI_MODE
     shift
     ;;
   --isolated)

@@ -3,8 +3,23 @@
 # Requires: MODE, OPENCODE_VER, DEEPSEEK_KEY, API_KEY, XAI_KEY, etc.
 set -euo pipefail
 
-if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ]) && _gate "INTERACTIVE_DO_OPENCODE"; then
+# The CI mode installs the CLI as well.
+#
+# The mode promised the CLI, the Bun and the MCP servers that matter,
+# and it installed none of them: the module that installs them ran for
+# the modes of a machine and not for the mode of a runner, and the run
+# reported every step as done. A runner of a pipeline that has no
+# agent has a pipeline that cannot use one.
+if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ] || [ "${CI_MODE:-false}" = "true" ]) && _gate "INTERACTIVE_DO_OPENCODE"; then
   section "OpenCode CLI"
+
+  # The version of the agent is read now, and not when the modules were
+  # loaded: the Python that reads the registry of the tools is
+  # installed in the middle of the run, and on a machine that has
+  # never seen the installer the version was empty.
+  OPENCODE_VER="$(_tool_version_or_empty OPENCODE_VER opencode)"
+  BUN_VER="$(_tool_version_or_empty BUN_VER bun)"
+  OPENCODE_CLI_VER="$(_tool_version_or_empty OPENCODE_CLI_VER opencode)"
 
   # The version that is installed is the version that the configuration
   # of this project is written for.
