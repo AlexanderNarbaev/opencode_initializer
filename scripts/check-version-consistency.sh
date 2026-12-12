@@ -86,6 +86,36 @@ if [ -f opencode-comprehensive.toml ]; then
   [ -z "$HEADER_VER" ] || stale_claim "opencode-comprehensive.toml (header)" "$HEADER_VER"
 fi
 
+# ── The version of OpenCode in the documentation is the version of the
+# ── registry of the tools.
+#
+# The runbook says which version of OpenCode the machine runs, and the
+# registry of the tools says which version is installed. The two used to
+# be written in different places, and the machine ran a version that the
+# documentation did not name.
+if [ -f src/data/tool-versions.json ]; then
+  OPENCODE_REGISTRY_VER="$(python3 -c "
+import json
+try:
+    with open('src/data/tool-versions.json') as handle:
+        data = json.load(handle)
+except Exception:
+    sys.exit(0)
+print((data.get('tools') or {}).get('opencode', {}).get('version', ''))
+" 2>/dev/null || true)"
+
+  if [ -n "$OPENCODE_REGISTRY_VER" ]; then
+    for f in docs/runbook/operations-runbook.md; do
+      [ -f "$f" ] || continue
+      claimed="$(parse "$f" 's/.*OpenCode \(v([0-9.]+)\).*/\1/p')"
+      if [ -n "$claimed" ] && [ "$claimed" != "$OPENCODE_REGISTRY_VER" ]; then
+        echo "  DRIFT $(printf '%-38s' "$f") OpenCode $claimed (expected $OPENCODE_REGISTRY_VER)" >&2
+        STALE=$((STALE + 1))
+      fi
+    done
+  fi
+fi
+
 if [ "$STALE" -ne 0 ]; then
   echo "version-consistency: FAIL ($STALE stale documentation claim(s), canonical $V)" >&2
   exit 1

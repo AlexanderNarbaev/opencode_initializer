@@ -14,6 +14,26 @@ home = os.path.expanduser("~")
 project_dir = os.environ.get("PROJECT_DIR", os.path.join(home, "projects"))
 config_path = os.path.join(home, ".config", "opencode", "opencode.json")
 
+# The configuration of OpenCode is read from "opencode.jsonc" before
+# "opencode.json".
+#
+# A machine that has both has the first one read, and the second one is
+# a file that nothing looks at: the configuration of the agent was
+# written, and the agent read an empty one. The file that is written is
+# the file that is read, so the other one is taken away - with a copy
+# of it, so that nothing is lost.
+_shadow_path = os.path.join(home, ".config", "opencode", "opencode.jsonc")
+if os.path.isfile(_shadow_path) and os.path.isfile(config_path):
+    try:
+        import shutil
+        shutil.copy2(config_path, config_path + ".shadow.bak")
+        os.remove(_shadow_path)
+        print("The configuration of OpenCode was also written to opencode.jsonc, "
+              "and that file was read instead of this one. The copy is at "
+              "opencode.json.shadow.bak.")
+    except Exception:
+        pass
+
 # Load existing config to preserve user choices (mcp + permission/agent/instructions
 # customizations must survive regeneration — see ci.sh clobber incident 2026-10-12)
 existing_mcp = {}

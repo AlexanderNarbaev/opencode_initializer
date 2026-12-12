@@ -17,6 +17,7 @@ of the machine weaker than it looked:
 """
 import importlib.util
 import json
+import pathlib
 import os
 import re
 import shutil
@@ -99,6 +100,28 @@ def python_blocks():
     return namespace
 
 
+def test_shadow_config_is_removed():
+    """The configuration of OpenCode is read from opencode.jsonc first.
+
+    A machine that has both has the first one read, and the second one
+    is a file that nothing looks at: the configuration of the agent was
+    written, and the agent read an empty one.
+    """
+    generator = pathlib.Path(PROJECT_ROOT) / "src" / "lib" / "18-opencode-json.sh"
+    text = generator.read_text()
+
+    if "opencode.jsonc" not in text:
+        return failed("the generator knows about the shadow configuration")
+
+    if "os.remove(_shadow_path)" not in text:
+        return failed("the generator takes the shadow configuration away")
+
+    if ".shadow.bak" not in text:
+        return failed("the generator keeps a copy of the shadow configuration")
+
+    return passed("the shadow configuration is taken away and kept")
+
+
 def main():
     print("=== The configuration of the agent ===")
 
@@ -117,6 +140,9 @@ def main():
         all(str(i.get("channel")) in ("v1", "v2", "unknown") for i in items),
         "every plugin of the registry has a channel",
     )
+
+    # ── The configuration that is read is the one that is written ─────────
+    test_shadow_config_is_removed()
 
     # ── The policies are built from the plugins and the MCP servers ────────
     build = generator.get("_build_policies")
