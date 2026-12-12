@@ -151,15 +151,16 @@ _wiz_section() {
 # emptiness, and it is written to the secrets file with restrictive
 # permissions - never to an argument, never to the repository.
 _wiz_key() {
-  local label="$1" env_name="$2" hint="$3" value=""
+  local label="$1" env_name="$2" hint="$3" value="" existing=""
   # Every message goes to stderr and only the secret goes to stdout: this
   # function is called inside a command substitution, so anything else on
   # stdout would be concatenated with the secret and written to the
   # secrets file along with it.
   printf '\n' >&2
-  if [ -n "${!env_name:-}" ]; then
+  _existing="$(_wiz_var_value "$env_name")"
+  if [ -n "$_existing" ]; then
     _wiz_paint "$GREEN" "  $label: already set in the environment" 2
-    printf '%s' "${!env_name}"
+    printf '%s' "$_existing"
     return
   fi
   printf '  %s\n' "$hint" >&2
@@ -255,53 +256,271 @@ _wiz_section \
 PROVIDERS_JSON="${SCRIPT_DIR:-.}/src/data/providers.json"
 [ -f "$PROVIDERS_JSON" ] || PROVIDERS_JSON="$PROJECT_DIR/src/data/providers.json"
 
-# The provider registry has two halves: the metered providers and the token
-# plans. A prepaid plan is worth preferring - it is already paid for - so it
-# is offered first.
-_plan_ids=""
+# The routes are read from the registry, and never written here.
+#
+# The wizard used to offer two routes that were named in the code, and
+# the registry held a third one - the token plan of Xiaomi, which was
+# not renewed on this machine. A wizard that offers what the code names
+# is a wizard that is out of date the moment the registry changes.
+#
+# The registry says what every route is: whether it is prepaid, what the
+# name of the variable of its key is, and whether it is configured on
+# this machine. A route that is not configured is offered with that
+# fact stated, and it is not selected by default.
+
+_wiz_route_lines=""
+_wiz_route_names=""
+_wiz_default_route=""
+
 if [ -f "$PROVIDERS_JSON" ] && command -v jq >/dev/null 2>&1; then
-  _plan_ids="$(jq -r '.token_plans | to_entries[] | select(.value.configured != false) | .key' "$PROVIDERS_JSON" 2>/dev/null || true)"
+  # The prepaid plans come first: the money is already spent, and
+  # stopping the work would cost more than it saves.
+  while IFS=$'\t' read -r _id _env _desc _configured; do
+    [ -n "$_id" ] || continue
+    _wiz_route_lines="${_wiz_route_lines}${_id}	${_desc}	${_env}	${_configured}
+"
+    _wiz_route_names="${_wiz_route_names}${_id}
+"
+    # The default is the first plan that is configured on this machine.
+    if [ -z "$_wiz_default_route" ] && [ "$_configured" = "true" ]; then
+      _wiz_default_route="$_id"
+    fi
+  done < <(jq -r '
+    (.token_plans // {}) | to_entries[]
+    | select(.value.configured != false)
+    | [ .key,
+        (.value.api_key_env // "API_KEY"),
+        (.value.description // .key),
+        ((.value.configured // false) | tostring) ]
+    | @tsv' "$PROVIDERS_JSON" 2>/dev/null)
+
+  # And the metered providers, which are metered because the money is
+  # spent call by call.
+  #
+  # A local provider is not a route with a key: it is an endpoint of
+  # this machine, and it is a question of its own.
+  while IFS=$'\t' read -r _id _env _desc _configured; do
+    [ -n "$_id" ] || continue
+    case "$_env" in
+      OPENCODE_LOCAL_ENDPOINT) continue ;;
+    esac
+    _wiz_route_lines="${_wiz_route_lines}${_id}	${_desc}	${_env}	${_configured}
+"
+    _wiz_route_names="${_wiz_route_names}${_id}
+"
+    if [ -z "$_wiz_default_route" ] && [ "$_configured" = "true" ]; then
+      _wiz_default_route="$_id"
+    fi
+  done < <(jq -r '
+    (.providers // {}) | to_entries[]
+    | select(.value.configured != false)
+    | select((.value.prepaid // false) == false)
+    # A subscription that was not renewed is not offered: a wizard that
+    # asks for the key of a subscription that does not exist teaches the
+    # person to look for something that is not there. The route stays
+    # in the catalog, so renewing the subscription and giving the key
+    # brings it back.
+    | select((.value.retired // false) == false)
+    | [ .key,
+        (.value.api_key_env // "API_KEY"),
+        (.value.description // .key),
+        ((.value.configured // false) | tostring) ]
+    | @tsv' "$PROVIDERS_JSON" 2>/dev/null)
 fi
 
-_wiz_paint "$CYAN" "  Available routes:"
-PROVIDER_ROUTE=""
-case "$_plan_ids" in
-  *minimax-coding-plan*)
-    _wiz_paint "$GREEN" "    minimax-coding-plan — prepaid token plan, already paid for"
-    ;;
-esac
+# Whether a route is ready on this machine is a fact of the machine, and
+# not of the catalog: the catalog holds every provider that can be
+# renewed, and the machine holds the keys that were given to it.
+#
+# The key of a route is in the environment of the run, or in the file of
+# the secrets.
+# The value of a variable, by its name.
+#
+# The indirect expansion of bash is not what it looks like: "${!name}"
+# is the value of the variable whose name is held in "name" - so a
+# variable that holds "MINIMAX_API_KEY" was read as the value of a
+# variable called "MINIMAX_API_KEY" only by accident, and the key was
+# never seen.
+#
+# The name is checked before it is used: the name comes from the
+# registry, and a name that is not a name is not used at all.
+_wiz_var_value() { # <name of the variable>
+  local _name="$1"
+  case "$_name" in
+    [A-Za-z_]*) ;;
+    *) return 0 ;;
+  esac
+  case "$_name" in
+    *[!A-Za-z0-9_]*) return 0 ;;
+  esac
+  local _value=""
+  eval "_value=\${$_name-}" 2>/dev/null || _value=""
+  printf '%s' "$_value"
+}
 
-_wiz_paint "$CYAN" "    deepseek — pay per token, a monthly budget can be set"
+# The value of a key that is already on the machine.
+#
+# The key is in the environment of the run, or in the file of the
+# secrets. A person who already gave the key to the machine is not
+# asked for it again - and a wizard that asks for a key that it has is
+# a wizard that teaches the person that its questions are noise.
+_wiz_secret_value() { # <name of the variable>
+  local _var="$1"
+  [ -n "$_var" ] || return 0
+  _wiz_var_value "$_var"
+  local _from_env
+  _from_env="$(_wiz_var_value "$_var")"
+  if [ -n "$_from_env" ]; then
+    printf '%s' "$_from_env"
+    return 0
+  fi
+  local _secrets="${SECRETS_FILE:-$HOME/.config/opencode/secrets.env}"
+  [ -f "$_secrets" ] || return 0
+  local _line
+  _line="$(grep -m 1 -E "^[[:space:]]*${_var}=" "$_secrets" 2>/dev/null || true)"
+  [ -n "$_line" ] || return 0
+  # The value is everything after the first "=", so a value that holds
+  # an "=" of its own is not cut.
+  printf '%s' "${_line#*=}"
+}
+
+_wiz_route_configured() { # <name of the variable>
+  local _var="$1"
+  [ -n "$_var" ] || return 1
+  if [ -n "$(_wiz_var_value "$_var")" ]; then
+    return 0
+  fi
+  local _secrets="${SECRETS_FILE:-$HOME/.config/opencode/secrets.env}"
+  [ -f "$_secrets" ] || return 1
+  grep -qE "^[[:space:]]*${_var}=" "$_secrets" 2>/dev/null
+}
+
+if [ -z "$_wiz_route_names" ]; then
+  # The registry could not be read. The routes that the machine has are
+  # offered, and they are named here - the one case where a name in the
+  # code is the only way to say anything.
+  _wiz_route_lines="minimax-coding-plan	MiniMax token plan	MINIMAX_API_KEY	true
+deepseek	DeepSeek, metered	DEEPSEEK_API_KEY	true
+"
+  _wiz_route_names="minimax-coding-plan
+deepseek
+"
+  _wiz_default_route="minimax-coding-plan"
+fi
+
+# The routes are marked by what the machine knows about them: a route
+# whose key is here is ready, and a route whose key is not here is
+# offered with that fact stated - and it is not the default.
+_wiz_route_lines_ready=""
+_wiz_route_lines_asked=""
+while IFS=$'\t' read -r _id _desc _env _configured; do
+  [ -n "$_id" ] || continue
+  if _wiz_route_configured "$_env"; then
+    _wiz_route_lines_ready="${_wiz_route_lines_ready}${_id}	${_desc}	${_env}	true
+"
+    if [ -z "$_wiz_default_route" ]; then
+      _wiz_default_route="$_id"
+    fi
+  else
+    _wiz_route_lines_asked="${_wiz_route_lines_asked}${_id}	${_desc}	${_env}	false
+"
+  fi
+done <<< "$_wiz_route_lines"
+
+_wiz_paint "$CYAN" "  Available routes:"
+while IFS=$'\t' read -r _id _desc _env _configured; do
+  [ -n "$_id" ] || continue
+  case "$_id" in
+    *minimax*) _wiz_paint "$GREEN" "    $_id — $_desc (prepaid)";;
+    *) _wiz_paint "$GREEN" "    $_id — $_desc (metered)";;
+  esac
+done <<< "$_wiz_route_lines_ready"
+
+if [ -n "$_wiz_route_lines_asked" ]; then
+  _wiz_paint "$CYAN" "  Routes without a key on this machine:"
+  while IFS=$'\t' read -r _id _desc _env _configured; do
+    [ -n "$_id" ] || continue
+    _wiz_paint "$YELLOW" "    $_id — $_desc (a key is needed)"
+  done <<< "$_wiz_route_lines_asked"
+fi
 
 printf '\n'
 _wiz_paint "$BOLD" "  The default is the prepaid plan when it is configured,"
 _wiz_paint "$BOLD" "  and the metered provider otherwise."
 
-ROUTE_CHOICE="$(_wiz_choose \
-  "Which route should be the default?" \
-  "minimax-coding-plan — prepaid token plan" \
-  "deepseek — pay per token")"
+# The question is asked with the routes of the registry, and the answer
+# is the name of one of them.
+#
+# The routes whose key is on this machine come first: they are the ones
+# that work right away. The others follow, and the key of the one that
+# is chosen is asked for after the question.
+# The options are an array: the function that asks takes them as
+# arguments, and a single string with newlines in it was printed as
+# one option - so the menu showed a number against the first route and
+# nothing against the others.
+_wiz_choices=()
+_wiz_choice_ids=()
+while IFS=$'\t' read -r _id _desc _env _configured; do
+  [ -n "$_id" ] || continue
+  _wiz_choices+=("$_id")
+  _wiz_choice_ids+=("$_id")
+done <<< "$_wiz_route_lines_ready"
 
-case "$ROUTE_CHOICE" in
-  minimax*) PROVIDER_ROUTE="minimax-coding-plan" ;;
-  deepseek*) PROVIDER_ROUTE="deepseek" ;;
-  *) PROVIDER_ROUTE="minimax-coding-plan" ;;
-esac
+if [ -n "$_wiz_route_lines_asked" ]; then
+  while IFS=$'\t' read -r _id _desc _env _configured; do
+    [ -n "$_id" ] || continue
+    _wiz_choices+=("$_id")
+    _wiz_choice_ids+=("$_id")
+  done <<< "$_wiz_route_lines_asked"
+fi
+
+ROUTE_CHOICE="$(_wiz_choose "Which route should be the default?" "${_wiz_choices[@]}")"
+
+PROVIDER_ROUTE="$_wiz_default_route"
+while IFS= read -r _id; do
+  [ -n "$_id" ] || continue
+  case "$ROUTE_CHOICE" in
+    *"$_id"*) PROVIDER_ROUTE="$_id"; break ;;
+  esac
+done <<< "$_wiz_choice_ids"
+[ -n "$PROVIDER_ROUTE" ] || PROVIDER_ROUTE="$_wiz_default_route"
 export PROVIDER_ROUTE
 
 # The key is asked for only for the route that was chosen. Asking for the
 # key of a provider that will not be used teaches the user that the
 # questions are noise.
-case "$PROVIDER_ROUTE" in
-  minimax-coding-plan)
-    MINIMAX_KEY="$(_wiz_key "MiniMax API key" "MINIMAX_API_KEY" \
-      "Get it from the MiniMax console. It starts with sk-cp- for a token plan.")"
-    ;;
-  deepseek)
-    DEEPSEEK_KEY="$(_wiz_key "DeepSeek API key" "DEEPSEEK_API_KEY" \
-      "Get it from the DeepSeek platform console.")"
-    ;;
-esac
+# The name of the variable of the key is the one of the registry, and
+# the key is asked for under that name - so a provider that is added to
+# the registry is asked for without a change in this code.
+# All four fields are read: the last one that is read takes the rest
+# of the line when there are fewer names than fields, so the name of
+# the variable of the key held the description and the flag together.
+_wiz_key_env=""
+while IFS=$'\t' read -r _id _desc _env _configured; do
+  [ -n "$_id" ] || continue
+  if [ "$_id" = "$PROVIDER_ROUTE" ]; then
+    _wiz_key_env="$_env"
+    break
+  fi
+done <<< "$_wiz_route_lines"
+
+if [ -n "$_wiz_key_env" ]; then
+  # The value is held under the name of the registry, and it is read
+  # from the environment of the run if it is already there - a person
+  # who has the key does not have to type it again.
+  # The value of the variable whose name is in the registry.
+  #
+  # The indirect expansion of bash does not take a default: "${!name:-}"
+  # is a syntax error, and the wizard stopped at it.
+  _wiz_key_value="$(_wiz_secret_value "$_wiz_key_env")"
+  if [ -z "$_wiz_key_value" ]; then
+    _wiz_key_value="$(_wiz_key "$PROVIDER_ROUTE API key" "$_wiz_key_env" \
+      "Get it from the console of the provider. It is stored in your secrets file and never in a command line.")"
+  fi
+  # The name of the variable comes from the registry, so the export is
+  # written by name and not by a fixed list of names.
+  export "$_wiz_key_env=$_wiz_key_value"
+fi
 
 # ── 3. What should be installed ───────────────────────────────────────────
 #
@@ -481,20 +700,13 @@ export ENABLED_PROVIDERS="$PROVIDER_ROUTE"
 # not exported into the environment of the run - the run reads it from the
 # file, and the file is what the registry and the credential store use.
 
-case "$PROVIDER_ROUTE" in
-  minimax-coding-plan)
-    KEY_VALUE="${MINIMAX_KEY:-}"
-    KEY_ENV="MINIMAX_API_KEY"
-    ;;
-  deepseek)
-    KEY_VALUE="${DEEPSEEK_KEY:-}"
-    KEY_ENV="DEEPSEEK_API_KEY"
-    ;;
-  *)
-    KEY_VALUE=""
-    KEY_ENV=""
-    ;;
-esac
+# The name of the variable of the key is the one of the registry, and
+# the value is the one that was asked for under that name.
+KEY_VALUE=""
+KEY_ENV="$_wiz_key_env"
+if [ -n "$KEY_ENV" ]; then
+  KEY_VALUE="$(_wiz_secret_value "$KEY_ENV")"
+fi
 
 if [ -n "$KEY_VALUE" ]; then
   SECRETS="${SECRETS_FILE:-$HOME/.config/opencode/secrets.env}"

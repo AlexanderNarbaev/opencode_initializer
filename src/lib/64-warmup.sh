@@ -92,6 +92,16 @@ PYWARM
     # The server is launched with a timeout, and it is stopped right
     # after: the point is the download of its package, not the work it
     # does.
+    #
+    # A machine that is cut off from the network is warmed only with the
+    # servers whose program is already on the machine: a package that
+    # would have to be downloaded is left to the air-gap bundle.
+    if [ "${ISOLATED_CIRCUIT:-}" = "true" ]; then
+      case "$command" in
+        /*) : ;;
+        *) continue ;;
+      esac
+    fi
     log "Warming the MCP server: $name"
     if _timeout 90 bash -c "$command --help >/dev/null 2>&1 || $command >/dev/null 2>&1"; then
       warmed=$((warmed + 1))
@@ -114,6 +124,7 @@ _warm_npm() {
   local package_json="$SCRIPT_DIR/../package.json"
   [ -f "$package_json" ] || return 0
   command -v npm >/dev/null 2>&1 || return 0
+  [ "${ISOLATED_CIRCUIT:-}" = "true" ] && return 0
 
   log "Warming the cache of npm"
   if (cd "$(dirname "$package_json")" && _timeout 300 npm install --prefer-offline --no-audit --no-fund >/dev/null 2>&1); then
@@ -131,6 +142,8 @@ _warm_npm() {
 _warm_docker() {
   command -v docker >/dev/null 2>&1 || return 0
   docker info >/dev/null 2>&1 || return 0
+  # A machine that is cut off from the network cannot pull an image.
+  [ "${ISOLATED_CIRCUIT:-}" = "true" ] && return 0
 
   local images
   images="$(grep -oE '^\s*image:\s*\S+' "$SCRIPT_DIR/../deploy/agentic-stack/docker-compose.yml" 2>/dev/null \
@@ -152,9 +165,18 @@ _warm_docker() {
 
 # The warming is best-effort: a cache that does not warm is a slow
 # first start, and a broken first start is worse than a slow one.
-_warm_mcp_servers || true
-_warm_npm || true
-_warm_docker || true
+#
+# A machine that is cut off from the network is not warmed from the
+# network: the warming there is of the packages that are already on the
+# machine, and nothing is downloaded.
+if [ "${ISOLATED_CIRCUIT:-}" = "true" ]; then
+  log "The machine is cut off from the network — the caches are warmed from what is here."
+  _warm_mcp_servers || true
+else
+  _warm_mcp_servers || true
+  _warm_npm || true
+  _warm_docker || true
+fi
 
 log "The caches are warm. The first use of the tools will not wait for the network."
 

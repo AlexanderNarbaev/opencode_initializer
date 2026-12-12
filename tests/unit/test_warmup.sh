@@ -102,5 +102,22 @@ fi
 
 rm -rf "$sandbox"
 
+# ── A machine that is cut off from the network ─────────────────────────────
+#
+# The warming downloads the packages of the servers, the packages of npm
+# and the images of Docker. A machine that is cut off from the network
+# cannot do that: the warming there is of what is already on the machine.
+if grep -q 'ISOLATED_CIRCUIT' "$MODULE"; then
+  pass "the warming knows about the machine that is cut off"
+else
+  fail "the warming knows about the machine that is cut off"
+fi
+
+if grep -q 'npm_prefer_offline\|npm.*offline' "$MODULE" || grep -q 'ISOLATED_CIRCUIT.*true.*return 0' "$MODULE"; then
+  pass "the packages of npm are not downloaded on a machine that is cut off"
+else
+  fail "the packages of npm are not downloaded on a machine that is cut off"
+fi
+
 echo "RESULTS: $PASS pass, $FAIL fail"
 exit $FAIL
