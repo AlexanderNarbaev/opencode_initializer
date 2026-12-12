@@ -183,6 +183,18 @@ elif $DRY_RUN; then
   plan "render $TEMPLATE -> $CONFIG_FILE (__HOME__ -> $HOME_DIR)"
 else
   mkdir -p "$CONFIG_DIR"
+
+  # The configuration of OpenCode is read from "opencode.jsonc" before
+  # "opencode.json". A machine that has both has the first one read,
+  # and the second one is a file that nothing looks at: the
+  # configuration of the agent was written, and the agent read an
+  # empty one. The shadow file is taken away, and a copy of it is kept.
+  if [ -f "$CONFIG_DIR/opencode.jsonc" ]; then
+    cp -a "$CONFIG_DIR/opencode.jsonc" "$CONFIG_DIR/opencode.jsonc.shadow.bak" 2>/dev/null || true
+    rm -f "$CONFIG_DIR/opencode.jsonc"
+    plan "opencode.jsonc was read instead of opencode.json — the copy is at opencode.jsonc.shadow.bak"
+  fi
+
   [ -f "$CONFIG_FILE" ] && cp -a "$CONFIG_FILE" "$CONFIG_FILE.bak-$(date +%Y%m%dT%H%M%S)"
   sed "s|__HOME__|$HOME_DIR|g" "$TEMPLATE" > "$CONFIG_FILE.tmp"
   if jq empty "$CONFIG_FILE.tmp" 2>/dev/null; then

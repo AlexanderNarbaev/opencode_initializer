@@ -13,7 +13,14 @@ import urllib.request
 
 home = os.path.expanduser("~")
 project_dir = os.environ.get("PROJECT_DIR", os.path.join(home, "projects"))
-config_path = os.path.join(home, ".config", "opencode", "opencode.json")
+# The file the configuration is written to.
+#
+# It can be named from the outside, so that the template of the project
+# is written by the same program that writes the configuration of the
+# machine: two files that are written by two programs drift apart, and
+# the one that is forgotten is the one that nobody checks.
+config_path = os.environ.get("OPENCODE_CONFIG_PATH") or os.path.join(
+    home, ".config", "opencode", "opencode.json")
 
 # The configuration of OpenCode is read from "opencode.jsonc" before
 # "opencode.json".
@@ -899,6 +906,32 @@ def _merge_permission(generated, existing):
     return merged
 
 
+def _merge_rules(generated, existing):
+    """Combine the generated rules with the ones already in the file.
+
+    Where the two speak about the same action and the same resource,
+    the generated one wins: it is the policy of the profile of the
+    machine, and a policy that a stale file can quietly undo is not a
+    policy. Where the existing one is about something the generated
+    rules do not mention, it is kept - that is what a person chose.
+    """
+    merged = list(generated)
+    taken = set()
+    for rule in merged:
+        if isinstance(rule, dict):
+            taken.add((rule.get("action"), rule.get("resource")))
+
+    for rule in existing:
+        if not isinstance(rule, dict):
+            continue
+        key = (rule.get("action"), rule.get("resource"))
+        if key in taken:
+            continue
+        taken.add(key)
+        merged.append(rule)
+    return merged
+
+
 def _permission_rules(block, default_effect="allow"):
     """Convert the readable form into the rules OpenCode 2.4 reads.
 
@@ -951,34 +984,94 @@ def _permission_rules(block, default_effect="allow"):
 def _apply_permission_form(config):
     """Rewrite every agent's permission block into the rules OpenCode reads.
 
-    The block that is written is "permissions". The readable form is kept
-    in the file under a name that OpenCode ignores, so that a person
-    reading the configuration can see what it means - but the block that
-    is applied is the one that works.
+    The block that is written is "permissions", and it is the only form
+    that is written.
+    #
+    # The readable form used to be kept in the file as well, under the
+    # name "permission". OpenCode does not read it - it reads
+    # "permissions" and ignores the other - so the file carried two
+    # forms of the same rules, and the one that did nothing looked like
+    # the one that was in force. A file that says "rm *: deny" in a
+    # block that is not read is a file that says nothing about it.
+    #
+    # The rules are always derived from the readable block, never
+    # carried over from the previous file. They used to be carried over,
+    # which meant the file ended up with two copies of every rule - the
+    # derived list from the last run and the converted list from this
+    # one - and the older copy sat in the middle, where it overrode the
+    # rules that were meant to override it.
     """
     agents = config.get("agents")
     if not isinstance(agents, dict):
         return config
+
+    # An agent that says nothing about what it may do gets the rules of
+    # the profile of the machine.
+    #
+    # It used to get nothing at all: the rules were written into the
+    # agents one by one, and an agent whose own block was left out
+    # carried no rules. The rules of the profile were then decided by
+    # which agents happened to have a block - and an agent that read
+    # everything because nobody said it may not.
+    _default_block = {
+        "edit": _edit_action,
+        "write": _write_action,
+        "bash": _bash_rules(_bash_action),
+        "read": _read_rules,
+        "glob": "allow",
+        "grep": "allow",
+        "webfetch": _webfetch_action,
+    }
+
     for name, agent in agents.items():
         if not isinstance(agent, dict):
             continue
-        block = agent.get("permission")
+        block = agent.pop("permission", None)
         if not isinstance(block, dict):
-            continue
+            block = {}
+        # The block of the profiles of the MCP servers is created empty
+        # for an agent that has no block of its own, and it holds only
+        # the servers. The rules of the profile of the machine are added
+        # to it, so that the agent is not left with nothing but the
+        # servers it may use.
+        if not block:
+            block = dict(_default_block)
+        else:
+            _merged_block = dict(_default_block)
+            _merged_block.update(block)
+            block = _merged_block
         rules = _permission_rules(block)
         if not rules:
             continue
-        # The rules are the applied form. The readable form is kept under
-        # a name that OpenCode does not read, so it can still be read.
-        #
-        # The list is always derived from the readable block, never
-        # carried over from the previous file. It used to be carried over,
-        # which meant the file ended up with two copies of every rule -
-        # the derived list from the last run and the converted list from
-        # this one - and the older copy sat in the middle, where it
-        # overrode the rules that were meant to override it.
         agent["permissions"] = rules
-        agent["permission"] = block
+
+    # The environment files are denied to every agent that may read.
+    #
+    # The rule was written into the agents one by one, and only the
+    # first one had it - so an agent that came later could read a file
+    # that holds a key, and could put that key into its own answer. The
+    # rule belongs to every agent, and it is written to every agent
+    # here, where it cannot be forgotten.
+    #
+    # The order matters: the general rule comes first and the specific
+    # ones come after it, because the lookup takes the last rule that
+    # matches.
+    for name, agent in agents.items():
+        if not isinstance(agent, dict):
+            continue
+        rules = agent.get("permissions")
+        if not isinstance(rules, list):
+            continue
+        if not any(isinstance(rule, dict) and rule.get("action") == "read"
+                   and rule.get("effect") == "allow" for rule in rules):
+            continue
+        if any(isinstance(rule, dict) and rule.get("action") == "read"
+               and str(rule.get("resource", "")).endswith(".env") for rule in rules):
+            continue
+        agent["permissions"] = rules + [
+            {"action": "read", "resource": "*.env", "effect": "deny"},
+            {"action": "read", "resource": "*.env.*", "effect": "deny"},
+        ]
     return config
 
 
@@ -1056,6 +1149,32 @@ _read_rules = {
     "*.env.*": "deny",
     "*": "allow",
 }
+
+# The registry of the project.
+#
+# The registry names the whole stack: every MCP server, every language
+# server, every plugin - with the command that starts it. The list of
+# what is installed on this machine is a different list: a server that
+# is not installed is not in the configuration of this machine, and it
+# is in the registry.
+#
+# The template of the global configuration is written from the registry,
+# because the template is given to a machine that is not this one, and
+# a template that names only the servers of this machine names the
+# wrong ones for every other machine.
+_registry_path = os.environ.get("OPENCODE_REGISTRY")
+if _registry_path and os.path.isfile(_registry_path):
+    try:
+        with open(_registry_path) as _rf:
+            _registry = json.load(_rf)
+        if isinstance(_registry.get("mcp"), dict) and _registry["mcp"]:
+            mcps = dict(_registry["mcp"])
+        if isinstance(_registry.get("lsp"), dict) and _registry["lsp"]:
+            lsp_config = dict(_registry["lsp"])
+        if isinstance(_registry.get("plugin"), list) and _registry["plugin"]:
+            plugins = list(_registry["plugin"])
+    except Exception:
+        pass
 
 config = {
     "$schema": "https://opencode.ai/config.json",
@@ -1244,7 +1363,11 @@ config = {
             "temperature": 0.1,
             "description": "Checks the result of another agent against the contract, without seeing how it was done",
             "system": "[CTX: verify] Verifier agent. You did not write this. You see the result and the contract, and nothing of how it was produced. Check the result against the contract: does it do what was asked, does it do nothing else, does it still work? Run the tests if there are any. Report what is wrong, with file:line references. Do not fix anything - report it. If the result is correct, say so plainly; a review that always finds a problem is as useless as no review at all.",
-            "permission": {"edit": "deny", "write": "deny", "bash": {"git diff *": "allow", "git log *": "allow", "npm test *": "allow", "cargo test *": "allow", "go test *": "allow", "python3 *test*": "allow", "bash tests/*": "allow", "pytest *": "allow", "*": "deny"}, "read": "allow", "grep": "allow", "glob": "allow"}
+            # The verifier sees the result and the contract, and it does
+            # not see the keys: a file that holds a key is not a file
+            # that a check may read, and a check that reads one puts
+            # the key into its own answer.
+            "permission": {"edit": "deny", "write": "deny", "read": {"*.env": "deny", "*.env.*": "deny", "*": "allow"}, "bash": {"git diff *": "allow", "git log *": "allow", "npm test *": "allow", "cargo test *": "allow", "go test *": "allow", "python3 *test*": "allow", "bash tests/*": "allow", "pytest *": "allow", "*": "deny"}, "read": "allow", "grep": "allow", "glob": "allow"}
         },
         "sme": {
             "mode": "subagent",
@@ -1327,11 +1450,21 @@ for _k, _v in existing_keep.items():
                 continue
             merged_agent = dict(generated)
             for _field, _field_value in _agent_cfg.items():
-                if _field == "permission" and isinstance(_field_value, dict) \
-                   and isinstance(merged_agent.get("permission"), dict):
-                    merged_agent["permission"] = _merge_permission(
-                        merged_agent["permission"], _field_value
+                if _field == "permissions" and isinstance(_field_value, list) \
+                   and isinstance(merged_agent.get("permissions"), list):
+                    merged_agent["permissions"] = _merge_rules(
+                        merged_agent["permissions"], _field_value
                     )
+                elif _field == "permission" and isinstance(_field_value, dict):
+                    # A file of an older version carries the readable
+                    # form. Its rules are kept, so that a machine that
+                    # was set up before does not lose what a person
+                    # chose when the configuration is written again.
+                    _old_rules = _permission_rules(_field_value)
+                    if _old_rules:
+                        merged_agent["permissions"] = _merge_rules(
+                            merged_agent.get("permissions") or [], _old_rules
+                        )
                 else:
                     merged_agent[_field] = _field_value
             merged_agents[_agent_name] = merged_agent

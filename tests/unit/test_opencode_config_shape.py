@@ -207,8 +207,14 @@ def main():
     template_plugins = template.get("plugin", [])
     names = set()
     for entry in template_plugins:
-        text = str(entry)
+        # A plugin is either the name of the package, or the name of the
+        # package and the options of the plugin: the name is the first
+        # part of the list.
+        text = entry[0] if isinstance(entry, list) else str(entry)
+        text = str(text)
         if text.startswith("@"):
+            # A scoped name: "@scope/name@version". The version is
+            # behind the last "@", the scope is a part of the name.
             names.add(text.rsplit("@", 1)[0] if text.count("@") > 1 else text)
         else:
             names.add(text.split("@", 1)[0])

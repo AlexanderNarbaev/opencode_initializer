@@ -43,6 +43,9 @@ jobs:
       - name: The versions of the tools are in one place
         run: bash scripts/check-tool-versions.sh
 
+      - name: The template of the global configuration is the registry
+        run: bash scripts/update-global-template.sh --check
+
 
       - name: No new unreachable modules (dead-code ratchet)
         run: bash scripts/audit-module-reachability.sh --baseline src/data/dead-modules.baseline

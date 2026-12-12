@@ -1,516 +1,290 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "minimax-coding-plan/MiniMax-M3.1-Flash",
-  "small_model": "minimax-coding-plan/MiniMax-M3.1-Flash",
+  "model": "deepseek/deepseek-v4-pro",
+  "small_model": "deepseek/deepseek-v4-flash",
   "default_agent": "build",
-  "enabled_providers": [
-    "minimax-coding-plan",
-    "deepseek"
-  ],
-  "agents": {
-    "build": {
-      "mode": "primary",
-      "temperature": 0.6,
-      "model": "minimax-coding-plan/MiniMax-M3.1-Flash",
-      "permissions": [
-        {
-          "action": "edit",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "*",
-          "effect": "ask"
-        },
-        {
-          "action": "read",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "glob",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "grep",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "write",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "webfetch",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "git *",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "npm *",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "grep *",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "rg *",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "rm *",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env.*",
-          "effect": "deny"
-        },
-        {
-          "action": "browser",
-          "resource": "*",
-          "effect": "deny"
-        }
-      ]
-    },
-    "plan": {
-      "mode": "primary",
-      "temperature": 0.1,
-      "model": "minimax-coding-plan/MiniMax-M3",
-      "permissions": [
-        {
-          "action": "edit",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "bash",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "glob",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "grep",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "write",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env.*",
-          "effect": "deny"
-        }
-      ]
-    },
-    "general": {
-      "mode": "subagent",
-      "temperature": 0.2,
-      "model": "minimax-coding-plan/MiniMax-M3.1-Flash",
-      "permissions": [
-        {
-          "action": "edit",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "bash",
-          "resource": "*",
-          "effect": "ask"
-        },
-        {
-          "action": "read",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "glob",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "grep",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "write",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env.*",
-          "effect": "deny"
-        }
-      ]
-    },
-    "explore": {
-      "mode": "subagent",
-      "temperature": 0.1,
-      "model": "minimax-coding-plan/MiniMax-M3.1-Flash",
-      "permissions": [
-        {
-          "action": "edit",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "bash",
-          "resource": "*",
-          "effect": "ask"
-        },
-        {
-          "action": "read",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "glob",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "grep",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "write",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env.*",
-          "effect": "deny"
-        }
-      ]
-    },
-    "code-reviewer": {
-      "mode": "subagent",
-      "temperature": 0.1,
-      "model": "minimax-coding-plan/MiniMax-M3",
-      "permissions": [
-        {
-          "action": "edit",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "bash",
-          "resource": "*",
-          "effect": "ask"
-        },
-        {
-          "action": "read",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "glob",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "grep",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "write",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env.*",
-          "effect": "deny"
-        }
-      ]
-    },
-    "compaction": {
-      "mode": "primary",
-      "hidden": true,
-      "temperature": 0.1,
-      "model": "minimax-coding-plan/MiniMax-M3.1-Flash",
-      "permissions": [
-        {
-          "action": "edit",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "bash",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "glob",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "grep",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "write",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env.*",
-          "effect": "deny"
-        }
-      ]
-    },
-    "reviewer": {
-      "mode": "subagent",
-      "description": "Strict review of a diff or file set: correctness, security, regressions, missing tests.",
-      "system": "You are a senior reviewer. Read the diff and the surrounding code before judging. Report only defects you can point to (file:line), grouped as BLOCKER / MAJOR / MINOR, each with a concrete fix. Never rewrite the code unless asked; never invent APIs. If nothing is wrong, say so explicitly and list what you verified.",
-      "model": "minimax-coding-plan/MiniMax-M3",
-      "permissions": [
-        {
-          "action": "edit",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "bash",
-          "resource": "*",
-          "effect": "ask"
-        },
-        {
-          "action": "read",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "glob",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "grep",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "write",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env.*",
-          "effect": "deny"
-        }
-      ]
-    },
-    "docs": {
-      "mode": "subagent",
-      "description": "Writes and updates user-facing documentation (EN/RU pairs, MkDocs conventions).",
-      "system": "You write documentation. Match the existing structure and tone; keep EN and RU pages in sync when a pair exists; use runnable commands with expected output; never document behaviour you have not verified in the code.",
-      "model": "minimax-coding-plan/MiniMax-M3.1-Flash",
-      "permissions": [
-        {
-          "action": "edit",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "bash",
-          "resource": "*",
-          "effect": "ask"
-        },
-        {
-          "action": "read",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "glob",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "grep",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "write",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env.*",
-          "effect": "deny"
-        }
-      ]
-    },
-    "verifier": {
-      "mode": "subagent",
-      "temperature": 0.1,
-      "model": "minimax-coding-plan/MiniMax-M3",
-      "description": "Checks the result of another agent against the contract, without seeing how it was done",
-      "system": "[CTX: verify] Verifier agent. You did not write this. You see the result and the contract, and nothing of how it was produced. Check the result against the contract: does it do what was asked, does it do nothing else, does it still work? Run the tests if there are any. Report what is wrong, with file:line references. Do not fix anything - report it. If the result is correct, say so plainly; a review that always finds a problem is as useless as no review at all.",
-      "permissions": [
-        {
-          "action": "edit",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "write",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "bash",
-          "resource": "*",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "glob",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "grep",
-          "resource": "*",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "git diff *",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "npm test *",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "cargo test *",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "go test *",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "python3 *test*",
-          "effect": "allow"
-        },
-        {
-          "action": "bash",
-          "resource": "bash tests/*",
-          "effect": "allow"
-        },
-        {
-          "action": "read",
-          "resource": "*.env",
-          "effect": "deny"
-        },
-        {
-          "action": "read",
-          "resource": "*.env.*",
-          "effect": "deny"
-        }
-      ]
-    }
-  },
+  "autoupdate": true,
   "compaction": {
     "auto": true,
-    "keep": {
-      "tokens": 30000
+    "prune": true,
+    "tail_turns": 3,
+    "reserved": 8000
+  },
+  "provider": {
+    "deepseek": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true
+      },
+      "default_model": "deepseek/deepseek-v4-pro",
+      "small_model": "deepseek/deepseek-v4-flash"
+    },
+    "opencode": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true
+      },
+      "default_model": "opencode/opencode-go",
+      "small_model": "opencode/opencode-go",
+      "api_key": "${OPENCODE_API_KEY}",
+      "fallback": [
+        "deepseek"
+      ]
+    },
+    "zai": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "baseURL": "https://api.z.ai/api/paas/v4"
+      },
+      "default_model": "zai/glm-5.2",
+      "small_model": "zai/glm-4-flash",
+      "fallback": [
+        "deepseek"
+      ]
+    },
+    "xai": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true
+      },
+      "default_model": "xai/grok-4.3",
+      "small_model": "xai/grok-4.3",
+      "fallback": [
+        "deepseek"
+      ]
+    },
+    "minimax": {
+      "options": {
+        "timeout": 600000,
+        "chunkTimeout": 60000,
+        "setCacheKey": true,
+        "baseURL": "https://api.minimax.io/v1"
+      },
+      "default_model": "minimax/MiniMax-M3",
+      "small_model": "minimax/MiniMax-M3",
+      "fallback": [
+        "deepseek"
+      ]
     }
   },
-  "skills": [
-    "__HOME__/.config/opencode/skills"
+  "policies": [
+    {
+      "action": "provider.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "provider.use",
+      "resource": "deepseek",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "deepseek/*",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "minimax",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "minimax/*",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "opencode",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "opencode/*",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "xai",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "xai/*",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "zai",
+      "effect": "allow"
+    },
+    {
+      "action": "provider.use",
+      "resource": "zai/*",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "['",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-token-tracker",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-auto-fallback",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-supermemory",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-swarm",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-goal-plugin",
+      "effect": "allow"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode-orchestrator",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "brave-search",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "chrome-devtools",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "codegraph",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "context7",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "fetch",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "filesystem",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "git",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "github",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "grep",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "memory",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "notion",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "playwright",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "postgres",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "qdrant",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "sentry",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "sequential-thinking",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "sqlite",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "time",
+      "effect": "allow"
+    }
   ],
+  "tool_output": {
+    "max_lines": 2000,
+    "max_bytes": 51200
+  },
+  "watcher": {
+    "ignore": [
+      "node_modules/**",
+      "dist/**",
+      ".git/**",
+      "target/**",
+      "__pycache__/**"
+    ]
+  },
+  "experimental": {
+    "mcp_timeout": 45000,
+    "openTelemetry": true,
+    "mcp_warm_start": true,
+    "token_counter": true,
+    "performance_stats": true,
+    "context_tracker": true
+  },
   "lsp": {
     "typescript": {
       "command": [
@@ -619,36 +393,76 @@
       ]
     }
   },
-  "share": "disabled",
+  "plugin": [
+    [
+      "@tarquinen/opencode-dcp@3.2.0",
+      {
+        "compress": {
+          "enabled": true,
+          "minContextLimit": 500000,
+          "maxContextLimit": 1000000,
+          "autoCompaction": true
+        },
+        "prune": {
+          "enabled": true,
+          "protectTokens": 100000,
+          "minTokens": 500000
+        }
+      }
+    ],
+    "opencode-token-tracker@2.0.0",
+    "opencode-auto-fallback@0.4.61",
+    "opencode-supermemory@2.0.17",
+    "opencode-swarm@7.197.3",
+    "opencode-goal-plugin@0.11.0",
+    "opencode-orchestrator@2.0.15"
+  ],
   "mcp": {
-    "filesystem": {
+    "context7": {
       "type": "local",
       "command": [
-        "__HOME__/.bun/bin/mcp-server-filesystem",
-        "__HOME__/Projects"
-      ],
-      "enabled": false
+        "npx",
+        "-y",
+        "@upstash/context7-mcp@4.3.0"
+      ]
     },
-    "sequential-thinking": {
+    "git": {
       "type": "local",
       "command": [
-        "__HOME__/.bun/bin/mcp-server-sequential-thinking"
+        "uvx",
+        "mcp-server-git"
       ]
     },
     "memory": {
       "type": "local",
       "command": [
-        "__HOME__/.bun/bin/mcp-server-memory"
-      ],
-      "environment": {
-        "MEMORY_FILE_PATH": "__HOME__/.local/share/opencode/memory.json"
-      }
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-memory"
+      ]
     },
-    "context7": {
+    "fetch": {
       "type": "local",
       "command": [
-        "__HOME__/.bun/bin/context7-mcp"
+        "uvx",
+        "mcp-server-fetch"
+      ],
+      "enabled": false
+    },
+    "time": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "mcp-server-time"
       ]
+    },
+    "filesystem": {
+      "type": "local",
+      "command": [
+        "__HOME__/.bun/bin/mcp-server-filesystem",
+        "__HOME__/Projects/opencode_initializer"
+      ],
+      "enabled": false
     },
     "playwright": {
       "type": "local",
@@ -657,57 +471,35 @@
       ],
       "enabled": false
     },
-    "chrome-devtools": {
-      "type": "local",
-      "command": [
-        "__HOME__/.bun/bin/chrome-devtools-mcp"
-      ]
-    },
-    "git": {
-      "type": "local",
-      "command": [
-        "__HOME__/.local/bin/mcp-server-git"
-      ]
-    },
-    "fetch": {
-      "type": "local",
-      "command": [
-        "__HOME__/.local/bin/mcp-server-fetch"
-      ],
-      "enabled": false
-    },
-    "time": {
-      "type": "local",
-      "command": [
-        "__HOME__/.local/bin/mcp-server-time"
-      ]
-    },
-    "sqlite": {
-      "type": "local",
-      "command": [
-        "__HOME__/.local/bin/mcp-server-sqlite",
-        "--db-path",
-        "__HOME__/.local/share/opencode/agent-memory.db"
-      ],
-      "enabled": false
-    },
-    "grep": {
-      "type": "remote",
-      "url": "https://mcp.grep.app",
-      "enabled": true
-    },
     "github": {
       "type": "local",
       "command": [
         "__HOME__/.local/bin/github-mcp-server",
         "stdio"
       ],
-      "enabled": false
+      "enabled": false,
+      "environment": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+    "sequential-thinking": {
+      "type": "local",
+      "command": [
+        "__HOME__/.bun/bin/mcp-server-sequential-thinking"
+      ]
+    },
+    "chrome-devtools": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "chrome-devtools-mcp"
+      ]
     },
     "brave-search": {
       "type": "local",
       "command": [
-        "__HOME__/.bun/bin/bunx",
+        "npx",
         "-y",
         "@brave/brave-search-mcp-server@2.1.4"
       ],
@@ -716,7 +508,7 @@
     "notion": {
       "type": "local",
       "command": [
-        "__HOME__/.bun/bin/bunx",
+        "npx",
         "-y",
         "@notionhq/notion-mcp-server"
       ],
@@ -725,7 +517,13 @@
     "sentry": {
       "type": "remote",
       "url": "https://mcp.sentry.dev/mcp",
-      "enabled": false
+      "enabled": false,
+      "timeout": 30000
+    },
+    "grep": {
+      "type": "remote",
+      "url": "https://mcp.grep.app",
+      "timeout": 30000
     },
     "codegraph": {
       "type": "local",
@@ -757,140 +555,1762 @@
         "postgresql://opencode:opencode@127.0.0.1:5432/opencode"
       ],
       "enabled": true
+    },
+    "sqlite": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "mcp-server-sqlite"
+      ],
+      "enabled": false
     }
   },
-  "plugin": [
-    "@tarquinen/opencode-dcp@3.2.0",
-    "opencode-token-tracker@2.0.0",
-    "opencode-auto-fallback@0.4.61",
-    "opencode-supermemory@2.0.17",
-    "opencode-swarm@7.197.3",
-    "opencode-goal-plugin@0.11.0",
-    "opencode-orchestrator@2.0.15"
-  ],
-  "$comment": "Template rendered by scripts/install-agentic-stack.sh — __HOME__ is replaced with the target HOME.",
-  "policies": [
-    {
-      "action": "provider.use",
-      "resource": "*",
-      "effect": "deny"
+  "agents": {
+    "build": {
+      "mode": "primary",
+      "model": "deepseek/deepseek-v4-pro",
+      "temperature": 0.2,
+      "system": "[CTX: build] Build agent. Apply CO-STAR output. Prefer atomic edits. Verify after write. Use System 2 for >3 files.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_git",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "npm *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "grep *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rg *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rm *",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "provider.use",
-      "resource": "minimax-coding-plan",
-      "effect": "allow"
+    "plan": {
+      "mode": "primary",
+      "model": "zai/glm-5.2",
+      "temperature": 0.1,
+      "system": "[CTX: plan] Plan agent. Use System 2 (methodical) reasoning. Verify ALL claims against Source Ladder. Never fabricate.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_fetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_sequential-thinking",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "provider.use",
-      "resource": "minimax-coding-plan/*",
-      "effect": "allow"
+    "general": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-pro",
+      "temperature": 0.2,
+      "system": "[CTX: general] General agent. Use System 1 for fast tasks, System 2 for complex. Delegate to researcher/scout for investigation.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_git",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "npm *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "grep *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rg *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rm *",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "provider.use",
-      "resource": "deepseek",
-      "effect": "allow"
+    "explore": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-flash",
+      "temperature": 0.1,
+      "system": "[CTX: explore] Explorer agent. Read-only. Use grep/glob/codegraph for discovery. Report findings concisely.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "provider.use",
-      "resource": "deepseek/*",
-      "effect": "allow"
+    "code-reviewer": {
+      "mode": "subagent",
+      "model": "zai/glm-5.2",
+      "temperature": 0.1,
+      "system": "[CTX: review] Code reviewer. Apply Source Ladder for API verification. Flag deprecated features. Check for security issues.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_git",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git diff *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "git log *",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "$comment": "A repository may declare its own plugins and MCP servers, and OpenCode loads them without asking. A plugin runs with the privileges of the user, so a repository that is only read is a repository that can run code. The plugin is denied by name here, and the ones this project curates are allowed after it.",
-      "action": "plugin.use",
-      "resource": "*",
-      "effect": "deny"
+    "compaction": {
+      "mode": "primary",
+      "hidden": true,
+      "model": "deepseek/deepseek-v4-flash",
+      "temperature": 0.1,
+      "system": "[CTX: compact] Compaction agent. Preserve key decisions, WAL entries, and protected constraints. Discard redundant context.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_git",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "npm *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "grep *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rg *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rm *",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "plugin.use",
-      "resource": "@tarquinen/opencode-dcp",
-      "effect": "allow"
+    "researcher": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-flash",
+      "temperature": 0.1,
+      "system": "[CTX: research] Research agent. Use web search and documentation. Cite sources [L1]-[L4]. Flag speculation.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_fetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_websearch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "plugin.use",
-      "resource": "opencode-token-tracker",
-      "effect": "allow"
+    "scout": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-flash",
+      "temperature": 0.1,
+      "system": "[CTX: scout] Scout agent. Fast codebase exploration. Find files, symbols, patterns. Report paths and line numbers.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "plugin.use",
-      "resource": "opencode-auto-fallback",
-      "effect": "allow"
+    "reviewer": {
+      "mode": "subagent",
+      "model": "zai/glm-5.2",
+      "temperature": 0.1,
+      "system": "[CTX: review] Review agent. Adversarial review. Find bugs, regressions, security issues. Be specific with file:line references.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_git",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git diff *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "git log *",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "plugin.use",
-      "resource": "opencode-supermemory",
-      "effect": "allow"
+    "security-auditor": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-pro",
+      "temperature": 0.1,
+      "system": "[CTX: security] Security auditor. Check for: secrets in code, injection vectors, unsafe commands, exposed ports.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_git",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git diff *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "grep *",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "plugin.use",
-      "resource": "opencode-swarm",
-      "effect": "allow"
+    "test-engineer": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-flash",
+      "temperature": 0.1,
+      "system": "[CTX: test] Test engineer. Write tests that verify behavior, not implementation. Cover edge cases. Test-driven approach.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "npm test *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "cargo test *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "go test *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "python3 *test*",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "plugin.use",
-      "resource": "opencode-goal-plugin",
-      "effect": "allow"
+    "critic": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-pro",
+      "temperature": 0.3,
+      "system": "[CTX: critic] Critic agent. Challenge assumptions. Find contradictions. Play devil advocate. Rate confidence 0-1.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_git",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "plugin.use",
-      "resource": "opencode-orchestrator",
-      "effect": "allow"
+    "verifier": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-pro",
+      "temperature": 0.1,
+      "description": "Checks the result of another agent against the contract, without seeing how it was done",
+      "system": "[CTX: verify] Verifier agent. You did not write this. You see the result and the contract, and nothing of how it was produced. Check the result against the contract: does it do what was asked, does it do nothing else, does it still work? Run the tests if there are any. Report what is wrong, with file:line references. Do not fix anything - report it. If the result is correct, say so plainly; a review that always finds a problem is as useless as no review at all.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_git",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git diff *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "git log *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "npm test *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "cargo test *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "go test *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "python3 *test*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "bash tests/*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "pytest *",
+          "effect": "allow"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "$comment": "The same for the MCP servers: a server that a repository declares is launched by the agent with the rights of the user, and an MCP server is a program that is not from this project.",
-      "action": "mcp.use",
-      "resource": "*",
-      "effect": "deny"
+    "sme": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-flash",
+      "temperature": 0.1,
+      "system": "[CTX: sme] Domain expert. Provide deep knowledge in specific domains. Flag when outside expertise. Cite authoritative sources.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_fetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_websearch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "npm *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "grep *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rg *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rm *",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "mcp.use",
-      "resource": "context7",
-      "effect": "allow"
+    "docs": {
+      "mode": "subagent",
+      "model": "deepseek/deepseek-v4-flash",
+      "temperature": 0.1,
+      "system": "[CTX: docs] Documentation agent. Write clear, concise docs. Use active voice. Keep examples current. Verify all commands work.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_context7",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_git",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "npm *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "grep *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rg *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rm *",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     },
-    {
-      "action": "mcp.use",
-      "resource": "sequential-thinking",
-      "effect": "allow"
-    },
-    {
-      "action": "mcp.use",
-      "resource": "memory",
-      "effect": "allow"
-    },
-    {
-      "action": "mcp.use",
-      "resource": "git",
-      "effect": "allow"
-    },
-    {
-      "action": "mcp.use",
-      "resource": "time",
-      "effect": "allow"
-    },
-    {
-      "action": "mcp.use",
-      "resource": "grep",
-      "effect": "allow"
-    },
-    {
-      "action": "mcp.use",
-      "resource": "chrome-devtools",
-      "effect": "allow"
-    },
-    {
-      "action": "mcp.use",
-      "resource": "codegraph",
-      "effect": "allow"
-    },
-    {
-      "action": "mcp.use",
-      "resource": "postgres",
-      "effect": "allow"
-    },
-    {
-      "action": "mcp.use",
-      "resource": "qdrant",
-      "effect": "allow"
+    "orchestrator": {
+      "mode": "subagent",
+      "model": "zai/glm-5.2",
+      "temperature": 0.2,
+      "description": "Multi-agent orchestrator — decomposes tasks and dispatches to parallel workers",
+      "system": "[CTX: orch] Orchestrator. Decompose tasks into parallel subtasks. Dispatch to specialized agents. Aggregate results. Track dependencies.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "write",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "*",
+          "effect": "ask"
+        },
+        {
+          "action": "read",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "glob",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "grep",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "webfetch",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agentic-tools",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_codegraph",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_filesystem",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_github",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_memory",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_playwright",
+          "resource": "*",
+          "effect": "allow"
+        },
+        {
+          "action": "mymcp_agent-browser",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_chrome-devtools",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "mymcp_excalidraw",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "bash",
+          "resource": "git *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "npm *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "grep *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rg *",
+          "effect": "allow"
+        },
+        {
+          "action": "bash",
+          "resource": "rm *",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.env.*",
+          "effect": "deny"
+        }
+      ]
     }
+  },
+  "tui": {
+    "show_token_count": true,
+    "show_cost": true,
+    "show_tool_usage": true
+  },
+  "$comment": "Template rendered by scripts/install-agentic-stack.sh — __HOME__ is replaced with the target HOME.",
+  "share": "disabled",
+  "skills": [
+    "__HOME__/.config/opencode/skills"
   ]
 }
