@@ -69,7 +69,7 @@ usage() {
   echo "  dev install <pkg>     Install component"
   echo "  dev remove  <pkg>     Remove component"
   echo "  dev uninstall <preview|run>   Undo what the installer changed"
-  echo "  dev cost <status|check>      The budget, and whether the next call may happen"
+  echo "  dev cost <status|check|apply>  The budget, and whether the next call may happen"
   echo "  dev trace <list|session|cost>  What the agent decided and what it did"
   echo "  dev budget <check|apply>        The limit of the spend, and how it is kept"
   echo "  dev cockpit                    The terminal dashboard"
@@ -1036,8 +1036,20 @@ else:
       [ -f "$guard" ] || { err "The cost guard is missing: $guard"; return 1; }
       python3 "$guard" --provider "${3:-deepseek}"
       ;;
+    apply)
+      # The limit is written into the configuration of the agent.
+      #
+      # A budget that is only reported is not a limit: it is a
+      # measurement of a thing that already happened. The policy of the
+      # provider is what the agent reads, and the policy of the global
+      # configuration outranks the policy of a project - so a
+      # repository cannot lift the limit.
+      local guard="$SCRIPTS_DIR/scripts/cost-guard.py"
+      [ -f "$guard" ] || { err "The cost guard is missing: $guard"; return 1; }
+      python3 "$guard" --all --apply
+      ;;
     *)
-      err "Unknown: dev cost $action. Use: status|check"
+      err "Unknown: dev cost $action. Use: status|check|apply"
       ;;
   esac
 }

@@ -46,7 +46,16 @@ from pathlib import Path
 DEFAULT_ROUTING = Path(__file__).resolve().parents[1] / "src" / "data" / "routing.json"
 
 # The token tracker writes one record per assistant message.
-DEFAULT_EVENTS = Path.home() / ".config" / "opencode" / "logs" / "token-tracker" / "tokens.jsonl"
+# The record of the spend may be named from the outside.
+#
+# The place of the record is a fact of the machine, and the machine
+# that is tested is not the machine that runs the agent.
+DEFAULT_EVENTS = Path(
+    os.environ.get(
+        "OPENCODE_TOKEN_TRACKER_LOG",
+        str(Path.home() / ".config" / "opencode" / "logs" / "token-tracker" / "tokens.jsonl"),
+    )
+)
 DEFAULT_CONFIG = Path.home() / ".config" / "opencode" / "opencode.json"
 
 # The statement that stops the calls of a provider.

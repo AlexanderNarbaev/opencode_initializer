@@ -6,6 +6,29 @@ set -euo pipefail
 if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "fix-config" ] || [ "$MODE" = "airgap" ]; then
   section "Generating opencode.json with all MCPs"
 
+  # _cost_guard_apply
+  #
+  # Writes the limit of the budget into the configuration of the agent,
+  # and takes it away when the budget is not reached anymore.
+  #
+  # The limit is a policy of the provider: OpenCode stops the calls of
+  # a provider that is denied, and the policy of the global
+  # configuration outranks the policy of a project.
+  #
+  # A guard that could not decide is a guard that lets the call
+  # through: a machine that stops working because a file cannot be
+  # read is worse than a machine that spends a little more.
+  _cost_guard_apply() {
+    local guard="$SCRIPT_DIR/scripts/cost-guard.py"
+    [ -f "$guard" ] || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+    local output
+    output="$(python3 "$guard" --all --apply 2>&1 || true)"
+    case "$output" in
+      *"the limit of"*"was written"*) warn "The budget is reached — the paid route is closed" ;;
+    esac
+  }
+
   generate_opencode_json() {
     python3 <<'PYGEN'
 import json, os, shutil, subprocess, copy, sys
@@ -1706,6 +1729,23 @@ PYGEN
   }
 
   RESULT=$(generate_opencode_json)
+
+  # The limit of the budget is applied to the configuration of the
+  # machine.
+  #
+  # A budget that is only reported is not a limit: it is a measurement
+  # of a thing that already happened. The policy of the provider is
+  # what the agent reads, and the policy of the global configuration
+  # outranks the policy of a project - so a repository cannot lift the
+  # limit.
+  #
+  # The template of the project is not limited: the template is the
+  # configuration of a machine that is not this one, and the budget of
+  # this one is not the budget of that one.
+  if [ -z "${OPENCODE_REGISTRY:-}" ] && [ -z "${OPENCODE_CONFIG_PATH:-}" ]; then
+    _cost_guard_apply
+  fi
+
   if echo "$RESULT" | grep -qE "^(VALID|DRY):"; then
     TAG=$(echo "$RESULT" | grep -oE "^(VALID|DRY):[0-9a-f]*" | head -1)
     if [ "${TAG#DRY:}" != "$TAG" ]; then
