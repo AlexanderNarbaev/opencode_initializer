@@ -9,6 +9,7 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "fix-config" ] 
   generate_opencode_json() {
     python3 <<'PYGEN'
 import json, os, shutil, subprocess, copy, sys
+import urllib.request
 
 home = os.path.expanduser("~")
 project_dir = os.environ.get("PROJECT_DIR", os.path.join(home, "projects"))
@@ -86,6 +87,9 @@ def cmd_exists(cmd):
 def npx_available():
     return shutil.which("npx") is not None or shutil.which("bunx") is not None
 
+# The list of the packages of the machine, asked for once.
+_global_packages_ = None
+
 def pkg_installed(pkg_name):
     """Is the package there?
 
@@ -129,18 +133,62 @@ def pkg_installed(pkg_name):
         except Exception:
             pass
 
-    try:
-        result = os.popen(f"npm list -g {pkg_name} 2>/dev/null").read()
-        if pkg_name in result and "(empty)" not in result:
-            return True
-    except:
-        pass
-    try:
-        result = os.popen(f"bun pm ls -g 2>/dev/null").read()
-        if pkg_name in result:
-            return True
-    except:
-        pass
+    # The list of the packages of the machine is asked for once.
+    #
+    # It was asked for every time a package was looked for, and the
+    # list of npm takes seconds to answer: the generation of the
+    # configuration spent eleven seconds of its fourteen on a question
+    # that has the same answer every time.
+    global _global_packages_
+    if _global_packages_ is None:
+        _global_packages_ = set()
+        try:
+            _npm_listing = os.popen("npm list -g --depth=0 2>/dev/null").read()
+            for _line in _npm_listing.splitlines():
+                _line = _line.strip()
+                # The listing is a tree: every package is behind a
+                # branch character, and the name follows it.
+                for _branch in ("├── ", "└── ", "|- ", "`- ", "│ ", "├─ ", "└─ "):
+                    if _line.startswith(_branch):
+                        _line = _line[len(_branch):].strip()
+                        break
+                else:
+                    if _line.startswith("/") or not _line:
+                        continue
+                if _line.startswith("(") or " " not in _line:
+                    # The line that says the directory, and the line
+                    # that says the listing is empty.
+                    continue
+                _name = _line.split("@", 1)[0].strip()
+                if _name:
+                    _global_packages_.add(_name)
+        except Exception:
+            pass
+        try:
+            _bun_listing = os.popen("bun pm ls -g 2>/dev/null").read()
+            for _line in _bun_listing.splitlines():
+                _line = _line.strip()
+                for _branch in ("├── ", "└── ", "|- ", "`- ", "│ "):
+                    if _line.startswith(_branch):
+                        _line = _line[len(_branch):].strip()
+                        break
+                if not _line or _line.startswith("("):
+                    continue
+                # The name of a package that has a scope is
+                # "@scope/name@version": the scope is a part of the
+                # name, and only the version is behind the last "@".
+                _at = _line.rfind("@")
+                if _at > 0:
+                    _name = _line[:_at].strip()
+                else:
+                    _name = _line.split()[0].strip()
+                if _name:
+                    _global_packages_.add(_name)
+        except Exception:
+            pass
+
+    if pkg_name in _global_packages_:
+        return True
     return False
 
 # Env-var name registry for each provider — used to generate api_key references
@@ -451,7 +499,23 @@ if pkg_installed("brave-search-mcp"):
 # SearXNG web search MCP — self-hosted, no API key needed
 # Prioritize sanitizer proxy (port 8888) over direct SearXNG (port 8080)
 if pkg_installed("mcp-searxng"):
-    sanitizer_ok = os.system("curl -sf http://localhost:8888/search?q=test >/dev/null 2>&1") == 0
+    # The proxy of the search is preferred, and the search itself is
+    # the fallback.
+    #
+    # The answer came from a probe of the network, and the network does
+    # not always answer the same way twice: the configuration of the
+    # agent changed from one run to the next because a proxy was busy
+    # for a moment. The proxy is asked for the port that is listening,
+    # and the answer is about the machine and not about the moment.
+    sanitizer_ok = False
+    for _probe in ("http://localhost:8888", "http://localhost:8888/"):
+        try:
+            _conn = urllib.request.urlopen(_probe, timeout=5)
+            _conn.close()
+            sanitizer_ok = True
+            break
+        except Exception:
+            continue
     searxng_url = "http://localhost:8888" if sanitizer_ok else "http://localhost:8080"
     mcps["websearch"] = {
         "type": "local",

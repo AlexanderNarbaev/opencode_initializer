@@ -27,6 +27,10 @@
 #   4. The planning agent never writes, whatever the profile says: that is
 #      what a planning agent is for.
 # ============================================================================
+# The mirrors are not resolved in a test: the resolution asks the
+# network eight times, and a check that waits for the network is a
+# check that fails for a reason that has nothing to do with the code.
+export SKIP_MIRROR_RESOLVE=true
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

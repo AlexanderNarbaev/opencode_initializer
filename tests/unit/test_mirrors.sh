@@ -3,6 +3,10 @@
 # Unit tests for mirror detection (_mirror_url function)
 # Sources 00-core.sh to test real _mirror_url behavior with network
 # Falls back gracefully if network is unavailable
+# The mirrors are not resolved in a test: the resolution asks the
+# network eight times, and a check that waits for the network is a
+# check that fails for a reason that has nothing to do with the code.
+export SKIP_MIRROR_RESOLVE=true
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

@@ -7,6 +7,10 @@
 #
 # The module is checked for the three things it has to do, and the
 # health mode is checked for the report of what is still cold.
+# The mirrors are not resolved in a test: the resolution asks the
+# network eight times, and a check that waits for the network is a
+# check that fails for a reason that has nothing to do with the code.
+export SKIP_MIRROR_RESOLVE=true
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
