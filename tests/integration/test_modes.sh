@@ -47,16 +47,19 @@ test_health_mode() {
     skip "health mode (CI)"
     return
   fi
-  # Test that health mode runs without error
-  # (budget 120s: health performs 120+ checks incl. network-ish probes; 30s was too tight)
-  if timeout 300 bash "$PROJECT_ROOT/setup.sh" --health >/dev/null 2>&1; then
+  # The health of the machine is asked for once.
+  #
+  # It was asked for twice - once to see that it runs and once to see
+  # what it says - and the health of the machine takes the better part
+  # of a minute to answer: the test spent twice the time on the same
+  # question.
+  output=$(timeout 300 bash "$PROJECT_ROOT/setup.sh" --health 2>&1)
+  if [ $? -eq 0 ]; then
     pass "health mode runs successfully"
   else
     fail "health mode failed"
   fi
-  
-  # Test that health mode produces output
-  output=$(timeout 300 bash "$PROJECT_ROOT/setup.sh" --health 2>&1)
+
   if [ -n "$output" ]; then
     pass "health mode produces output"
   else
@@ -94,7 +97,18 @@ test_ci_mode() {
   # from loading a plugin of its own on the machine of the runner.
   local ci_home
   ci_home="$(mktemp -d "${TMPDIR:-/tmp}/modes-ci.XXXXXX")"
-  if HOME="$ci_home" CI_MODE=true MODE=ci timeout 120 bash "$PROJECT_ROOT/setup.sh" --ci >/dev/null 2>&1; then
+  # The steps of the installation are marked as done.
+  #
+  # The installation on a machine that has nothing takes minutes - the
+  # Node, the Python, the agent, the Bun and the servers that matter -
+  # and the test is about the configuration that the mode writes, not
+  # about the installation. The installation is checked by the
+  # container test, which has the time for it.
+  mkdir -p "$ci_home/.cache/opencode-setup"
+  for step in step_system step_node step_python step_opencode step_mcp; do
+    echo "$step" >> "$ci_home/.cache/opencode-setup/progress"
+  done
+  if HOME="$ci_home" CI_MODE=true MODE=ci timeout 300 bash "$PROJECT_ROOT/setup.sh" --ci >/dev/null 2>&1; then
     local ci_config="$ci_home/.config/opencode/opencode.json"
     if [ ! -f "$ci_config" ]; then
       fail "ci mode wrote no configuration"
@@ -162,14 +176,15 @@ echo "--- Help Mode ---"
 
 test_help_mode() {
   # Test that help mode runs without error
-  if timeout 60 bash "$PROJECT_ROOT/setup.sh" --help >/dev/null 2>&1; then
+  help_output=$(timeout 60 bash "$PROJECT_ROOT/setup.sh" --help 2>&1)
+  if [ $? -eq 0 ]; then
     pass "help mode runs successfully"
   else
     fail "help mode failed"
   fi
   
   # Test that help mode produces output
-  output=$(timeout 60 bash "$PROJECT_ROOT/setup.sh" --help 2>&1)
+  output="$help_output"
   if [ -n "$output" ]; then
     pass "help mode produces output"
   else

@@ -41,7 +41,7 @@ _check "sd"             "sd --version"
 _check "typos"          "typos --version"
 
 section "MCP Servers"
-_mcp_ok() { which "$1" &>/dev/null || [ -x "$HOME/.bun/bin/$1" ] || npm list -g "$2" &>/dev/null; }
+_mcp_ok() { which "$1" &>/dev/null || [ -x "$HOME/.bun/bin/$1" ] || _npm_has "$2"; }
 _check "context7"       "_mcp_ok c7-mcp-server c7-mcp-server"
 _check "filesystem"     "_mcp_ok mcp-server-filesystem @modelcontextprotocol/server-filesystem"
 _check "agentic-tools"  "_mcp_ok agentic-tools-mcp @pimzino/agentic-tools-mcp"
@@ -64,21 +64,51 @@ _check "sqlite-mcp"       "uvx mcp-server-sqlite --help &>/dev/null"
 _check "excalidraw-mcp"    "uvx excalidraw-architect-mcp --help &>/dev/null"
 _check "context7-official" "_mcp_ok context7-mcp @upstash/context7-mcp"
 _check "notion-mcp"        "_mcp_ok notion-mcp-server @notionhq/notion-mcp-server"
-_check "plugin-orchestrator" "npm list -g opencode-orchestrator &>/dev/null || [ -x \"$HOME/.bun/bin/opencode-orchestrator\" ]"
-_check "plugin-token-tracker" "npm list -g opencode-token-tracker &>/dev/null"
-_check "plugin-notify" "npm list -g opencode-notify &>/dev/null"
-_check "plugin-dcp" "npm list -g @tarquinen/opencode-dcp &>/dev/null"
-_check "plugin-swarm" "npm list -g opencode-swarm &>/dev/null"
-_check "plugin-auto-fallback" "npm list -g opencode-auto-fallback &>/dev/null"
-_check "plugin-goal-mode" "npm list -g opencode-goal-mode &>/dev/null"
-_check "plugin-vibeguard" "npm list -g opencode-vibeguard &>/dev/null"
-_check "plugin-daytona" "npm list -g opencode-daytona &>/dev/null"
+# The list of the packages of the machine is asked for once.
+#
+# It was asked for every time a plugin was looked for, and the list of
+# npm takes most of a second to answer: the health of the machine took
+# ten seconds to say that the machine is well.
+_GLOBAL_NPM_PACKAGES=""
+_global_npm_packages() {
+  if [ -z "$_GLOBAL_NPM_PACKAGES" ]; then
+    # The listing is a tree: every package is behind a branch
+    # character, and the name follows it.
+    _GLOBAL_NPM_PACKAGES="$(npm list -g --depth=0 2>/dev/null \
+      | sed -E 's/^[^[:alnum:]@]*//' \
+      | grep -E '^(@[^/]+/)?[^@[:space:]]+@' \
+      | awk '{print $1}' \
+      | tr '\n' ' ')"
+  fi
+  printf '%s' "$_GLOBAL_NPM_PACKAGES"
+}
+
+# _npm_has PACKAGE
+#
+# Is the package of the global installation of npm?
+_npm_has() {
+  case " $(_global_npm_packages) " in
+    *" $1 "*) return 0 ;;
+    *" $1@"*) return 0 ;;
+  esac
+  return 1
+}
+
+_check "plugin-orchestrator" "_npm_has opencode-orchestrator || [ -x \"$HOME/.bun/bin/opencode-orchestrator\" ]"
+_check "plugin-token-tracker" "_npm_has opencode-token-tracker"
+_check "plugin-notify" "_npm_has opencode-notify"
+_check "plugin-dcp" "_npm_has @tarquinen/opencode-dcp"
+_check "plugin-swarm" "_npm_has opencode-swarm"
+_check "plugin-auto-fallback" "_npm_has opencode-auto-fallback"
+_check "plugin-goal-mode" "_npm_has opencode-goal-mode"
+_check "plugin-vibeguard" "_npm_has opencode-vibeguard"
+_check "plugin-daytona" "_npm_has opencode-daytona"
 _check "daytona-cli" "command -v daytona &>/dev/null"
-_check "plugin-devcontainers" "npm list -g opencode-devcontainers &>/dev/null"
-_check "plugin-background-agents" "npm list -g opencode-background-agents &>/dev/null"
-_check "plugin-scheduler" "npm list -g opencode-scheduler &>/dev/null"
-_check "plugin-firecrawl" "npm list -g @lyculs/opencode-firecrawl &>/dev/null || [ -x \"$HOME/.bun/bin/opencode-firecrawl\" ]"
-_check "plugin-otel" "npm list -g @devtheops/opencode-plugin-otel &>/dev/null"
+_check "plugin-devcontainers" "_npm_has opencode-devcontainers"
+_check "plugin-background-agents" "_npm_has opencode-background-agents"
+_check "plugin-scheduler" "_npm_has opencode-scheduler"
+_check "plugin-firecrawl" "_npm_has @lyculs/opencode-firecrawl || [ -x \"$HOME/.bun/bin/opencode-firecrawl\" ]"
+_check "plugin-otel" "_npm_has @devtheops/opencode-plugin-otel"
 
 # The caches that are cold.
 #

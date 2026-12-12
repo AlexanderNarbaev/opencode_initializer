@@ -4,6 +4,21 @@ set -euo pipefail
 
 if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ] || [ "${CI_MODE:-false}" = "true" ]) && _gate "INTERACTIVE_DO_SYSTEM"; then
   section "System packages ($PKG_MANAGER)"
+
+  # The packages of the system are not installed on a machine without a
+  # network.
+  #
+  # The package manager was asked for the list of the packages and it
+  # waited for the network to answer - a minute and a half of waiting
+  # on a machine that was never going to get the packages. The bundle
+  # carries the tools of the machine, and the packages of the system
+  # are not among them.
+  if [ "${ISOLATED_CIRCUIT:-false}" = "true" ] || [ "${NO_NETWORK:-false}" = "true" ]; then
+    log "System packages — skipped (the machine has no network)"
+    _step_done step_system
+    return 0
+  fi
+
   _pkg_update
   pkglist=$(_pkg_list)
   if [ "$PKG_MANAGER" = "apt" ]; then
