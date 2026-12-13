@@ -256,6 +256,15 @@ if [ "${SKIP_MIRROR_RESOLVE:-false}" != "true" ]; then
   case "${1:-}" in
     --health|--dry-run|--help|--print-config) export SKIP_MIRROR_RESOLVE=true ;;
   esac
+  # The mode of the runner of a pipeline does not resolve the mirrors
+  # either.
+  #
+  # The resolution asks every mirror whether it answers, and it waits
+  # for the answer: eight mirrors on a machine behind a proxy that does
+  # not answer is two minutes of waiting before the run begins.
+  case " $* " in
+    *" --ci "*) export SKIP_MIRROR_RESOLVE=true ;;
+  esac
 fi
 
 source "$SCRIPT_DIR/src/lib/00-core.sh"

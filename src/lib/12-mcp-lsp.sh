@@ -49,7 +49,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
   fi
 
   # Open-Orchestra — multi-agent orchestrator (bun cold-start preferred)
-  command -v bun &>/dev/null && bun install -g open-orchestra@latest 2>/dev/null && log "Tool: open-orchestra (bun)" || {
+  command -v bun &>/dev/null && _timeout "${BUN_INSTALL_TIMEOUT:-120}" bun install -g open-orchestra@latest 2>/dev/null && log "Tool: open-orchestra (bun)" || {
     _npm_install "open-orchestra" "open-orchestra" || true
   }
 

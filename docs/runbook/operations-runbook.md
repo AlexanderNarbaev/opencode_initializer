@@ -920,6 +920,42 @@ and exits `1` once the budget is reached (cron/monitoring friendly).
 
 ---
 
+## A machine of Apple
+
+The shell of a machine of Apple is the shell of the third version, and
+the project is written for the shell of the fourth and later. The
+constructs of the fourth are not read there: the shell stops at them,
+and the file that holds them does not run there.
+
+The pipeline builds the shell of the third version and reads every file
+of the project with it, so a construct that the third version does not
+know fails the pipeline rather than the machine of a person.
+
+To check it by hand:
+
+```bash
+# The shell of the third version, built from the sources of GNU.
+curl -fsSL https://ftp.gnu.org/gnu/bash/bash-3.2.57.tar.gz -o /tmp/bash32.tar.gz
+mkdir -p /tmp/bash32 && tar -xzf /tmp/bash32.tar.gz -C /tmp/bash32 --strip-components=1
+cd /tmp/bash32 && ./configure --prefix=/opt/bash32 --without-bash-malloc && make && sudo make install
+
+# Every file of the project, read by it.
+for f in setup.sh dev.sh src/lib/*.sh src/modes/*.sh scripts/*.sh; do
+  /opt/bash32/bin/bash -n "$f" || echo "not read: $f"
+done
+```
+
+Two constructs of the third version are worth knowing, because the
+shell of the fourth accepts them without a word:
+
+- An associative array (`declare -A`) and the flags `-g` and `-a`
+  that go with it are of the fourth version. A table is a pair of
+  indexed arrays that walk together, and the lookup is a loop.
+- A `case` inside a substitution that holds a pipeline
+  (`x=$(... | while ...; do case ...; done)`) is not read by the parser
+  of the third version. The answer of such a check is given by a
+  function, and the function is called from the loop.
+
 ## CI on GitHub and GitVerse
 
 Both remotes are first-class: `origin` (GitHub) and `gitverse` (GitVerse, SSH).

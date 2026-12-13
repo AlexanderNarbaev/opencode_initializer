@@ -153,7 +153,12 @@ jobs:
           curl -fsSL --max-time 300 https://ftp.gnu.org/gnu/bash/bash-3.2.57.tar.gz -o /tmp/bash32.tar.gz
           mkdir -p /tmp/bash32 && tar -xzf /tmp/bash32.tar.gz -C /tmp/bash32 --strip-components=1
           cd /tmp/bash32
-          ./configure --prefix=/opt/bash32 --without-bash-malloc >/dev/null
+          # The compiler of today is stricter than the compiler of the
+          # time of the shell, and the shell of the third version does
+          # not declare the functions that the compiler of today wants
+          # it to declare. The warnings are warnings.
+          ./configure --prefix=/opt/bash32 --without-bash-malloc \
+            CFLAGS="-O2 -Wno-implicit-function-declaration -Wno-implicit-int -Wno-int-conversion -std=gnu89" >/dev/null
           make -j"$(nproc)" >/dev/null
           sudo make install >/dev/null
           /opt/bash32/bin/bash --version | head -1

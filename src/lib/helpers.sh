@@ -169,28 +169,51 @@ _curl() {
     return 1
   fi
 
+  # The bounds of the download.
+  #
+  # The bound was thirty seconds for the connection and two minutes
+  # for the answer, five times over - so one unreachable address cost
+  # twelve minutes, and a machine behind a corporate proxy that
+  # blocks one of them spent the whole of that before the run could
+  # continue.
+  #
+  # The runner of a pipeline is given the short bound: it fetches what
+  # it needs and it says that it did not get it.
+  local connect_bound="${CURL_CONNECT_TIMEOUT:-30}"
+  local max_bound="${CURL_MAX_TIME:-120}"
+  local attempts="$max"
+  local try_mirror=true
+  if [ "${CI_MODE:-false}" = "true" ]; then
+    connect_bound="${CURL_CONNECT_TIMEOUT_CI:-5}"
+    max_bound="${CURL_MAX_TIME_CI:-10}"
+    attempts=1
+    # The mirror is not tried in the mode of the runner: the mirror is
+    # another address, and the runner asked for one address.
+    try_mirror=false
+  fi
+
   # Mirror-aware: try primary URL, then GH proxy mirror for github.com
-  while [ $attempt -le $max ]; do
+  while [ $attempt -le $attempts ]; do
     if [ -n "$out" ]; then
-      curl -fsSL --connect-timeout 30 --max-time 120 --retry 1 --retry-delay 3 $proxy_opts -o "$out" "$url" 2>/dev/null && {
+      curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 --retry-delay 3 $proxy_opts -o "$out" "$url" 2>/dev/null && {
         cp "$out" "$cache_file" 2>/dev/null || true
         return 0
       }
       # Try GitHub mirror as fallback
-      if echo "$url" | grep -q 'github.com\|githubusercontent.com'; then
+      if [ "$try_mirror" = "true" ] && echo "$url" | grep -q 'github.com\|githubusercontent.com'; then
         local mirror_url
         mirror_url=$(echo "$url" | sed 's|https://github\.com|https://ghproxy.com/https://github.com|;s|https://raw\.githubusercontent\.com|https://ghproxy.com/https://raw.githubusercontent.com|')
-        [ "$mirror_url" != "$url" ] && curl -fsSL --connect-timeout 30 --max-time 120 --retry 1 --retry-delay 3 $proxy_opts -o "$out" "$mirror_url" 2>/dev/null && {
+        [ "$mirror_url" != "$url" ] && curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 --retry-delay 3 $proxy_opts -o "$out" "$mirror_url" 2>/dev/null && {
           cp "$out" "$cache_file" 2>/dev/null || true
           return 0
         }
       fi
     else
-      curl -fsSL --connect-timeout 30 --max-time 120 --retry 1 --retry-delay 3 $proxy_opts "$url" 2>/dev/null && return 0
-      if echo "$url" | grep -q 'github\.com'; then
+      curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 --retry-delay 3 $proxy_opts "$url" 2>/dev/null && return 0
+      if [ "$try_mirror" = "true" ] && echo "$url" | grep -q 'github\.com'; then
         local mirror_url
         mirror_url=$(echo "$url" | sed 's|https://github\.com|https://ghproxy.com/https://github.com|')
-        [ "$mirror_url" != "$url" ] && curl -fsSL --connect-timeout 30 --max-time 120 --retry 1 $proxy_opts "$mirror_url" 2>/dev/null && return 0
+        [ "$mirror_url" != "$url" ] && curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 $proxy_opts "$mirror_url" 2>/dev/null && return 0
       fi
     fi
     sleep $((2 ** attempt))
@@ -199,11 +222,20 @@ _curl() {
   return 1
 }
 
+# _retry MAX DESCRIPTION COMMAND
+#
+# The command is given a bound.
+#
+# The attempt was made without a bound, and a command that waits for a
+# network that does not answer waits for the length of the wait of the
+# network: the attempt of the installation of a server took five
+# minutes on a machine behind a proxy that was never going to answer.
 _retry() {
   local max="$1" desc="$2" attempt=1
   shift 2
+  local bound="${RETRY_COMMAND_TIMEOUT:-120}"
   while [ $attempt -le $max ]; do
-    "$@" 2>/dev/null && return 0
+    _timeout "$bound" "$@" 2>/dev/null && return 0
     warn "$desc attempt $attempt/$max..."
     sleep $((2 ** attempt))
     attempt=$((attempt + 1))
@@ -671,10 +703,21 @@ _npm_install() {
   # tarball: npm asks the registry for the dependencies of the package,
   # and the registry is not there. The install waits for a timeout that
   # never comes.
+  # The bound of the installation of a package.
+  #
+  # The bound is two minutes for every package, and the runner of a
+  # pipeline installs several of them: a runner behind a proxy that
+  # does not answer stood for the sum of the bounds, and the packages
+  # it waited for were never going to arrive.
+  local bound="${NPM_INSTALL_TIMEOUT:-120}"
+  if [ "${CI_MODE:-false}" = "true" ]; then
+    bound="${NPM_INSTALL_TIMEOUT_CI:-45}"
+  fi
+
   local tgz
   tgz="$(_latest_file "$cache/${pkg_name}-"*.tgz)"
   if [ -n "$tgz" ] && [ "${ISOLATED_CIRCUIT:-false}" != "true" ]; then
-    _timeout 120 npm install -g "$tgz" --prefer-offline 2>/dev/null && {
+    _timeout "$bound" npm install -g "$tgz" --prefer-offline 2>/dev/null && {
       log "MCP: $name (cached)"
       return 0
     }
@@ -692,15 +735,15 @@ _npm_install() {
     return 1
   fi
 
-  if _timeout 120 npm pack "$pkg@latest" --pack-destination "$cache" 2>/dev/null; then
+  if _timeout "$bound" npm pack "$pkg@latest" --pack-destination "$cache" 2>/dev/null; then
     local downloaded
     downloaded="$(_latest_file "$cache/${pkg_name}-"*.tgz)"
-    [ -n "$downloaded" ] && _timeout 120 npm install -g "$downloaded" --prefer-offline 2>/dev/null && {
+    [ -n "$downloaded" ] && _timeout "$bound" npm install -g "$downloaded" --prefer-offline 2>/dev/null && {
       log "MCP: $name (npm pack)"
       return 0
     }
   fi
-  _timeout 120 npm install -g "${pkg}@latest" --prefer-offline 2>/dev/null && {
+  _timeout "$bound" npm install -g "${pkg}@latest" --prefer-offline 2>/dev/null && {
     log "MCP: $name (npm)"
     return 0
   }

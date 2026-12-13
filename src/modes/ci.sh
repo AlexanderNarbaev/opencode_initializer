@@ -63,7 +63,13 @@ elif command -v bun &>/dev/null; then
       continue
     fi
     _info_ci "Installing $pkg..."
-    bun add -g "$pkg" 2>/dev/null && log "MCP: $pkg" || warn "MCP: $pkg failed (non-fatal)"
+    # The install of Bun is given a bound.
+    #
+    # Bun does not read the bound of npm, and a machine behind a proxy
+    # that does not answer waited for the package until the wait was
+    # the length of the install.
+    _timeout "${BUN_INSTALL_TIMEOUT:-120}" bun add -g "$pkg" 2>/dev/null \
+      && log "MCP: $pkg" || warn "MCP: $pkg failed (non-fatal)"
   done
 fi
 

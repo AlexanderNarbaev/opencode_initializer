@@ -72,14 +72,21 @@ _pkg_install() {
   esac
 }
 
+# The package manager is given a bound.
+#
+# The manager of the packages of the system is asked for the list of
+# the packages and it waits for the answer of the network: a machine
+# behind a proxy that does not answer waited for the answer until the
+# wait was the length of the install.
 _pkg_update() {
+  local bound="${PKG_TIMEOUT:-180}"
   case "$PKG_MANAGER" in
-    apt) $_PKG_ELEVATE apt-get update -qq 2>/dev/null ;;
-    dnf) $_PKG_ELEVATE dnf check-update 2>/dev/null || true ;;
-    pacman) $_PKG_ELEVATE pacman -Sy 2>/dev/null ;;
-    apk) $_PKG_ELEVATE apk update 2>/dev/null ;;
-    zypper) $_PKG_ELEVATE zypper refresh 2>/dev/null ;;
-    brew) brew update 2>/dev/null ;;
+    apt) _timeout "$bound" $_PKG_ELEVATE apt-get update -qq 2>/dev/null ;;
+    dnf) _timeout "$bound" $_PKG_ELEVATE dnf check-update 2>/dev/null || true ;;
+    pacman) _timeout "$bound" $_PKG_ELEVATE pacman -Sy 2>/dev/null ;;
+    apk) _timeout "$bound" $_PKG_ELEVATE apk update 2>/dev/null ;;
+    zypper) _timeout "$bound" $_PKG_ELEVATE zypper refresh 2>/dev/null ;;
+    brew) _timeout "$bound" brew update 2>/dev/null ;;
   esac
 }
 
@@ -430,6 +437,19 @@ export CORE_PATH
 export PATH="$CORE_PATH:$PATH"
 export N_PREFIX="$N_PREFIX"
 npm config set prefix "$NPM_GLOBAL" 2>/dev/null || true
+
+# npm is given a bound for the network.
+#
+# The registry of npm is asked and the answer is waited for, and on a
+# machine behind a proxy that does not answer the wait is the length
+# of the install: the installation of the runner of a pipeline stood
+# for six minutes on a package that was never going to arrive.
+#
+# The bound is the answer of the machine: a machine with a slow
+# answer can say so.
+npm config set fetch-timeout "${NPM_FETCH_TIMEOUT:-30000}" 2>/dev/null || true
+npm config set fetch-retries "${NPM_FETCH_RETRIES:-1}" 2>/dev/null || true
+npm config set fetch-retry-maxtimeout "${NPM_FETCH_RETRY_MAXTIMEOUT:-10000}" 2>/dev/null || true
 # ── Version pinning (R13: Reproducibility) ──────────────────────────────────
 # All tool versions are pinned here for reproducible installs.
 # Override via env vars or setup.conf if needed.
@@ -630,7 +650,7 @@ _ensure_python3() {
   fi
 
   case "${PKG_MANAGER:-}" in
-    apt)    $elevate apt-get update -qq >/dev/null 2>&1 && $elevate apt-get install -y -qq python3 >/dev/null 2>&1 ;;
+    apt)    _timeout "${PKG_TIMEOUT:-180}" $elevate apt-get update -qq >/dev/null 2>&1 && _timeout "${PKG_TIMEOUT:-180}" $elevate apt-get install -y -qq python3 >/dev/null 2>&1 ;;
     dnf)    $elevate dnf install -y -q python3 >/dev/null 2>&1 ;;
     pacman) $elevate pacman -Sy --noconfirm python >/dev/null 2>&1 ;;
     apk)    $elevate apk add --no-cache python3 >/dev/null 2>&1 ;;
