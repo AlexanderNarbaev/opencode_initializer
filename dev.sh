@@ -302,6 +302,54 @@ cmd_version_check() {
   return 0
 }
 
+# cmd_release
+#
+# The preparation of a release: the tag of the version that the tree
+# carries, the archive that a person installs, and the sum of it.
+#
+# The release of the repository is made by the pipeline of the project.
+# The command here is the part of it that a person can run before the
+# release and check that the release will be a good one.
+cmd_release() {
+  local push=false
+  for arg in "$@"; do
+    case "$arg" in
+      --push) push=true ;;
+    esac
+  done
+
+  section "The release"
+
+  local version
+  version="$(python3 "$SCRIPTS_DIR/scripts/version-tool.py" show 2>/dev/null || true)"
+  if [ -z "$version" ]; then
+    err "The tree does not carry a version — the release cannot be prepared."
+    return 1
+  fi
+  log "The version of the tree: $version"
+
+  # The places that carry the version must agree.
+  if ! bash "$SCRIPTS_DIR/scripts/check-version-consistency.sh" >/dev/null 2>&1; then
+    err "The places that carry the version do not agree — the release is refused."
+    bash "$SCRIPTS_DIR/scripts/check-version-consistency.sh" 2>&1 | grep -E 'DRIFT' || true
+    return 1
+  fi
+  log "The places that carry the version agree."
+
+  # The tag of the version.
+  if [ "$push" = "true" ]; then
+    bash "$SCRIPTS_DIR/scripts/ensure-release-tag.sh" --push || return 1
+  else
+    bash "$SCRIPTS_DIR/scripts/ensure-release-tag.sh" || return 1
+  fi
+
+  # The archive.
+  bash "$SCRIPTS_DIR/scripts/build-release-archive.sh" "v${version}" || return 1
+
+  log "The release is ready. Push the tag and the pipeline will make the release."
+  return 0
+}
+
 cmd_autoupdate() {
   section "Full system update (topgrade)"
   if command -v topgrade &>/dev/null; then
@@ -1484,6 +1532,7 @@ case "${1:-}" in
   config-from) cmd_config_from "${2:-}" ;;
   self-update) cmd_self_update ;;
   version-check) cmd_version_check ;;
+  release) cmd_release "$@" ;;
   autoupdate) cmd_autoupdate ;;
   infra) cmd_infra "${@}" ;;
   plugins) cmd_plugins "${@}" ;;
