@@ -57,6 +57,7 @@
       "undici": "6.29.1"
     },
     "effect": "4.0.0-beta.103",
-    "cross-spawn": "7.1.1"
+    "cross-spawn": "7.1.1",
+    "@semantic-release/npm": "npm:@semantic-release/exec@7.1.0"
   }
 }
