@@ -31,6 +31,17 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
   # installation at all.
   if [ "${ISOLATED_CIRCUIT:-false}" = "true" ]; then
     info "MCP servers: the local ones are used, the ones from npm need a network."
+  elif [ "${CI_MODE:-false}" = "true" ]; then
+    # The mode of the runner of a pipeline installs the servers that
+    # matter, and not all of them.
+    #
+    # It installed every server of the registry, and every one of them
+    # is a package that npm installs: a runner with a slow answer to
+    # the registry spent minutes on servers that the pipeline does not
+    # use. The mode says what it installs - the essential ones.
+    for name in "${CI_ESSENTIAL_MCP_NAMES[@]}"; do
+      _mcp "$(_mcp_pkg_lookup "$name")" "$name" || true
+    done
   else
     for name in "${MCP_NAMES[@]}"; do
       _mcp "$(_mcp_pkg_lookup "$name")" "$name" || true
@@ -143,6 +154,7 @@ PYPLUGINS
     if [ -n "$_plugin_list" ]; then
       while IFS= read -r _plugin_name; do
         [ -n "$_plugin_name" ] || continue
+
         if _npm_install_global "${_plugin_name}@latest" 2>/dev/null; then
           log "Plugin: $_plugin_name"
         else

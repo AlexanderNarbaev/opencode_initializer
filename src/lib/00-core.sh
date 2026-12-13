@@ -346,6 +346,17 @@ _spin() {
 # ── MCP registry (bash 3.2 indexed arrays) ──────────────────────────────────
 MCP_NAMES=()
 MCP_PKGS=()
+
+# The servers that the runner of a pipeline needs.
+#
+# The mode of the runner installed every server of the registry, and
+# every one of them is a package that npm installs: a runner with a
+# slow answer to the registry spent minutes on servers that the
+# pipeline never asked for.
+CI_ESSENTIAL_MCP_NAMES=(
+  "filesystem"
+  "context7-official"
+)
 _mcp_add() { local i=${#MCP_NAMES[@]}; MCP_NAMES[$i]="$1"; MCP_PKGS[$i]="$2"; }
 _mcp_lookup() {
   local i

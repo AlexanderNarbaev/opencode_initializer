@@ -67,6 +67,21 @@ elif command -v bun &>/dev/null; then
   done
 fi
 
+# ── Step 4b: The plugins of the agent ─────────────────────────────────────
+#
+# The mode of the runner of a pipeline installed the agent and the
+# servers that matter, and no plugin: the agent of the pipeline had no
+# record of what it spent and no way to go on when the provider that
+# was chosen was gone.
+#
+# The plugins of the channel of the version of the agent are installed
+# here - the same list that the full installation installs, so the two
+# installations do not differ in what the agent can do.
+if [ "${DRY_RUN:-false}" != "true" ] && [ "${CI_MODE:-false}" = "true" ]; then
+  export INTERACTIVE_DO_MCP=true
+  _run_step step_mcp "MCP + LSP + Plugins" "$SCRIPT_DIR/src/lib/12-mcp-lsp.sh" || true
+fi
+
 # ── Step 5: Minimal opencode.json (CI-optimized) ────────────────────────
 if [ "${DRY_RUN:-false}" = "true" ]; then
   _info_ci "[DRY] would generate minimal opencode.json for CI/CD (skipped)"
@@ -84,13 +99,39 @@ _info_ci "Generating minimal opencode.json for CI/CD..."
 
 python3 -c "
 import json, os
+
+
+def _ci_plugins():
+    # The list of the plugins comes from the registry of the plugins.
+    #
+    # The list was read by a program of its own, and that program
+    # failed when the Python of the machine was not in the path of the
+    # moment - so the configuration of the agent was written without a
+    # plugin, and the run said that everything was done.
+    path = os.path.join(os.environ.get('SCRIPT_DIR', '.'), 'src', 'data', 'plugins.json')
+    try:
+        with open(path) as handle:
+            data = json.load(handle)
+    except Exception:
+        return []
+    items = data.get('plugins') or []
+    return [str(i.get('name')) for i in items
+            if isinstance(i, dict) and str(i.get('channel')) == 'v2' and i.get('name')]
+
+
 config = {
     'model': os.environ.get('OPENCODE_MODEL', 'deepseek/deepseek-v4-pro'),
     'small_model': 'deepseek/deepseek-v4-flash',
     'default_agent': 'build',
     'provider': {'deepseek': {}},
     'mcp': {},
-    'plugin': [],
+    # The plugins of the agent.
+    #
+    # The list was empty: the agent of the pipeline had no record of
+    # what it spent and no way to go on when the provider that was
+    # chosen was gone. The list comes from the registry of the plugins
+    # - the same list that the full installation uses.
+    'plugin': _ci_plugins(),
     # The rules of the agent and the limit on the providers.
     #
     # A configuration without them gave the agent everything: no agent

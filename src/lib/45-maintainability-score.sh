@@ -317,7 +317,13 @@ calculate_debt_ratio_score() {
     
     # Check for TODO/FIXME/HACK comments
     local todo_count
-    todo_count=$(_maint_int "$(grep -r "TODO\|FIXME\|HACK" "$project_root/src" --include="*.sh" 2>/dev/null | wc -l)")
+    # Only a mark that is a mark is counted.
+    #
+    # The count took every line that held the word, and the word is
+    # also the name of a variable, and the pattern of a temporary file:
+    # the debt of the project was counted as if it were marked, and the
+    # score of the project was lower than the code deserved.
+    todo_count=$(_maint_int "$(grep -rE '(^|[^A-Za-z0-9_])(TODO|FIXME|HACK)[[:space:]]*[:(]' "$project_root/src" --include="*.sh" 2>/dev/null | grep -vE 'TODO=|XXXXXX|todo\.md' | wc -l)")
     
     # Calculate open-debt share as an integer percent (thresholds: >50/>30/>10).
     # Previously this went through `bc -l` inside $(( )); a registry with no

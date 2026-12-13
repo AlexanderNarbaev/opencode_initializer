@@ -629,13 +629,26 @@ _npm_install_global() {
   case "$spec" in
     *@*) spec="${spec%@*}" ;;
   esac
+
+  # The bound of the installation of a package.
+  #
+  # The bound was three minutes for every package, and the runner of a
+  # pipeline installs seven plugins: a runner with a slow answer to the
+  # registry waited half an hour for plugins that the agent can live
+  # without - the agent works without them, and the run of the
+  # pipeline is what matters.
+  local install_bound="${NPM_INSTALL_TIMEOUT:-180}"
+  if [ "${CI_MODE:-false}" = "true" ]; then
+    install_bound="${NPM_INSTALL_TIMEOUT_CI:-60}"
+  fi
+
   local tarball
   tarball="$(_latest_file "$cache/${spec##*/}-"*.tgz)"
   if [ -n "$tarball" ]; then
-    _timeout 180 npm install -g "$tarball" --prefer-offline 2>/dev/null && return 0
+    _timeout "$install_bound" npm install -g "$tarball" --prefer-offline 2>/dev/null && return 0
   fi
 
-  _timeout 180 npm install -g "$pkg" --prefer-offline 2>/dev/null
+  _timeout "$install_bound" npm install -g "$pkg" --prefer-offline 2>/dev/null
 }
 
 _npm_install() {

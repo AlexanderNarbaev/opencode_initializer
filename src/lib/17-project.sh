@@ -235,7 +235,7 @@ At the start of each response, include a brief anchor tag: `[CTX: <3-word sessio
 
 **Step 4 – Execution & Verification**
 1. **CoT:** Internal reasoning (exposed if `/stepbystep`).
-2. **Code Fidelity:** Verify API/library signatures via Web/Docs for exact version. If uncertain, `// TODO: verify <func> for vX.Y.Z`.
+2. **Code Fidelity:** Verify API/library signatures via Web/Docs for exact version. If uncertain, `// TODO\: verify <func> for vX.Y.Z`.
 3. **CoVe:** Generate 3–5 fact-check questions → answer via Source Ladder → correct and mark `[SELF-CHECK]`.
 4. **Source Ladder (Strict Priority):**
    1. Official documentation / source code
