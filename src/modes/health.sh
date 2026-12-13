@@ -139,14 +139,26 @@ fi
 # agent ran both, and the list of the plugins showed each of them
 # twice.
 _duplicate_plugins=0
+_loaded_plugins=0
 if command -v opencode >/dev/null 2>&1; then
-  _plugin_listing="$(timeout 20 opencode plugin list 2>/dev/null | tail -n +2 | awk '{print $1}' | sort | uniq -d | wc -l | tr -d ' ')"
-  _duplicate_plugins="${_plugin_listing:-0}"
+  _plugin_names="$(timeout 20 opencode plugin list 2>/dev/null | tail -n +2 | awk '{print $1}')"
+  _duplicate_plugins="$(printf '%s\n' "$_plugin_names" | sed '/^$/d' | sort | uniq -d | wc -l | tr -d ' ')"
+  _loaded_plugins="$(printf '%s\n' "$_plugin_names" | sed '/^$/d' | wc -l | tr -d ' ')"
 fi
 if [ "$_duplicate_plugins" -gt 0 ]; then
   _check "plugin-load-once" "false"
   echo -e "  ${YELLOW}!${NC} $_duplicate_plugins plugin(s) are loaded twice — the cache holds a second copy"
   echo -e "      ${GRAY}Fix: bash setup.sh --fix-config${NC}"
+elif [ "$_loaded_plugins" -eq 0 ] && command -v opencode >/dev/null 2>&1; then
+  # The list is empty.
+  #
+  # The list of the plugins is empty before the agent has run once: the
+  # agent reads the plugins out of its cache, and the cache is filled
+  # when the agent runs. An empty list means that the agent has not run
+  # yet - and it does not mean that the machine is well.
+  _check "plugin-load-once" "false"
+  echo -e "  ${YELLOW}!${NC} No plugin is loaded — the agent has not run yet, or the cache is empty"
+  echo -e "      ${GRAY}The agent loads the plugins when it runs: opencode run 'hello'${NC}"
 else
   _check "plugin-load-once" "true"
 fi
