@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "description": "The places that carry the version of the project. The check that says that the places agree and the script that raises the version both read this file, so neither of them can forget a place.",
+  "canonical": {
+    "file": "package.json",
+    "pattern": "\"version\": \"([0-9]+\\.[0-9]+\\.[0-9]+)\""
+  },
+  "sources": [
+    {
+      "file": ".version",
+      "pattern": "^v([0-9]+\\.[0-9]+\\.[0-9]+)$",
+      "whole_file": true,
+      "note": "The file names the version and nothing else."
+    },
+    {
+      "file": "package.json",
+      "pattern": "\"version\": \"([0-9]+\\.[0-9]+\\.[0-9]+)\""
+    },
+    {
+      "file": "src/lib/00-core.sh",
+      "pattern": "SCRIPT_VERSION:-v([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "keep_prefix": "v"
+    },
+    {
+      "file": "pyproject.toml",
+      "pattern": "^version = \"([0-9]+\\.[0-9]+\\.[0-9]+)\"$"
+    },
+    {
+      "file": "apm.yml",
+      "pattern": "^version: ([0-9]+\\.[0-9]+\\.[0-9]+)$"
+    },
+    {
+      "file": "src/cli.sh",
+      "pattern": "CLI_VERSION=\"([0-9]+\\.[0-9]+\\.[0-9]+)\""
+    },
+    {
+      "file": "setup.sh",
+      "pattern": "Bootstrap v([0-9]+\\.[0-9]+\\.[0-9]+)",
+      "keep_prefix": "v"
+    },
+    {
+      "file": "README.md",
+      "pattern": "^# OpenCode Initializer v([0-9]+\\.[0-9]+\\.[0-9]+)$",
+      "keep_prefix": "v"
+    },
+    {
+      "file": "README.ru.md",
+      "pattern": "^# OpenCode Initializer v([0-9]+\\.[0-9]+\\.[0-9]+)$",
+      "keep_prefix": "v"
+    },
+    {
+      "file": "docs/index.en.md",
+      "pattern": "^# OpenCode Initializer v([0-9]+\\.[0-9]+\\.[0-9]+)$",
+      "keep_prefix": "v"
+    },
+    {
+      "file": "docs/index.ru.md",
+      "pattern": "^# OpenCode Initializer v([0-9]+\\.[0-9]+\\.[0-9]+)$",
+      "keep_prefix": "v"
+    },
+    {
+      "file": "CITATION.cff",
+      "pattern": "^version: ([0-9]+\\.[0-9]+\\.[0-9]+)$"
+    },
+    {
+      "file": "opencode-comprehensive.toml",
+      "pattern": "^version = \"([0-9]+\\.[0-9]+\\.[0-9]+)\"$"
+    }
+  ],
+  "extra_sources": [
+    {
+      "file": "opencode-comprehensive.toml",
+      "pattern": "^# Version: ([0-9]+\\.[0-9]+\\.[0-9]+)$",
+      "note": "The file of the personal station carries the version in two places."
+    }
+  ],
+  "prose_sources": [
+    {
+      "file": "docs/architecture/llm-fundamentals-2026.md",
+      "pattern": "Canonical version:\\*\\* v([0-9]+\\.[0-9]+\\.[0-9]+)"
+    },
+    {
+      "file": "docs/architecture/security-model-2026.md",
+      "pattern": "Canonical version:\\*\\* v([0-9]+\\.[0-9]+\\.[0-9]+)"
+    },
+    {
+      "file": "docs/architecture/skills-organization-2026.md",
+      "pattern": "Canonical version:\\*\\* v([0-9]+\\.[0-9]+\\.[0-9]+)"
+    },
+    {
+      "file": "docs/compliance/soc2-checklist.en.md",
+      "pattern": "opencode_initializer v([0-9]+\\.[0-9]+\\.[0-9]+)"
+    },
+    {
+      "file": "docs/compliance/soc2-checklist.ru.md",
+      "pattern": "opencode_initializer v([0-9]+\\.[0-9]+\\.[0-9]+)"
+    },
+    {
+      "file": "docs/compliance/iso27001-mapping.en.md",
+      "pattern": "opencode_initializer v([0-9]+\\.[0-9]+\\.[0-9]+)"
+    },
+    {
+      "file": "docs/compliance/iso27001-mapping.ru.md",
+      "pattern": "opencode_initializer v([0-9]+\\.[0-9]+\\.[0-9]+)"
+    },
+    {
+      "file": "docs/cli.md",
+      "pattern": "\\*\\*Version:\\*\\* v([0-9]+\\.[0-9]+\\.[0-9]+)"
+    },
+    {
+      "file": "docs/modules/core.md",
+      "pattern": "SCRIPT_VERSION.*`v([0-9]+\\.[0-9]+\\.[0-9]+)`"
+    }
+  ]
+}

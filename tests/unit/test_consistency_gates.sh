@@ -14,6 +14,9 @@ TESTS_PASS=0; TESTS_FAIL=0
 COUNTS="$PROJECT_DIR/scripts/check-doc-counts.sh"
 LINKS="$PROJECT_DIR/scripts/check-doc-links.sh"
 VERSION="$PROJECT_DIR/scripts/check-version-consistency.sh"
+# The list of the places that carry the version lives in one file, and
+# both the gate and the program that raises the version read it.
+VERSION_SOURCES="$PROJECT_DIR/src/data/version-sources.json"
 
 assert() {
   local desc="$1" condition="$2"
@@ -74,8 +77,19 @@ assert_grep "resolves the localized variants" '.en.md' "$LINKS"
 assert_grep "skips the archive" 'docs/.archive' "$LINKS"
 
 # ── The version gate must cover both READMEs ──────────────────────────────
-assert_grep "checks the English README" 'README.md' "$VERSION"
-assert_grep "checks the Russian README" 'README.ru.md' "$VERSION"
+#
+# The list of the places is in the registry of the places, and the gate
+# reads that registry. The list used to live in the gate alone, and the
+# program that raises the version had a second copy of it — the two
+# copies drifted apart, and a release left the project in a state that
+# its own gate refused.
+assert_grep "checks the English README" 'README.md' "$VERSION_SOURCES"
+assert_grep "checks the Russian README" 'README.ru.md' "$VERSION_SOURCES"
+assert_grep "the gate reads the registry of the places" 'version-tool.py' "$VERSION"
+# The registry names every place that carries the version, and the file
+# of the package is the one that the program of the release writes.
+assert_grep "the registry names the file of the package" 'package.json' "$VERSION_SOURCES"
+assert_grep "the registry names the file of the citation" 'CITATION.cff' "$VERSION_SOURCES"
 
 # ── The gates must run clean against the live tree ────────────────────────
 out="$(cd "$PROJECT_DIR" && timeout 120 bash scripts/check-doc-counts.sh 2>&1)"
