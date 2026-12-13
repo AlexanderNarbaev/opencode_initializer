@@ -8,9 +8,49 @@ ER_MAX_RETRIES="${OPENCODE_MAX_RETRIES:-3}"
 ER_RETRY_DELAY="${OPENCODE_RETRY_DELAY:-2}"
 ER_ERROR_LOG="${OPENCODE_ERROR_LOG:-/tmp/opencode-errors.log}"
 
-declare -gA ER_SEVERITY=( ["CRITICAL"]=3 ["HIGH"]=2 ["MEDIUM"]=1 ["LOW"]=0 )
-declare -ga ER_FAILED_STEPS=()
-declare -gA ER_STEP_STATUS=()
+# The tables of the module are indexed arrays, and not associative ones.
+#
+# The shell of a machine of Apple is the shell of the third version,
+# and that shell has no associative array: the module of the recovery
+# stopped at the line that declared it, and the machine of Apple had
+# no recovery at all.
+ER_SEVERITY_KEYS=("CRITICAL" "HIGH" "MEDIUM" "LOW")
+ER_SEVERITY_VALUES=(3 2 1 0)
+ER_FAILED_STEPS=()
+ER_STEP_NAMES=()
+ER_STEP_STATES=()
+
+# er_severity LEVEL
+#
+# The weight of the level of an error.
+er_severity() {
+    local level="$1" i
+    for ((i=0; i<${#ER_SEVERITY_KEYS[@]}; i++)); do
+        if [ "${ER_SEVERITY_KEYS[$i]}" = "$level" ]; then
+            printf '%s' "${ER_SEVERITY_VALUES[$i]}"
+            return 0
+        fi
+    done
+    printf '0'
+    return 0
+}
+
+# _er_set_status STEP STATE
+#
+# The state of a step is kept in a table of the names and a table of
+# the states, and the two tables walk together.
+_er_set_status() {
+    local step_name="$1" state="$2" i
+    for ((i=0; i<${#ER_STEP_NAMES[@]}; i++)); do
+        if [ "${ER_STEP_NAMES[$i]}" = "$step_name" ]; then
+            ER_STEP_STATES[$i]="$state"
+            return 0
+        fi
+    done
+    ER_STEP_NAMES[${#ER_STEP_NAMES[@]}]="$step_name"
+    ER_STEP_STATES[${#ER_STEP_STATES[@]}]="$state"
+    return 0
+}
 
 # Guarded: never override global log_error() from 00y-logging.sh
 er_log() {
@@ -50,12 +90,12 @@ safe_execute() {
     local step_name="$1"
     shift
 
-    ER_STEP_STATUS["$step_name"]="running"
+    _er_set_status "$step_name" "running"
     if "$@"; then
-        ER_STEP_STATUS["$step_name"]="success"
+        _er_set_status "$step_name" "success"
         return 0
     else
-        ER_STEP_STATUS["$step_name"]="failed"
+        _er_set_status "$step_name" "failed"
         ER_FAILED_STEPS+=("$step_name")
         er_log "MEDIUM" "Step '$step_name' failed: $*"
         return 1
@@ -102,7 +142,15 @@ print_recovery_guide() {
 }
 
 check_step_status() {
-    echo "${ER_STEP_STATUS[$1]:-unknown}"
+    local wanted="$1" i
+    for ((i=0; i<${#ER_STEP_NAMES[@]}; i++)); do
+        if [ "${ER_STEP_NAMES[$i]}" = "$wanted" ]; then
+            echo "${ER_STEP_STATES[$i]}"
+            return 0
+        fi
+    done
+    echo "unknown"
+    return 0
 }
 
 get_failed_steps() {
@@ -112,7 +160,8 @@ get_failed_steps() {
 
 reset_error_state() {
     ER_FAILED_STEPS=()
-    ER_STEP_STATUS=()
+    ER_STEP_NAMES=()
+    ER_STEP_STATES=()
     : > "$ER_ERROR_LOG" 2>/dev/null || true
     er_log "LOW" "Error state reset"
 }

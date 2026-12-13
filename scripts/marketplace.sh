@@ -47,9 +47,22 @@ case "$cmd" in
       esac
     done
     # Recompute failures in the parent shell (the loop above runs in a pipeline).
+    #
+    # The "case" of the shell of the third version is not read inside a
+    # substitution that holds a pipeline: the parser of that shell
+    # stops at the word, and the script of a machine of Apple does not
+    # run at all. The answer of the check is therefore given by a
+    # function, and the function is called from the loop.
+    _marketplace_failed() {
+      local code="$1"
+      case "$code" in
+        2*|3*) return 0 ;;
+        *) return 1 ;;
+      esac
+    }
     fail=$(jq -r '.marketplaces[].url' "$DATA" | while IFS= read -r url; do
       code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -L "$url" 2>/dev/null || echo 000)
-      case "$code" in 2*|3*) ;; *) echo x ;; esac
+      _marketplace_failed "$code" || echo x
     done | wc -l)
     [ "$fail" -eq 0 ] || exit 1
     ;;

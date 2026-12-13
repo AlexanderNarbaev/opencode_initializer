@@ -126,3 +126,49 @@ jobs:
       # go test is intentionally absent: src/cockpit has no _test.go file yet,
       # so the job would report success without checking anything. Add it
       # together with the first real Go test.
+
+  # The shell of a machine of Apple is the shell of the third version.
+  #
+  # The check of the constructs names the ones that the third version
+  # does not know, and there are constructs that no pattern names: the
+  # shell of the third version stops at them, and the file that holds
+  # them does not run on a machine of Apple.
+  #
+  # The shell of the third version is built here and every file of the
+  # project is read by it. The build takes minutes and the check takes
+  # seconds, and the check is worth the minutes: a file that the shell
+  # of a machine of Apple does not read is a file that breaks the
+  # installation of a machine of Apple in the middle of the run.
+  bash32:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: The shell of the third version
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bison
+          curl -fsSL --max-time 300 https://ftp.gnu.org/gnu/bash/bash-3.2.57.tar.gz -o /tmp/bash32.tar.gz
+          mkdir -p /tmp/bash32 && tar -xzf /tmp/bash32.tar.gz -C /tmp/bash32 --strip-components=1
+          cd /tmp/bash32
+          ./configure --prefix=/opt/bash32 --without-bash-malloc >/dev/null
+          make -j"$(nproc)" >/dev/null
+          sudo make install >/dev/null
+          /opt/bash32/bin/bash --version | head -1
+
+      - name: Every file is read by it
+        run: |
+          set -euo pipefail
+          failed=0
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            if ! out=$(/opt/bash32/bin/bash -n "$file" 2>&1); then
+              echo "FAIL $file"
+              echo "$out" | head -3
+              failed=1
+            fi
+          done < <(find src scripts migrations -name '*.sh'; echo setup.sh; echo dev.sh)
+          [ "$failed" -eq 0 ] || exit 1
+          echo "The shell of the third version reads every file of the project."

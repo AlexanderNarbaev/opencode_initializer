@@ -80,6 +80,34 @@ check "no coprocess" \
   '(^|[^_[:alnum:]])coproc[[:space:]]' \
   'the third version of the shell has no coprocess'
 
+# ── The files are read by the shell of the third version ───────────────────
+#
+# The patterns above name the constructs that the shell of the third
+# version does not know, and there are constructs that no pattern
+# names: the shell of a machine of Apple stops at them, and the file
+# that holds them is a file that does not run there.
+#
+# The shell of the third version is checked when it is there. A file
+# that holds a construct that the shell does not read is a file that
+# does not run on a machine of Apple.
+BASH32="${BASH32:-/opt/bash32/bin/bash}"
+if [ -x "$BASH32" ]; then
+  syntax_bad=0
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    if ! out="$("$BASH32" -n "$file" 2>&1)"; then
+      echo "FAIL  $file — the shell of the third version does not read it"
+      printf '%s\n' "$out" | head -2 | sed 's/^/        /'
+      syntax_bad=$((syntax_bad + 1))
+    fi
+  done < <(find src scripts migrations -name '*.sh' 2>/dev/null; echo setup.sh; echo dev.sh)
+  if [ "$syntax_bad" -gt 0 ]; then
+    FAIL=$((FAIL + syntax_bad))
+  else
+    echo "ok    the shell of the third version reads every file"
+  fi
+fi
+
 if [ "$FAIL" -gt 0 ]; then
   echo ""
   echo "bash-compat: $FAIL construct(s) that the shell of a machine of Apple does not know"
