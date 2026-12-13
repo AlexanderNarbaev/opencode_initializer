@@ -61,7 +61,7 @@ jobs:
         id: archive
         run: |
           set -euo pipefail
-          version="$(bash scripts/version-tool.py show)"
+          version="$(python3 scripts/version-tool.py show)"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "Building the archive of v${version}..."
           bash scripts/build-release-archive.sh "v${version}"

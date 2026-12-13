@@ -974,13 +974,36 @@ Push with `git push origin main && git push gitverse main`.
 ### Pre-push checklist
 
 ```bash
-bash tests/run_tests.sh                 # 378 passing on a clean checkout
-bash scripts/check-doc-counts.sh        # counts in README/AGENTS/docs match code
+bash tests/run_tests.sh                 # the whole suite
+bash scripts/check-doc-counts.sh        # the prose states what, never how much
 bash scripts/check-docs-parity.sh       # EN/RU pairs complete
+bash scripts/check-version-consistency.sh  # every place carries the same version
 bash scripts/update-platform-manifest.sh --check   # machine-readable inventory == code
 bash scripts/audit-module-reachability.sh --baseline src/data/dead-modules.baseline
+bash scripts/check-action-pinning.sh    # every action is pinned to a commit that is there
 shellcheck -S error $(git ls-files '*.sh')
 ```
+
+### The protection of the branch
+
+The branch `main` is protected: the checks of the project are required
+before a change lands, the branch is not rewritable, the history is
+linear, and the last push of a change is approved by a person before
+the branch opens for it.
+
+The protection is a setting of the mirror of the project, and a setting
+is not in the tree of the project. It is read with:
+
+```bash
+gh api repos/AlexanderNarbaev/opencode_initializer/branches/main/protection \
+  --jq '{checks: (.required_status_checks.checks | length), strict: .required_status_checks.strict}'
+```
+
+The checks that are required are the checks of the project: the build,
+the analysis of the code, the gates of the consistency, the scan of the
+security, the check of the shell and the suite. The check of the
+licence of the contributions is not one of them: it runs on a pull
+request, and the branch never takes a pull request.
 
 ### GitVerse specifics
 
