@@ -2,10 +2,11 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
+  workflow_dispatch:
 
-# The rights of the job are the rights the job needs.
+# The rights of the workflow are the least that the job needs.
 #
 # The rights were on the workflow, and the check of the rights looks
 # at what the workflow asks for: a workflow that asks for the right to
@@ -16,17 +17,130 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   release:
+    name: Release
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: write
+      issues: write
+      pull-requests: write
+      id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Create release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v3
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          generate_release_notes: true
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@1e60f620b9541dca151540d0b4f6b7ba2e8c0f4d # v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+
+      # The dependencies are installed without their scripts.
+      #
+      # The scripts of the dependencies of the release run with the
+      # rights of the release, and the release of a project does not
+      # need them: it builds a list of files.
+      - name: Install the dependencies
+        run: npm ci --ignore-scripts
+
+      # The archive of the release is built before the release is made.
+      #
+      # The release was made of the notes of the commits alone, and the
+      # archive of the project — the thing a person actually installs —
+      # was never in the release. The archive is built here, and the
+      # list of the files of the archive is checked: an archive that
+      # does not carry the installer is not a release.
+      - name: The archive of the release
+        id: archive
+        run: |
+          set -euo pipefail
+          version="$(bash scripts/version-tool.py show)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Building the archive of v${version}..."
+          bash scripts/build-release-archive.sh "v${version}"
+
+      # The release is made by the program of the release of the project.
+      #
+      # The program reads the commits, decides the version, writes the
+      # version in every place that carries it, builds the list of the
+      # changes and makes the release on the mirror of the project.
+      - name: The release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npx semantic-release
+
+      # The archive of the release is attached to the release.
+      #
+      # The archive was built before the release, and the release is
+      # made with the notes of the commits. The archive is what a
+      # person installs, and a release without it is a list of notes.
+      - name: Attach the archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="${{ steps.archive.outputs.version }}"
+          archive="opencode_initializer-${version}.tar.gz"
+          if [ ! -f "$archive" ]; then
+            echo "The archive of the release is not there: $archive" >&2
+            exit 1
+          fi
+          gh release upload "v${version}" "$archive" \
+            --clobber \
+            --repo "$GITHUB_REPOSITORY"
+          gh release upload "v${version}" "${archive}.sha256" \
+            --clobber \
+            --repo "$GITHUB_REPOSITORY"
+
+      # The archive is signed.
+      #
+      # The signature is made with the key of the release, without a
+      # key that anyone can read: the identity of the signer is the
+      # identity of the workflow of the project.
+      - name: The signature
+        if: ${{ success() }}
+        uses: sigstore/cosign-installer@b32d918a8e4f136f63a9c8024c94f566e4183af4 # v3
+        with:
+          cosign-release: 'v2.4.3'
+
+      - name: Sign the archive
+        if: ${{ success() }}
+        env:
+          COSIGN_EXPERIMENTAL: 'true'
+          VERSION: ${{ steps.archive.outputs.version }}
+        run: |
+          set -euo pipefail
+          archive="opencode_initializer-${VERSION}.tar.gz"
+          if [ -f "$archive" ]; then
+            cosign sign-blob --yes \
+              --output-signature "${archive}.sig" \
+              --output-certificate "${archive}.pem" \
+              "$archive"
+            echo "The archive of the release is signed."
+          else
+            echo "The archive of the release is not there — nothing to sign."
+          fi
+
+      - name: Attach the signature
+        if: ${{ success() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.archive.outputs.version }}
+        run: |
+          set -euo pipefail
+          archive="opencode_initializer-${VERSION}.tar.gz"
+          for suffix in sig pem; do
+            if [ -f "${archive}.${suffix}" ]; then
+              gh release upload "v${VERSION}" "${archive}.${suffix}" \
+                --clobber \
+                --repo "$GITHUB_REPOSITORY"
+            fi
+          done
