@@ -157,9 +157,10 @@ jobs:
           # time of the shell, and the shell of the third version does
           # not declare the functions that the compiler of today wants
           # it to declare. The warnings are warnings.
-          ./configure --prefix=/opt/bash32 --without-bash-malloc \
-            CFLAGS="-O2 -Wno-implicit-function-declaration -Wno-implicit-int -Wno-int-conversion -std=gnu89" >/dev/null
-          make -j"$(nproc)" >/dev/null
+          cd /tmp/bash32 && make distclean >/dev/null 2>&1 || true
+          ./configure --prefix=/opt/bash32 --without-bash-malloc --disable-pie \
+            CFLAGS="-O2 -Wno-implicit-function-declaration -Wno-implicit-int -Wno-int-conversion -Wno-old-style-definition -std=gnu89" >/dev/null
+          make -j2 >/dev/null
           sudo make install >/dev/null
           /opt/bash32/bin/bash --version | head -1
 

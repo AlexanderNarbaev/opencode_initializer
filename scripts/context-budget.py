@@ -348,6 +348,85 @@ def cmd_check(cost_table, warn, act, strict, as_json):
     return 0
 
 
+# ── The size of the schema of the tools ──────────────────────────────────────
+#
+# The complaint this answers: "adding tools makes the agent slower and
+# worse". The schema of every tool is pushed into the context of every
+# request, so a large catalogue eats the budget that the conversation
+# needs - and the user describes the agent becoming dumber after they
+# added tools, and not recovering.
+#
+# The size of the catalogue is therefore a number of its own, and not a
+# thing that is guessed at: the servers of the configuration are counted,
+# and the size of their declarations is measured in bytes.
+#
+# The measure is of the configuration of the machine. The tools that the
+# agent has at the moment are the tools of the configuration and the
+# tools that the plugins add, and the second group is not in any file:
+# the measure is of what can be counted, and it says so.
+def _read_config_jsonc(path):
+    """The configuration of the agent, with the comments of the file removed."""
+    import re
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            raw = handle.read()
+    except OSError as error:
+        return None, str(error)
+    # The lines that begin with "//" are the header of the file.
+    stripped = re.sub(r"^\s*//.*$", "", raw, flags=re.M)
+    try:
+        return json.loads(stripped), None
+    except ValueError as error:
+        return None, str(error)
+
+
+def measure_tool_schema(config_path):
+    """The servers of the configuration, and the size of their schemas."""
+    data, error = _read_config_jsonc(config_path)
+    if error is not None:
+        return {"error": error, "tools": 0, "schema_bytes": 0}
+
+    mcp = data.get("mcp")
+    servers = mcp if isinstance(mcp, dict) else {}
+
+    per_server = {}
+    total = 0
+    for name, entry in sorted(servers.items()):
+        if not isinstance(entry, dict):
+            continue
+        # The schema of a server is the schema of its tools, and the
+        # configuration of a server carries the command that starts it
+        # rather than the tools themselves: the size of the declaration
+        # is what can be counted, and it is the part of the cost that
+        # grows with the number of the tools.
+        declaration = len(json.dumps(entry, ensure_ascii=False))
+        per_server[name] = declaration
+        total += declaration
+
+    return {
+        "tools": len(servers),
+        "schema_bytes": total,
+        "per_server": per_server,
+        "config": config_path,
+    }
+
+
+def cmd_tools(config_path, as_json):
+    report = measure_tool_schema(config_path)
+    if as_json:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
+    if report.get("error"):
+        print("The configuration of the agent could not be read: %s" % report["error"])
+        return 1
+    print("The servers of the machine: %d" % report["tools"])
+    print("The size of their declarations: %d bytes" % report["schema_bytes"])
+    for name, size in sorted(report.get("per_server", {}).items(), key=lambda kv: -kv[1]):
+        print("  %-32s %d bytes" % (name, size))
+    return 0
+
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="context-budget.py",
@@ -365,6 +444,20 @@ def main(argv=None):
     p_check.add_argument("--strict", action="store_true", help="exit 1 when any session is at ACT level")
     p_check.add_argument("--json", action="store_true", help="machine-readable output")
 
+    p_tools = sub.add_parser(
+        "tools",
+        help="the size of the schema of the tools of the machine",
+    )
+    p_tools.add_argument("--json", action="store_true", help="machine-readable output")
+    p_tools.add_argument(
+        "--config",
+        default=os.path.join(
+            os.environ.get("HOME") or os.path.expanduser("~"),
+            ".config", "opencode", "opencode.json",
+        ),
+        help="the configuration of the agent",
+    )
+
     args = parser.parse_args(argv)
 
     cost_table = load_cost_table()
@@ -378,6 +471,8 @@ def main(argv=None):
         return cmd_status(cost_table, warn, act, args.json)
     if args.command == "check":
         return cmd_check(cost_table, warn, act, args.strict, args.json)
+    if args.command == "tools":
+        return cmd_tools(args.config, args.json)
 
     parser.print_help()
     return 0

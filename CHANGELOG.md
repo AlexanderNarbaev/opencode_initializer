@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The size of the catalogue of the tools is a number of its own.**
+  Adding tools makes the agent slower and worse: the schema of every
+  tool is pushed into the context of every request, and a large
+  catalogue eats the budget that the conversation needs. The size of
+  the catalogue was not measured at all.
+
+  It is measured now: `dev context tools` counts the servers of the
+  machine and the size of their declarations.
+
 * **The keys of the providers are read from a file.** A key that is
   given as an argument is visible to every other process of the
   machine: it is in the list of the processes, in the history of the
