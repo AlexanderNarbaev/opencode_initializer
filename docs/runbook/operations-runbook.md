@@ -988,8 +988,14 @@ shellcheck -S error $(git ls-files '*.sh')
 
 The branch `main` is protected: the checks of the project are required
 before a change lands, the branch is not rewritable, the history is
-linear, and the last push of a change is approved by a person before
-the branch opens for it.
+linear, and the branch is not deleted.
+
+The review of a person is not required, and the rights of the owner of
+the repository are not held back by the protection: the repository is
+worked on by one person, and a protection that nobody but the owner of
+the repository can satisfy is a protection that blocks the work. The
+checks of the project are what holds the change back — they run on
+every push, and they have to be green.
 
 The protection is a setting of the mirror of the project, and a setting
 is not in the tree of the project. It is read with:
