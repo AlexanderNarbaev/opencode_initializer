@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@1e60f620b9541dca151540d0b4f6b7ba2e8c0f4d # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4
         with:
           node-version: '24.24.0'
           cache: npm
@@ -107,7 +107,7 @@ jobs:
       # identity of the workflow of the project.
       - name: The signature
         if: ${{ success() }}
-        uses: sigstore/cosign-installer@b32d918a8e4f136f63a9c8024c94f566e4183af4 # v3
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
         with:
           cosign-release: 'v2.4.3'
 

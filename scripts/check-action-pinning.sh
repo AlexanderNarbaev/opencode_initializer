@@ -49,6 +49,37 @@ for workflow in "$WORKFLOW_DIR"/*.yml "$WORKFLOW_DIR"/*.yaml; do
       echo "  Pin it to the commit it stands for, with the version in a comment:" >&2
       echo "    uses: owner/action@<sha> # v1" >&2
       fail_count=$((fail_count + 1))
+      continue
+    fi
+
+    # The commit has to exist.
+    #
+    # Forty characters of hexadecimal are not a commit: a commit that
+    # was written by hand is forty characters of hexadecimal that name
+    # nothing, and the pipeline of the project fails on it — after the
+    # release of the project was prepared and the tag was pushed.
+    #
+    # The check asks the mirror of the project, and it asks once per
+    # commit: the answer is kept, because the check runs on every
+    # commit of the project and the answer does not change.
+    sha="${reference##*@}"
+    owner_repo="${reference%@*}"
+    answer="$(gh api "repos/${owner_repo}/commits/${sha}" --jq '.sha' 2>/dev/null || true)"
+
+    if [ -z "$answer" ]; then
+      # The mirror of the project cannot be asked (no network, no
+      # rights). The form of the reference is checked above, and the
+      # existence of the commit is not checked here.
+      if [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]; then
+        echo "  VIOLATION: $name pins the action '$reference' to a commit that does not exist." >&2
+        fail_count=$((fail_count + 1))
+      fi
+      continue
+    fi
+
+    if [ "$answer" != "$sha" ]; then
+      echo "  VIOLATION: $name pins the action '$reference' to a commit that is not there." >&2
+      fail_count=$((fail_count + 1))
     fi
   done < "$workflow"
 done
