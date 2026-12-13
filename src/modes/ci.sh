@@ -190,7 +190,23 @@ os.makedirs(out_dir, exist_ok=True)
 with open(f'{out_dir}/opencode.json', 'w') as f:
     json.dump(config, f, indent=2)
 print('CI opencode.json generated')
-" 2>/dev/null || warn "CI opencode.json generation failed"
+" 2>"$HOME/.cache/opencode-setup/ci-config.err" || {
+  # The reason is kept.
+  #
+  # The reason was thrown away, and the run said only that the
+  # configuration was not written. The reason is most often that the
+  # disk of the machine is full - and the machine that runs out of disk
+  # cannot be fixed by a message that says nothing.
+  _ci_reason="$(tail -3 "$HOME/.cache/opencode-setup/ci-config.err" 2>/dev/null | tr '\n' ' ')"
+  warn "CI opencode.json generation failed${_ci_reason:+: $_ci_reason}"
+  # The disk of the machine is the most common reason, and it is the one
+  # that the person of the machine can fix.
+  if grep -q 'No space left on device' "$HOME/.cache/opencode-setup/ci-config.err" 2>/dev/null; then
+    warn "The disk of the machine is full — the configuration of the agent is not written."
+    _disk_free="$(df -h "$HOME" 2>/dev/null | awk 'NR==2 {print $4}')"
+    warn "Free: ${_disk_free:-unknown}"
+  fi
+}
 
 log "CI/CD headless setup complete"
 log "Run: opencode --non-interactive 'check repo for issues'"

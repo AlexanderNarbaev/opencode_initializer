@@ -6,9 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# The rights of the workflow are the least that the jobs need.
+#
+# The right to write the findings was asked for on the workflow, and
+# no job of the workflow writes findings: the scanner reads the files
+# and says what it found. The check of the rights looks at what the
+# workflow asks for.
 permissions:
   contents: read
-  security-events: write
 
 concurrency:
   group: security-${{ github.ref }}

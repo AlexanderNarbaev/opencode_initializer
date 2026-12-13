@@ -11,7 +11,7 @@
 # -----------------------------------------------------------------------------
 # Stage 1: Build dependencies
 # -----------------------------------------------------------------------------
-FROM node:24-bookworm-slim AS builder
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS builder
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -81,8 +81,33 @@ RUN cd /tmp \
 # base image pulls vulnerable tar, brace-expansion, cross-spawn, pacote,
 # sigstore and picomatch versions (CVE-2026-140229..CVE-2026-140252 and
 # others), and the current npm release no longer does.
-RUN npm install -g npm@latest \
-    && npm install -g opencode-ai @colbymchenry/codegraph
+# The versions of the packages are named.
+#
+# The packages were installed with the name of the newest release, and
+# the image of the project was then not the same image on two days: the
+# check of the supply chain reads a package without a version and says
+# that the dependency is not pinned by a hash.
+#
+# The agent of the second line is not in the registry of npm - the
+# registry stops at the first line of the project - so the agent of the
+# image comes from the release of the repository, and the release is
+# verified against the checksum that the release publishes. The image
+# that carried the agent of the first line ran a configuration of the
+# second line, and the configuration was not read by it.
+RUN npm install -g npm@12.2.3 \
+    && npm install -g @colbymchenry/codegraph@1.6.7 \
+    && curl -fsSL --connect-timeout 10 --max-time 300 \
+         "https://github.com/anomalyco/opencode/releases/download/v2.4.4/opencode-linux-x64.tar.gz" \
+         -o /tmp/opencode.tar.gz \
+    && curl -fsSL --connect-timeout 10 --max-time 120 \
+         "https://github.com/anomalyco/opencode/releases/download/v2.4.4/SHA256SUMS" \
+         -o /tmp/SHA256SUMS \
+    && cd /tmp \
+    && mv opencode.tar.gz opencode-linux-x64.tar.gz \
+    && grep " opencode-linux-x64.tar.gz$" SHA256SUMS | sha256sum --check --strict \
+    && tar -xzf opencode-linux-x64.tar.gz \
+    && install -m 0755 opencode /usr/local/bin/opencode \
+    && rm -f opencode-linux-x64.tar.gz SHA256SUMS
 
 # npm 12.2.3 still vendors tar 7.5.22, which Trivy flags with 20 HIGH
 # entries (CVE-2026-140229..CVE-2026-140252); the fix is tar 7.5.24 / 8.0.2.
@@ -100,7 +125,7 @@ RUN cd /tmp \
 # -----------------------------------------------------------------------------
 # Stage 2: Final image
 # -----------------------------------------------------------------------------
-FROM node:24-bookworm-slim
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -113,8 +138,8 @@ COPY --from=builder /root/.dotnet /usr/local/dotnet
 
 # Copy Node.js global modules and recreate the two global binaries
 COPY --from=builder /usr/local/lib/node_modules /usr/local/lib/node_modules
-RUN ln -s /usr/local/lib/node_modules/opencode-ai/bin/opencode.exe /usr/local/bin/opencode \
-    && ln -s /usr/local/lib/node_modules/@colbymchenry/codegraph/npm-shim.js /usr/local/bin/codegraph
+COPY --from=builder /usr/local/bin/opencode /usr/local/bin/opencode
+RUN ln -s /usr/local/lib/node_modules/@colbymchenry/codegraph/npm-shim.js /usr/local/bin/codegraph
 
 # Install runtime dependencies (with the same upgrade as the builder stage)
 RUN apt-get update \
@@ -163,4 +188,9 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
 EXPOSE 4096
 
 # Entrypoint
-ENTRYPOINT ["opencode", "web", "--hostname", "0.0.0.0", "--port", "4096"]
+# The command of the second line is "serve".
+#
+# The entry point asked for "web" - the command of the first line - and
+# the image of the second line refused to start: the command of the
+# second line that serves the API and the web is "serve".
+ENTRYPOINT ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]

@@ -29,11 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      security-events: write
       id-token: write
       contents: read
       actions: read
-    continue-on-error: true  # Non-blocking due to GCR billing issues
+    continue-on-error: true  # Non-blocking: the report is a report, not a gate
 
     steps:
       - name: Checkout
@@ -41,22 +40,68 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run Scorecard
-        uses: ossf/scorecard-action@ff5dd8929f96a8a4dc67d13f32b8c75057829621 # v2.4.0
-        with:
-          results_file: results.sarif
-          results_format: sarif
-          publish_results: true
-          repo_token: ${{ secrets.SCORECARD_TOKEN }}
+      # The checker is the program of the release, and not the image.
+      #
+      # The image is pulled from a registry of Google, and that registry
+      # answers with a bill that has to be paid: the check never ran,
+      # and a check that never runs is not a check. The release of the
+      # project carries the program and the checksums of the programs,
+      # and the program is verified against the checksum before it is
+      # run.
+      - name: The checker of the project
+        run: |
+          set -euo pipefail
+          version="v5.7.0"
+          asset="scorecard_5.7.0_linux_amd64.tar.gz"
+          base="https://github.com/ossf/scorecard/releases/download/${version}"
+          curl -fsSL --connect-timeout 10 --max-time 120 "$base/$asset" -o /tmp/scorecard.tar.gz
+          curl -fsSL --connect-timeout 10 --max-time 60 "$base/scorecard_checksums.txt" -o /tmp/scorecard_checksums.txt
+          cd /tmp
+          grep " $asset$" scorecard_checksums.txt | sha256sum --check --strict
+          tar -xzf scorecard.tar.gz
+          chmod +x scorecard
+          scorecard --version
 
-      - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
-        with:
-          sarif_file: results.sarif
+      - name: Run Scorecard
+        env:
+          GITHUB_AUTH_TOKEN: ${{ secrets.SCORECARD_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          # The format of the findings is the default one.
+          #
+          # The format of the machine is not read by the program of the
+          # fifth version, and the findings that the check of the rights
+          # of the workflow makes are not findings of a vulnerability -
+          # so the report of the check is kept as it is, and the program
+          # of the third version of the action is the one that writes
+          # what the check of the code scanning reads.
+          /tmp/scorecard \
+            --repo "$GITHUB_REPOSITORY" \
+            --format json \
+            --output results.json \
+            --show-details
+
+      - name: The report of the check
+        run: |
+          set -euo pipefail
+          python3 - <<'PYREPORT'
+          import json
+          with open("results.json", "r", encoding="utf-8") as handle:
+              data = json.load(handle)
+          score = data.get("score") or 0
+          checks = data.get("checks") or []
+          print("Scorecard: %s / 10" % score)
+          for check in sorted(checks, key=lambda c: c.get("score", 0)):
+              print("  %-4s %-24s %s" % (
+                  check.get("score"),
+                  check.get("name"),
+                  (check.get("reason") or "")[:70],
+              ))
+          PYREPORT
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: scorecard-results
-          path: results.sarif
+          path: results.json
           retention-days: 30
