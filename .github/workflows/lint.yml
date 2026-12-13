@@ -145,32 +145,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: The shell of the third version
+      - name: Every file is read by the shell of the third version
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq build-essential bison
-          curl -fsSL --max-time 300 https://ftp.gnu.org/gnu/bash/bash-3.2.57.tar.gz -o /tmp/bash32.tar.gz
-          mkdir -p /tmp/bash32 && tar -xzf /tmp/bash32.tar.gz -C /tmp/bash32 --strip-components=1
-          cd /tmp/bash32
-          # The compiler of today is stricter than the compiler of the
-          # time of the shell, and the shell of the third version does
-          # not declare the functions that the compiler of today wants
-          # it to declare. The warnings are warnings.
-          cd /tmp/bash32 && make distclean >/dev/null 2>&1 || true
-          ./configure --prefix=/opt/bash32 --without-bash-malloc --disable-pie \
-            CFLAGS="-O2 -Wno-implicit-function-declaration -Wno-implicit-int -Wno-int-conversion -Wno-old-style-definition -std=gnu89" >/dev/null
-          make -j2 >/dev/null
-          sudo make install >/dev/null
-          /opt/bash32/bin/bash --version | head -1
-
-      - name: Every file is read by it
-        run: |
-          set -euo pipefail
+          # The image of the shell of the third version is the shell
+          # itself: the sources of that shell do not build with the
+          # compiler of today without a patch, and a gate that fails to
+          # build is a gate that checks nothing.
           failed=0
           while IFS= read -r file; do
             [ -n "$file" ] || continue
-            if ! out=$(/opt/bash32/bin/bash -n "$file" 2>&1); then
+            if ! out=$(docker run --rm -v "$PWD:/src:ro" -w /src bash@sha256:c96e207d53f6a1cd1758e53319fb534940b0715547f0db50b498e36db743015a                         bash -n "$file" 2>&1); then
               echo "FAIL $file"
               echo "$out" | head -3
               failed=1

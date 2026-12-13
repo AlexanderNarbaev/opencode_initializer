@@ -32,6 +32,16 @@
 
 ### Added
 
+* **The manager of a tool is named, and not guessed at.** `mise`,
+  `asdf`, `nvm`, `pyenv` and the packages of the system all install the
+  same program, and which one wins depends on the order of the PATH.
+  The result changes between machines and between sessions, and the
+  user cannot reproduce a working setup on a colleague's machine.
+
+  The owner of a tool is read from the path of the program now, and the
+  installer says so when the machine already has another manager for
+  the tool the project installs.
+
 * **The size of the catalogue of the tools is a number of its own.**
   Adding tools makes the agent slower and worse: the schema of every
   tool is pushed into the context of every request, and a large

@@ -4,6 +4,20 @@ set -euo pipefail
 
 if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ] || [ "${CI_MODE:-false}" = "true" ]) && _gate "INTERACTIVE_DO_NODE"; then
   section "Node.js 24"
+
+  # The manager that already has the Node is named.
+  #
+  # The project installs the Node into the home of the machine, and the
+  # machine may already have another manager for the same tool. The
+  # two do not fight - the one that comes first in the PATH wins - but
+  # the result of the install then depends on the order of the PATH,
+  # and the user cannot reproduce it on another machine.
+  _node_owner="$(_tool_owner node 2>/dev/null || echo none)"
+  if _tool_owner_conflict node "$_node_owner"; then
+    warn "The Node of this machine is managed by $_node_owner — the project installs its own into $HOME/.n"
+    warn "The one that wins is the one that comes first in the PATH. Remove the other to have the same result on every machine."
+  fi
+
   N_PREFIX="${N_PREFIX:-$HOME/.n}"
   mkdir -p "$N_PREFIX" ~/.npm-global
   npm config set prefix ~/.npm-global 2>/dev/null || true

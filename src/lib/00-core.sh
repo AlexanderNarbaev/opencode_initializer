@@ -78,6 +78,78 @@ _pkg_install() {
 # the packages and it waits for the answer of the network: a machine
 # behind a proxy that does not answer waited for the answer until the
 # wait was the length of the install.
+# _tool_owner TOOL
+#
+# Who owns the tool on this machine.
+#
+# The complaint this answers: "mise, asdf, nvm, pyenv and the packages
+# of the system all install the same program, and which one wins
+# depends on the order of the PATH. The result changes between
+# machines and between sessions, and the user cannot reproduce a
+# working setup on a colleague's machine."
+#
+# The owner is named, and not guessed at: the path of the program says
+# who put it there.
+_tool_owner() {
+  local tool="$1"
+  local path
+  path="$(command -v "$tool" 2>/dev/null || true)"
+  [ -n "$path" ] || { printf 'none'; return 0; }
+
+  case "$path" in
+    "$HOME/.n/"*)                 printf 'n'; return 0 ;;
+    "$HOME/.nvm/"*)               printf 'nvm'; return 0 ;;
+    "$HOME/.local/share/mise/"*)  printf 'mise'; return 0 ;;
+    "$HOME/.asdf/"*)              printf 'asdf'; return 0 ;;
+    "$HOME/.pyenv/"*)             printf 'pyenv'; return 0 ;;
+    "$HOME/.rbenv/"*)             printf 'rbenv'; return 0 ;;
+    "$HOME/.local/share/mise/"*)  printf 'mise'; return 0 ;;
+    /usr/local/bin/*)             printf 'system'; return 0 ;;
+    /usr/bin/*|/bin/*)            printf 'system'; return 0 ;;
+    "$HOME/.local/node"*)         printf 'project'; return 0 ;;
+    "$HOME/.local/bin"*)          printf 'local'; return 0 ;;
+    "$HOME/.local/share/"*)       printf 'local'; return 0 ;;
+    /usr/local/*|/opt/*)          printf 'system'; return 0 ;;
+  esac
+
+  # A path that no manager of the tools is known to own is the path of
+  # the system, and not an unknown: the tool is there, and the machine
+  # uses it.
+  printf 'system'
+  return 0
+}
+
+# _tool_owner_conflict TOOL OWNER
+#
+# Is the manager of the project at odds with the manager that is already
+# on the machine?
+#
+# The project installs the tools of its own registry into the home of
+# the machine, and the machine may already have another manager for
+# the same tool. The two do not fight - the one that comes first in the
+# PATH wins - but the result of the install then depends on the order
+# of the PATH, and the user cannot reproduce it on another machine.
+_tool_owner_conflict() {
+  local tool="$1" owner="$2"
+  case "$owner" in
+    none|unknown|project) return 1 ;;
+  esac
+  # The manager that the project uses is "n" for the Node and the home
+  # of the machine for the rest. The manager that the project uses is
+  # not a conflict: it is the manager that the project expects.
+  case "$tool:$owner" in
+    node:n) return 1 ;;
+    node:nvm|mise|asdf) return 0 ;;
+    python:pyenv|mise|asdf) return 0 ;;
+    go:asdf|mise) return 0 ;;
+    ruby:rbenv|asdf|mise) return 0 ;;
+    rust:asdf|mise) return 0 ;;
+    java:asdf|mise|sdk) return 0 ;;
+    bun:asdf|mise) return 0 ;;
+  esac
+  return 1
+}
+
 _pkg_update() {
   local bound="${PKG_TIMEOUT:-180}"
   case "$PKG_MANAGER" in
