@@ -98,6 +98,23 @@ if ! grep -qE 'npm install -g [a-z@][^ ]*[^@[:space:]]' "$DOCKERFILE"; then
   ok "every package of the image is named by a version"
 fi
 
+# The installer of Rust is a file that is checked, and not a stream that
+# is piped into a shell.
+#
+# The stream was the program of the machine of the person who wrote the
+# line, and it ran with the rights of the image.
+if grep -qE 'curl[^|]*\|[[:space:]]*sh' "$DOCKERFILE"; then
+  no "the image pipes a download into a shell"
+else
+  ok "the image does not pipe a download into a shell"
+fi
+
+if grep -q 'RUSTUP_SHA256' "$DOCKERFILE" && grep -q 'sha256sum --check --strict' "$DOCKERFILE"; then
+  ok "the installer of Rust in the image is checked against its checksum"
+else
+  no "the installer of Rust in the image is not checked against its checksum"
+fi
+
 # The version of the agent of the image is the version of the registry of
 # the tools.
 expected_version="$(python3 -c "

@@ -38,8 +38,22 @@ RUN curl -fsSL https://go.dev/dl/go1.26.11.linux-amd64.tar.gz \
 ENV PATH="/usr/local/go/bin:${PATH}"
 
 # Install Rust (stable toolchain)
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-    | sh -s -- -y --profile minimal --default-toolchain stable
+# The installer of Rust is a file, and not a stream that is piped into a
+# shell.
+#
+# The stream was the program of the machine of the person who wrote the
+# line, and it ran with the rights of the image. The file is verified
+# against the checksum that the project of Rust publishes, and the
+# checksum is the one of the file of today - a newer file is a newer
+# checksum, and the change is visible in the review.
+ARG RUSTUP_SHA256="b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55"
+RUN curl --proto '=https' --tlsv1.2 -fsSL --connect-timeout 10 --max-time 300 \
+        https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init \
+        -o /tmp/rustup-init \
+    && echo "${RUSTUP_SHA256}  /tmp/rustup-init" | sha256sum --check --strict \
+    && chmod +x /tmp/rustup-init \
+    && /tmp/rustup-init -y --profile minimal --default-toolchain stable \
+    && rm -f /tmp/rustup-init
 ENV CARGO_HOME="/root/.cargo" \
     RUSTUP_HOME="/root/.rustup" \
     PATH="/root/.cargo/bin:${PATH}"
