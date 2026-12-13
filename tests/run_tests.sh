@@ -86,8 +86,10 @@ if [ -z "$TIMEOUT_BIN" ]; then
 fi
 
 run_with_timeout() {
+  local timeout="${1:-$TEST_TIMEOUT}"
+  shift
   if [ -n "$TIMEOUT_BIN" ]; then
-    "$TIMEOUT_BIN" "$TEST_TIMEOUT" "$@"
+    "$TIMEOUT_BIN" "$timeout" "$@"
   else
     "$@"
   fi
@@ -110,7 +112,7 @@ run_test() {
   printf "  %-55s " "$name"
   local before output rc
   before="$(sandbox_log_lines)"
-  output=$(run_with_timeout bash -c "$cmd" 2>&1) && rc=0 || rc=$?
+  output=$(run_with_timeout "$TEST_TIMEOUT" bash -c "$cmd" 2>&1) && rc=0 || rc=$?
   if [ "$rc" -eq 0 ]; then
     echo "PASS"
     PASS=$((PASS + 1))
@@ -126,13 +128,36 @@ run_test() {
   report_intercepts "$before"
 }
 
+# The time a single file of tests is given.
+#
+# The bound is one for every file, and the files that look at the
+# machine - the health of it, the plan of the run - take minutes. The
+# bound was raised for the whole run, and every file of the suite then
+# had the minutes of the slowest one.
+#
+# The bound of a file is the bound of the run, and the files that need
+# more say so by themselves.
+_test_file_timeout() {
+  local file="$1"
+  local declared=""
+  if [ -f "$file" ]; then
+    declared="$(grep -m 1 -oE '^#[[:space:]]*TEST_TIMEOUT=[0-9]+' "$file" 2>/dev/null | grep -oE '[0-9]+' || true)"
+  fi
+  if [ -n "$declared" ] && [ "$declared" -gt "$TEST_TIMEOUT" ]; then
+    printf '%s' "$declared"
+  else
+    printf '%s' "$TEST_TIMEOUT"
+  fi
+}
+
 run_test_file() {
   local name="$1" file="$2"
   TOTAL=$((TOTAL + 1))
   printf "  %-55s " "$name"
-  local before output rc
+  local before output rc file_timeout
+  file_timeout="$(_test_file_timeout "$file")"
   before="$(sandbox_log_lines)"
-  output=$(run_with_timeout bash "$file" 2>&1) && rc=0 || rc=$?
+  output=$(run_with_timeout "$file_timeout" bash "$file" 2>&1) && rc=0 || rc=$?
   if [ "$rc" -eq 0 ]; then
     echo "PASS"
     PASS=$((PASS + 1))

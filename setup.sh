@@ -242,6 +242,22 @@ USAGE
 
 # ── Source infrastructure (must be first) ────────────────────────────────────
 source "$SCRIPT_DIR/src/lib/helpers.sh"
+# The mirrors are resolved when the installer installs something.
+#
+# The resolution asks every mirror whether it answers, and it waits for
+# the answer: the loading of the core module took twenty-three seconds
+# on a machine with a slow answer, and the modes that only look at the
+# machine - the health of it, the plan of the run - paid for it without
+# installing anything.
+#
+# The block is before the core module, because the core module is what
+# resolves the mirrors.
+if [ "${SKIP_MIRROR_RESOLVE:-false}" != "true" ]; then
+  case "${1:-}" in
+    --health|--dry-run|--help|--print-config) export SKIP_MIRROR_RESOLVE=true ;;
+  esac
+fi
+
 source "$SCRIPT_DIR/src/lib/00-core.sh"
 source "$SCRIPT_DIR/src/lib/01-error-recovery.sh"
 source "$SCRIPT_DIR/src/lib/02-wal-fix.sh"
@@ -295,6 +311,14 @@ CI_MODE="false"
 # before the core module was asked it, and the configuration of the
 # machine would never be read.
 export ISOLATED_CIRCUIT="${ISOLATED_CIRCUIT:-}"
+
+# The mirrors are resolved when the installer installs something.
+#
+# The resolution asks every mirror whether it answers, and it waits for
+# the answer: the loading of the core module took twenty-three seconds
+# on a machine with a slow answer, and the modes that only look at the
+# machine - the health of it, the plan of the run - paid for it without
+# installing anything.
 NEW_PROJECT_DIR=""
 # shellcheck disable=SC2034  # API key vars assigned from CLI args, exported for child processes at ~L490
 # The keys are read from a file before the arguments are read.

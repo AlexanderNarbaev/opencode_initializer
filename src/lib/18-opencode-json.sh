@@ -191,13 +191,21 @@ def pkg_installed(pkg_name):
                 else:
                     if _line.startswith("/") or not _line:
                         continue
-                if _line.startswith("(") or " " not in _line:
-                    # The line that says the directory, and the line
-                    # that says the listing is empty.
+                if _line.startswith("("):
+                    # The line that says the listing is empty.
                     continue
-                _name = _line.split("@", 1)[0].strip()
+                # The name of a package is on a line of its own, and it
+                # is not a line of a tree.
+                #
+                # The line was read as a name only when it held a
+                # space, and the name of a package does not hold one:
+                # the package with a scope was never found, and the
+                # configuration was written without it.
+                _name = _line.rsplit("@", 1)[0].strip() if _line.startswith("@") \
+                    else _line.split("@", 1)[0].strip()
                 if _name:
                     _global_packages_.add(_name)
+
         except Exception:
             pass
         try:
@@ -1729,6 +1737,29 @@ PYGEN
   }
 
   RESULT=$(generate_opencode_json)
+
+  # The cache of the plugins is cleared before the configuration of the
+  # agent is written.
+  #
+  # The cache of OpenCode holds the archives of the versions that were
+  # installed once, and it holds the archive of the newest version as
+  # well. The agent loads a plugin from the cache and from the global
+  # installation, so a cache that holds both the newest version and an
+  # older one loads the plugin twice - and the list of the plugins
+  # showed each of them twice.
+  #
+  # The cache is cleared here, because this is the moment the
+  # configuration of the agent is written, and this is the moment the
+  # agent will read it.
+  if [ -z "${OPENCODE_REGISTRY:-}" ] && [ -z "${OPENCODE_CONFIG_PATH:-}" ]; then
+    if declare -f _prune_plugin_cache >/dev/null 2>&1; then
+      _prune_plugin_cache
+    elif [ -f "$SCRIPT_DIR/src/lib/12a-plugin-cache.sh" ]; then
+      # shellcheck disable=SC1091
+      source "$SCRIPT_DIR/src/lib/12a-plugin-cache.sh" 2>/dev/null || true
+      declare -f _prune_plugin_cache >/dev/null 2>&1 && _prune_plugin_cache
+    fi
+  fi
 
   # The limit of the budget is applied to the configuration of the
   # machine.

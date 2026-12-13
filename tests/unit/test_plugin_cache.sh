@@ -35,7 +35,7 @@ JSON
 
 HOME="$sandbox/home" bash -c '
   source "'"$PROJECT_DIR"'/src/lib/helpers.sh" >/dev/null 2>&1 || true
-  source "'"$PROJECT_DIR"'/src/lib/12-mcp-lsp.sh" >/dev/null 2>&1 || true
+  source "'"$PROJECT_DIR"'/src/lib/12a-plugin-cache.sh" >/dev/null 2>&1 || true
   _prune_plugin_cache >/dev/null 2>&1 || true
 ' >/dev/null 2>&1
 
@@ -53,9 +53,10 @@ fi
 
 # ── The download cache is cleared as well ──────────────────────────────────
 mkdir -p "$sandbox/home/.cache/opencode/npm/opencode-swarm@7.197.3"
+mkdir -p "$sandbox/home/.cache/opencode/npm/opencode-swarm@latest"
 HOME="$sandbox/home" bash -c '
   source "'"$PROJECT_DIR"'/src/lib/helpers.sh" >/dev/null 2>&1 || true
-  source "'"$PROJECT_DIR"'/src/lib/12-mcp-lsp.sh" >/dev/null 2>&1 || true
+  source "'"$PROJECT_DIR"'/src/lib/12a-plugin-cache.sh" >/dev/null 2>&1 || true
   _prune_plugin_cache >/dev/null 2>&1 || true
 ' >/dev/null 2>&1
 
@@ -63,6 +64,18 @@ if [ -d "$sandbox/home/.cache/opencode/npm/opencode-swarm@7.197.3" ]; then
   fail "the archive of the version that is not installed is gone"
 else
   pass "the archive of the version that is not installed is gone"
+fi
+
+# ── The pointer of the newest version stays ────────────────────────────────
+#
+# The archive of the newest version is the pointer that says which
+# version a name without a version means, and the agent resolves the
+# name through it. It is not a copy of the plugin: it was taken away, and
+# the agent loaded no plugin at all.
+if [ -d "$sandbox/home/.cache/opencode/npm/opencode-swarm@latest" ]; then
+  pass "the pointer of the newest version stays"
+else
+  fail "the pointer of the newest version stays"
 fi
 
 echo "RESULTS: $PASS pass, $FAIL fail"

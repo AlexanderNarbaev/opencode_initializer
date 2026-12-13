@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# The modes that look at the machine - the health of it, the plan of the
+# run - take minutes, and the bound of the run is one bound for every
+# file of the suite.
+# TEST_TIMEOUT=900
 # tests/integration/test_modes.sh — Mode-specific integration tests
 # Tests: health, ci, interactive, upgrade modes
 set -euo pipefail

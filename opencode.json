@@ -500,7 +500,7 @@
   },
   "plugin": [
     [
-      "@tarquinen/opencode-dcp@3.2.0",
+      "@tarquinen/opencode-dcp",
       {
         "compress": {
           "enabled": true,
@@ -515,12 +515,12 @@
         }
       }
     ],
-    "opencode-token-tracker@2.0.0",
-    "opencode-auto-fallback@0.4.61",
-    "opencode-supermemory@2.0.17",
-    "opencode-swarm@7.197.3",
-    "opencode-goal-plugin@0.11.0",
-    "opencode-orchestrator@2.0.15"
+    "opencode-token-tracker",
+    "opencode-auto-fallback",
+    "opencode-supermemory",
+    "opencode-swarm",
+    "opencode-goal-plugin",
+    "opencode-orchestrator"
   ],
   "mcp": {
     "context7": {
