@@ -13,7 +13,7 @@
 # The file is here because the program of the continuous fuzzing looks
 # for it in the place it expects, and a project that has the fuzzing
 # and does not have this file has a fuzzing that never runs.
-FROM golang:1.24-bookworm
+FROM golang@sha256:1a6d4452c65dea36aac2e2d606b01b4a029ec90cc1ae53890540ce6173ea77ac
 
 # The tree of the project.
 WORKDIR /src

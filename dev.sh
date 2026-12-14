@@ -162,9 +162,33 @@ cmd_update() {
 
   section "npm global packages"
   npm update -g 2>/dev/null || true
-  for pkg in opencode-ai c7-mcp-server agent-browser-mcp-server opencode-codegraph open-orchestra; do
-    npm install -g "$pkg@latest" --prefer-offline 2>/dev/null && log "npm: $pkg" || warn "npm: $pkg failed"
-  done
+  # The packages are installed with the version that the registry of the
+  # plugins holds, and not with the newest one that the registry of npm
+  # holds.
+  #
+  # The newest one is a name that moves: the machine that installed it
+  # in the morning and the machine that installed it in the evening have
+  # different plugins, and the machine of the person does not know which
+  # one it has. The version is in the tree of the project, and the tree
+  # is the same on every machine.
+  #
+  # The list of the packages was written here by hand, and one of the
+  # names in it was a name that no longer exists in the registry of npm
+  # — the installation of the update failed on a package that is not
+  # there.
+  while IFS= read -r pkg; do
+    [ -n "$pkg" ] || continue
+    npm install -g "$pkg" --prefer-offline 2>/dev/null && log "npm: $pkg" || warn "npm: $pkg failed"
+  done < <(python3 -c "
+import json
+with open('$SCRIPTS_DIR/src/data/plugins.json', encoding='utf-8') as handle:
+    data = json.load(handle)
+for entry in data.get('plugins') or []:
+    name = entry.get('name')
+    version = entry.get('version')
+    if name and version and entry.get('channel') == 'v2':
+        print(f'{name}@{version}')
+" 2>/dev/null)
 
   command -v uv &>/dev/null && uv self update 2>/dev/null && log "uv updated"
 

@@ -5,49 +5,57 @@
       "name": "@tarquinen/opencode-dcp",
       "channel": "v2",
       "critical": true,
-      "note": "The control plane of the agent: the sessions, the tools and the state of the run."
+      "note": "The control plane of the agent: the sessions, the tools and the state of the run.",
+      "version": "3.2.2"
     },
     {
       "name": "opencode-token-tracker",
       "channel": "v2",
       "critical": true,
-      "note": "The record of every call, and the report of what it cost."
+      "note": "The record of every call, and the report of what it cost.",
+      "version": "2.0.0"
     },
     {
       "name": "opencode-auto-fallback",
       "channel": "v2",
       "critical": true,
-      "note": "The route that keeps the run going when the provider that was chosen is gone."
+      "note": "The route that keeps the run going when the provider that was chosen is gone.",
+      "version": "0.4.61"
     },
     {
       "name": "opencode-supermemory",
       "channel": "v2",
       "critical": true,
-      "note": "The memory that spans the sessions of the machine."
+      "note": "The memory that spans the sessions of the machine.",
+      "version": "2.3.0"
     },
     {
       "name": "opencode-swarm",
       "channel": "v2",
       "critical": true,
-      "note": "The many agents that work on one task at the same time."
+      "note": "The many agents that work on one task at the same time.",
+      "version": "7.207.12"
     },
     {
       "name": "opencode-goal-plugin",
       "channel": "v2",
       "critical": true,
-      "note": "The goal that the run is held to, and the check that it is met."
+      "note": "The goal that the run is held to, and the check that it is met.",
+      "version": "0.11.4"
     },
     {
       "name": "opencode-orchestrator",
       "channel": "v2",
       "critical": true,
-      "note": "The orchestration of the steps of a task, and the state of the plan."
+      "note": "The orchestration of the steps of a task, and the state of the plan.",
+      "version": "2.0.21"
     },
     {
       "name": "opencode-codegraph",
       "channel": "v1",
       "critical": false,
-      "note": "Does not load on the second version of OpenCode."
+      "note": "Does not load on the second version of OpenCode.",
+      "version": "0.1.38"
     },
     {
       "name": "opencode-vibeguard",
