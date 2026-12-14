@@ -36,7 +36,13 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/release-archive.XXXXXX")"
 cleanup() { rm -rf "$STAGE"; }
 trap cleanup EXIT
 
-mkdir -p "$STAGE/opencode_initializer"
+# The directory of the archive carries the version.
+#
+# The person who unpacks the archive sees a directory, and the name of
+# it says what is inside: "opencode_initializer-16.2.0" says the
+# version of the project and "opencode_initializer" does not.
+ARCHIVE_DIR="opencode_initializer-${VERSION}"
+mkdir -p "$STAGE/${ARCHIVE_DIR}"
 
 # The paths of the release.
 #
@@ -95,33 +101,33 @@ for path in "${RELEASE_PATHS[@]}"; do
           --exclude='dist' \
           --exclude='opencode-cockpit' \
           -cf - "$path" \
-        ) | tar -xf - -C "$STAGE/opencode_initializer"
+        ) | tar -xf - -C "$STAGE/${ARCHIVE_DIR}"
       else
-        cp "$path" "$STAGE/opencode_initializer/$path"
+        cp "$path" "$STAGE/${ARCHIVE_DIR}/$path"
       fi
       ;;
     *)
-      cp "$path" "$STAGE/opencode_initializer/$path"
+      cp "$path" "$STAGE/${ARCHIVE_DIR}/$path"
       ;;
   esac
 done
 
 # The archive is worthless without the installer.
-if [ ! -f "$STAGE/opencode_initializer/setup.sh" ]; then
+if [ ! -f "$STAGE/${ARCHIVE_DIR}/setup.sh" ]; then
   echo "build-release-archive: the archive does not carry the installer." >&2
   exit 1
 fi
 
 # The list of the files of the archive, and the sum of them.
 (
-  cd "$STAGE/opencode_initializer"
+  cd "$STAGE/${ARCHIVE_DIR}"
   find . -type f | LC_ALL=C sort > "$STAGE/manifest.txt"
 )
 
 rm -f "$ARCHIVE"
 tar -czf "$ARCHIVE" \
   --owner=0 --group=0 --numeric-owner \
-  -C "$STAGE" opencode_initializer
+  -C "$STAGE" "${ARCHIVE_DIR}"
 
 # The sum of the archive, next to the archive.
 sha256sum "$ARCHIVE" > "${ARCHIVE}.sha256"
