@@ -134,6 +134,27 @@ function checkBin(name) {
 // launched through "uvx" with the program as an argument, or through an
 // absolute path, and looking for a program with the name of the server
 // said "missing" for servers that were running.
+// machineProblems asks the program that finds the problems of the
+// machine.
+//
+// The program is the one that the panel of the terminal uses too, so
+// the two panels cannot disagree about what is wrong with the machine.
+function machineProblems() {
+  try {
+    const script = path.join(__dirname, '..', '..', 'scripts', 'machine-problems.sh');
+    if (!fs.existsSync(script)) return [];
+    const out = execSync(`bash "${script}" --json 2>/dev/null`, {
+      encoding: 'utf-8',
+      timeout: 30000,
+      maxBuffer: 1024 * 1024,
+    });
+    const parsed = JSON.parse(out);
+    return Array.isArray(parsed.problems) ? parsed.problems : [];
+  } catch (e) {
+    return [];
+  }
+}
+
 function checkMcp(server) {
   if (!server || typeof server !== 'object') return false;
   const command = server.command;
@@ -249,74 +270,13 @@ const server = http.createServer((req, res) => {
     //
     // Every problem carries the command that fixes it, so the panel is
     // not a report about the machine but a way to repair it.
-    const problems = [];
-    if (!cfg) {
-      problems.push({
-        what: 'The configuration of the agent is not there.',
-        why: 'The machine has never run the installer.',
-        fix: 'bash setup.sh --fix-config',
-      });
-    } else {
-      // The servers that are turned off are not problems.
-      //
-      // A server that the person of the machine turned off — a server
-      // that needs a key, or a server that lives outside the machine —
-      // is not ready, and it was never meant to be. The panel listed it
-      // as broken, and the person of the machine was told to reinstall
-      // the project because of a server that they had turned off.
-      const readyMcp = [];
-      const readyLsp = [];
-      Object.entries(cfg.mcp || {}).forEach(([name, server]) => {
-        if (server && server.enabled === false) return;
-        if (server && (server.type === 'remote' || server.url)) return;
-        readyMcp.push([name, server]);
-      });
-      Object.entries(cfg.lsp || {}).forEach(([name, server]) => {
-        if (server && server.enabled === false) return;
-        readyLsp.push([name, server]);
-      });
-
-      readyMcp.forEach(([name, server]) => {
-        if (!checkMcp(server)) {
-          const cmd = Array.isArray(server.command) ? server.command.join(' ') : (server.command || '');
-          problems.push({
-            what: `The MCP server ${name} is not ready.`,
-            why: cmd ? `The program ${cmd} is not answering.` : 'The server has no command.',
-            fix: 'bash setup.sh --reinit',
-            kind: 'mcp', name,
-          });
-        }
-      });
-      readyLsp.forEach(([name, server]) => {
-        if (!checkMcp(server)) {
-          const cmd = Array.isArray(server.command) ? server.command.join(' ') : (server.command || '');
-          problems.push({
-            what: `The language server ${name} is not ready.`,
-            why: cmd ? `The program ${cmd} is not answering.` : 'The server has no command.',
-            fix: 'bash setup.sh --reinit',
-            kind: 'lsp', name,
-          });
-        }
-      });
-      infraList.forEach(([n, p2]) => {
-        if (!checkPort(p2)) {
-          problems.push({
-            what: `The service ${n} is not answering on the port ${p2}.`,
-            why: 'The service of the infrastructure is not running.',
-            fix: 'bash dev.sh infra up',
-            kind: 'infra', name: n,
-          });
-        }
-      });
-      if (!cfg.model) {
-        problems.push({
-          what: 'The configuration does not name a model.',
-          why: 'The agent has no model to talk with.',
-          fix: 'bash setup.sh --fix-config',
-        });
-      }
-    }
-
+    // The problems of the machine are read from the program that
+    // finds them.
+    //
+    // The program is the one that both panels use — the panel of the
+    // web and the panel of the terminal — so the two of them cannot
+    // disagree about what is wrong with the machine.
+    const problems = machineProblems();
     json(res, {
       problems,
       providers: cfg ? Object.keys(cfg.provider||{}).length : 0,

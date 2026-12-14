@@ -58,7 +58,24 @@ else
   no "the machine does not say what is wrong"
 fi
 
-if grep -q "what:" "$SERVER" && grep -q "fix:" "$SERVER"; then
+# The problems of the machine are found by one program, and both
+# panels ask that program — so the two of them cannot disagree about
+# what is wrong with the machine.
+PROBLEMS="$PROJECT_ROOT/scripts/machine-problems.sh"
+if [ -f "$PROBLEMS" ]; then
+  ok "the problems of the machine are found by one program"
+else
+  no "the problems of the machine are found by one program"
+fi
+
+if grep -q 'machineProblems' "$SERVER"; then
+  ok "the panel of the web asks the program that finds the problems"
+else
+  no "the panel of the web does not ask the program that finds the problems"
+fi
+
+# The program says what is wrong, why, and what to run about it.
+if [ -f "$PROBLEMS" ] && grep -q 'what' "$PROBLEMS" && grep -q 'fix' "$PROBLEMS"; then
   ok "every problem carries the command that fixes it"
 else
   no "a problem does not carry the command that fixes it"

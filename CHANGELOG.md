@@ -32,6 +32,20 @@
 
 ### Added
 
+* **Both panels of the machine say what is wrong, and both of them
+  say it the same way.** The program that finds the problems is one
+  program now, and both panels ask it — the panel of the web and the
+  panel of the terminal cannot disagree about the machine any more.
+
+  The panel of the terminal had no such answer at all: it showed the
+  state of the machine and never said what was wrong with it, and the
+  person of the machine had to open the other panel to find out.
+
+  The problems of the machine were also counted wrong: a server that
+  the person turned off was a broken server, and a program that lives
+  in a directory of the machine that the path of the session does not
+  carry was a program that was not installed.
+
 * **The size of the catalogue of the tools is measured by the
   diagnostics.** The complaint was "adding tools makes the agent slower
   and worse": the schema of every tool is pushed into the context of

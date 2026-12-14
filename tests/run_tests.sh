@@ -213,6 +213,15 @@ if command -v gofmt &>/dev/null; then
     run_test "Go fmt: $(basename "$f")" "gofmt -l '$f' | wc -l | grep -q '^0$'"
   done
 fi
+
+# The tests of the program of the terminal.
+#
+# The tests of the panel of the terminal were written and never run:
+# the suite of the project checked that the program is formatted, and
+# nothing else — so a test that failed was a test that nobody saw.
+if command -v go >/dev/null 2>&1; then
+  run_test "Go tests: cockpit" "cd '$PROJECT_DIR/src/cockpit' && go test ./... >/dev/null 2>&1"
+fi
 fi
 
 # ── Unit Tests ────────────────────────────────────────────────────────────

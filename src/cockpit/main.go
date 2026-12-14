@@ -363,6 +363,8 @@ func (m model) View() string {
 		content = m.infraView()
 	} else if m.activeTab == 1 {
 		content = m.pluginsView()
+	} else if m.activeTab == len(m.tabs)-1 {
+		content = m.healthView()
 	} else {
 		content = m.tables[m.activeTab].View()
 	}
@@ -1784,6 +1786,88 @@ func (m model) walView() string {
 	return sb.String()
 }
 
+// healthView shows what is wrong with the machine and what to run about
+// it.
+//
+// The panel of the terminal showed the state of the machine and never
+// said what was wrong with it: the person of the machine had to open
+// the panel of the web and read the diagnostics there. The question
+// "what is wrong and what do I run about it" is asked of the terminal
+// as often as of the panel of the web.
+//
+// The diagnostics are read from the program of the diagnostics of the
+// project, and the program prints the problems and the commands that
+// fix them.
+func (m model) healthView() string {
+	rows := m.tables[len(m.tables)-1]
+
+	if len(rows.Rows()) > 0 {
+		return rows.View()
+	}
+
+	out, err := exec.Command("bash", filepath.Join(projectRoot(), "scripts", "machine-problems.sh")).Output()
+	if err != nil {
+		return styleGray.Render(" The diagnostics of the machine could not be run.")
+	}
+
+	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
+	kept := []table.Row{}
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		// The line carries the three things: what is wrong, why, and
+		// what to run. They are separated by the pipe.
+		parts := strings.SplitN(line, "|", 3)
+		for len(parts) < 3 {
+			parts = append(parts, "")
+		}
+		kept = append(kept, table.Row{
+			strings.TrimSpace(parts[0]),
+			strings.TrimSpace(parts[1]),
+			strings.TrimSpace(parts[2]),
+		})
+	}
+	if len(kept) == 0 {
+		return styleGreen.Render(" The machine is whole — nothing needs attention.")
+	}
+
+	r := table.New(
+		table.WithColumns([]table.Column{
+			{Title: "What", Width: 52},
+			{Title: "Why", Width: 44},
+			{Title: "Run", Width: 34},
+		}),
+		table.WithRows(kept),
+		table.WithFocused(true),
+		table.WithHeight(m.height-8),
+	)
+	return r.View()
+}
+
+// projectRoot finds the directory of the project.
+//
+// The program may be started from anywhere, and the diagnostics of the
+// machine are in the project: the program walks up from the working
+// directory until it finds the file of the package of the project.
+func projectRoot() string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "."
+	}
+	for i := 0; i < 6; i++ {
+		if _, err := os.Stat(filepath.Join(dir, "package.json")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return "."
+}
+
 func (m model) pluginsView() string {
 	if len(m.pluginRows) == 0 {
 		return m.tables[1].View()
@@ -1871,7 +1955,15 @@ func newTable(cols []table.Column) table.Model {
 }
 
 func main() {
-	tabs := []string{"Services", "Plugins", "GPU", "Sessions", "Tasks", "Logs", "Infra", "Grafana"}
+	// The tab of the health is the last one, so that the numbers of the
+	// other tabs do not move.
+	//
+	// The panel of the terminal showed the state of the machine and
+	// never said what was wrong with it: the person of the machine had
+	// to open the panel of the web and read the diagnostics there. The
+	// question "what is wrong and what do I run about it" is asked of
+	// the terminal as often as of the panel of the web.
+	tabs := []string{"Services", "Plugins", "GPU", "Sessions", "Tasks", "Logs", "Infra", "Grafana", "Health"}
 
 	svcCols := []table.Column{
 		{Title: "Name", Width: 35},
@@ -1916,6 +2008,12 @@ func main() {
 		{Title: "Action", Width: 20},
 	}
 
+	healthCols := []table.Column{
+		{Title: "What", Width: 52},
+		{Title: "Why", Width: 44},
+		{Title: "Run", Width: 34},
+	}
+
 	tables := []table.Model{
 		newTable(svcCols),
 		newTable(plugCols),
@@ -1925,6 +2023,7 @@ func main() {
 		newTable(logsCols),
 		newTable(infraCols),
 		newTable(grafanaCols),
+		newTable(healthCols),
 	}
 
 	m := model{
