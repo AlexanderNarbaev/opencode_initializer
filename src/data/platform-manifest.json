@@ -1,6 +1,6 @@
 {
   "name": "OpenCode Initializer",
-  "version": "16.1.0",
+  "version": "16.2.0",
   "description": "AI-native development platform with 97 shell modules",
   "modules": {
     "core": {

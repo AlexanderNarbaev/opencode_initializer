@@ -34,13 +34,24 @@ LSP=$(jq '.lsp | length' opencode.json)
 PLUGINS=$(jq '.plugin | length' opencode.json)
 ORCH=$(wc -l < setup.sh | tr -d ' ')
 
+# The version of the manifest is the version of the project.
+#
+# The manifest carried a version of its own, and the version of the
+# manifest was the version of the project as it was when the manifest
+# was last written. The gate that says that the places agree caught it,
+# and the catch was right: the manifest is a contract for the tools, and
+# a contract that says a version of the project that is not the version
+# of the project is a contract that lies.
+VERSION=$(jq -r '.version' package.json)
+
 # jq rewrites the file, so the key order and the formatting of the untouched
 # parts are preserved by writing the values back into the existing document
 # rather than by building a new one.
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
 
-jq --argjson modules "$MODULES" \
+jq --arg version "$VERSION" \
+   --argjson modules "$MODULES" \
    --argjson tests "$TESTS" \
    --argjson unit "$UNIT" \
    --argjson intg "$INTG" \
@@ -51,7 +62,8 @@ jq --argjson modules "$MODULES" \
    --argjson lsp "$LSP" \
    --argjson plugins "$PLUGINS" \
    --argjson orch "$ORCH" \
-   '.modules.count = $modules
+   '.version = $version
+    | .modules.count = $modules
     | .tests.test_files = ($tests | tostring)
     | .tests.suites.unit = ($unit | tostring)
     | .tests.suites.integration = $intg
