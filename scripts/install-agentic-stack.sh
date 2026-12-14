@@ -358,11 +358,22 @@ elif ! command -v go >/dev/null 2>&1; then
   ok "gopls skipped (go toolchain not installed)"
 elif $CHECK_ONLY; then
   miss "gopls missing ($GOPLS_BIN)"
-elif $DRY_RUN; then
-  plan "go install golang.org/x/tools/gopls@latest"
 else
-  GOBIN="$HOME_DIR/go/bin" go install golang.org/x/tools/gopls@latest >/dev/null 2>&1 \
-    && ok "gopls installed" || miss "gopls install failed"
+  # The version of the language server is named.
+  #
+  # The program that reads the tree of the project must not fetch a
+  # moving version: the same tree, built twice, is two different
+  # machines. The version is in the registry of the tools of the
+  # project, and the registry is in the tree of the project.
+  _gopls_version="$(sed -nE '/"gopls"[[:space:]]*:/,/}/ s/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
+    "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)"
+  [ -n "$_gopls_version" ] || _gopls_version="v0.25.0"
+  if $DRY_RUN; then
+    plan "go install golang.org/x/tools/gopls@${_gopls_version}"
+  else
+    GOBIN="$HOME_DIR/go/bin" go install "golang.org/x/tools/gopls@${_gopls_version}" >/dev/null 2>&1 \
+      && ok "gopls installed" || miss "gopls install failed"
+  fi
 fi
 
 # ── 11. Verification ────────────────────────────────────────────────────────

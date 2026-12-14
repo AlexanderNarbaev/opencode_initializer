@@ -223,7 +223,13 @@ PYPLUGINS
   _curl "$ZLS_URL" "$ZLS_TMP/zls.tar.gz" && tar xzf "$ZLS_TMP/zls.tar.gz" -C "$ZLS_TMP" && cp "$ZLS_TMP/zls" "$HOME/.local/bin/zls" && chmod +x "$HOME/.local/bin/zls" && log "zls ${ZLS_VER}" || warn "zls failed"
   rm -rf "$ZLS_TMP"
 
-  command -v go &>/dev/null && _timeout 60 go install golang.org/x/tools/gopls@latest 2>/dev/null || true
+  # The version of the language server is named by the registry of the
+  # tools of the project: the program that reads the tree of the
+  # project must not fetch a moving version.
+  _gopls_version="$(sed -nE '/"gopls"[[:space:]]*:/,/}/ s/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
+    "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)"
+  [ -n "$_gopls_version" ] || _gopls_version="v0.25.0"
+  command -v go &>/dev/null && _timeout 60 go install "golang.org/x/tools/gopls@${_gopls_version}" 2>/dev/null || true
   command -v rustup &>/dev/null && _timeout 60 rustup component add rust-analyzer 2>/dev/null || true
   command -v dotnet &>/dev/null && _timeout 60 dotnet tool install -g csharp-ls 2>/dev/null || true
   command -v dotnet &>/dev/null && _timeout 10 dotnet tool list -g 2>/dev/null || true

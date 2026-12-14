@@ -39,6 +39,11 @@
         "sha256": "04882bf41679d49d9af108657a1e5515bf04fdf2940d12c0d0b1e5d79dc53be8",
         "note": "The installer of Bun changes with the release, and the hash is changed with it — the change is visible in the review."
       }
+    },
+    "gopls": {
+      "version": "v0.25.0",
+      "source": "https://proxy.golang.org/golang.org/x/tools/gopls",
+      "reason": "The language server of Go. The version is named, because the program that reads the tree of the project must not fetch a moving version."
     }
   }
 }
