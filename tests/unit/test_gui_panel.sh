@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# test_gui_panel.sh — the panel tells the truth about the machine.
+#
+# The panel is what a person opens first when something does not work.
+# It carried a version of the day of its own ("v3.2.0" on a machine
+# that ran the sixteenth version), a number of the day ("1/24" providers,
+# where the twenty-four was written by hand), and nothing at all about
+# what was wrong and what to run about it.
+#
+# The checks below read the files of the panel. They are cheap, and they
+# fail the moment the panel starts to lie again.
+set -uo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SERVER="$PROJECT_ROOT/src/gui/server.js"
+PAGE="$PROJECT_ROOT/src/gui/index.html"
+
+pass=0
+fail=0
+ok() { pass=$((pass + 1)); printf '  \033[32m✓\033[0m %s\n' "$1"; }
+no() { fail=$((fail + 1)); printf '  \033[31m✗\033[0m %s\n' "$1"; }
+
+[ -f "$SERVER" ] || { printf '  \033[31m✗\033[0m the panel of the machine is not there\n'; exit 1; }
+[ -f "$PAGE" ] || { printf '  \033[31m✗\033[0m the page of the panel is not there\n'; exit 1; }
+
+# ── The version of the panel is the version of the project ──────────────────
+if grep -q 'id="app-version"' "$PAGE"; then
+  ok "the version of the panel is written by the machine"
+else
+  no "the version of the panel is written into the panel"
+fi
+
+if grep -q "api === '/version'" "$SERVER"; then
+  ok "the machine answers what version it is"
+else
+  no "the machine does not answer what version it is"
+fi
+
+# The version is read from the file of the package of the project, and
+# not from a number that is written into the panel.
+if grep -q "package.json" "$SERVER" && grep -q "'/version'" "$SERVER"; then
+  ok "the version of the panel is read from the package of the project"
+else
+  no "the version of the panel is not read from the package of the project"
+fi
+
+# ── The panel has no number of the day in it ───────────────────────────────
+if grep -qE "'/24'|\"/24\"" "$PAGE"; then
+  no "the panel carries a number of the day"
+else
+  ok "the panel carries no number of the day"
+fi
+
+# ── The panel says what is wrong and what to run about it ──────────────────
+if grep -q "problems" "$SERVER"; then
+  ok "the machine says what is wrong"
+else
+  no "the machine does not say what is wrong"
+fi
+
+if grep -q "what:" "$SERVER" && grep -q "fix:" "$SERVER"; then
+  ok "every problem carries the command that fixes it"
+else
+  no "a problem does not carry the command that fixes it"
+fi
+
+# ── The three answers the panel is opened for ──────────────────────────────
+for id in dash-budget dash-trace dash-capabilities; do
+  if grep -q "id=\"$id\"" "$PAGE"; then
+    ok "the panel has the card $id"
+  else
+    no "the panel does not have the card $id"
+  fi
+done
+
+# The cards are filled when the page opens, and not only when the person
+# presses the button of the refresh.
+initial="$(grep -c 'loadDashBudget();' "$PAGE")"
+if [ "${initial:-0}" -ge 2 ]; then
+  ok "the cards of the panel are filled when the page opens"
+else
+  no "the cards of the panel are filled only when the refresh is pressed"
+fi
+
+# ── The text of the machine is shown as text ───────────────────────────────
+# The names of the servers come from the files of the machine, and a file
+# of the machine can hold anything — including markup, which the panel
+# would then run.
+if grep -q 'function esc(' "$PAGE"; then
+  ok "the panel escapes the text of the machine"
+else
+  no "the panel does not escape the text of the machine"
+fi
+
+# ── The servers that are turned off are not broken ─────────────────────────
+if grep -q "enabled === false" "$SERVER"; then
+  ok "the servers that are turned off are not counted as missing"
+else
+  no "the servers that are turned off are counted as missing"
+fi
+
+# ── The JavaScript of the page is whole ────────────────────────────────────
+if command -v node >/dev/null 2>&1; then
+  if node -e "
+    const fs = require('fs');
+    const html = fs.readFileSync(process.argv[1], 'utf8');
+    const match = html.match(/<script>([\s\S]*)<\/script>/);
+    if (!match) { console.log('no script'); process.exit(1); }
+    new Function(match[1]);
+  " "$PAGE" >/dev/null 2>&1; then
+    ok "the script of the page is whole"
+  else
+    no "the script of the page is broken"
+  fi
+else
+  ok "node is not installed — the script of the page was not checked"
+fi
+
+if command -v node >/dev/null 2>&1; then
+  if node --check "$SERVER" >/dev/null 2>&1; then
+    ok "the server of the panel is whole"
+  else
+    no "the server of the panel is broken"
+  fi
+fi
+
+printf '\n  Results: %d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]

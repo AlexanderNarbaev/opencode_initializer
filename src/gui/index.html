@@ -23,6 +23,20 @@ h2{font-size:20px;margin-bottom:16px;color:#58a6ff}
 .stat{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:14px;text-align:center}
 .stat .value{font-size:26px;font-weight:700;color:#58a6ff}
 .stat .label{font-size:11px;color:#8b949e;text-transform:uppercase;margin-top:2px}
+/* What needs attention. The panel is a way to repair the machine, and
+   not a report about it: every line carries the command that fixes it. */
+.problem{border-left:3px solid #f85149;background:#1c1414;padding:10px 12px;margin-bottom:8px;border-radius:0 6px 6px 0}
+.problem-what{font-size:13px;color:#f0f6fc;font-weight:600}
+.problem-why{font-size:12px;color:#8b949e;margin:3px 0 6px}
+.problem-fix{display:inline-block;font-size:12px;background:#0d1117;border:1px solid #30363d;border-radius:5px;padding:4px 9px;color:#7ee787;font-family:ui-monospace,monospace}
+/* The three answers the panel is opened for. */
+.dash-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin:14px 0}
+.dash-cards .card{margin:0}
+.dash-cards .big{font-size:24px;font-weight:700;color:#58a6ff;line-height:1.2}
+.dash-cards .small{font-size:11px;color:#8b949e;margin-top:2px}
+.meter{height:6px;background:#21262d;border-radius:3px;overflow:hidden;margin-top:8px}
+.meter-fill{height:100%;background:#58a6ff;border-radius:3px}
+.badge-warn{background:#3d2b00;color:#d29922}
 table{width:100%;border-collapse:collapse}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #30363d;font-size:12px}
 th{color:#8b949e;font-weight:600;text-transform:uppercase;font-size:10px}
@@ -62,7 +76,7 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
 </head>
 <body>
 <div class="sidebar">
-<h1>OpenCode<small>v3.2.0</small></h1>
+<h1>OpenCode<small id="app-version">…</small></h1>
 <div class="nav-item active" data-section="overview">Dashboard</div>
 <div class="nav-item" data-section="model-manager">Model Manager</div>
 <div class="nav-item" data-section="providers">Providers</div>
@@ -100,6 +114,34 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
   </div>
 </div>
 <div class="stat-grid" id="stats"></div>
+<!-- What needs attention, and what to run about it.
+     The panel is what a person opens first when something does not
+     work. It said only how many servers were ready — the person knew
+     that two were missing and did not know which two, and what to run
+     to make them come. -->
+<div class="card" id="attention-card" style="display:none">
+  <h3>Needs Attention</h3>
+  <div id="attention-list"></div>
+</div>
+<!-- The three things a person opens the machine for: what it spent,
+     what the agent did, and what the machine can do. The panel used to
+     be a row of numbers and a file of the configuration — the person
+     had to go to three other places to answer the questions the panel
+     was opened for. -->
+<div class="dash-cards">
+  <div class="card">
+    <h3>What the Machine Spent</h3>
+    <div id="dash-budget">Loading...</div>
+  </div>
+  <div class="card">
+    <h3>What the Agent Did</h3>
+    <div id="dash-trace">Loading...</div>
+  </div>
+  <div class="card">
+    <h3>What Each Route Can Do</h3>
+    <div id="dash-capabilities">Loading...</div>
+  </div>
+</div>
 <div class="card"><h3>OpenCode Config</h3><pre id="config-summary">Loading...</pre></div>
 </div>
 
@@ -299,6 +341,16 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
 <div class="toast" id="toast"></div>
 <script>
 const API='/api';
+// The text of the machine is shown as text, and not as markup.
+//
+// The names of the servers and the commands of the panel come from the
+// files of the machine, and a file of the machine can hold anything —
+// including markup, which the panel would then run.
+function esc(v){
+  return String(v==null?'':v)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 let lastAction='';
 
 function toast(msg,c='#1a7f37'){const t=document.getElementById('toast');t.textContent=msg;t.style.background=c;t.style.display='block';setTimeout(()=>t.style.display='none',3000)}
@@ -314,21 +366,130 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadOverview();loadActiveModel();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
+}
+
+// The version of the project in the corner of the panel.
+//
+// The version is read from the file of the package of the project, so
+// the panel cannot claim a version that the project does not have.
+// What the machine spent.
+//
+// The panel says how much of the budget is gone and how much is left,
+// and it says whether the route is allowed to spend at all. The
+// person of the machine does not have to open the runbook to know
+// whether the agent may spend.
+async function loadDashBudget(){
+  try{
+    const d=await fetch(API+'/budget').then(r=>r.json());
+    const spent=d.spent||0, budget=d.budget||0;
+    const pct=budget>0?Math.min(100,Math.round((spent/budget)*100)):0;
+    const left=Math.max(0,budget-spent);
+    const bar=`<div class="meter"><div class="meter-fill" style="width:${pct}%"></div></div>`;
+    const verdict=d.allowed===false
+      ? '<span class="badge badge-err">the route may not spend</span>'
+      : `<span class="badge badge-ok">${esc(d.provider||'')}</span>`;
+    document.getElementById('dash-budget').innerHTML=
+      `<div class="big">$${spent.toFixed(4)}</div>`+
+      `<div class="small">of $${budget.toFixed(2)} — ${pct}% · left $${left.toFixed(2)}</div>`+
+      bar+`<div style="margin-top:6px">${verdict}</div>`;
+  }catch(e){
+    document.getElementById('dash-budget').textContent='The budget could not be read.';
+  }
+}
+
+// What the agent did.
+//
+// The last sessions of the agent, with the model that answered and what
+// it cost. The person of the machine opens the panel to see whether
+// the agent is doing what it was asked to do.
+async function loadDashTrace(){
+  try{
+    const d=await fetch(API+'/trace').then(r=>r.json());
+    const rows=(d.sessions||[]).slice(0,5);
+    if(!rows.length){
+      document.getElementById('dash-trace').innerHTML='<div class="small">The agent has not run yet.</div>';
+      return;
+    }
+    document.getElementById('dash-trace').innerHTML=
+      '<table><thead><tr><th>Session</th><th>Model</th><th>Calls</th><th>Cost</th></tr></thead><tbody>'+
+      rows.map(r=>`<tr><td title="${esc(r.title||'')}">${esc((r.title||r.id||'').slice(0,28))}</td>`+
+        `<td class="small">${esc(r.model||r.provider||'')}</td>`+
+        `<td>${r.calls||0}</td><td>$${(r.cost||0).toFixed(4)}</td></tr>`).join('')+
+      '</tbody></table>';
+  }catch(e){
+    document.getElementById('dash-trace').textContent='The sessions could not be read.';
+  }
+}
+
+// What each route can do.
+//
+// The route that the agent takes and what the route is good at. The
+// question "can this model call a tool?" is answered here, and not by
+// the person of the machine guessing.
+async function loadDashCapabilities(){
+  try{
+    const d=await fetch(API+'/capabilities').then(r=>r.json());
+    const rows=(d.models||[]).slice(0,5);
+    if(!rows.length){
+      document.getElementById('dash-capabilities').innerHTML='<div class="small">No route is measured yet.</div>';
+      return;
+    }
+    const badge=v=>v==='strong'?'badge-ok':(v==='weak'?'badge-err':'badge-warn');
+    document.getElementById('dash-capabilities').innerHTML=
+      '<table><thead><tr><th>Route</th><th>Tools</th><th>Paid</th></tr></thead><tbody>'+
+      rows.map(r=>`<tr><td title="${esc(r.name||'')}"><span class="small">${esc((r.name||'').split('/')[0]||'')}</span><br>${esc((r.name||'').split('/').pop())}</td>`+
+        `<td><span class="badge ${badge(r.tool_calling)}">${esc(r.tool_calling||'unknown')}</span></td>`+
+        `<td>${r.prepaid?'<span class="badge badge-ok">prepaid</span>':'<span class="badge badge-warn">metered</span>'}</td></tr>`).join('')+
+      '</tbody></table>';
+  }catch(e){
+    document.getElementById('dash-capabilities').textContent='The routes could not be read.';
+  }
+}
+
+async function loadVersion(){
+  try{
+    const d=await fetch(API+'/version').then(r=>r.json());
+    const el=document.getElementById('app-version');
+    if(el&&d&&d.version) el.textContent='v'+d.version;
+  }catch(e){}
 }
 
 async function loadOverview(){
   try{
     const d=await fetch(API+'/status').then(r=>r.json());
     const s=[
-      ['Providers',d.providers||0,'/24'],
+      ['Providers',d.providers||0,''],
       ['MCP Ready',d.mcp_ok||0,'/'+((d.mcp_ok||0)+(d.mcp_miss||0))],
       ['LSP Ready',d.lsp_ok||0,'/'+((d.lsp_ok||0)+(d.lsp_miss||0))],
       ['Plugins',d.plugins||0,''],
       ['Infra Up',d.infra_ok||0,'/'+((d.infra_ok||0)+(d.infra_miss||0))],
       ['Router',d.model_router?'ON':'OFF',''],
     ];
+    // What needs attention.
+    //
+    // Every problem carries the command that fixes it, and the command
+    // is a button: the person of the machine reads what is wrong and
+    // repairs the machine without leaving the panel.
+    const problems=(d.problems||[]);
+    const card=document.getElementById('attention-card');
+    const list=document.getElementById('attention-list');
+    if(problems.length){
+      card.style.display='';
+      list.innerHTML=problems.map(p=>`
+        <div class="problem">
+          <div class="problem-what">${esc(p.what)}</div>
+          <div class="problem-why">${esc(p.why||'')}</div>
+          <code class="problem-fix">${esc(p.fix||'')}</code>
+        </div>`).join('');
+    } else {
+      card.style.display='none';
+      list.innerHTML='';
+    }
+    // The number of the providers is not written in the panel: the
+    // panel used to say "1/24" and the twenty-four was a number of the
+    // day that nothing kept in step with the machine.
     document.getElementById('stats').innerHTML=s.map(([l,v,u])=>`<div class="stat"><div class="value">${v}<span style="font-size:13px;color:#8b949e">${u}</span></div><div class="label">${l}</div></div>`).join('');
     if(d.config)document.getElementById('config-summary').textContent=JSON.stringify(d.config,null,2);
   }catch(e){}
@@ -595,7 +756,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadOverview();loadActiveModel();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();
 setInterval(loadOverview,15000);
 </script>
 </body>

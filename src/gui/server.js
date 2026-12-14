@@ -192,12 +192,39 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (api === '/version') {
+    // The version of the project is the version of the file of the
+    // package of the project, and it is read from there.
+    //
+    // The panel used to carry the version of the day in the panel
+    // itself: the panel said "v3.2.0" on a machine that ran the
+    // sixteenth version, and the person of the machine read the panel
+    // and thought that the machine was old.
+    let version = '';
+    try {
+      const pkg = path.join(__dirname, '..', '..', 'package.json');
+      version = (JSON.parse(fs.readFileSync(pkg, 'utf8')) || {}).version || '';
+    } catch (e) {
+      version = '';
+    }
+    json(res, { version });
+    return;
+  }
+
   if (api === '/status') {
     const cfg = readOpencodeConfig();
     const mcpList = cfg && cfg.mcp ? Object.keys(cfg.mcp).filter(k => cfg.mcp[k].enabled !== false) : [];
     const lspList = cfg && cfg.lsp ? Object.keys(cfg.lsp) : [];
     let mcpOk=0,mcpMiss=0,lspOk=0,lspMiss=0;
-    const mcpEntries = cfg ? Object.entries(cfg.mcp||{}) : [];
+    // The servers that are turned off and the servers that live outside
+    // the machine are not counted as missing: the person of the machine
+    // turned them off, or they need a key that is not there.
+    const mcpEntries = [];
+    if (cfg) Object.entries(cfg.mcp||{}).forEach(([name,server])=>{
+      if (server && server.enabled === false) return;
+      if (server && (server.type === 'remote' || server.url)) return;
+      mcpEntries.push([name,server]);
+    });
     mcpEntries.forEach(([name,server])=>{checkMcp(server)?mcpOk++:mcpMiss++});
     // The language servers are checked the way the MCP servers are: by
     // the program that is actually run, not by the name of the server.
@@ -213,7 +240,85 @@ const server = http.createServer((req, res) => {
     const infraList = [['ChromaDB',8000],['PostgreSQL',5432],['Qdrant',6333],['Redis',6379],['MemoryLayer',61001],['Prometheus',9090],['Grafana',grafanaPort]];
     let infraOk=0,infraMiss=0;
     infraList.forEach(([n,p])=>{checkPort(p)?infraOk++:infraMiss++});
+    // What is wrong, and what to do about it.
+    //
+    // The panel is what a person opens first when something does not
+    // work, and the panel said only how many servers were ready — the
+    // person knew that two were missing and did not know which two,
+    // and what to run to make them come.
+    //
+    // Every problem carries the command that fixes it, so the panel is
+    // not a report about the machine but a way to repair it.
+    const problems = [];
+    if (!cfg) {
+      problems.push({
+        what: 'The configuration of the agent is not there.',
+        why: 'The machine has never run the installer.',
+        fix: 'bash setup.sh --fix-config',
+      });
+    } else {
+      // The servers that are turned off are not problems.
+      //
+      // A server that the person of the machine turned off — a server
+      // that needs a key, or a server that lives outside the machine —
+      // is not ready, and it was never meant to be. The panel listed it
+      // as broken, and the person of the machine was told to reinstall
+      // the project because of a server that they had turned off.
+      const readyMcp = [];
+      const readyLsp = [];
+      Object.entries(cfg.mcp || {}).forEach(([name, server]) => {
+        if (server && server.enabled === false) return;
+        if (server && (server.type === 'remote' || server.url)) return;
+        readyMcp.push([name, server]);
+      });
+      Object.entries(cfg.lsp || {}).forEach(([name, server]) => {
+        if (server && server.enabled === false) return;
+        readyLsp.push([name, server]);
+      });
+
+      readyMcp.forEach(([name, server]) => {
+        if (!checkMcp(server)) {
+          const cmd = Array.isArray(server.command) ? server.command.join(' ') : (server.command || '');
+          problems.push({
+            what: `The MCP server ${name} is not ready.`,
+            why: cmd ? `The program ${cmd} is not answering.` : 'The server has no command.',
+            fix: 'bash setup.sh --reinit',
+            kind: 'mcp', name,
+          });
+        }
+      });
+      readyLsp.forEach(([name, server]) => {
+        if (!checkMcp(server)) {
+          const cmd = Array.isArray(server.command) ? server.command.join(' ') : (server.command || '');
+          problems.push({
+            what: `The language server ${name} is not ready.`,
+            why: cmd ? `The program ${cmd} is not answering.` : 'The server has no command.',
+            fix: 'bash setup.sh --reinit',
+            kind: 'lsp', name,
+          });
+        }
+      });
+      infraList.forEach(([n, p2]) => {
+        if (!checkPort(p2)) {
+          problems.push({
+            what: `The service ${n} is not answering on the port ${p2}.`,
+            why: 'The service of the infrastructure is not running.',
+            fix: 'bash dev.sh infra up',
+            kind: 'infra', name: n,
+          });
+        }
+      });
+      if (!cfg.model) {
+        problems.push({
+          what: 'The configuration does not name a model.',
+          why: 'The agent has no model to talk with.',
+          fix: 'bash setup.sh --fix-config',
+        });
+      }
+    }
+
     json(res, {
+      problems,
       providers: cfg ? Object.keys(cfg.provider||{}).length : 0,
       mcp_ok: mcpOk, mcp_miss: mcpMiss,
       lsp_ok: lspOk, lsp_miss: lspMiss,
