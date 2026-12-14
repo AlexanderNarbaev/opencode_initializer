@@ -26,96 +26,73 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
-      issues: write
-      pull-requests: write
       id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          persist-credentials: false
+          # The rights of the checkout are kept: the tag of the version
+          # is pushed from here, and the push of a tag is the release.
+          persist-credentials: true
 
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4
-        with:
-          node-version: '24.24.0'
-          cache: npm
-
-      # The dependencies are installed without their scripts.
+      # The tag of the version that the tree carries.
       #
-      # The scripts of the dependencies of the release run with the
-      # rights of the release, and the release of a project does not
-      # need them: it builds a list of files.
-      - name: Install the dependencies
-        run: npm ci --ignore-scripts
-
-      # The archive of the release is built before the release is made.
+      # The release is the tag: the tag says which version is released,
+      # and the tree of the tag says what that version is. The program
+      # of the release used to make the commit of the version itself,
+      # and the branch of the project refused that commit — the branch
+      # asks for the checks of the project, and the checks of the
+      # commit that the program made had not run yet.
       #
-      # The release was made of the notes of the commits alone, and the
-      # archive of the project — the thing a person actually installs —
-      # was never in the release. The archive is built here, and the
-      # list of the files of the archive is checked: an archive that
-      # does not carry the installer is not a release.
-      - name: The archive of the release
-        id: archive
-        run: |
-          set -euo pipefail
-          version="$(python3 scripts/version-tool.py show)"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "Building the archive of v${version}..."
-          bash scripts/build-release-archive.sh "v${version}"
-
-      # The release is made by the program of the release of the project.
-      #
-      # The program reads the commits, decides the version, writes the
-      # version in every place that carries it, builds the list of the
-      # changes and makes the release on the mirror of the project.
-      - name: The release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npx semantic-release
-
-      # The archive of the release is attached to the release.
-      #
-      # The archive was built before the release, and the release is
-      # made with the notes of the commits. The archive is what a
-      # person installs, and a release without it is a list of notes.
-      - name: Attach the archive
+      # The tag is made on the commit that carries the version, and the
+      # release is built from the tree of the tag.
+      - name: The tag of the version
+        id: tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          version="${{ steps.archive.outputs.version }}"
-          archive="opencode_initializer-${version}.tar.gz"
-          if [ ! -f "$archive" ]; then
-            echo "The archive of the release is not there: $archive" >&2
-            exit 1
-          fi
-          gh release upload "v${version}" "$archive" \
-            --clobber \
-            --repo "$GITHUB_REPOSITORY"
-          gh release upload "v${version}" "${archive}.sha256" \
-            --clobber \
-            --repo "$GITHUB_REPOSITORY"
+          version="$(python3 scripts/version-tool.py show)"
+          tag="v${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
-      # The archive is signed.
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "The tag ${tag} is already there — the release of it was made."
+            echo "fresh=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "fresh=true" >> "$GITHUB_OUTPUT"
+          bash scripts/ensure-release-tag.sh --push
+
+      # The archive of the release, built from the tree of the tag.
+      - name: The archive of the release
+        if: steps.tag.outputs.fresh == 'true'
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          git checkout --force "refs/tags/${{ steps.tag.outputs.tag }}"
+          bash scripts/build-release-archive.sh "${{ steps.tag.outputs.version }}"
+          bash scripts/release-notes.sh --out "release-notes-${{ steps.tag.outputs.version }}.md"
+
+      # The signature.
       #
-      # The signature is made with the key of the release, without a
-      # key that anyone can read: the identity of the signer is the
-      # identity of the workflow of the project.
-      - name: The signature
-        if: ${{ success() }}
+      # The signature is made with the key of the release, without a key
+      # that anyone can read: the identity of the signer is the identity
+      # of the workflow of the project.
+      - name: The signer
+        if: steps.tag.outputs.fresh == 'true'
         uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
         with:
           cosign-release: 'v2.4.3'
 
       - name: Sign the archive
-        if: ${{ success() }}
+        if: steps.tag.outputs.fresh == 'true'
         env:
           COSIGN_EXPERIMENTAL: 'true'
-          VERSION: ${{ steps.archive.outputs.version }}
+          VERSION: ${{ steps.tag.outputs.version }}
         run: |
           set -euo pipefail
           archive="opencode_initializer-${VERSION}.tar.gz"
@@ -126,21 +103,35 @@ jobs:
               "$archive"
             echo "The archive of the release is signed."
           else
-            echo "The archive of the release is not there — nothing to sign."
+            echo "The archive of the release is not there — nothing to sign." >&2
+            exit 1
           fi
 
-      - name: Attach the signature
-        if: ${{ success() }}
+      # The release itself.
+      - name: The release
+        if: steps.tag.outputs.fresh == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ steps.archive.outputs.version }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -euo pipefail
           archive="opencode_initializer-${VERSION}.tar.gz"
-          for suffix in sig pem; do
-            if [ -f "${archive}.${suffix}" ]; then
-              gh release upload "v${VERSION}" "${archive}.${suffix}" \
-                --clobber \
-                --repo "$GITHUB_REPOSITORY"
+          notes="release-notes-${VERSION}.md"
+
+          assets=("$archive" "${archive}.sha256" "${archive}.sig" "${archive}.pem")
+          [ -f "sbom-${VERSION}.spdx.json" ] && assets+=("sbom-${VERSION}.spdx.json")
+
+          for asset in "${assets[@]}"; do
+            if [ ! -f "$asset" ]; then
+              echo "The release cannot be made: $asset is not there." >&2
+              exit 1
             fi
           done
+
+          gh release create "$TAG" "${assets[@]}" \
+            --title "$TAG" \
+            --notes-file "$notes" \
+            --repo "$GITHUB_REPOSITORY"
+
+          echo "The release ${TAG} is made."

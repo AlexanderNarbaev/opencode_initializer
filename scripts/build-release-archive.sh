@@ -91,6 +91,9 @@ for path in "${RELEASE_PATHS[@]}"; do
           --exclude='*.key' \
           --exclude='*.pem' \
           --exclude='secrets.env' \
+          --exclude='.git' \
+          --exclude='dist' \
+          --exclude='opencode-cockpit' \
           -cf - "$path" \
         ) | tar -xf - -C "$STAGE/opencode_initializer"
       else

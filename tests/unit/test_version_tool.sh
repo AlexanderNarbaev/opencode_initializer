@@ -110,18 +110,43 @@ else
   fi
 fi
 
-# ── The hook of the release asks for a file of tests that is there ────────
+# ── The raise of the version asks for a file of tests that is there ───────
 #
 # The hook asked for tests/unit/test_core.sh, and the file was renamed
 # a while ago — so the hook of the release always ended with "No such
 # file or directory", and the release was never made.
-hook_source="$(cat "$PROJECT_ROOT/scripts/pre-release.sh")"
-case "$hook_source" in
+bump_source="$(cat "$PROJECT_ROOT/scripts/bump-version.sh" 2>/dev/null || true)"
+case "$bump_source" in
   *"for candidate in"*) : ;;
-  *) no "the hook of the release does not look for the file of tests" ;;
+  *) no "the raise of the version does not look for the file of tests" ;;
 esac
 if [ "$fail" -eq 0 ]; then
-  ok "the hook of the release asks for a file of tests that is there"
+  ok "the raise of the version asks for a file of tests that is there"
+fi
+
+# ── The raise of the version writes the version in every place ────────────
+#
+# The raise is a commit like any other: it goes through the checks of
+# the project. The program of the release used to make the commit of
+# the version itself, and the branch of the project refused that commit
+# — the branch asks for the checks of the project, and the checks of
+# the commit that the program made had not run yet.
+if grep -q 'version-tool.py write' "$PROJECT_ROOT/scripts/bump-version.sh" 2>/dev/null; then
+  ok "the raise of the version writes the version in every place"
+else
+  no "the raise of the version does not write the version in every place"
+fi
+
+# ── The program of the release is not in the pipeline anymore ─────────────
+#
+# The program of the release made the commit of the version, and the
+# branch of the project refused that commit. The release is made from
+# the tag of the version now, and the tag is not a commit that the
+# branch has to accept.
+if [ -f "$PROJECT_ROOT/.releaserc.json" ]; then
+  no "the program of the release is still in the tree"
+else
+  ok "the program of the release is not in the tree"
 fi
 
 printf '\n  Results: %d passed, %d failed\n' "$pass" "$fail"

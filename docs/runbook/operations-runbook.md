@@ -984,6 +984,45 @@ bash scripts/check-action-pinning.sh    # every action is pinned to a commit tha
 shellcheck -S error $(git ls-files '*.sh')
 ```
 
+### The release of the project
+
+The release is the tag. The tag says which version is released, and
+the tree of the tag says what that version is. The pipeline of the
+project makes the release when the tag appears.
+
+The version of the project lives in many places, and the list of the
+places is one file — `src/data/version-sources.json`. The program of
+the list writes the version in every place of it, and the gate that
+says that the places agree reads the same file, so neither of them can
+forget a place.
+
+To raise the version:
+
+```bash
+bash scripts/bump-version.sh 16.2.0 --commit
+```
+
+The raise is a commit like any other: it goes through the checks of the
+project and it is merged like any other. The release is made afterwards,
+from the commit that carries the version.
+
+The program of the release used to make the commit of the version
+itself, and the branch of the project refused that commit: the branch
+asks for the checks of the project, and the checks of the commit that
+the program made had not run yet. That is why the release is made from
+the tag now, and why the tag is the only thing that the pipeline
+pushes.
+
+To prepare a release by hand and check that it will be a good one:
+
+```bash
+bash dev.sh release
+```
+
+It makes the tag of the version that the tree carries, builds the
+archive that a person installs, and writes the sum of it. It refuses
+to prepare a release whose places do not agree about the version.
+
 ### The protection of the branch
 
 The branch `main` is protected: the checks of the project are required
