@@ -63,7 +63,28 @@ for workflow in "$WORKFLOW_DIR"/*.yml "$WORKFLOW_DIR"/*.yaml; do
     # commit: the answer is kept, because the check runs on every
     # commit of the project and the answer does not change.
     sha="${reference##*@}"
-    owner_repo="${reference%@*}"
+    # The repository of the action is everything before the name of the
+    # action, and the name of the action is the last part of the path.
+    #
+    # The cut was made at the last "@", and the path of the action was
+    # left in it — so the mirror of the project was asked about a
+    # repository called "owner/action", and the answer was always that
+    # the commit is not there.
+    # The repository of the action is everything before the last slash
+    # of the path of the action: "owner/action" and "owner/repository/
+    # action" are both of them.
+    # The repository of the action is the path of the action without its
+    # last part — but only when the path has a repository of its own.
+    #
+    # The path of an action is "owner/repository/action" or
+    # "owner/action": the first has a repository, the second does not.
+    _action_path="${reference%@*}"
+    _slashes="$(printf '%s' "$_action_path" | tr -cd '/' | wc -c | tr -d ' ')"
+    if [ "${_slashes:-0}" -ge 2 ]; then
+      owner_repo="${_action_path%/*}"
+    else
+      owner_repo="$_action_path"
+    fi
     answer="$(gh api "repos/${owner_repo}/commits/${sha}" --jq '.sha' 2>/dev/null || true)"
 
     if [ -z "$answer" ]; then

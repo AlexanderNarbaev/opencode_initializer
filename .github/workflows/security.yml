@@ -111,6 +111,35 @@ jobs:
             --format table \
             opencode-initializer:ci
 
+  # The image of the project is written by hand, and a hand-written
+  # image carries the mistakes that the scanner of the packages does not
+  # see: the file of the image that runs as the root, the version of the
+  # base that is not pinned, the secret that is written into the layer.
+  #
+  # The scanner of the image is the one that the community of the
+  # project uses — the same one, so that the findings of the project are
+  # the findings that the people of the community read about the same
+  # Dockerfile.
+  hadolint:
+    name: Dockerfile lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: The image of the project
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
+        with:
+          # The failures of the file of the image are failures of the
+          # project: the image is what a person installs.
+          failure-threshold: warning
+          recursive: true
+
   iac-scan:
     name: Infrastructure-as-code scan
     runs-on: ubuntu-latest

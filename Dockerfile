@@ -22,14 +22,14 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    curl \
-    git \
-    jq \
-    openjdk-17-jre-headless \
-    python3 \
-    python3-pip \
-    python3-venv \
+    ca-certificates=20250419~deb12u2 \
+    curl=7.88.1-10+deb12u15 \
+    git=1:2.39.5-0+deb12u3 \
+    jq=1.6-2.1+deb12u3 \
+    openjdk-17-jre-headless=17.0.21.1+2-1~deb12u1 \
+    python3=3.11.2-1+b1 \
+    python3-pip=23.0.1+dfsg-1 \
+    python3-venv=3.11.2-1+b1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Go 1.26
@@ -78,8 +78,8 @@ ENV DOTNET_ROOT="/root/.dotnet" \
 #
 # The same shape as the npm "tar" replacement further down: a vendored
 # package inside a tool that cannot be upgraded from the outside.
-RUN cd /tmp \
-    && curl -fsSL --max-time 120 -o bcl.nupkg \
+WORKDIR /tmp
+RUN curl -fsSL --max-time 120 -o bcl.nupkg \
        "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.cryptography/10.0.16/microsoft.bcl.cryptography.10.0.16.nupkg" \
     && python3 -c "import base64,hashlib,sys; d=open('bcl.nupkg','rb').read(); want='UGN1n/AIGO/UMYJrdDU/WAiJMRjSUGAtJ+a3blms/PkwbPLCn3IfJisIGnUb5otPmQTIvfmTSDPpJFtU0KNaig=='; got=base64.b64encode(hashlib.sha512(d).digest()).decode(); sys.exit('SHA-512 mismatch') if got!=want else None" \
     && rm -rf bcl && mkdir bcl \
@@ -108,6 +108,7 @@ RUN cd /tmp \
 # verified against the checksum that the release publishes. The image
 # that carried the agent of the first line ran a configuration of the
 # second line, and the configuration was not read by it.
+WORKDIR /tmp
 RUN npm install -g npm@12.2.3 \
     && npm install -g @colbymchenry/codegraph@1.6.7 \
     && curl -fsSL --connect-timeout 10 --max-time 300 \
@@ -116,7 +117,6 @@ RUN npm install -g npm@12.2.3 \
     && curl -fsSL --connect-timeout 10 --max-time 120 \
          "https://github.com/anomalyco/opencode/releases/download/v2.4.4/SHA256SUMS" \
          -o /tmp/SHA256SUMS \
-    && cd /tmp \
     && mv opencode.tar.gz opencode-linux-x64.tar.gz \
     && grep " opencode-linux-x64.tar.gz$" SHA256SUMS | sha256sum --check --strict \
     && tar -xzf opencode-linux-x64.tar.gz \
@@ -128,8 +128,8 @@ RUN npm install -g npm@12.2.3 \
 # npm cannot upgrade its own dependency tree, so the package is replaced
 # directly. "npm pack" fetches the verified registry tarball; the file is
 # removed again in the same layer.
-RUN cd /tmp \
-    && npm pack tar@8.0.2 >/dev/null \
+WORKDIR /tmp
+RUN npm pack tar@8.0.2 >/dev/null \
     && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar \
     && mkdir -p /usr/local/lib/node_modules/npm/node_modules/tar \
     && tar -xzf tar-8.0.2.tgz -C /usr/local/lib/node_modules/npm/node_modules/tar --strip-components=1 \
@@ -159,17 +159,17 @@ RUN ln -s /usr/local/lib/node_modules/@colbymchenry/codegraph/npm-shim.js /usr/l
 RUN apt-get update \
     && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    curl \
-    git \
-    jq \
-    libicu72 \
-    libssl3 \
-    openjdk-17-jre-headless \
-    python3 \
-    python3-pip \
-    python3-venv \
-    docker.io \
+    ca-certificates=20250419~deb12u2 \
+    curl=7.88.1-10+deb12u15 \
+    git=1:2.39.5-0+deb12u3 \
+    jq=1.6-2.1+deb12u3 \
+    libicu72=72.1-3+deb12u1 \
+    libssl3=3.0.22-1~deb12u2 \
+    openjdk-17-jre-headless=17.0.21.1+2-1~deb12u1 \
+    python3=3.11.2-1+b1 \
+    python3-pip=23.0.1+dfsg-1 \
+    python3-venv=3.11.2-1+b1 \
+    docker.io=20.10.24+dfsg1-1+deb12u1+b6 \
     && rm -rf /var/lib/apt/lists/*
 
 # Set environment variables
@@ -186,17 +186,23 @@ ENV PATH="/usr/local/go/bin:/usr/local/cargo/bin:/usr/local/dotnet:${PATH}" \
     OPENCODE_STRICT_VALIDATION=false
 
 # Create non-root user and hand over ownership of the writable toolchains
-RUN useradd -m -s /bin/bash opencode \
+# The user of the image carries a number, and not only a name.
+#
+# A number is the same on every machine, and a name is resolved by the
+# machine that runs the image — and the machine of the person may not
+# know the name at all. The number is what the image of the project is
+# identified by on every machine.
+RUN useradd -m -s /bin/bash -u 10001 opencode \
     && chown -R opencode:opencode /usr/local/cargo /usr/local/rustup
 
-USER opencode
+USER 10001:10001
 
 # Create workspace
 WORKDIR /workspace
 
 # Health check for the web server
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -fsS http://localhost:4096/health || exit 1
+    CMD ["curl", "-fsS", "http://localhost:4096/health"]
 
 # Expose port
 EXPOSE 4096
