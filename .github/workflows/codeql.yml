@@ -15,15 +15,16 @@ name: CodeQL
 # same — so the project does not pay for the analysis twice.
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  schedule:
-    # Weekly, on Monday at six in the morning. The analysis of the code
-    # of the dependencies changes every week, and the code of the
-    # project does not have to change for the analysis to change.
-    - cron: '0 6 * * 1'
+  # The analysis of the project runs by the standard setup of the
+  # repository: the platform runs it on every push, and the findings of
+  # the project come from there.
+  #
+  # This file runs the analysis by hand — when the standard setup is
+  # turned off, or when the analysis is wanted on a branch that the
+  # standard setup does not cover. The two cannot run at the same time:
+  # the platform refuses the findings of an analysis that is configured
+  # by hand when the standard setup is enabled.
+  workflow_dispatch:
 
 # The rights of the workflow are the least that the job needs.
 #
