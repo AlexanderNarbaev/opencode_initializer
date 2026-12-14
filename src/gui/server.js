@@ -8,14 +8,54 @@ const PORT = parseInt(rawPort) || 4200;
 const HOME = process.env.HOME || '/home/user';
 const HTML = path.join(__dirname, 'index.html');
 
-function run(cmd) {
+// The time that a command of the interface is given.
+//
+// The commands are of two kinds: the ones that answer in a moment
+// (the health of the machine, the version of a tool) and the ones that
+// build something (the services of the infrastructure, the restore of
+// a backup). The second kind was given the bound of the first kind —
+// five seconds — and the command was killed while it was working, and
+// the person of the machine was told that it was done.
+const COMMAND_TIMEOUT_SHORT = 15000;
+const COMMAND_TIMEOUT_LONG = 180000;
+
+function run(cmd, timeout) {
   // Whitelist of allowed commands
-  const allowed = ['dev', 'docker', 'ollama', 'curl', 'ss', 'which'];
+  const allowed = ['dev', 'docker', 'ollama', 'curl', 'ss', 'which', 'setup.sh'];
   const parts = cmd.split(/\s+/);
   if (!parts.length || !allowed.includes(parts[0])) return null;
   // Validate all parts contain only safe characters
   if (!parts.every(p => /^[a-zA-Z0-9._\-\/\:]+$/.test(p))) return null;
-  try { return execSync(cmd, { timeout: 5000, encoding: 'utf-8' }).trim(); } catch { return null; }
+  try {
+    return execSync(cmd, {
+      timeout: timeout || COMMAND_TIMEOUT_SHORT,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  } catch { return null; }
+}
+
+// The command that is run in the background.
+//
+// The command of the interface is answered in a moment — the person
+// of the machine is looking at the screen — so the commands that build
+// something are run in the background, and the screen says that they
+// were started.
+function runBackground(cmd) {
+  const allowed = ['dev', 'docker', 'ollama', 'bash', 'setup.sh'];
+  const parts = cmd.split(/\s+/);
+  if (!parts.length || !allowed.includes(parts[0])) return null;
+  if (!parts.every(p => /^[a-zA-Z0-9._\-\/\:]+$/.test(p))) return null;
+  try {
+    // The parts are the arguments of the program, and not one string:
+    // a command that is one string with spaces in it is a program with
+    // a very long name, and it does not run.
+    require('child_process').spawn(parts[0], parts.slice(1), {
+      detached: true,
+      stdio: 'ignore',
+    }).unref();
+    return true;
+  } catch { return null; }
 }
 
 function json(res, data) {
@@ -128,10 +168,14 @@ const server = http.createServer((req, res) => {
       let result={ok:true,message:'Done'};
       try{
         if(a==='health'){run('dev health > /dev/null 2>&1 &');result.message='Health check started'}
-        else if(a==='regen-config'){result.message='Config regenerated'}
+        else if(a==='regen-config'){
+          runBackground('bash setup.sh --fix-config');
+          result.message='The configuration of the agent is being written';
+          result.refresh=true;
+        }
         else if(a==='restart-mcps'){result.message='MCP reload on next opencode start'}
-        else if(a==='infra-up-all'){run('dev infra up');result.message='Starting all services'}
-        else if(a==='infra-down-all'){run('dev infra down');result.message='Stopping all services'}
+        else if(a==='infra-up-all'){runBackground('dev infra up');result.message='Starting all services'}
+        else if(a==='infra-down-all'){runBackground('dev infra down');result.message='Stopping all services'}
         else if(a==='infra-start'){if(safeTarget){run('dev infra up '+safeTarget);result.refresh=true;result.message='Starting '+safeTarget}else{result={ok:false,message:'Invalid target'}}}
         else if(a==='infra-stop'){if(safeTarget){run('docker stop opencode-'+safeTarget.toLowerCase());result.refresh=true;result.message='Stopping '+safeTarget}else{result={ok:false,message:'Invalid target'}}}
         else if(a==='infra-restart'){if(safeTarget){run('docker restart opencode-'+safeTarget.toLowerCase());result.refresh=true;result.message='Restarting '+safeTarget}else{result={ok:false,message:'Invalid target'}}}

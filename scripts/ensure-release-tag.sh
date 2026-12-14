@@ -83,6 +83,16 @@ fi
 
 echo "ensure-release-tag: making the tag ${TAG} on $(git log -1 --format='%h %s' "$commit" | cut -c1-60)"
 
+# The tag is an annotated tag, and an annotated tag carries the name of
+# the one who made it. The machine of the pipeline has no name of its
+# own — the identity of the person is the identity of the repository.
+if ! git config user.name >/dev/null 2>&1 || [ -z "$(git config user.name 2>/dev/null)" ]; then
+  git config user.name "opencode_initializer release"
+fi
+if ! git config user.email >/dev/null 2>&1 || [ -z "$(git config user.email 2>/dev/null)" ]; then
+  git config user.email "release@opencode-initialized.local"
+fi
+
 git tag -a "$TAG" "$commit" -m "Release ${TAG}"
 
 if [ "$PUSH" = "true" ]; then
