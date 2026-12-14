@@ -32,6 +32,18 @@
 
 ### Added
 
+* **The size of the catalogue of the tools is measured by the
+  diagnostics.** The complaint was "adding tools makes the agent slower
+  and worse": the schema of every tool is pushed into the context of
+  every request, and a large catalogue eats the budget that the
+  conversation needs. The size was measured by a command that a person
+  has to know about.
+
+  The diagnostics say it now, as a number: how many servers the machine
+  has and how many bytes their declarations are. The person of the
+  machine has to know how large the catalogue is to decide whether to
+  make it smaller.
+
 * **The manager of a tool is named, and not guessed at.** `mise`,
   `asdf`, `nvm`, `pyenv` and the packages of the system all install the
   same program, and which one wins depends on the order of the PATH.

@@ -7,6 +7,37 @@ echo -e "${GREEN}=== OpenCode Environment Health Check ===${NC}"
 PASS=0; FAIL=0
 _check() { if eval "$2" &>/dev/null; then echo -e "  ${GREEN}✓${NC} $1"; PASS=$((PASS+1)); else echo -e "  ${RED}✗${NC} $1"; FAIL=$((FAIL+1)); fi; }
 
+# The size of the catalogue of the tools.
+#
+# The complaint: "adding tools makes the agent slower and worse". The
+# schema of every tool is pushed into the context of every request, and
+# a large catalogue eats the budget that the conversation needs.
+#
+# The size is a number and not a yes or a no: the person of the machine
+# has to know how large the catalogue is to decide whether to make it
+# smaller. The number is measured by the program of the context, and it
+# is measured on the configuration of the machine.
+_schema_report="$(python3 "$SCRIPT_DIR/scripts/context-budget.py" tools --json 2>/dev/null || true)"
+if [ -n "$_schema_report" ]; then
+  _schema_bytes="$(printf '%s' "$_schema_report" | python3 -c '
+import json, sys
+try:
+    print(json.load(sys.stdin).get("schema_bytes", 0))
+except Exception:
+    print(0)
+' 2>/dev/null || echo 0)"
+  _schema_tools="$(printf '%s' "$_schema_report" | python3 -c '
+import json, sys
+try:
+    print(json.load(sys.stdin).get("tools", 0))
+except Exception:
+    print(0)
+' 2>/dev/null || echo 0)"
+  echo -e "  ${CYAN}i${NC} The catalogue of the tools: ${_schema_tools} servers, ${_schema_bytes} bytes of declarations"
+else
+  echo -e "  ${YELLOW}!${NC} The size of the catalogue of the tools could not be measured"
+fi
+
 section "Core CLI"
 _check "Docker"         "docker --version"
 _check "Java"           "java -version 2>&1 | head -1"
