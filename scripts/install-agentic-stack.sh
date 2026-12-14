@@ -367,7 +367,12 @@ else
   # project, and the registry is in the tree of the project.
   _gopls_version="$(sed -nE '/"gopls"[[:space:]]*:/,/}/ s/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
     "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)"
-  [ -n "$_gopls_version" ] || _gopls_version="v0.25.0"
+  # The version is in the registry and nowhere else: a version that is
+  # written in the code as well is a version that drifts.
+  if [ -z "$_gopls_version" ]; then
+    echo "the registry of the tools does not carry the version of gopls" >&2
+    exit 1
+  fi
   if $DRY_RUN; then
     plan "go install golang.org/x/tools/gopls@${_gopls_version}"
   else

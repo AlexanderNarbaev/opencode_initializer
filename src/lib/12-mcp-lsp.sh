@@ -228,7 +228,12 @@ PYPLUGINS
   # project must not fetch a moving version.
   _gopls_version="$(sed -nE '/"gopls"[[:space:]]*:/,/}/ s/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
     "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)"
-  [ -n "$_gopls_version" ] || _gopls_version="v0.25.0"
+  # The version is in the registry and nowhere else: a version that is
+  # written in the code as well is a version that drifts.
+  if [ -z "$_gopls_version" ]; then
+    echo "the registry of the tools does not carry the version of gopls" >&2
+    exit 1
+  fi
   command -v go &>/dev/null && _timeout 60 go install "golang.org/x/tools/gopls@${_gopls_version}" 2>/dev/null || true
   command -v rustup &>/dev/null && _timeout 60 rustup component add rust-analyzer 2>/dev/null || true
   command -v dotnet &>/dev/null && _timeout 60 dotnet tool install -g csharp-ls 2>/dev/null || true
