@@ -161,7 +161,12 @@ cmd_update() {
   _pkg_update && log "packages updated" || warn "update failed"
 
   section "npm global packages"
-  npm update -g 2>/dev/null || true
+  # The packages are not updated to the newest ones of the registry of
+  # npm: the update of everything that is installed brings the machine
+  # to versions that nobody chose. The packages of the project are
+  # installed below with the version that the registry of the project
+  # holds.
+  #
   # The packages are installed with the version that the registry of the
   # plugins holds, and not with the newest one that the registry of npm
   # holds.
