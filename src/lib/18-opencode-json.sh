@@ -30,6 +30,8 @@ if [ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "fix-config" ] 
   }
 
   generate_opencode_json() {
+    _OC_PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+    export _OC_PROJECT_DIR
     python3 <<'PYGEN'
 import json, os, shutil, subprocess, copy, sys
 import urllib.request
@@ -1217,7 +1219,34 @@ _read_rules = {
 # - which servers are installed, which keys are there - is taken from
 # the registry, and nothing is left to the machine that happened to
 # write the template.
+# The registry of the project is found when the variable is not set.
+#
+# The registry is the file that says which servers, which plugins and
+# which rules the machine has. The variable that names it was set by
+# the script that writes the template and by nothing else — so on a
+# machine that was installed and not built, the registry was not found,
+# and the configuration of the agent was written without a single
+# server, a single plugin and a single rule.
+#
+# The registry is looked for next to the module that reads it: the
+# project is the place it lives, and the machine that installs the
+# project has it.
 _registry_path = os.environ.get("OPENCODE_REGISTRY")
+if not _registry_path:
+    # The path of the project is given by the shell.
+    #
+    # The program is read from the standard input, and the program does
+    # not know where it was read from — the name of the file of the
+    # program is "<stdin>" — so the path of the project is given to it.
+    # The path of the project is taken from the shell that runs this
+    # module, and not from the environment of the program: the
+    # environment of the program is the environment of the caller, and
+    # the caller does not always export the path of the project.
+    _project_dir = os.environ.get("SCRIPT_DIR", "") or os.environ.get("_OC_PROJECT_DIR", "")
+    if _project_dir:
+        _candidate_registry = os.path.join(_project_dir, "opencode.json")
+        if os.path.isfile(_candidate_registry):
+            _registry_path = _candidate_registry
 _registry_data = {}
 if _registry_path and os.path.isfile(_registry_path):
     try:

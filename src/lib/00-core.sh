@@ -506,6 +506,26 @@ CORE_PATH="$NPM_GLOBAL/bin:$HOME/.local/bin:$HOME/.n/bin:$HOME/.bun/bin:$HOME/.c
 # The path of the project is exported: the services that are installed
 # need it, and the manager of the session does not have it.
 export CORE_PATH
+
+# The directories of the system are on the path.
+#
+# The path of a person is not the path of the machine: the program
+# that raises the rights ("sudo") and the manager of the packages
+# ("apt-get") live in the directories of the system, and a person who
+# was switched to another user — a script that runs the installer, a
+# session of a service — has a path that does not carry them.
+#
+# The installer could not raise its rights without them, and it said
+# that Python could not be installed: the truth was that the program
+# that installs Python was not on the path.
+for _sysdir in /usr/local/sbin /usr/sbin /sbin; do
+  case ":$PATH:" in
+    *":$_sysdir:"*) ;;
+    *) [ -d "$_sysdir" ] && PATH="$_sysdir:$PATH" ;;
+  esac
+done
+unset _sysdir
+
 export PATH="$CORE_PATH:$PATH"
 export N_PREFIX="$N_PREFIX"
 npm config set prefix "$NPM_GLOBAL" 2>/dev/null || true

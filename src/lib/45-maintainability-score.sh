@@ -115,8 +115,14 @@ _maint_int() {
 # Integer clamp: _maint_clamp <value> <lo> <hi>
 _maint_clamp() {
     local v="$(_maint_int "$1")" lo="$(_maint_int "$2")" hi="$(_maint_int "$3")"
-    [ "$v" -lt "$lo" ] && v="$lo"
-    [ "$v" -gt "$hi" ] && v="$hi"
+    # The bounds are written as "if", and not as a chain.
+    #
+    # The chain of the conditions ends the shell when the condition is
+    # false, and the condition is false most of the time — so the
+    # module left the run at the first value that was already in the
+    # bounds.
+    if [ "$v" -lt "$lo" ]; then v="$lo"; fi
+    if [ "$v" -gt "$hi" ]; then v="$hi"; fi
     printf '%s' "$v"
 }
 
@@ -575,7 +581,7 @@ generate_bar() {
     local bar=""
     local filled=$((value / 5))
     local empty=$((20 - filled))
-    [ "$empty" -lt 0 ] && empty=0
+    if [ "$empty" -lt 0 ]; then empty=0; fi
     local i
     
     for ((i=0; i<filled; i++)); do bar+="█"; done

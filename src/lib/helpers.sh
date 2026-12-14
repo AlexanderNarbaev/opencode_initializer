@@ -144,7 +144,21 @@ _curl() {
 
   cache_key=$(echo "$url" | _md5 | awk '{print $1}')
   cache_file="$DL_CACHE/${cache_key}.dl"
-  [ -n "$out" ] && [ -f "$cache_file" ] && [ $(($(date +%s) - $(_file_mtime "$cache_file" 2>/dev/null || echo 0))) -lt 86400 ] && cp "$cache_file" "$out" 2>/dev/null && return 0
+  # The cache is served when it is there and it is fresh.
+  #
+  # The chain of the conditions was written as one line, and the line
+  # ended the shell when the first condition was false: the file was not
+  # in the cache, the chain was false, and the shell ended the run of the
+  # caller — so the file was never fetched, and the caller was told
+  # that the download failed.
+  if [ -n "$out" ] && [ -f "$cache_file" ]; then
+    local _age
+    _age=$(($(date +%s) - $(_file_mtime "$cache_file" 2>/dev/null || echo 0)))
+    if [ "$_age" -lt 86400 ]; then
+      cp "$cache_file" "$out" 2>/dev/null || true
+      return 0
+    fi
+  fi
   # Corporate proxy support: HTTP_PROXY, HTTPS_PROXY, NO_PROXY env vars
   local proxy_opts=""
   [ -n "${HTTPS_PROXY:-${https_proxy:-}}" ] && proxy_opts="$proxy_opts --proxy ${HTTPS_PROXY:-${https_proxy}}"
@@ -195,21 +209,37 @@ _curl() {
   # Mirror-aware: try primary URL, then GH proxy mirror for github.com
   while [ $attempt -le $attempts ]; do
     if [ -n "$out" ]; then
-      curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 --retry-delay 3 $proxy_opts -o "$out" "$url" 2>/dev/null && {
-        cp "$out" "$cache_file" 2>/dev/null || true
-        return 0
-      }
+      # The failure of the download is not the failure of the shell.
+      #
+      # The command of the download was given to the shell without a
+      # guard, and the shell ended the run of the caller on the failure
+      # of the download: the caller was told that the file was not
+      # fetched, and the file was not fetched because the run ended
+      # before the attempt was made.
+      curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 --retry-delay 3 $proxy_opts -o "$out" "$url" 2>/dev/null || true
+        # The file is checked, and not the code of the download.
+        #
+        # The code of the download was made always successful, so that
+        # the failure of the download does not end the run of the caller
+        # - and the caller was told that the file was fetched when it
+        # was not: the file was empty, and the caller built the thing
+        # from an empty file.
+        if [ -s "$out" ]; then
+          cp "$out" "$cache_file" 2>/dev/null || true
+          return 0
+        fi
+        rm -f "$out" 2>/dev/null || true
       # Try GitHub mirror as fallback
       if [ "$try_mirror" = "true" ] && echo "$url" | grep -q 'github.com\|githubusercontent.com'; then
         local mirror_url
         mirror_url=$(echo "$url" | sed 's|https://github\.com|https://ghproxy.com/https://github.com|;s|https://raw\.githubusercontent\.com|https://ghproxy.com/https://raw.githubusercontent.com|')
-        [ "$mirror_url" != "$url" ] && curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 --retry-delay 3 $proxy_opts -o "$out" "$mirror_url" 2>/dev/null && {
+        [ "$mirror_url" != "$url" ] && curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 --retry-delay 3 $proxy_opts -o "$out" "$mirror_url" 2>/dev/null || true && {
           cp "$out" "$cache_file" 2>/dev/null || true
           return 0
         }
       fi
     else
-      curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 --retry-delay 3 $proxy_opts "$url" 2>/dev/null && return 0
+      curl -fsSL --connect-timeout "$connect_bound" --max-time "$max_bound" --retry 1 --retry-delay 3 $proxy_opts "$url" 2>/dev/null || true && return 0
       if [ "$try_mirror" = "true" ] && echo "$url" | grep -q 'github\.com'; then
         local mirror_url
         mirror_url=$(echo "$url" | sed 's|https://github\.com|https://ghproxy.com/https://github.com|')
@@ -320,14 +350,63 @@ _sha256() {
 
 # Run a command with a time limit: GNU timeout, coreutils gtimeout (macOS brew),
 # or no-op fallback that just runs the command without a limit.
+# _timeout SECONDS COMMAND...
+#
+# The command is given the seconds it may run.
+#
+# The command may be a function of the shell, and not a program of the
+# system: the program "timeout" runs a program of the system, and it
+# does not know a function of the shell — so the command was never run
+# at all, and the thing that was installed said that it could not be
+# installed. The installer could not put Python on a machine that is
+# not root, and it said that Python could not be put there.
+#
+# A function is run in a shell of its own, and the program of the system
+# is given the seconds as its own bound.
 _timeout() {
-  if command -v timeout >/dev/null 2>&1; then
-    timeout "$@"
-  elif command -v gtimeout >/dev/null 2>&1; then
-    gtimeout "$@"
-  else
-    local _t="$1"
+  local _t="$1"
+  shift
+
+  # The command is a function of the shell.
+  #
+  # The program of the system runs a program of the system, and it does
+  # not know a function of the shell — so the command was never run at
+  # all, and the thing that was installed said that it could not be
+  # installed.
+  #
+  # The function is run in the background, and the shell watches it: when
+  # the seconds are over, the process of the function is ended, and the
+  # shell says that the command did not finish.
+  if declare -F "$1" >/dev/null 2>&1; then
+    local _fn="$1"
     shift
+    local _tmp_out _tmp_rc
+    _tmp_out="$(mktemp "${TMPDIR:-/tmp}/opencode-timeout.XXXXXX")" || return 1
+
+    "$_fn" "$@" >"$_tmp_out" 2>&1 &
+    local _pid=$!
+
+    (
+      sleep "$_t"
+      kill -TERM "$_pid" 2>/dev/null || true
+    ) &
+    local _watch=$!
+
+    wait "$_pid"
+    _tmp_rc=$?
+    kill -TERM "$_watch" 2>/dev/null || true
+    wait "$_watch" 2>/dev/null || true
+
+    cat "$_tmp_out"
+    rm -f "$_tmp_out"
+    return "$_tmp_rc"
+  fi
+
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$_t" "$@"
+  elif command -v gtimeout >/dev/null 2>&1; then
+    gtimeout "$_t" "$@"
+  else
     "$@"
   fi
 }

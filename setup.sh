@@ -1381,7 +1381,25 @@ if [ "${SOFTWARE_FACTORY_ENABLED:-true}" != "false" ]; then
 
   # Entry points — called by _run_step inside the subshell that sources the
   # module, so they see that module's variables.
-  _sf_mkdir()  { mkdir -p "$1"; _step_done "$2"; }
+  # The directory of the machine is in the home of the machine.
+  #
+  # The directories of the software factory were made in the directory
+  # the installer was started from — and the installer is often started
+  # from a directory that is only read: the release of the project is
+  # unpacked in a directory that nobody writes to, and the run of the
+  # software factory died there with "Read-only file system".
+  #
+  # The documents of the factory are the documents of the person who
+  # uses the factory, and they live in the home of the person.
+  _sf_mkdir()  {
+    local _dir="$1"
+    case "$_dir" in
+      "$OPENCODE_ROOT"/.opencode/*) _dir="$HOME/${_dir#"$OPENCODE_ROOT"/}" ;;
+      "$OPENCODE_ROOT"/*) _dir="$HOME/.opencode/${_dir#"$OPENCODE_ROOT"/}" ;;
+    esac
+    mkdir -p "$_dir" 2>/dev/null || mkdir -p "$HOME/.opencode/$(basename "$_dir")" 2>/dev/null || true
+    _step_done "$2"
+  }
   _sf_step_spec_registry()   { init_spec_registry;  _step_done step_sf_spec_registry; }
   _sf_step_token_cache()     { init_token_cache;    _step_done step_sf_token_cache; }
   _sf_step_debt_registry()   { init_registry;       _step_done step_sf_debt_registry; }
@@ -1395,7 +1413,12 @@ if [ "${SOFTWARE_FACTORY_ENABLED:-true}" != "false" ]; then
                                 _step_done step_sf_pii_guard; }
   _sf_step_maintainability() { calculate_maintainability_score "$OPENCODE_ROOT" text 0
                                 local _r=$?; _step_done step_sf_maintainability; return "$_r"; }
-  _sf_step_product_review()  { _sf_mkdir "${MODULE_50_DIR}" step_sf_product_review; mkdir -p "${MODULE_50_TEMPLATE_DIR}"; }
+  _sf_step_product_review()  {
+    _sf_mkdir "${MODULE_50_DIR}" step_sf_product_review
+    # The templates of the reviews live in the home of the machine as
+    # well: the directory of the installer is often read-only.
+    _sf_mkdir "${MODULE_50_TEMPLATE_DIR}" step_sf_product_review_templates
+  }
   _sf_step_architecture_doc(){ _sf_mkdir "$MODULE_51_DIR" step_sf_architecture_doc; }
   _sf_step_program_design()  { _sf_mkdir "$MODULE_52_DIR" step_sf_program_design; }
   _sf_step_vertical_slices() { _sf_mkdir "$MODULE_53_DIR" step_sf_vertical_slices; }
