@@ -366,7 +366,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -756,7 +756,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();
 setInterval(loadOverview,15000);
 </script>
 </body>

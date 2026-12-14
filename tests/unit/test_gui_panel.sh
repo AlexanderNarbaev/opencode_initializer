@@ -82,6 +82,20 @@ else
   no "the cards of the panel are filled only when the refresh is pressed"
 fi
 
+# ── The sections are filled when the page opens ────────────────────────────
+#
+# The sections of the trace, of the budget and of the routes were filled
+# only when the person of the machine pressed the button of the refresh
+# — and the person of the machine opened the panel, saw empty tables,
+# and thought that the machine had done nothing.
+initial_line="$(grep -E '^loadVersion\(\);loadOverview' "$PAGE" | head -1)"
+for fn in loadBudget loadTrace loadCapabilities; do
+  case "$initial_line" in
+    *"$fn();"*) ok "the section $fn is filled when the page opens" ;;
+    *) no "the section $fn is filled only when the refresh is pressed" ;;
+  esac
+done
+
 # ── The text of the machine is shown as text ───────────────────────────────
 # The names of the servers come from the files of the machine, and a file
 # of the machine can hold anything — including markup, which the panel
