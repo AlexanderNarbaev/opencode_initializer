@@ -23,12 +23,22 @@
       "version": "0.13.14",
       "package": "uv",
       "source": "https://github.com/astral-sh/uv/releases",
-      "reason": "The package manager of Python, and the runner of the MCP servers."
+      "reason": "The package manager of Python, and the runner of the MCP servers.",
+      "installer": {
+        "url": "https://astral.sh/uv/install.sh",
+        "sha256": "5a0906a450d34d1fe2a5436538ca85129d0bd906a358aad064e0a4936ea4c277",
+        "note": "The installer of uv changes with the release, and the hash is changed with it — the change is visible in the review."
+      }
     },
     "bun": {
       "version": "1.4.5",
       "source": "https://github.com/oven-sh/bun/releases",
-      "reason": "The runtime the plugin host of OpenCode is built on."
+      "reason": "The runtime the plugin host of OpenCode is built on.",
+      "installer": {
+        "url": "https://bun.sh/install",
+        "sha256": "04882bf41679d49d9af108657a1e5515bf04fdf2940d12c0d0b1e5d79dc53be8",
+        "note": "The installer of Bun changes with the release, and the hash is changed with it — the change is visible in the review."
+      }
     }
   }
 }

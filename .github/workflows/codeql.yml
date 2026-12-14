@@ -65,6 +65,18 @@ jobs:
           # two commits.
           fetch-depth: 0
 
+      # The database of the analysis is built first.
+      #
+      # The program of the analysis reads the database and not the code:
+      # the database is built by the step that comes before, and the
+      # step that reads refuses to run when the database is not there.
+      - name: The database of the analysis
+        uses: github/codeql-action/init@ce28f5bb42b7a9f2c824e633a3f6ee835bab6858 # v3.29.0
+        with:
+          config-file: ./.github/codeql/codeql-config.yml
+          languages: ${{ matrix.language }}
+          queries: ${{ matrix.queries }}
+
       # The program of the analysis.
       #
       # The version is pinned to a commit, and not to a tag: a tag is a

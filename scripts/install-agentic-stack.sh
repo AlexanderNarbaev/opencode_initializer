@@ -96,16 +96,75 @@ else
   else mkdir -p "$NPM_PREFIX/bin" "$NPM_PREFIX/lib" && ok "created $NPM_PREFIX"; fi
 fi
 
+# _fetch_verified_installer TOOL
+#
+# The installer of the tool is fetched, checked against the sum that the
+# registry of the tools of the project holds, and run.
+#
+# The sum is in the registry, and the registry is in the tree of the
+# project: the sum of the installer of the tool changes with the
+# version of the tool, and the change is a change of the tree of the
+# project — visible in the review, and not a surprise on the machine of
+# the person.
+#
+# The sum of the tool is read without Python: the Python of the
+# machine may not be there yet — the Python is one of the things the
+# installer installs.
+_fetch_verified_installer() {
+  local tool="$1"
+  local url sum tmp
+
+  url="$(sed -nE "/\"${tool}\"[[:space:]]*:/,/}/ s/.*\"url\"[[:space:]]*:[[:space:]]*\"([^\"]+)\".*/\1/p" \
+    "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)"
+  sum="$(sed -nE "/\"${tool}\"[[:space:]]*:/,/}/ s/.*\"sha256\"[[:space:]]*:[[:space:]]*\"([a-f0-9]{64})\".*/\1/p" \
+    "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)"
+
+  if [ -z "$url" ] || [ -z "$sum" ]; then
+    echo "  the registry of the tools does not carry the installer of ${tool}" >&2
+    return 1
+  fi
+
+  tmp="$(mktemp "${TMPDIR:-/tmp}/opencode-installer.XXXXXX")"
+  if ! curl -fsSL --connect-timeout 10 --max-time 120 "$url" -o "$tmp" 2>/dev/null; then
+    rm -f "$tmp"
+    return 1
+  fi
+
+  local actual
+  actual="$(sha256sum "$tmp" 2>/dev/null | awk '{print $1}')"
+  if [ "$actual" != "$sum" ]; then
+    echo "  the installer of ${tool} does not match the sum of the registry" >&2
+    rm -f "$tmp"
+    return 1
+  fi
+
+  bash "$tmp" >/dev/null 2>&1
+  local rc=$?
+  rm -f "$tmp"
+  return $rc
+}
+
 # ── 2. Bun ──────────────────────────────────────────────────────────────────
 hdr "2. Bun runtime"
 if [ -x "$BUN_BIN/bun" ]; then ok "bun $("$BUN_BIN/bun" --version 2>/dev/null)"
 elif have bun; then ok "bun $(bun --version) (on PATH)"
 elif $CHECK_ONLY; then miss "bun not installed"
-elif $DRY_RUN; then plan "curl -fsSL https://bun.sh/install | bash"
+elif $DRY_RUN; then plan "download the installer of Bun, check its sum, run it"
 else
-  curl -fsSL https://bun.sh/install | bash >/dev/null 2>&1 \
-    && ok "bun $("$BUN_BIN/bun" --version 2>/dev/null) installed" \
-    || miss "bun install failed"
+  # The installer is a file, and not a stream that is piped into a
+  # shell.
+  #
+  # The stream was the program of the machine of the person who wrote
+  # the line, and it ran with the rights of the machine of the person
+  # who installs. The file is checked against the sum that the registry
+  # of the tools of the project holds, and the sum is changed together
+  # with the version — so the change is visible in the review.
+  if _fetch_verified_installer "bun"; then
+    ok "bun $("$BUN_BIN/bun" --version 2>/dev/null) installed" \
+      || miss "bun install failed"
+  else
+    miss "the installer of Bun did not arrive or does not match its sum"
+  fi
 fi
 
 # ── 3. uv ───────────────────────────────────────────────────────────────────
@@ -113,10 +172,13 @@ hdr "3. uv runtime"
 if [ -x "$UV_LOCAL_BIN/uv" ] || have uv; then
   ok "uv $("$UV_LOCAL_BIN/uv" --version 2>/dev/null || uv --version)"
 elif $CHECK_ONLY; then miss "uv not installed"
-elif $DRY_RUN; then plan "curl -LsSf https://astral.sh/uv/install.sh | sh"
+elif $DRY_RUN; then plan "download the installer of uv, check its sum, run it"
 else
-  curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1 \
-    && ok "uv installed" || miss "uv install failed"
+  if _fetch_verified_installer "uv"; then
+    ok "uv installed" || miss "uv install failed"
+  else
+    miss "the installer of uv did not arrive or does not match its sum"
+  fi
 fi
 
 # ── 4. Bun MCP servers ──────────────────────────────────────────────────────
