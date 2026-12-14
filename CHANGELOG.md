@@ -32,6 +32,18 @@
 
 ### Added
 
+* **The reader of the configuration of the agent is fuzzed.** The
+  configuration is a file of the machine, and a file of the machine can
+  hold anything — a comment that is not closed, a name that is not a
+  name, a file that is not a file. The reader of the panel of the
+  terminal must not fall over on any of them, and it is the reader a
+  person opens when something does not work.
+
+  The fuzzing ran for forty-five seconds — thirty-six million runs, four
+  hundred and fifty-two inputs that the fuzzer found interesting — and
+  the inputs are kept in the tree of the project, so every commit plays
+  them back.
+
 * **Both panels of the machine say what is wrong, and both of them
   say it the same way.** The program that finds the problems is one
   program now, and both panels ask it — the panel of the web and the

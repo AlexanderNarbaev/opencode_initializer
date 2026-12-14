@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("\xf7\n\x8f\n\xb0\n\x88\n\n\x8f\n\xb0\n\xcc\n\x9e")

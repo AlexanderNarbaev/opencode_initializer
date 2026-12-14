@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\n  // The plugins of the machine.\n  \"plugin\": [\n    \"opencode-dcp\xfd\xfd\xfd\xfd.2\",\n    \"opencode-token-tracker\",\n    \"@scope/name@1.0.0\"\n  ]\n}")

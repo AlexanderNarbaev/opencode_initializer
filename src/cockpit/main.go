@@ -877,7 +877,25 @@ func configuredPlugins() map[string]bool {
 	if err != nil {
 		return plugins
 	}
-	// The configuration is JSON with comments.
+	for _, entry := range parsePluginNames(data) {
+		name := entry
+		if at := strings.LastIndex(name, "@"); at > 0 {
+			name = name[:at]
+		}
+		plugins[name] = true
+	}
+	return plugins
+}
+
+// parsePluginNames reads the names of the plugins out of the
+// configuration of the agent.
+//
+// The configuration is JSON with comments, and the comments are taken
+// out before the JSON is read. The function is separate from the
+// reader of the file on purpose: the file is read from the machine, and
+// the machine can hold anything — so the reading is fuzzed, and the
+// fuzzing is a test of the project that runs on every commit.
+func parsePluginNames(data []byte) []string {
 	stripped := make([]byte, 0, len(data))
 	for _, line := range strings.Split(string(data), "\n") {
 		trimmed := strings.TrimSpace(line)
@@ -891,16 +909,13 @@ func configuredPlugins() map[string]bool {
 		Plugin []string `json:"plugin"`
 	}
 	if err := json.Unmarshal(stripped, &config); err != nil {
-		return plugins
+		return nil
 	}
+	names := make([]string, 0, len(config.Plugin))
 	for _, entry := range config.Plugin {
-		name := entry
-		if at := strings.LastIndex(name, "@"); at > 0 {
-			name = name[:at]
-		}
-		plugins[name] = true
+		names = append(names, entry)
 	}
-	return plugins
+	return names
 }
 
 func checkPluginDeps(deps []string) (met, missing []string) {
