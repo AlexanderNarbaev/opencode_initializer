@@ -298,11 +298,44 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+// projectVersion reads the version of the project from the package of
+// the project.
+//
+// The panel of the terminal carried a version of the day of its own:
+// it said "v2.0.0" on a machine that ran the sixteenth version, and the
+// person of the machine read the panel and thought that the machine
+// was old. The version is read from the file that holds it, and the
+// file is found by walking up from the program — the program may be
+// started from anywhere.
+func projectVersion() string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	for i := 0; i < 6; i++ {
+		pkg := filepath.Join(dir, "package.json")
+		if raw, err := os.ReadFile(pkg); err == nil {
+			var parsed struct {
+				Version string `json:"version"`
+			}
+			if json.Unmarshal(raw, &parsed) == nil && parsed.Version != "" {
+				return "v" + parsed.Version
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return ""
+}
+
 func (m model) View() string {
 	if m.showWAL {
 		return m.walView()
 	}
-	title := styleTitle.Render("opencode-cockpit v2.0.0")
+	title := styleTitle.Render("opencode-cockpit " + projectVersion())
 	status := ""
 	if m.loading {
 		status = styleLoading.Render(" ⟳ refreshing...")
