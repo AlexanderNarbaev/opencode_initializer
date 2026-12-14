@@ -118,25 +118,68 @@ _check "sd"             "sd --version"
 _check "typos"          "typos --version"
 
 section "MCP Servers"
+# The servers of the machine are the servers of the configuration.
+#
+# The list was written here by hand, and it asked for the programs of
+# every server of the catalogue of the world — and a server that runs
+# through "uvx" or "npx" has no program of its own until it is asked
+# for. The diagnostics said that the server was not on the machine, and
+# the server was on the machine, in the configuration, ready to run.
+#
+# The servers are read from the configuration of the agent, and each one
+# is asked the question that matters: is the program of the server there.
 _mcp_ok() { which "$1" &>/dev/null || [ -x "$HOME/.bun/bin/$1" ] || _npm_has "$2"; }
-_check "context7"       "_mcp_ok c7-mcp-server c7-mcp-server"
-_check "filesystem"     "_mcp_ok mcp-server-filesystem @modelcontextprotocol/server-filesystem"
-_check "agentic-tools"  "_mcp_ok agentic-tools-mcp @pimzino/agentic-tools-mcp"
-_check "codegraph"      "_mcp_ok codegraph @colbymchenry/codegraph"
-_check "playwright"     "_mcp_ok playwright-mcp @playwright/mcp"
-_check "agent-browser"  "_mcp_ok agent-browser-mcp-server agent-browser-mcp-server"
-_check "loopsense"      "_mcp_ok loopsense @loopsense/mcp"
-_check "github"         "_mcp_ok mcp-server-github @modelcontextprotocol/server-github"
-_check "postgres"       "_mcp_ok mcp-server-postgres @modelcontextprotocol/server-postgres"
-_check "seq-thinking"   "_mcp_ok mcp-server-sequential-thinking @modelcontextprotocol/server-sequential-thinking"
-_check "memorylayer"    "_mcp_ok memorylayer-mcp @scitrera/memorylayer-mcp-server"
-_check "chrome-devtools" "_mcp_ok chrome-devtools-mcp chrome-devtools-mcp"
+
+_check_mcp_from_config() {
+  local config="$HOME/.config/opencode/opencode.json"
+  [ -f "$config" ] || return 0
+  local failed=0
+  local name program
+  while IFS= read -r line; do
+    name="${line%%|*}"
+    program="${line##*|}"
+    [ -n "$name" ] || continue
+    if ! command -v "$program" &>/dev/null \
+       && [ ! -x "$HOME/.bun/bin/$program" ]; then
+      echo -e "  ${RED}\u2717${NC} the MCP server $name has no program: $program"
+      failed=$((failed + 1))
+    fi
+  done < <(python3 -c "
+import json
+import re
+with open('$config', encoding='utf-8') as handle:
+    raw = handle.read()
+raw = re.sub(r'^\s*//.*$', '', raw, flags=re.M)
+try:
+    data = json.loads(raw)
+except Exception:
+    raise SystemExit(0)
+for name, server in (data.get('mcp') or {}).items():
+    if not isinstance(server, dict):
+        continue
+    if server.get('enabled') is False:
+        continue
+    command = server.get('command')
+    if isinstance(command, list) and command:
+        program = str(command[0])
+    elif isinstance(command, str) and command:
+        program = command.split()[0]
+    else:
+        continue
+    print(f'{name}|{program}')
+" 2>/dev/null)
+  return $failed
+}
+
+if _check_mcp_from_config; then
+  PASS=$((PASS + 1))
+else
+  FAIL=$((FAIL + 1))
+fi
 _check "git-mcp"         "_mcp_ok mcp-server-git mcp-server-git"
 _check "memory-mcp"      "_mcp_ok mcp-server-memory @modelcontextprotocol/server-memory"
 _check "fetch-mcp"       "_mcp_ok mcp-server-fetch mcp-server-fetch"
 _check "time-mcp"        "_mcp_ok mcp-server-time mcp-server-time"
-_check "redis-mcp"       "_mcp_ok mcp-server-redis @modelcontextprotocol/server-redis"
-_check "brave-search"    "_mcp_ok brave-search-mcp brave-search-mcp"
 _check "sqlite-mcp"       "uvx mcp-server-sqlite --help &>/dev/null"
 _check "excalidraw-mcp"    "uvx excalidraw-architect-mcp --help &>/dev/null"
 _check "context7-official" "_mcp_ok context7-mcp @upstash/context7-mcp"
@@ -171,21 +214,45 @@ _npm_has() {
   return 1
 }
 
-_check "plugin-orchestrator" "_npm_has opencode-orchestrator || [ -x \"$HOME/.bun/bin/opencode-orchestrator\" ]"
-_check "plugin-token-tracker" "_npm_has opencode-token-tracker"
-_check "plugin-notify" "_npm_has opencode-notify"
-_check "plugin-dcp" "_npm_has @tarquinen/opencode-dcp"
-_check "plugin-swarm" "_npm_has opencode-swarm"
-_check "plugin-auto-fallback" "_npm_has opencode-auto-fallback"
-_check "plugin-goal-mode" "_npm_has opencode-goal-mode"
-_check "plugin-vibeguard" "_npm_has opencode-vibeguard"
-_check "plugin-daytona" "_npm_has opencode-daytona"
-_check "daytona-cli" "command -v daytona &>/dev/null"
-_check "plugin-devcontainers" "_npm_has opencode-devcontainers"
-_check "plugin-background-agents" "_npm_has opencode-background-agents"
-_check "plugin-scheduler" "_npm_has opencode-scheduler"
-_check "plugin-firecrawl" "_npm_has @lyculs/opencode-firecrawl || [ -x \"$HOME/.bun/bin/opencode-firecrawl\" ]"
-_check "plugin-otel" "_npm_has @devtheops/opencode-plugin-otel"
+# The plugins that the machine has are the plugins of the registry of
+# the project - the ones that load on the version of the agent that is
+# installed.
+#
+# The list of the plugins used to be written here by hand, and half of
+# it was of the first version of the agent: the plugins of the first
+# version do not load on the second one, so the diagnostics asked for
+# plugins that can never be there, and every one of them was a failure
+# that said nothing about the machine.
+#
+# The list of the plugins is read from the registry of the plugins, and
+# the registry says which of them load on the version of the agent.
+_check_plugins_from_registry() {
+  local registry="$SCRIPT_DIR/src/data/plugins.json"
+  [ -f "$registry" ] || return 0
+  local failed=0
+  local name
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    if ! _npm_has "$name" && [ ! -x "$HOME/.bun/bin/$name" ]; then
+      echo -e "  ${RED}\u2717${NC} plugin $name is not on the machine"
+      failed=$((failed + 1))
+    fi
+  done < <(python3 -c "
+import json
+with open('$registry', encoding='utf-8') as handle:
+    data = json.load(handle)
+for entry in data.get('plugins') or []:
+    if entry.get('channel') == 'v2' and entry.get('name'):
+        print(entry['name'])
+" 2>/dev/null)
+  return $failed
+}
+
+if _check_plugins_from_registry; then
+  PASS=$((PASS + 1))
+else
+  FAIL=$((FAIL + 1))
+fi
 
 # The caches that are cold.
 #

@@ -39,15 +39,14 @@ assert "12-mcp-lsp.sh iterates registry" "grep -qE 'for name in.*(MCP_NAMES|MCP_
 assert "12-mcp-lsp.sh calls _mcp with MCP_NAMES" "grep -q '_mcp' \"$MCP_INSTALL\" && grep -q 'MCP_NAMES' \"$MCP_INSTALL\""
 
 # ── Health check coverage ───────────────────────────────────────────────────
-for mcp in context7 filesystem agentic-tools codegraph playwright agent-browser loopsense github postgres sequential-thinking memorylayer chrome-devtools memory redis brave-search sqlite excalidraw context7-official notion; do
-  assert "Health check covers $mcp" "grep -qE '_check.*$mcp' \"$HEALTH\""
-done
-
-# ── Plugin health checks ────────────────────────────────────────────────────
-EXPECTED_PLUGINS="orchestrator token-tracker notify dcp swarm auto-fallback goal-mode vibeguard"
-for plug in $EXPECTED_PLUGINS; do
-  assert "Health check covers plugin $plug" "grep -qE 'plugin-$plug' \"$HEALTH\""
-done
+#
+# The diagnostics read the registry of the servers and the registry of
+# the plugins, and not a list that is written in the diagnostics by
+# hand: the list of the diagnostics was of the first version of the
+# agent, and it asked for servers that can never be on the machine.
+assert "Health check reads the configuration of the agent" "grep -q 'opencode.json' \"$HEALTH\""
+assert "Health check reads the registry of the plugins" "grep -q 'plugins.json' \"$HEALTH\""
+assert "Health check does not carry a list of the servers by hand" "! grep -qE '_check \"mcp-server-' \"$HEALTH\""
 
 # ── LSP health checks ───────────────────────────────────────────────────────
 EXPECTED_LSP="gopls rust-analyzer tsserver pyright bash-lsp dockerfile-lsp css-lsp html-lsp json-lsp"

@@ -32,6 +32,18 @@
 
 ### Added
 
+* **The fuzzing of the project is a file of the project.** The
+  continuous fuzzing of the project is the fuzzing of the reader of the
+  configuration of the agent — the configuration is a file of the
+  machine, and a file of the machine can hold anything. The file of the
+  continuous fuzzing is the one the program of the continuous fuzzing
+  looks for, and a project that has the fuzzing and does not have the
+  file has a fuzzing that never runs.
+
+  The file builds and runs the fuzzer of Go over the reader, and the
+  inputs that the fuzzer found are kept in the tree of the project, so
+  every commit plays them back.
+
 * **The reader of the configuration of the agent is fuzzed.** The
   configuration is a file of the machine, and a file of the machine can
   hold anything — a comment that is not closed, a name that is not a
