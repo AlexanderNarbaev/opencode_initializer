@@ -219,7 +219,12 @@ const server = http.createServer((req, res) => {
       lsp_ok: lspOk, lsp_miss: lspMiss,
       plugins: cfg ? (cfg.plugin||[]).length : 0,
       infra_ok: infraOk, infra_miss: infraMiss,
-      model_router: cfg && cfg.experimental && cfg.experimental.model_router_dir ? true : false,
+      // The router of the models is on the machine when its directory
+      // is there. The check used to look at a field of the
+      // configuration that the configuration does not carry, and the
+      // dashboard said that the machine has no router while the
+      // machine has one.
+      model_router: fs.existsSync(path.join(HOME, '.config', 'opencode', 'model-router')),
       config: cfg ? { model: cfg.model, small_model: cfg.small_model, providers: Object.keys(cfg.provider||{}).length, mcps: Object.keys(cfg.mcp||{}).length, lsps: Object.keys(cfg.lsp||{}).length } : null,
     });
     return;

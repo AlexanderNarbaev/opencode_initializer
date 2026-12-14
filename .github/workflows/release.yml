@@ -68,14 +68,40 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
+          # The tag is made once. The release of it is made as many
+          # times as it is needed: the release that exists without the
+          # files of the release is not a release.
           if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null 2>&1; then
-            echo "The tag ${tag} is already there — the release of it was made."
+            echo "The tag ${tag} is already there."
+          else
+            bash scripts/ensure-release-tag.sh --push
+          fi
+
+          # The files of the release are checked on the release itself.
+          #
+          # The check is on the files and not on the tag: the release
+          # that exists without the files of the release is not a
+          # release, and the pipeline of the project is asked to make
+          # it whole.
+          missing=0
+          for asset in \
+              "opencode_initializer-${version}.tar.gz" \
+              "opencode_initializer-${version}.tar.gz.sha256" \
+              "release-notes-${version}.md"; do
+            if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
+                 --jq ".assets[].name" 2>/dev/null | grep -qx "$asset"; then
+              echo "The release ${tag} does not carry ${asset}."
+              missing=1
+            fi
+          done
+
+          if [ "$missing" -eq 0 ]; then
+            echo "The release ${tag} carries everything it must."
             echo "fresh=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           echo "fresh=true" >> "$GITHUB_OUTPUT"
-          bash scripts/ensure-release-tag.sh --push
 
       # The archive of the release, built from the tree of the tag.
       - name: The archive of the release
@@ -139,9 +165,28 @@ jobs:
             fi
           done
 
-          gh release create "$TAG" "${assets[@]}" \
-            --title "$TAG" \
-            --notes-file "$notes" \
-            --repo "$GITHUB_REPOSITORY"
+          # The release is made, or it is completed.
+          #
+          # The release of the tag may exist already — the tag was made
+          # before, and the release of it was made by a version of the
+          # workflow that did not carry the files. The release is
+          # completed rather than made a second time.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "The release ${TAG} is there — it is completed."
+            gh release edit "$TAG" \
+              --title "$TAG" \
+              --notes-file "$notes" \
+              --repo "$GITHUB_REPOSITORY"
+            for asset in "${assets[@]}"; do
+              gh release upload "$TAG" "$asset" \
+                --clobber \
+                --repo "$GITHUB_REPOSITORY"
+            done
+          else
+            gh release create "$TAG" "${assets[@]}" \
+              --title "$TAG" \
+              --notes-file "$notes" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
 
-          echo "The release ${TAG} is made."
+          echo "The release ${TAG} carries: ${assets[*]}"

@@ -75,7 +75,14 @@ fi
 # The tag belongs to the commit that carries the version, and not to
 # the commit that is at the head: the commits after that one are the
 # ones that the next release carries.
-commit="$(git log --format='%H' -S "${VERSION}" -- .version | tail -1)"
+#
+# The commit is the last one that changed the file of the version with
+# the version in it — and the file of the version is the file that
+# names the version of the project. A version that was raised a while
+# ago and was not raised since is the version of the commit that
+# raised it, and the release of that version is the release of the
+# tree of that commit.
+commit="$(git log --format='%H' -1 -S "${VERSION}" -- .version)"
 if [ -z "$commit" ]; then
   commit="$(git rev-parse HEAD)"
   echo "ensure-release-tag: the commit where the version was raised is not known — the head is used."
