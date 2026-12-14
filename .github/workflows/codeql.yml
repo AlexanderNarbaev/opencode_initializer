@@ -73,6 +73,10 @@ jobs:
       - name: The analysis of the code
         uses: github/codeql-action/analyze@ce28f5bb42b7a9f2c824e633a3f6ee835bab6858 # v3.29.0
         with:
+          # The configuration of the analysis is a file of the
+          # repository, and the program of the analysis looks for it in
+          # the place it expects.
+          config-file: ./.github/codeql/codeql-config.yml
           languages: ${{ matrix.language }}
           category: /language:${{ matrix.language }}
           queries: ${{ matrix.queries }}

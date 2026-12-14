@@ -1,0 +1,30 @@
+# The configuration of the analysis of the code.
+#
+# The analysis of the code is run by the platform for every repository,
+# and the configuration of it lives in the settings of the repository.
+# A file of the repository is what every other tool of the analysis
+# looks for — and the file of the analysis has to be there for the
+# analysis to run at all: the program of the analysis looks for it in
+# the place it expects, and it refuses to run when it is not there.
+name: "opencode_initializer"
+
+paths:
+  - "src"
+  - "scripts"
+
+# The languages of the project.
+#
+# The project is a program of the shell, and the analysis of the code
+# does not read the shell. The languages that the analysis reads are
+# the ones the project has code in.
+languages:
+  - go
+  - javascript-typescript
+
+# The queries are the ones of the security, and not all of them.
+#
+# The queries of the correctness are a matter of taste, and they are
+# many: the queries of the security are the ones that answer "can
+# anything that runs here hurt the person who runs it".
+queries:
+  - uses: security-extended
