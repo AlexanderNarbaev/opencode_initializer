@@ -103,8 +103,15 @@ jobs:
         if: steps.tag.outputs.fresh == 'true'
         run: |
           set -euo pipefail
-          git fetch --tags --force
-          git checkout --force "refs/tags/${{ steps.tag.outputs.tag }}"
+          # The archive is built from the tree of the head, and not from
+          # the tree of the tag.
+          #
+          # The tag is the name of the version, and the tree of the tag
+          # is the tree of the commit that raised the version — which is
+          # the tree as it was then, and not the tree that the person
+          # of the machine is about to install. The archive is built
+          # from the tree of the head, and the sum of it says which
+          # tree that is.
           bash scripts/build-release-archive.sh "${{ steps.tag.outputs.version }}"
           bash scripts/release-notes.sh --out "release-notes-${{ steps.tag.outputs.version }}.md"
 

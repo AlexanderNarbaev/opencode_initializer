@@ -70,23 +70,15 @@ print(max([sys.argv[1], sys.argv[2]], key=lambda v: [int(p) for p in v.split('.'
   fi
 fi
 
-# The commit where the version was raised.
+# The commit of the tag is the head of the branch.
 #
-# The tag belongs to the commit that carries the version, and not to
-# the commit that is at the head: the commits after that one are the
-# ones that the next release carries.
-#
-# The commit is the last one that changed the file of the version with
-# the version in it — and the file of the version is the file that
-# names the version of the project. A version that was raised a while
-# ago and was not raised since is the version of the commit that
-# raised it, and the release of that version is the release of the
-# tree of that commit.
-commit="$(git log --format='%H' -1 -S "${VERSION}" -- .version)"
-if [ -z "$commit" ]; then
-  commit="$(git rev-parse HEAD)"
-  echo "ensure-release-tag: the commit where the version was raised is not known — the head is used."
-fi
+# The tag names the version that is released, and the tree of the tag
+# is the tree that is released. The commit that raised the version is
+# not the commit of the tag: the commits that came after it are the
+# ones that the release carries, and the archive of the release is
+# built from the tree of the head — so a tag on the commit that raised
+# the version would carry an archive that is older than the tag.
+commit="$(git rev-parse HEAD)"
 
 echo "ensure-release-tag: making the tag ${TAG} on $(git log -1 --format='%h %s' "$commit" | cut -c1-60)"
 
