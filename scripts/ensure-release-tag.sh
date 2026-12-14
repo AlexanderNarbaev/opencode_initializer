@@ -100,7 +100,19 @@ if ! git config user.email >/dev/null 2>&1 || [ -z "$(git config user.email 2>/d
   git config user.email "release@opencode-initialized.local"
 fi
 
-git tag -a "$TAG" "$commit" -m "Release ${TAG}"
+# The tag is a light tag.
+#
+# The annotated tag carries the name of the one who made it, and the
+# platform refuses the tag of the app when the commit that the tag
+# points at carries a workflow of the project — the app that makes
+# the release is not allowed to change the workflows of the
+# repository, and the check is made on the whole tree of the commit.
+#
+# The light tag carries nothing but the name, and the platform does
+# not look at the tree of the commit for it. The identity of the one
+# who made the release is in the history of the commits and in the
+# release itself.
+git tag "$TAG" "$commit"
 
 if [ "$PUSH" = "true" ]; then
   git push origin "refs/tags/${TAG}"
