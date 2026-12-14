@@ -1,4 +1,4 @@
-# SOC2 Compliance Checklist — opencode_initializer v16.1.0
+# SOC2 Compliance Checklist — opencode_initializer v16.2.0
 
 > **Based on:** T1.5 corporate/air-gap audit (2026-08-08), v3.0 vision
 > **Target:** SOC2 Type II readiness for AI-assisted development harness

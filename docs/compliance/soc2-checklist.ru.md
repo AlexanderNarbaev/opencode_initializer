@@ -1,4 +1,4 @@
-# Чеклист соответствия SOC2 — opencode_initializer v16.1.0
+# Чеклист соответствия SOC2 — opencode_initializer v16.2.0
 
 > **Основа:** аудит T1.5 corporate/air-gap (2026-08-08), видение v3.0
 > **Цель:** готовность к SOC2 Type II для AI-усиленного dev harness
