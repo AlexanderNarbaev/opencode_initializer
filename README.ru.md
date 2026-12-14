@@ -168,6 +168,34 @@ opencode_initializer/
 
 ## Установка
 
+### Из релиза
+
+Релиз проекта несёт архив проекта, его сумму и его подпись. Сумма
+проверяется до того, как архив открыт, а подпись — программой
+подписи:
+
+```bash
+VERSION=16.2.0
+curl -fsSLO "https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v${VERSION}/opencode_initializer-${VERSION}.tar.gz"
+curl -fsSLO "https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v${VERSION}/opencode_initializer-${VERSION}.tar.gz.sha256"
+sha256sum --check "opencode_initializer-${VERSION}.tar.gz.sha256"
+tar -xzf "opencode_initializer-${VERSION}.tar.gz"
+cd "opencode_initializer-${VERSION}"
+bash setup.sh --full
+```
+
+Подпись релиза — подпись без ключа, который может прочитать кто угодно:
+лицо подписавшего — лицо workflow'а проекта:
+
+```bash
+cosign verify-blob \
+  --certificate "opencode_initializer-${VERSION}.tar.gz.pem" \
+  --signature "opencode_initializer-${VERSION}.tar.gz.sig" \
+  --certificate-identity-regexp ".*" \
+  --certificate-oidc-issuer-regexp ".*" \
+  "opencode_initializer-${VERSION}.tar.gz"
+```
+
 ### Полная установка
 
 ```bash

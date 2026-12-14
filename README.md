@@ -191,6 +191,35 @@ opencode_initializer/
 
 ## Installation
 
+### From the release
+
+The release of the project carries the archive of the project, the sum
+of it and the signature of it. The sum is checked before the archive is
+opened, and the signature is checked with the program of the signature:
+
+```bash
+VERSION=16.2.0
+curl -fsSLO "https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v${VERSION}/opencode_initializer-${VERSION}.tar.gz"
+curl -fsSLO "https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v${VERSION}/opencode_initializer-${VERSION}.tar.gz.sha256"
+sha256sum --check "opencode_initializer-${VERSION}.tar.gz.sha256"
+tar -xzf "opencode_initializer-${VERSION}.tar.gz"
+cd "opencode_initializer-${VERSION}"
+bash setup.sh --full
+```
+
+The signature of the release is a signature without a key that anyone
+can read — the identity of the signer is the identity of the workflow
+of the project:
+
+```bash
+cosign verify-blob \
+  --certificate "opencode_initializer-${VERSION}.tar.gz.pem" \
+  --signature "opencode_initializer-${VERSION}.tar.gz.sig" \
+  --certificate-identity-regexp ".*" \
+  --certificate-oidc-issuer-regexp ".*" \
+  "opencode_initializer-${VERSION}.tar.gz"
+```
+
 ### Full Install
 
 ```bash
