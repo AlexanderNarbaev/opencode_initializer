@@ -21,10 +21,9 @@ languages:
   - go
   - javascript-typescript
 
-# The queries are the ones of the security, and not all of them.
+# The queries are named by the workflow, and not by this file.
 #
-# The queries of the correctness are a matter of taste, and they are
-# many: the queries of the security are the ones that answer "can
-# anything that runs here hurt the person who runs it".
-queries:
-  - uses: security-extended
+# The workflow runs the analysis of every language of the project, and
+# the query suite is the same for every one of them: the suite of the
+# security, which answers "can anything that runs here hurt the person
+# who runs it".
