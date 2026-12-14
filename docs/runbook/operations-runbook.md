@@ -1023,6 +1023,27 @@ It makes the tag of the version that the tree carries, builds the
 archive that a person installs, and writes the sum of it. It refuses
 to prepare a release whose places do not agree about the version.
 
+The release of the project carries the archive, the sum of it, the
+signature of it and the list of the files of it (the SBOM). The
+signature is a signature without a key that anyone can read — the
+identity of the signer is the identity of the workflow of the project,
+and the person who installs checks it with the program of the
+signature:
+
+```bash
+cosign verify-blob \
+  --certificate "opencode_initializer-${VERSION}.tar.gz.pem" \
+  --signature "opencode_initializer-${VERSION}.tar.gz.sig" \
+  --certificate-identity-regexp ".*" \
+  --certificate-oidc-issuer-regexp ".*" \
+  "opencode_initializer-${VERSION}.tar.gz"
+```
+
+The release is made by the pipeline of the project, and it is made
+again when the files of it are not there — the check is on the files
+of the release and not on the tag: a release without the files of the
+release is not a release.
+
 ### The protection of the branch
 
 The branch `main` is protected: the checks of the project are required
