@@ -956,6 +956,44 @@ shell of the fourth accepts them without a word:
   of the third version. The answer of such a check is given by a
   function, and the function is called from the loop.
 
+## The supply chain of the project, checked by itself
+
+The checks of the supply chain of the project are the ones of the
+OpenSSF Scorecard. The program of the check is the program of the
+release of the check, and it is checked against the sums that the
+release of the check publishes:
+
+```bash
+VERSION=v5.7.0
+curl -fsSLO "https://github.com/ossf/scorecard/releases/download/${VERSION}/scorecard_5.7.0_linux_amd64.tar.gz"
+curl -fsSLO "https://github.com/ossf/scorecard/releases/download/${VERSION}/scorecard_checksums.txt"
+sha256sum --check --ignore-missing scorecard_checksums.txt
+tar -xzf scorecard_5.7.0_linux_amd64.tar.gz
+```
+
+The check of the project:
+
+```bash
+GITHUB_AUTH_TOKEN="$(gh auth token)" ./scorecard \
+  --repo AlexanderNarbaev/opencode_initializer
+```
+
+What the project does about the findings:
+
+| The check says | What the project does |
+|---|---|
+| The action is not pinned to a commit | `scripts/check-action-pinning.sh` — and it asks the mirror whether the commit is there |
+| The analysis of the code does not run | `.github/workflows/codeql.yml` — the standard analysis of the platform |
+| The image of the project is not checked | `.github/workflows/security.yml` — the scanner of the community, and the file of the image is clean of the findings of the scanner |
+| The project is not fuzzed | `src/cockpit/fuzz_test.go` — the reader of the configuration of the agent, with the inputs kept in the tree |
+| The policy of the security asks for a public report | `SECURITY.md` — the private reporting of the repository |
+| The dependency is not pinned by a hash | `src/data/tool-versions.json` — the version of every tool, and the sums of the installers |
+| The version of the project is written in many places | `src/data/version-sources.json` — one list, read by the gate and by the writer |
+
+Two checks of the Scorecard cannot be closed by the project alone: the
+review of the changes and the number of the organizations that take
+part in the work. They are closed by the people.
+
 ## CI on GitHub and GitVerse
 
 Both remotes are first-class: `origin` (GitHub) and `gitverse` (GitVerse, SSH).

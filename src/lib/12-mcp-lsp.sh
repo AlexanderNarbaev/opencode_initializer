@@ -227,7 +227,7 @@ PYPLUGINS
   # tools of the project: the program that reads the tree of the
   # project must not fetch a moving version.
   _gopls_version="$(sed -nE '/"gopls"[[:space:]]*:/,/}/ s/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
-    "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)"
+    "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)" || true
   # The version is in the registry and nowhere else: a version that is
   # written in the code as well is a version that drifts.
   if [ -z "$_gopls_version" ]; then

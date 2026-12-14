@@ -41,7 +41,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
     # has no Python to read the registry with. The registry is a file of
     # JSON, and the version of the Node is one line of it.
     _node_version="$(sed -nE '/"node"[[:space:]]*:/,/}/ s/.*"version"[[:space:]]*:[[:space:]]*"([0-9.]+)".*/\1/p' \
-      "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)"
+      "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)" || true
 
     if [ -n "$_node_version" ]; then
       # The name of the archive is the system and the machine: the

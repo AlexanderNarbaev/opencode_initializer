@@ -366,7 +366,7 @@ else
   # machines. The version is in the registry of the tools of the
   # project, and the registry is in the tree of the project.
   _gopls_version="$(sed -nE '/"gopls"[[:space:]]*:/,/}/ s/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
-    "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)"
+    "$SCRIPT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1)" || true
   # The version is in the registry and nowhere else: a version that is
   # written in the code as well is a version that drifts.
   if [ -z "$_gopls_version" ]; then

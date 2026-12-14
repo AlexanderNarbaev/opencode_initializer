@@ -3,6 +3,28 @@
 # Sources: src/lib/helpers.sh, src/lib/00-core.sh must be sourced before
 set -euo pipefail
 
+# The path of the machine carries the programs of the machine.
+#
+# The path of the session is not always the path of the machine: the
+# diagnostics were run from a shell of a service, and the service does
+# not carry the programs of the person. The diagnostics then said that
+# the machine has no Rust, no Kotlin and no other tool — and the tools
+# were there, in the directories of the machine.
+for _machine_dir in \
+    "$HOME/.cargo/bin" "$HOME/.local/bin" "$HOME/.npm-global/bin" \
+    "$HOME/.bun/bin" "$HOME/.n/bin" "$HOME/go/bin" \
+    "$HOME/.opencode/bin" "$HOME/.local/share/uv/python" \
+    "/usr/local/go/bin" "/usr/local/cargo/bin"; do
+  if [ -d "$_machine_dir" ]; then
+    case ":$PATH:" in
+      *":$_machine_dir:"*) ;;
+      *) PATH="$_machine_dir:$PATH" ;;
+    esac
+  fi
+done
+unset _machine_dir
+export PATH
+
 echo -e "${GREEN}=== OpenCode Environment Health Check ===${NC}"
 PASS=0; FAIL=0
 _check() { if eval "$2" &>/dev/null; then echo -e "  ${GREEN}✓${NC} $1"; PASS=$((PASS+1)); else echo -e "  ${RED}✗${NC} $1"; FAIL=$((FAIL+1)); fi; }
@@ -34,6 +56,22 @@ except Exception:
     print(0)
 ' 2>/dev/null || echo 0)"
   echo -e "  ${CYAN}i${NC} The catalogue of the tools: ${_schema_tools} servers, ${_schema_bytes} bytes of declarations"
+
+  # The catalogue is measured against the bound of the guard.
+  #
+  # The schema of every tool is pushed into the context of every
+  # request, and a catalogue that grows eats the budget that the
+  # conversation needs. The bound is in the configuration of the guard,
+  # and the diagnostics say when the catalogue has outgrown it.
+  _catalogue_warn="$(sed -nE 's/.*"catalogue"[^}]*"warn_bytes"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p' \
+    "$HOME/.config/opencode/context-guard.json" 2>/dev/null | head -1 || true)"
+  _catalogue_act="$(sed -nE 's/.*"catalogue"[^}]*"act_bytes"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p' \
+    "$HOME/.config/opencode/context-guard.json" 2>/dev/null | head -1 || true)"
+  if [ -n "${_catalogue_act:-}" ] && [ "${_schema_bytes:-0}" -gt "$_catalogue_act" ]; then
+    echo -e "  ${RED}✗${NC} The catalogue of the tools is larger than the guard allows (${_schema_bytes} > ${_catalogue_act} bytes) — every request carries it"
+  elif [ -n "${_catalogue_warn:-}" ] && [ "${_schema_bytes:-0}" -gt "$_catalogue_warn" ]; then
+    echo -e "  ${YELLOW}!${NC} The catalogue of the tools is growing towards the bound of the guard (${_schema_bytes} > ${_catalogue_warn} bytes)"
+  fi
 else
   echo -e "  ${YELLOW}!${NC} The size of the catalogue of the tools could not be measured"
 fi
@@ -42,7 +80,15 @@ section "Core CLI"
 _check "Docker"         "docker --version"
 _check "Java"           "java -version 2>&1 | head -1"
 _check "Go"             "go version"
+# The compiler of Rust is a link to the manager of the toolchains, and
+# the link is there even when no toolchain is installed: the compiler
+# says "rustup could not choose a version" and the machine has no
+# Rust at all. The check asks whether the compiler runs.
 _check "Rust"           "rustc --version"
+if command -v rustc &>/dev/null && ! rustc --version &>/dev/null; then
+  echo -e "  ${RED}✗${NC} Rust — the compiler is there and does not run: rustup has no toolchain"
+  FAIL=$((FAIL + 1))
+fi
 _check ".NET"           "dotnet --version"
 _check "Kotlin"         "kotlin -version 2>&1"
 _check "Zig"            "zig version 2>&1"

@@ -103,11 +103,21 @@ _write_context_guard_config() {
   "managed_by": "opencode_initializer@57-context-guard",
   "compress": { "enabled": true, "auto": true },
   "watch": { "threshold": 0.85 },
-  "budget": { "warn_percent": 0.77, "act_percent": 0.90 }
+  "budget": { "warn_percent": 0.77, "act_percent": 0.90 },
+  "catalogue": { "warn_bytes": 20000, "act_bytes": 50000 }
 }
 EOF
   log "Wrote $cfg"
   info "Model-aware budget report: python3 scripts/context-budget.py status"
+  # The size of the catalogue of the tools is a number of its own.
+  #
+  # The schema of every tool is pushed into the context of every
+  # request, and a large catalogue eats the budget that the
+  # conversation needs — the complaint that the agents get slower and
+  # worse when tools are added. The use of the context is watched by the
+  # plugin of the watch, and the size of the catalogue is measured here:
+  # a catalogue that grows is a catalogue that somebody has to look at.
+  info "The size of the catalogue of the tools: python3 scripts/context-budget.py tools"
 }
 
 # ── Health check ─────────────────────────────────────────────────────────────
