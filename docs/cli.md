@@ -1,6 +1,6 @@
 # CLI Interface (src/cli.sh)
 
-> **Version:** v16.2.0  
+> **Version:** v16.2.1  
 > **File:** `src/cli.sh`  
 > **Dependencies:** `helpers.sh`, `00-core.sh`
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  Ultimate Dev Machine Bootstrap v16.2.0 — Modular
+#  Ultimate Dev Machine Bootstrap v16.2.1 — Modular
 set -euo pipefail
 IFS=$'\n\t'
 shopt -s inherit_errexit 2>/dev/null || true

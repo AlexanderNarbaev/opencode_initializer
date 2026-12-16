@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # ── Version ──────────────────────────────────────────────────────────────────
-SCRIPT_VERSION="${SCRIPT_VERSION:-v16.2.0}"
+SCRIPT_VERSION="${SCRIPT_VERSION:-v16.2.1}"
 
 # ── Bash version compatibility check ──────────────────────────────────────────
 _BASH_CHECK_DONE="${_BASH_CHECK_DONE:-}"

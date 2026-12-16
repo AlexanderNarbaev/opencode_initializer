@@ -4,7 +4,7 @@
 set -euo pipefail
 
 # ── CLI Configuration ────────────────────────────────────────────────────────
-CLI_VERSION="16.2.0"
+CLI_VERSION="16.2.1"
 CLI_NAME="opencode"
 CLI_DESCRIPTION="OpenCode Initializer — AI-native development platform"
 

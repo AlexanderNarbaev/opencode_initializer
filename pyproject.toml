@@ -7,7 +7,7 @@ build-backend = "hatchling.backends"
 
 [project]
 name = "opencode-initializer"
-version = "16.2.0"
+version = "16.2.1"
 description = "AI-Native SDD Harness — one-command AI-enhanced development environment"
 readme = "README.md"
 license = "MIT"

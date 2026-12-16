@@ -1,7 +1,7 @@
 {
   "name": "opencode-initializer",
   "private": true,
-  "version": "16.2.0",
+  "version": "16.2.1",
   "description": "Universal Dev Machine Bootstrap — one-command AI-enhanced dev machine setup",
   "scripts": {
     "build:gui": "bun build src/gui/server.js --compile --outfile dist/opencode-gui",
