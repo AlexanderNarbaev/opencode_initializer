@@ -221,7 +221,13 @@ _check "jbang"         "jbang --version"
 _check "Git"           "git --version"
 _check "zsh"           "zsh --version"
 _check "Chrome"        "google-chrome-stable --version 2>/dev/null | head -1"
-_check "opencode.json" "python3 -c \"import json; json.load(open('$HOME/.config/opencode/opencode.json'))\" 2>/dev/null"
+# The configuration of the agent is checked for the whole of it, and
+# not only for being a file of JSON.
+#
+# A file of JSON that carries ten plugins and no agent passes the check
+# that asks whether the file is a file of JSON, and the machine looks
+# finished and is not: the agent of the machine has nothing to obey.
+_check "opencode.json" "_opencode_config_is_complete"
 _check ".zshrc valid"  "python3 -c \"open('$HOME/.zshrc').read()\" 2>/dev/null"
 
 # MCP verification

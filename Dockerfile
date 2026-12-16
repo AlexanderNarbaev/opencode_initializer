@@ -132,8 +132,8 @@ RUN curl -fsSL --max-time 120 -o bcl.nupkg \
 # second line, and the configuration was not read by it.
 WORKDIR /tmp
 RUN npm install -g npm@12.2.3
-RUN npm install -g @colbymchenry/codegraph@1.6.7 \
-    && curl -fsSL --connect-timeout 10 --max-time 300 \
+RUN npm install -g @colbymchenry/codegraph@1.6.7
+RUN curl -fsSL --connect-timeout 10 --max-time 300 \
          "https://github.com/anomalyco/opencode/releases/download/v2.4.4/opencode-linux-x64.tar.gz" \
          -o /tmp/opencode.tar.gz \
     && curl -fsSL --connect-timeout 10 --max-time 120 \

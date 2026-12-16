@@ -262,9 +262,20 @@ for entry in data.get('plugins') or []:
     done
   fi
 
-  # The context and the router stay installed, but they are not in the
-  # list of the plugins: they hang the list of the plugins of the agent.
-  npm install -g @deepseek-ai/dsh@latest 2>&1 | tail -3
+  # The harness of the agent is installed with the version that the
+  # registry of the tools of the project holds.
+  #
+  # The newest version of the registry of npm is a name that moves: the
+  # machine that installed it in the morning and the machine that
+  # installed it in the evening have different harnesses.
+  local dsh_version
+  dsh_version="$(sed -nE '/"dsh"[[:space:]]*:/,/}/ s/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
+    "$HAR_PROJECT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1 || true)"
+  if [ -n "$dsh_version" ]; then
+    npm install -g "@deepseek-ai/dsh@${dsh_version}" 2>&1 | tail -3
+  else
+    warn "the registry of the tools does not carry the version of the harness"
+  fi
   warn "opencode-context + opencode-router stay installed but NOT in plugin[] (hangs agent list)"
 }
 

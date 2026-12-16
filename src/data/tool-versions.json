@@ -44,6 +44,11 @@
       "version": "v0.25.0",
       "source": "https://proxy.golang.org/golang.org/x/tools/gopls",
       "reason": "The language server of Go. The version is named, because the program that reads the tree of the project must not fetch a moving version."
+    },
+    "dsh": {
+      "version": "0.3.0-rc.3",
+      "source": "https://registry.npmjs.org/@deepseek-ai/dsh",
+      "reason": "The harness of the agent. The version is named, because the program that reads the tree of the project must not fetch a moving version."
     }
   }
 }
