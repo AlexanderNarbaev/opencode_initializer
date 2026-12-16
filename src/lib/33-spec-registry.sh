@@ -16,7 +16,7 @@ set -euo pipefail
 # Configuration
 # -----------------------------------------------------------------------------
 SPEC_REGISTRY_VERSION="1.0.0"
-SPEC_REGISTRY_DIR="${OPENCODE_SPEC_DIR:-${OPENCODE_ROOT:-.}/specs}"
+SPEC_REGISTRY_DIR="${OPENCODE_SPEC_DIR:-${OPENCODE_DATA_DIR:-$HOME/.local/share/opencode-initializer}/specs}"
 SPEC_CATALOG_FILE="${SPEC_REGISTRY_DIR}/catalog.json"
 SPEC_INDEX_FILE="${SPEC_REGISTRY_DIR}/index.jsonl"
 

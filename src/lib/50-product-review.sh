@@ -21,7 +21,7 @@ set -euo pipefail
 # ── Idempotent module constants (safe under repeated sourcing) ──
 MODULE_50_VERSION="${MODULE_50_VERSION:-"1.0.0"}"
 MODULE_50_NAME="${MODULE_50_NAME:-"product-review"}"
-MODULE_50_DIR="${MODULE_50_DIR:-"${OPENCODE_ROOT:-$PWD}/.opencode/product-reviews"}"
+MODULE_50_DIR="${MODULE_50_DIR:-"${OPENCODE_DATA_DIR:-$HOME/.local/share/opencode-initializer}/.opencode/product-reviews"}"
 MODULE_50_TEMPLATE_DIR="${MODULE_50_TEMPLATE_DIR:-"${OPENCODE_ROOT:-$PWD}/src/templates/product-review"}"
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then

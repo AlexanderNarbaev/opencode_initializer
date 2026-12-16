@@ -16,7 +16,7 @@ set -euo pipefail
 # ── Idempotent module constants (safe under repeated sourcing) ──
 MODULE_52_VERSION="${MODULE_52_VERSION:-"1.0.0"}"
 MODULE_52_NAME="${MODULE_52_NAME:-"program-design"}"
-MODULE_52_DIR="${MODULE_52_DIR:-"${OPENCODE_ROOT:-$PWD}/.opencode/program-designs"}"
+MODULE_52_DIR="${MODULE_52_DIR:-"${OPENCODE_DATA_DIR:-$HOME/.local/share/opencode-initializer}/.opencode/program-designs"}"
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
 

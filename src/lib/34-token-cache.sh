@@ -16,7 +16,7 @@ set -euo pipefail
 # Configuration
 # -----------------------------------------------------------------------------
 TOKEN_CACHE_VERSION="1.0.0"
-TOKEN_CACHE_DIR="${OPENCODE_TOKEN_CACHE_DIR:-${OPENCODE_ROOT:-.}/.cache/tokens}"
+TOKEN_CACHE_DIR="${OPENCODE_TOKEN_CACHE_DIR:-${OPENCODE_DATA_DIR:-$HOME/.local/share/opencode-initializer}/.cache/tokens}"
 TOKEN_CACHE_DB="${TOKEN_CACHE_DIR}/cache.db"
 TOKEN_CACHE_STATS="${TOKEN_CACHE_DIR}/stats.json"
 TOKEN_CACHE_TTL_DEFAULT=3600  # 1 hour

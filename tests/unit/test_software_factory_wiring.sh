@@ -167,13 +167,19 @@ assert "spec module sourced outside a command function" \
 # isolated HOME/root so the repo is never touched.
 SF_ROOT="$FIXTURE/root"
 SF_HOME="$FIXTURE/home"
-mkdir -p "$SF_HOME"
+# The data of the machine lives in the home of the machine, and not in
+# the directory of the project: the directory of the project is not
+# always writable — the release of the project is unpacked in a
+# directory that nobody writes to.
+SF_DATA="$SF_HOME/.local/share/opencode-initializer"
+mkdir -p "$SF_HOME" "$SF_DATA"
 
 run_entry() {
   # run_entry <module-basename> <entry-function>
   (
     export HOME="$SF_HOME"
     export OPENCODE_ROOT="$SF_ROOT"
+    export OPENCODE_DATA_DIR="$SF_DATA"
     export MAINTAINABILITY_CACHE="$SF_HOME/.cache/maintainability"
     # shellcheck source=/dev/null
     source "$PROJECT_DIR/src/lib/helpers.sh" >/dev/null 2>&1
@@ -192,6 +198,7 @@ run_entry_arg() {
   (
     export HOME="$SF_HOME"
     export OPENCODE_ROOT="$SF_ROOT"
+    export OPENCODE_DATA_DIR="$SF_DATA"
     export MAINTAINABILITY_CACHE="$SF_HOME/.cache/maintainability"
     # shellcheck source=/dev/null
     source "$PROJECT_DIR/src/lib/helpers.sh" >/dev/null 2>&1
@@ -206,11 +213,11 @@ run_entry_arg() {
 }
 
 assert "entry: init_spec_registry creates the catalog" \
-  "run_entry 33-spec-registry init_spec_registry && [ -f '$SF_ROOT/specs/catalog.json' ]"
+  "run_entry 33-spec-registry init_spec_registry && [ -f '$SF_DATA/specs/catalog.json' ]"
 assert "entry: init_token_cache creates the cache dir" \
-  "run_entry 34-token-cache init_token_cache && [ -d '$SF_ROOT/.cache/tokens' ]"
+  "run_entry 34-token-cache init_token_cache && [ -d '$SF_DATA/.cache/tokens' ]"
 assert "entry: init_registry creates debt + intent ledgers" \
-  "run_entry 35-debt-intent-registry init_registry && [ -f '$SF_ROOT/discipline/registry/debt.jsonl' ] && [ -f '$SF_ROOT/discipline/registry/intent.jsonl' ]"
+  "run_entry 35-debt-intent-registry init_registry && [ -f '$SF_DATA/discipline/registry/debt.jsonl' ] && [ -f '$SF_DATA/discipline/registry/intent.jsonl' ]"
 assert "entry: model_policy_init writes model-policy.json" \
   "run_entry 41-model-policy model_policy_init && [ -f '$SF_HOME/.config/opencode/model-policy.json' ]"
 assert "entry: pii guard redacts an email" \
@@ -220,15 +227,15 @@ assert "entry: audit_init creates the audit chain dir" \
 assert "entry: offline bundle dir is created" \
   "run_entry 44-offline-bundle 'mkdir -p \"\${_BUNDLE_DIR:-/nonexistent/sf}\"' && [ -d '$SF_HOME/.cache/opencode/bundles' ]"
 assert "entry: product-review dirs are created" \
-  "run_entry 50-product-review 'mkdir -p \"\$MODULE_50_DIR\" \"\$MODULE_50_TEMPLATE_DIR\"' && [ -d '$SF_ROOT/.opencode/product-reviews' ] && [ -d '$SF_ROOT/src/templates/product-review' ]"
+  "run_entry 50-product-review 'mkdir -p \"\$MODULE_50_DIR\" \"\$MODULE_50_TEMPLATE_DIR\"' && [ -d '$SF_DATA/.opencode/product-reviews' ] && [ -d '$SF_ROOT/src/templates/product-review' ]"
 assert "entry: architecture-doc dir is created" \
-  "run_entry 51-architecture-doc 'mkdir -p \"\$MODULE_51_DIR\"' && [ -d '$SF_ROOT/.opencode/architecture-docs' ]"
+  "run_entry 51-architecture-doc 'mkdir -p \"\$MODULE_51_DIR\"' && [ -d '$SF_DATA/.opencode/architecture-docs' ]"
 assert "entry: program-design dir is created" \
-  "run_entry 52-program-design 'mkdir -p \"\$MODULE_52_DIR\"' && [ -d '$SF_ROOT/.opencode/program-designs' ]"
+  "run_entry 52-program-design 'mkdir -p \"\$MODULE_52_DIR\"' && [ -d '$SF_DATA/.opencode/program-designs' ]"
 assert "entry: vertical-slices dir is created" \
-  "run_entry 53-vertical-slices 'mkdir -p \"\$MODULE_53_DIR\"' && [ -d '$SF_ROOT/.opencode/vertical-slices' ]"
+  "run_entry 53-vertical-slices 'mkdir -p \"\$MODULE_53_DIR\"' && [ -d '$SF_DATA/.opencode/vertical-slices' ]"
 assert "entry: agent-handoff dir is created" \
-  "run_entry 54-agent-handoff 'mkdir -p \"\$MODULE_54_DIR\"' && [ -d '$SF_ROOT/.opencode/agent-handoffs' ]"
+  "run_entry 54-agent-handoff 'mkdir -p \"\$MODULE_54_DIR\"' && [ -d '$SF_DATA/.opencode/agent-handoffs' ]"
 
 assert "entry: maintainability score returns a number" \
   "run_entry_arg 45-maintainability-score calculate_maintainability_score '$SF_ROOT' text 0 && [ -d '$SF_HOME/.cache/maintainability' ]"

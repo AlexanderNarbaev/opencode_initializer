@@ -33,8 +33,30 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Go 1.26
-RUN curl -fsSL https://go.dev/dl/go1.26.11.linux-amd64.tar.gz \
-    | tar -C /usr/local -xz
+#
+# The archive is checked against the sum that the release of Go
+# publishes, and the sum is written out here: the archive is the
+# program that reads the tree of the project, and the program has to be
+# the one that was known.
+#
+# The version is the one that carries the fix of the vulnerabilities of
+# the standard library of Go.
+ARG GO_VERSION=1.26.12
+ARG GO_SHA256_AMD64=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
+ARG GO_SHA256_ARM64=f9d17b1a3568a74cf5ff519f43de64dd6b90460fb0fc875324b3df8aba991428
+RUN set -eux; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+      amd64) go_sha="$GO_SHA256_AMD64" ;; \
+      arm64) go_sha="$GO_SHA256_ARM64" ;; \
+      *) echo "the architecture $arch is not known" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL --max-time 300 \
+      "https://go.dev/dl/go${GO_VERSION}.linux-${arch}.tar.gz" \
+      -o /tmp/go.tar.gz; \
+    echo "${go_sha}  /tmp/go.tar.gz" | sha256sum --check --strict -; \
+    tar -C /usr/local -xzf /tmp/go.tar.gz; \
+    rm -f /tmp/go.tar.gz
 ENV PATH="/usr/local/go/bin:${PATH}"
 
 # Install Rust (stable toolchain)

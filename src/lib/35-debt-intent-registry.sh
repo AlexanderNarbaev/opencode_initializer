@@ -6,7 +6,7 @@ set -euo pipefail
 # NOTE: sourced by setup.sh — set -euo pipefail is idempotent there (setup.sh already strict).
 
 REGISTRY_VERSION="1.0.0"
-DISCIPLINE_DIR="${OPENCODE_DISCIPLINE_DIR:-${OPENCODE_ROOT:-.}/discipline/registry}"
+DISCIPLINE_DIR="${OPENCODE_DISCIPLINE_DIR:-${OPENCODE_DATA_DIR:-$HOME/.local/share/opencode-initializer}/discipline/registry}"
 DEBT_FILE="${DISCIPLINE_DIR}/debt.jsonl"
 INTENT_FILE="${DISCIPLINE_DIR}/intent.jsonl"
 

@@ -1360,10 +1360,22 @@ _run_step step_warmup "Warm the caches" "$SCRIPT_DIR/src/lib/64-warmup.sh"
 #   SOFTWARE_FACTORY_SCORE                                (default false)
 # `--software-factory` turns every tier on, `--no-software-factory` all off.
 if [ "${SOFTWARE_FACTORY_ENABLED:-true}" != "false" ]; then
-  # Pin the data root to the checkout so `bash ~/setup.sh` from any directory
-  # writes to a predictable place.
+  # The root of the project is the checkout, and the data of the
+  # machine is in the home of the machine.
+  #
+  # The data was written into the directory of the project, and the
+  # directory of the project is not always writable: the release of the
+  # project is unpacked in a directory that nobody writes to, and the
+  # registries of the software factory died there.
   [ -n "${OPENCODE_ROOT:-}" ] || OPENCODE_ROOT="$SCRIPT_DIR"
   export OPENCODE_ROOT
+
+  # The data of the machine: the registries of the factory, the
+  # documents of the factory, the cache of the tokens. They belong to
+  # the person, and they live in the home of the person.
+  [ -n "${OPENCODE_DATA_DIR:-}" ] || OPENCODE_DATA_DIR="$HOME/.local/share/opencode-initializer"
+  mkdir -p "$OPENCODE_DATA_DIR" 2>/dev/null || true
+  export OPENCODE_DATA_DIR
   # SF modules call log_info/log_warn/... (00y-logging.sh) and log_success
   # (54-agent-handoff.sh), none of which setup.sh sourced — `spec list` died
   # with "log_warn: command not found". Load the shims before the modules.

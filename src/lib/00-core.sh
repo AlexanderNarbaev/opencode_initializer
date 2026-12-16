@@ -302,6 +302,46 @@ PROGRESS="$DL_CACHE/progress"
 # service is currently running. A machine whose Docker daemon is stopped is
 # a machine with Docker installed, and re-running the installer because the
 # daemon is down would be its own kind of wrong.
+# _opencode_config_is_complete
+#
+# The configuration of the agent carries the agents, the rules and the
+# limit on the providers. A configuration without them is a
+# configuration that lets the agent do everything while the file looks
+# complete — and the file that looks complete is the file that nobody
+# looks into.
+_opencode_config_is_complete() {
+  local cfg="$HOME/.config/opencode/opencode.json"
+  [ -f "$cfg" ] || return 1
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 - "$cfg" <<'PYCOMPLETE' >/dev/null 2>&1
+import json, re, sys
+try:
+    raw = open(sys.argv[1], encoding="utf-8").read()
+except Exception:
+    raise SystemExit(1)
+raw = re.sub(r"^\s*//.*$", "", raw, flags=re.M)
+try:
+    data = json.loads(raw)
+except Exception:
+    raise SystemExit(1)
+if not isinstance(data, dict):
+    raise SystemExit(1)
+agents = data.get("agents")
+if not isinstance(agents, dict) or not agents:
+    raise SystemExit(1)
+if not data.get("policies"):
+    raise SystemExit(1)
+# The permissions of an agent live in the agent itself: the limit of
+# what it may do is the agent, and not a block beside the agents.
+for agent in agents.values():
+    if not isinstance(agent, dict):
+        continue
+    if not agent.get("permissions"):
+        raise SystemExit(1)
+raise SystemExit(0)
+PYCOMPLETE
+}
+
 _step_verifier() {
   case "$1" in
     step_system)    command -v apt-get >/dev/null 2>&1 || command -v dnf >/dev/null 2>&1 || command -v pacman >/dev/null 2>&1 ;;
@@ -323,7 +363,15 @@ _step_verifier() {
     step_devbox)    command -v devbox >/dev/null 2>&1 ;;
     step_cockpit)   [ -x "$HOME/.local/bin/opencode-cockpit" ] || command -v opencode-cockpit >/dev/null 2>&1 ;;
     step_gui)       [ -f "$HOME/.config/opencode/gui/config.json" ] || command -v opencode-gui >/dev/null 2>&1 ;;
-    step_json)      [ -f "$HOME/.config/opencode/opencode.json" ] ;;
+    # The configuration of the agent is a file that exists, and a file
+    # that carries the whole configuration.
+    #
+    # The check that only asked for the file was satisfied by a file
+    # that carried nothing: a machine that had a configuration with ten
+    # plugins and no agent, no rule and no policy passed the check, the
+    # step was skipped, and the configuration of the agent stayed
+    # incomplete for the whole life of the machine.
+    step_json)      _opencode_config_is_complete ;;
     step_finalize)  [ -f "$HOME/.config/opencode/secrets.env" ] || [ -f "$HOME/.zshrc" ] || [ -f "$HOME/.bashrc" ] ;;
     step_project)   [ -n "${PROJECT_DIR:-}" ] && [ -d "${PROJECT_DIR:-/nonexistent}" ] ;;
     step_providers) [ -f "$HOME/.config/opencode/opencode.json" ] || [ -f "$HOME/.config/opencode/providers.json" ] ;;

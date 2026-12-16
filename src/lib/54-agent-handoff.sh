@@ -4,7 +4,7 @@ set -euo pipefail
 # NOTE: sourced by setup.sh — set -euo pipefail is idempotent there (setup.sh already strict).
 # ── Idempotent module constants (safe under repeated sourcing) ──
 MODULE_54_VERSION="${MODULE_54_VERSION:-"1.0.0"}"
-MODULE_54_DIR="${MODULE_54_DIR:-"${OPENCODE_ROOT:-$PWD}/.opencode/agent-handoffs"}"
+MODULE_54_DIR="${MODULE_54_DIR:-"${OPENCODE_DATA_DIR:-$HOME/.local/share/opencode-initializer}/.opencode/agent-handoffs"}"
 
 # Guard: only source core/logging when running standalone (avoid double-source under setup.sh)
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then

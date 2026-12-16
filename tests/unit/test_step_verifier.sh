@@ -126,12 +126,33 @@ else
 fi
 
 mkdir -p "$HOME/.config/opencode"
+
+# A configuration that carries nothing is a configuration that is not
+# there as far as the step is concerned: the step ran, and the machine
+# had a configuration without an agent, without a rule and without a
+# limit on the providers — and the file looked complete.
 printf '{}\n' > "$HOME/.config/opencode/opencode.json"
 rc=0; _step_verifier step_json || rc=$?
-if [ "$rc" = "0" ]; then
-  pass "a configuration file that is present means the step is skipped"
+if [ "$rc" = "1" ]; then
+  pass "a configuration that carries nothing means the step runs again"
 else
-  fail "a configuration file that is present answered $rc instead of 0"
+  fail "a configuration that carries nothing answered $rc instead of 1"
+fi
+
+# A configuration that carries the agents, the limit on the providers
+# and the permissions of the agents is the configuration the step
+# makes.
+cat > "$HOME/.config/opencode/opencode.json" <<'COMPLETE_CONFIG'
+{
+  "agents": {"build": {"mode": "primary", "permissions": [{"action": "edit", "resource": "*", "effect": "allow"}]}},
+  "policies": [{"action": "provider.use", "resource": "deepseek", "effect": "allow"}]
+}
+COMPLETE_CONFIG
+rc=0; _step_verifier step_json || rc=$?
+if [ "$rc" = "0" ]; then
+  pass "a complete configuration means the step is skipped"
+else
+  fail "a complete configuration answered $rc instead of 0"
 fi
 
 # ── T7: every verifier entry names a real artifact ───────────────────────

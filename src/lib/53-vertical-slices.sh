@@ -5,7 +5,7 @@ set -euo pipefail
 # Guard: only source when running standalone (avoid double-source under setup.sh)
 # ── Idempotent module constants (safe under repeated sourcing) ──
 MODULE_53_VERSION="${MODULE_53_VERSION:-"1.0.0"}"
-MODULE_53_DIR="${MODULE_53_DIR:-"${OPENCODE_ROOT:-$PWD}/.opencode/vertical-slices"}"
+MODULE_53_DIR="${MODULE_53_DIR:-"${OPENCODE_DATA_DIR:-$HOME/.local/share/opencode-initializer}/.opencode/vertical-slices"}"
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   source "${OPENCODE_ROOT:-$PWD}/src/lib/00-core.sh" || exit 1
