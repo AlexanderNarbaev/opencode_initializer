@@ -409,7 +409,43 @@ _step_skip() {
   esac
 }
 
-_step_done() { [ "${DRY_RUN:-false}" = "true" ] && return 0; echo "$1" >> "$PROGRESS"; }
+# _step_done
+#
+# The file of the progress holds the names of the steps that are done,
+# and it holds them once each.
+#
+# The file grew at every run: four days of runs left seven thousand
+# lines in it, and a third of them were the same name written again and
+# again. The check of the step looks for the name in the file, and a
+# name that is written twice is a name that is written twice.
+_step_done() {
+  [ "${DRY_RUN:-false}" = "true" ] && return 0
+  mkdir -p "$(dirname "$PROGRESS")" 2>/dev/null || true
+  if grep -qxF "$1" "$PROGRESS" 2>/dev/null; then
+    return 0
+  fi
+  echo "$1" >> "$PROGRESS"
+  _compact_progress
+}
+
+# _compact_progress
+#
+# The file of the progress is cleaned of the names that are written
+# more than once. The file is the memory of the installer of what it
+# has done, and a memory that holds the same thing three thousand
+# times is a memory that nobody can read.
+_compact_progress() {
+  [ -f "$PROGRESS" ] || return 0
+  local lines
+  lines="$(wc -l < "$PROGRESS" 2>/dev/null || echo 0)"
+  # The file is cleaned when it is more than a thousand lines: the file
+  # of a machine that is installed and re-installed often.
+  [ "$lines" -gt 1000 ] || return 0
+  local tmp
+  tmp="$(mktemp "${PROGRESS}.XXXXXX" 2>/dev/null)" || return 0
+  sort -u "$PROGRESS" > "$tmp" 2>/dev/null && mv "$tmp" "$PROGRESS" 2>/dev/null || rm -f "$tmp" 2>/dev/null
+  return 0
+}
 
 
 # ── WAL (Write-Ahead Log) checkpoint system ──────────────────────────────────

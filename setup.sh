@@ -1143,7 +1143,13 @@ WSLDIST
 fi
 
 # ── Auth + project dir ──────────────────────────────────────────────────────
-PROJECT_DIR="${PROJECT_DIR:-/Projects}"
+# The projects of the machine live in the home of the machine.
+#
+# The directory was "/Projects" - in the root of the file system, where
+# the person has no rights and the directory does not exist. The
+# projects of a person are in the home of the person, and the machine
+# of a person that keeps them elsewhere says where they are.
+PROJECT_DIR="${PROJECT_DIR:-${USER_PROJECT_DIR:-$HOME/Projects}}"
 export PROJECT_DIR
 API_KEY="${API_KEY:-}"
 DEEPSEEK_KEY="${DEEPSEEK_KEY:-}"

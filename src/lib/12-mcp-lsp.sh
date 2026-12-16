@@ -40,11 +40,11 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
     # the registry spent minutes on servers that the pipeline does not
     # use. The mode says what it installs - the essential ones.
     for name in "${CI_ESSENTIAL_MCP_NAMES[@]}"; do
-      _mcp "$(_mcp_pkg_lookup "$name")" "$name" || true
+      _mcp "$(_mcp_lookup "$name")" "$name" || true
     done
   else
     for name in "${MCP_NAMES[@]}"; do
-      _mcp "$(_mcp_pkg_lookup "$name")" "$name" || true
+      _mcp "$(_mcp_lookup "$name")" "$name" || true
     done
   fi
 
@@ -248,7 +248,7 @@ PYPLUGINS
   _lsp_ok=0
   _lsp_miss=0
   for mcp_name in "${MCP_NAMES[@]}"; do
-    mcp_bin="$(_mcp_pkg_lookup "$mcp_name")"
+    mcp_bin="$(_mcp_lookup "$mcp_name")"
     if [ -x "$HOME/.bun/bin/$mcp_bin" ] || which "$mcp_bin" &>/dev/null || which "$mcp_name" &>/dev/null; then
       _mcp_ok=$((_mcp_ok + 1))
       # Quick version/help check for healthy installs
