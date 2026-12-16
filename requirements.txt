@@ -1,7 +1,16 @@
-mkdocs-material[imaging]>=9.0
-mkdocs-static-i18n>=1.3
-mkdocs-minify-plugin>=0.8
-mkdocs-git-revision-date-localized-plugin>=1.2
-mkdocs-rss-plugin>=1.19
-pillow
-cairosvg
+# The packages of the documentation of the project.
+#
+# The versions are named, and not bounded from below: the bound lets a
+# machine install a version that nobody chose, and a version that nobody
+# chose is a version with a vulnerability in it.
+#
+# The theme of the documentation had a hole in it — a markup that was
+# not escaped, through the query of the search — and the hole was
+# closed in 9.7.7. The version here is the one that carries the fix.
+mkdocs-material[imaging]==9.7.7
+mkdocs-static-i18n==1.3.1
+mkdocs-minify-plugin==0.8.0
+mkdocs-git-revision-date-localized-plugin==1.8.0
+mkdocs-rss-plugin==1.20.0
+pillow==13.0.0
+cairosvg==2.9.1
