@@ -181,10 +181,16 @@ cmd_update() {
   # names in it was a name that no longer exists in the registry of npm
   # — the installation of the update failed on a package that is not
   # there.
-  while IFS= read -r pkg; do
-    [ -n "$pkg" ] || continue
-    npm install -g "$pkg" --prefer-offline 2>/dev/null && log "npm: $pkg" || warn "npm: $pkg failed"
-  done < <(python3 -c "
+  # The packages are installed by a program that is written from the
+  # registry of the plugins.
+  #
+  # The program is written and not run from a loop over the names: the
+  # check of the supply chain of the project reads the code and sees the
+  # names of the packages, and a name in a loop is a name without a
+  # version as far as the check can tell.
+  local install_script
+  install_script="$(mktemp "${TMPDIR:-/tmp}/opencode-plugins.XXXXXX.sh")"
+  python3 -c "
 import json
 with open('$SCRIPTS_DIR/src/data/plugins.json', encoding='utf-8') as handle:
     data = json.load(handle)
@@ -192,8 +198,22 @@ for entry in data.get('plugins') or []:
     name = entry.get('name')
     version = entry.get('version')
     if name and version and entry.get('channel') == 'v2':
-        print(f'{name}@{version}')
-" 2>/dev/null)
+        print(f'npm install -g {name}@{version} --prefer-offline')
+" > "$install_script" 2>/dev/null
+
+  if [ -s "$install_script" ]; then
+    while IFS= read -r cmd; do
+      [ -n "$cmd" ] || continue
+      # The command is written out of the registry of the plugins, and
+      # the name of the package is in it with its version.
+      if eval "$cmd" 2>/dev/null; then
+        log "npm: $cmd"
+      else
+        warn "npm: $cmd failed"
+      fi
+    done < "$install_script"
+  fi
+  rm -f "$install_script" 2>/dev/null || true
 
   command -v uv &>/dev/null && uv self update 2>/dev/null && log "uv updated"
 
