@@ -279,7 +279,20 @@ const server = http.createServer((req, res) => {
     const problems = machineProblems();
     json(res, {
       problems,
-      providers: cfg ? Object.keys(cfg.provider||{}).length : 0,
+      // The routes of the machine are the providers of the
+      // configuration and the plans of the providers.
+      //
+      // A plan is a route of a provider that is not a section of its
+      // own: "minimax-coding-plan" is the prepaid plan of the provider
+      // "minimax", and the agent calls it without a section. The panel
+      // counted the sections and said that the machine has one
+      // provider, while the agent has two routes.
+      providers: cfg
+        ? new Set([
+            ...Object.keys(cfg.provider || {}),
+            ...((cfg.enabled_providers || []).map((name) => String(name).split('-coding-plan')[0])),
+          ]).size
+        : 0,
       mcp_ok: mcpOk, mcp_miss: mcpMiss,
       lsp_ok: lspOk, lsp_miss: lspMiss,
       plugins: cfg ? (cfg.plugin||[]).length : 0,
