@@ -100,7 +100,7 @@ if [ -x "$BASH32" ]; then
       printf '%s\n' "$out" | head -2 | sed 's/^/        /'
       syntax_bad=$((syntax_bad + 1))
     fi
-  done < <(find src scripts migrations -name '*.sh' 2>/dev/null; echo setup.sh; echo dev.sh)
+  done < <(find src scripts migrations -name '*.sh' 2>/dev/null; echo setup.sh; echo dev.sh; echo scripts/har)
   if [ "$syntax_bad" -gt 0 ]; then
     FAIL=$((FAIL + syntax_bad))
   else
