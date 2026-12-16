@@ -13,6 +13,10 @@
 set -euo pipefail
 
 HAR_VERSION="1.1.0"
+# The directory of the project: the registry of the plugins of the
+# project lives in it, and it says which version of every plugin the
+# machine is to have.
+HAR_PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HAR_HOME="${HAR_HOME:-$HOME/.local/share/har}"
 HAR_CACHE="${HAR_CACHE:-$HOME/.cache/har}"
 HAR_LOG="${HAR_LOG:-$HAR_CACHE/har.log}"
@@ -231,20 +235,36 @@ har_web() {
 
 har_update() {
   log "Updating all harness components"
-  npm install -g \
-    opencode-context@latest \
-    opencode-router@latest \
-    opencode-supermemory@latest \
-    opencode-token-tracker@latest \
-    opencode-vibeguard@latest \
-    opencode-auto-fallback@latest \
-    opencode-dcp@latest \
-    opencode-goal-mode@latest \
-    opencode-goal-plugin@latest \
-    opencode-orchestrator@latest \
-    opencode-codegraph@latest \
-    opencode-snippets@latest \
-    @deepseek-ai/dsh@latest 2>&1 | tail -10
+
+  # The packages are installed with the version that the registry of
+  # the plugins of the project holds.
+  #
+  # The list was written here by hand with the newest version of every
+  # package, and the newest version is a name that moves: the machine
+  # that updated in the morning and the machine that updated in the
+  # evening have different plugins. The list also carried the plugins
+  # of the first version of the agent, which do not load on the second
+  # one.
+  local registry="$HAR_PROJECT_DIR/src/data/plugins.json"
+  if [ -f "$registry" ]; then
+    python3 -c "
+import json
+with open('$registry', encoding='utf-8') as handle:
+    data = json.load(handle)
+for entry in data.get('plugins') or []:
+    name = entry.get('name')
+    version = entry.get('version')
+    if name and version and entry.get('channel') == 'v2':
+        print(f'npm install -g {name}@{version}')
+" 2>/dev/null | while IFS= read -r cmd; do
+      [ -n "$cmd" ] || continue
+      eval "$cmd" >/dev/null 2>&1 || warn "the update of ${cmd} failed"
+    done
+  fi
+
+  # The context and the router stay installed, but they are not in the
+  # list of the plugins: they hang the list of the plugins of the agent.
+  npm install -g @deepseek-ai/dsh@latest 2>&1 | tail -3
   warn "opencode-context + opencode-router stay installed but NOT in plugin[] (hangs agent list)"
 }
 

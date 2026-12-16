@@ -109,8 +109,8 @@ RUN curl -fsSL --max-time 120 -o bcl.nupkg \
 # that carried the agent of the first line ran a configuration of the
 # second line, and the configuration was not read by it.
 WORKDIR /tmp
-RUN npm install -g npm@12.2.3 \
-    && npm install -g @colbymchenry/codegraph@1.6.7 \
+RUN npm install -g npm@12.2.3
+RUN npm install -g @colbymchenry/codegraph@1.6.7 \
     && curl -fsSL --connect-timeout 10 --max-time 300 \
          "https://github.com/anomalyco/opencode/releases/download/v2.4.4/opencode-linux-x64.tar.gz" \
          -o /tmp/opencode.tar.gz \

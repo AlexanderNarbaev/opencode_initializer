@@ -16,7 +16,7 @@ fi
 
 echo "== 2. install V1 runtime as default =="
 npm uninstall -g @opencode/cli >/dev/null 2>&1
-npm install -g opencode-ai@1.19.0 >/dev/null 2>&1
+npm install -g opencode-ai@1.19.0 --prefer-offline >/dev/null 2>&1
 echo "opencode -> $(opencode --version 2>&1)"
 
 echo "== 3. make V2 available as opencode-v2 =="
