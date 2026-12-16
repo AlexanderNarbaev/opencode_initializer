@@ -27,9 +27,6 @@ jobs:
     permissions:
       contents: write
       id-token: write
-      # The provenance of the release is written by the program of the
-      # provenance, and the program needs the right to write it.
-      attestations: write
       # The tag of the release is made on the commit that carries the
       # version, and that commit may carry the workflows of the project
       # as well: a release that raises the version carries the changes
@@ -155,11 +152,21 @@ jobs:
       # identity of the person who pushed it. Without it the archive is
       # a file on the internet, and with it the file is the one that the
       # project says it is.
+      #
+      # The file is attached to the release under the name of the
+      # artifact with the suffix ".intoto.jsonl" — that is the name the
+      # check of the supply chain of the project looks for.
       - name: The provenance of the release
         if: steps.tag.outputs.fresh == 'true'
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
-        with:
-          subject-path: opencode_initializer-${{ steps.tag.outputs.version }}.tar.gz
+        run: |
+          set -euo pipefail
+          version="${{ steps.tag.outputs.version }}"
+          python3 scripts/make-release-provenance.py \
+            "opencode_initializer-${version}.tar.gz" \
+            "opencode_initializer-${version}.tar.gz.intoto.jsonl" \
+            "$(git rev-parse HEAD)" \
+            "$GITHUB_REPOSITORY" \
+            "$GITHUB_REF"
 
       # The release itself.
       - name: The release
@@ -173,7 +180,8 @@ jobs:
           archive="opencode_initializer-${VERSION}.tar.gz"
           notes="release-notes-${VERSION}.md"
 
-          assets=("$archive" "${archive}.sha256" "${archive}.sig" "${archive}.pem")
+          assets=("$archive" "${archive}.sha256" "${archive}.sig" "${archive}.pem" \
+                  "${archive}.intoto.jsonl")
           [ -f "sbom-${VERSION}.spdx.json" ] && assets+=("sbom-${VERSION}.spdx.json")
 
           for asset in "${assets[@]}"; do

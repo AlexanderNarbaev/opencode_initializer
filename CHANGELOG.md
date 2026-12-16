@@ -32,6 +32,12 @@
 
 ### Added
 
+* **The release carries the file that says where it came from.** The
+  provenance of the release is a file of the release now: it says which
+  commit the archive was built from, which workflow built it, and which
+  repository it belongs to. Without it the archive is a file on the
+  internet; with it the file is the one that the project says it is.
+
 * **The fuzzing of the project is a file of the project.** The
   continuous fuzzing of the project is the fuzzing of the reader of the
   configuration of the agent — the configuration is a file of the
