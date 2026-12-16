@@ -158,6 +158,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "8", "F8":
 			m.activeTab = 7
 			return m, nil
+		case "9", "F9":
+			// The last tab is the health of the machine: what is wrong
+			// with it, and what to run about it.
+			m.activeTab = len(m.tabs) - 1
+			return m, nil
 
 		case "o":
 			if m.activeTab == 7 {

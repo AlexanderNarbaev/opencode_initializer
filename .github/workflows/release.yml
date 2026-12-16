@@ -145,6 +145,19 @@ jobs:
             exit 1
           fi
 
+      # The provenance of the release.
+      #
+      # The provenance says where the archive of the release came from:
+      # the commit it was built from, the workflow that built it, and the
+      # identity of the person who pushed it. Without it the archive is
+      # a file on the internet, and with it the file is the one that the
+      # project says it is.
+      - name: The provenance of the release
+        if: steps.tag.outputs.fresh == 'true'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: opencode_initializer-${{ steps.tag.outputs.version }}.tar.gz
+
       # The release itself.
       - name: The release
         if: steps.tag.outputs.fresh == 'true'
