@@ -27,6 +27,9 @@ jobs:
     permissions:
       contents: write
       id-token: write
+      # The provenance of the release is written by the program of the
+      # provenance, and the program needs the right to write it.
+      attestations: write
       # The tag of the release is made on the commit that carries the
       # version, and that commit may carry the workflows of the project
       # as well: a release that raises the version carries the changes
