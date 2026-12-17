@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/verdict.schema.json",
+  "title": "The verdict of the verification",
+  "description": "The verdict says whether the work of a run is good enough. It is made by the\nchecks, and it is made by the machine and not by the model that did the work.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "run_ref",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^V-[0-9A-Za-z._-]+$"
+    },
+    "run_ref": {
+      "type": "string",
+      "pattern": "^R-[0-9A-Za-z._-]+$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "waived"
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "status"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "skip",
+              "waived"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "decided_at": {
+      "type": "string"
+    },
+    "decided_by": {
+      "type": "string",
+      "description": "Who decided. The machine, or a person."
+    }
+  }
+}

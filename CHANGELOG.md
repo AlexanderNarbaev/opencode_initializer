@@ -32,6 +32,37 @@
 
 ### Added
 
+* **The machine keeps what it learned, and a person says that it may.**
+  The system knows two things that the person of the machine does not have
+  to keep in their head: what has to be done, and what the machine has
+  learned from the things that went wrong.
+
+  A lesson comes from an incident — a bug in the production, a failure of
+  a check, a surprise of the person. The incident is read, and the
+  sentence of what was not considered before is written down as a
+  candidate. A candidate is a guess: it stays a guess until a person reads
+  it and confirms it. Only then does it enter the registry of the
+  lessons, and only then does the machine do something different next
+  time: the checklist grows by the items of the lesson, the rules grow by
+  the rules of the lesson, and the incident remembers the lesson it gave.
+
+  The gate of the registry is in the pipeline: a lesson that nobody
+  confirmed, a lesson that came from an incident that is not there, a
+  task that waits for a task that is not there — the memory of the
+  machine must not contradict itself.
+
+* **The tasks of the work are a contract, and the order is read from
+  them.** The contract of a task carries the priority, the walls and the
+  checks. The order is read from the tasks every time it is asked for, so
+  a change of the priority is a change of the order at once: the person
+  of the machine pushes the task that matters forward, and the system
+  takes it.
+
+  The forecast of the work is what the history of the machine says. A
+  machine with no history says that it has none: a number that is made up
+  is worse than no number at all, because the person of the machine plans
+  with it.
+
 * **The release carries the file that says where it came from.** The
   provenance of the release is a file of the release now: it says which
   commit the archive was built from, which workflow built it, and which

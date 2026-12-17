@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/run.schema.json",
+  "title": "A run of a task",
+  "description": "A run is one attempt of one executor to do one task. The executor is the\nsame thing in every environment: a process on the machine, or a pod in the\ncluster. The protocol of the run is the same in both.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "task_ref",
+    "executor",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^R-[0-9A-Za-z._-]+$"
+    },
+    "task_ref": {
+      "type": "string",
+      "pattern": "^T-[0-9A-Za-z._-]+$"
+    },
+    "executor": {
+      "type": "string",
+      "enum": [
+        "local",
+        "k8s"
+      ]
+    },
+    "agent": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^A-[0-9A-Za-z._-]+$"
+      }
+    },
+    "verdict_ref": {
+      "type": "string",
+      "pattern": "^V-[0-9A-Za-z._-]+$"
+    },
+    "log_ref": {
+      "type": "string"
+    },
+    "environment": {
+      "type": "string",
+      "description": "The environment of the run: local, cloud, corporate, cluster."
+    }
+  }
+}

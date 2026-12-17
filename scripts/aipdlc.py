@@ -1,0 +1,703 @@
+#!/usr/bin/env python3
+"""scripts/aipdlc.py — the registry of the work and the registry of the lessons.
+
+The system knows two things that the person of the machine does not have to
+keep in their head: what has to be done, and what the machine has learned
+from the things that went wrong.
+
+The lessons come from the incidents. An incident is something that was seen
+in the life of the machine — a bug in the production, a failure of a check,
+a surprise of the person. The incident is read, and the sentence of what was
+not considered before is written down as a candidate.
+
+A candidate is a guess. It stays a guess until a person reads it and says
+"yes, this is what the machine keeps". Only then it enters the registry of
+the lessons, and only then it changes what the machine does next time: a
+new item of a checklist, a new rule, a new check in the gauntlet.
+
+The tasks are the other half: what has to be done, in what order, and who
+does it. The priority is the order — the smaller the number, the earlier
+the task is taken — and the person of the machine pushes the task that
+matters forward by lowering it. The order is read from the tasks every
+time it is asked for, so a change of the priority is a change of the order
+at once, with nothing to recompute by hand.
+
+The commands:
+    task add       — write a task down
+    task list      — the tasks, in the order they are taken
+    task show      — one task, with everything that is known about it
+    task prioritize— move a task forward or back in the order
+    incident add   — write down what went wrong
+    incident list  — the incidents
+    incident show  — one incident
+    lesson propose — turn an incident into a candidate lesson
+    lesson list    — the candidates and the confirmed lessons
+    lesson show    — one lesson, candidate or confirmed
+    lesson approve — a person confirms the lesson; it enters the registry
+    lesson reject  — a person refuses the lesson, and says why
+    rules show     — the checklists of the machine
+    plan           — the order of the work, with the forecast
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+KNOWLEDGE = ROOT / "knowledge"
+CONTRACTS = ROOT / "contracts"
+
+TASKS = KNOWLEDGE / "tasks.jsonl"
+INCIDENTS = KNOWLEDGE / "incidents.jsonl"
+ENTRIES = KNOWLEDGE / "entries.jsonl"
+CANDIDATES = KNOWLEDGE / "candidates.jsonl"
+RULES = KNOWLEDGE / "rules.jsonl"
+RULES_DIR = KNOWLEDGE / "rules"
+
+
+# ── helpers ──────────────────────────────────────────────────────────────────
+
+def now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+def write_jsonl(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+    path.write_text(body, encoding="utf-8")
+
+
+def append_jsonl(path: Path, row: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def next_id(rows: list[dict], prefix: str) -> str:
+    used = set()
+    for row in rows:
+        rid = str(row.get("id", ""))
+        m = re.match(rf"^{prefix}-(\d+)$", rid)
+        if m:
+            used.add(int(m.group(1)))
+    n = 1
+    while n in used:
+        n += 1
+    return f"{prefix}-{n:03d}"
+
+
+def validate(name: str, payload: dict) -> list[str]:
+    """Check the payload against the contract.
+
+    The validator is written here and not taken from a library on purpose:
+    the machine that has no network has no library, and the machine that
+    has no network is exactly the machine that has to check its own
+    contracts. The subset that is checked is the subset that the contracts
+    actually use: the type, the required fields, the enum and the pattern.
+    """
+    schema_path = CONTRACTS / f"{name}.schema.json"
+    if not schema_path.exists():
+        return [f"the contract {name} is not there"]
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    problems: list[str] = []
+
+    props = schema.get("properties", {})
+    required = schema.get("required", [])
+    for key in required:
+        if key not in payload or payload[key] in (None, "", []):
+            problems.append(f"the field {key} is required")
+
+    type_map = {
+        "string": str,
+        "integer": int,
+        "number": (int, float),
+        "array": list,
+        "object": dict,
+        "boolean": bool,
+    }
+    for key, value in payload.items():
+        spec = props.get(key)
+        if not spec or value is None:
+            continue
+        want = spec.get("type")
+        if want and want in type_map:
+            if want == "integer" and isinstance(value, bool):
+                problems.append(f"the field {key} is not a number")
+            elif not isinstance(value, type_map[want]):
+                problems.append(f"the field {key} is not a {want}")
+        if "enum" in spec and value not in spec["enum"]:
+            problems.append(f"the field {key} is not one of {spec['enum']}")
+        pattern = spec.get("pattern")
+        if pattern and isinstance(value, str) and not re.match(pattern, value):
+            problems.append(f"the field {key} does not match {pattern}")
+        min_len = spec.get("minLength")
+        if min_len and isinstance(value, str) and len(value) < min_len:
+            problems.append(f"the field {key} is too short")
+        minimum = spec.get("minimum")
+        if minimum is not None and isinstance(value, (int, float)) and value < minimum:
+            problems.append(f"the field {key} is below {minimum}")
+
+    # The arrays of the contracts have their own shape.
+    for key, value in payload.items():
+        spec = props.get(key)
+        if not spec or not isinstance(value, list):
+            continue
+        item_spec = spec.get("items") or {}
+        item_type = item_spec.get("type")
+        for item in value:
+            if item_type and item_type in type_map and not isinstance(item, type_map[item_type]):
+                problems.append(f"the field {key} holds something that is not a {item_type}")
+                break
+            if item_spec.get("pattern") and isinstance(item, str) \
+                    and not re.match(item_spec["pattern"], item):
+                problems.append(f"the field {key} holds {item!r}, which does not match")
+                break
+    return problems
+
+
+def die(message: str) -> None:
+    print(f"aipdlc: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+# ── tasks ────────────────────────────────────────────────────────────────────
+
+def load_tasks() -> list[dict]:
+    return read_jsonl(TASKS)
+
+
+def save_tasks(rows: list[dict]) -> None:
+    write_jsonl(TASKS, rows)
+
+
+def task_add(args: argparse.Namespace) -> int:
+    rows = load_tasks()
+    for row in rows:
+        if row.get("title") == args.title and row.get("status") not in ("done", "cancelled"):
+            die(f"the task {args.title!r} is already there ({row['id']})")
+    task = {
+        "id": args.id or next_id(rows, "T"),
+        "title": args.title,
+        "priority": args.priority,
+        "status": "proposed",
+    }
+    if args.description:
+        task["description"] = args.description
+    if args.depends:
+        task["depends_on"] = list(args.depends)
+    if args.owner:
+        task["owner"] = args.owner
+    if args.accept:
+        task["acceptance"] = list(args.accept)
+    if args.checks:
+        task["checks"] = list(args.checks)
+    if args.labels:
+        task["labels"] = list(args.labels)
+    task["created_at"] = now()
+    task["updated_at"] = task["created_at"]
+
+    problems = validate("task", task)
+    if problems:
+        die("the task does not fit the contract: " + "; ".join(problems))
+
+    append_jsonl(TASKS, task)
+    print(f"{task['id']} {task['title']} (priority {task['priority']})")
+    return 0
+
+
+def ordered_tasks() -> list[dict]:
+    """The tasks in the order they are taken.
+
+    The order is read from the tasks every time: the priority is the
+    order, and the dependencies are the walls. A task whose wall is not
+    taken yet waits, and it waits where it is — the person of the machine
+    sees the wall, and the person of the machine decides.
+    """
+    rows = load_tasks()
+    done = {r["id"] for r in rows if r.get("status") in ("done", "cancelled")}
+    open_rows = [r for r in rows if r.get("status") not in ("done", "cancelled")]
+    by_priority = sorted(open_rows, key=lambda r: (r.get("priority", 9999), r.get("created_at", ""), r["id"]))
+
+    placed: list[dict] = []
+    waiting: list[dict] = []
+    placed_ids = set(done)
+    for row in by_priority:
+        walls = [d for d in row.get("depends_on", []) if d not in placed_ids]
+        if walls:
+            waiting.append(row)
+        else:
+            placed.append(row)
+            placed_ids.add(row["id"])
+    return placed + waiting
+
+
+def task_list(args: argparse.Namespace) -> int:
+    rows = ordered_tasks()
+    if not rows:
+        print("no tasks")
+        return 0
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+    width = max(len(r["id"]) for r in rows)
+    for row in rows:
+        walls = [d for d in row.get("depends_on", []) if d not in {x["id"] for x in rows[:rows.index(row)]}]
+        mark = "wait" if walls else "    "
+        print(f"{row['id']:<{width}}  p{row.get('priority', 0):<4} {row.get('status', '?'):<9} "
+              f"{row['title']} {('[' + ', '.join(walls) + ']') if walls else ''}")
+    return 0
+
+
+def task_show(args: argparse.Namespace) -> int:
+    rows = load_tasks()
+    for row in rows:
+        if row["id"] == args.id:
+            print(json.dumps(row, indent=2, ensure_ascii=False))
+            return 0
+    die(f"no task {args.id}")
+    return 1
+
+
+def task_prioritize(args: argparse.Namespace) -> int:
+    rows = load_tasks()
+    for row in rows:
+        if row["id"] != args.id:
+            continue
+        old = row.get("priority", 9999)
+        row["priority"] = args.priority
+        row["updated_at"] = now()
+        save_tasks(rows)
+        print(f"{row['id']}: priority {old} -> {args.priority}")
+        # The order is read from the tasks every time, so the change is
+        # already in the order. The order is shown to prove it.
+        for position, item in enumerate(ordered_tasks(), 1):
+            marker = ">" if item["id"] == row["id"] else " "
+            print(f" {marker} {position}. {item['id']} p{item.get('priority', 0)} {item['title']}")
+        return 0
+    die(f"no task {args.id}")
+    return 1
+
+
+# ── incidents ────────────────────────────────────────────────────────────────
+
+def incident_add(args: argparse.Namespace) -> int:
+    rows = read_jsonl(INCIDENTS)
+    incident = {
+        "id": args.id or next_id(rows, "INC"),
+        "title": args.title,
+        "severity": args.severity,
+        "status": "open",
+        "detected_at": now(),
+    }
+    if args.source:
+        incident["source"] = args.source
+    if args.symptom:
+        incident["symptom"] = args.symptom
+    if args.analysis:
+        incident["analysis"] = args.analysis
+    if args.scenario:
+        incident["scenario"] = args.scenario
+
+    problems = validate("incident", incident)
+    if problems:
+        die("the incident does not fit the contract: " + "; ".join(problems))
+
+    append_jsonl(INCIDENTS, incident)
+    print(f"{incident['id']} {incident['title']} ({incident['severity']})")
+    return 0
+
+
+def incident_list(args: argparse.Namespace) -> int:
+    rows = read_jsonl(INCIDENTS)
+    if not rows:
+        print("no incidents")
+        return 0
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+    for row in rows:
+        lessons = row.get("lesson_refs") or []
+        print(f"{row['id']:<8} {row.get('severity', '?'):<9} {row.get('status', '?'):<10} "
+              f"{row['title']} {('→ ' + ', '.join(lessons)) if lessons else ''}")
+    return 0
+
+
+def incident_show(args: argparse.Namespace) -> int:
+    for row in read_jsonl(INCIDENTS):
+        if row["id"] == args.id:
+            print(json.dumps(row, indent=2, ensure_ascii=False))
+            return 0
+    die(f"no incident {args.id}")
+    return 1
+
+
+# ── lessons ──────────────────────────────────────────────────────────────────
+
+def all_lessons() -> list[dict]:
+    return read_jsonl(CANDIDATES) + read_jsonl(ENTRIES)
+
+
+def lesson_propose(args: argparse.Namespace) -> int:
+    candidates = read_jsonl(CANDIDATES)
+    entries = read_jsonl(ENTRIES)
+    incidents = read_jsonl(INCIDENTS)
+
+    incident = None
+    for row in incidents:
+        if row["id"] == args.incident:
+            incident = row
+            break
+    if incident is None:
+        die(f"no incident {args.incident} — a lesson comes from an incident")
+
+    lesson = {
+        "id": args.id or next_id(candidates + entries, "L"),
+        "title": args.title,
+        "lesson": args.lesson,
+        "incident_ref": incident["id"],
+        "context": incident.get("scenario") or incident.get("symptom") or incident["title"],
+        "status": "candidate",
+        "proposed_by": args.by or "agent",
+        "created_at": now(),
+    }
+    if args.applies_to:
+        lesson["applies_to"] = list(args.applies_to)
+    if args.checklist:
+        lesson["checklist"] = list(args.checklist)
+    if args.rules:
+        lesson["rules"] = list(args.rules)
+
+    problems = validate("lesson", lesson)
+    if problems:
+        die("the lesson does not fit the contract: " + "; ".join(problems))
+
+    append_jsonl(CANDIDATES, lesson)
+    print(f"{lesson['id']} candidate: {lesson['title']}")
+    print("  the lesson waits for a person. Confirm it with: "
+          f"dev aipdlc lesson approve {lesson['id']} --by <person>")
+    return 0
+
+
+def lesson_list(args: argparse.Namespace) -> int:
+    rows = all_lessons()
+    if not rows:
+        print("no lessons")
+        return 0
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+    for row in rows:
+        mark = "approved" if row.get("status") == "approved" else row.get("status", "candidate")
+        who = row.get("approved_by") or row.get("proposed_by") or ""
+        print(f"{row['id']:<8} {mark:<10} {row.get('incident_ref', '-'):<10} {row['title']}  ({who})")
+    return 0
+
+
+def lesson_show(args: argparse.Namespace) -> int:
+    for row in all_lessons():
+        if row["id"] == args.id:
+            print(json.dumps(row, indent=2, ensure_ascii=False))
+            return 0
+    die(f"no lesson {args.id}")
+    return 1
+
+
+def lesson_approve(args: argparse.Namespace) -> int:
+    """A person confirms the lesson. Only then it changes the machine.
+
+    The approval is not a flag on a file: the lesson leaves the list of
+    the candidates and enters the registry of the lessons, the checklist
+    of the machine grows by the items of the lesson, and the incident that
+    gave the lesson remembers it. The registry says afterwards which
+    lesson came from which incident, and who confirmed it.
+    """
+    if not args.by:
+        die("a lesson is confirmed by a person — say who with --by")
+
+    candidates = read_jsonl(CANDIDATES)
+    entries = read_jsonl(ENTRIES)
+    incidents = read_jsonl(INCIDENTS)
+
+    for index, row in enumerate(candidates):
+        if row["id"] != args.id:
+            continue
+        if row.get("status") != "candidate":
+            die(f"the lesson {args.id} is not a candidate any more ({row.get('status')})")
+        lesson = dict(row)
+        lesson["status"] = "approved"
+        lesson["approved_by"] = args.by
+        lesson["approved_at"] = now()
+        candidates.pop(index)
+        # The candidate list is written back: the lesson left it, and a
+        # lesson that is in both lists is a lesson that is counted twice.
+        write_jsonl(CANDIDATES, candidates)
+        append_jsonl(ENTRIES, lesson)
+
+        # The checklist of the machine grows by the items of the lesson.
+        checklist_path = RULES_DIR / "default.checklist.json"
+        checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+        for item in lesson.get("checklist", []):
+            if item not in checklist["items"]:
+                checklist["items"].append(item)
+        checklist["version"] = int(checklist.get("version", 1)) + 1
+        checklist_path.write_text(
+            json.dumps(checklist, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+        # The rules of the machine grow by the rules of the lesson.
+        for rule in lesson.get("rules", []):
+            append_jsonl(RULES, {
+                "id": f"RULE-{len(read_jsonl(RULES)) + 1:03d}",
+                "text": rule,
+                "lesson_ref": lesson["id"],
+                "applies_to": lesson.get("applies_to", []),
+                "created_at": now(),
+            })
+
+        # The incident remembers the lesson it gave.
+        for incident in incidents:
+            if incident["id"] == lesson.get("incident_ref"):
+                refs = incident.setdefault("lesson_refs", [])
+                if lesson["id"] not in refs:
+                    refs.append(lesson["id"])
+                incident["status"] = "resolved"
+                incident["resolved_at"] = now()
+        write_jsonl(INCIDENTS, incidents)
+
+        print(f"{lesson['id']} approved by {args.by}")
+        added = len(lesson.get("checklist", [])) + len(lesson.get("rules", []))
+        print(f"  the machine keeps it: {added} item(s) added to the checklist and the rules")
+        return 0
+
+    for row in entries:
+        if row["id"] == args.id:
+            die(f"the lesson {args.id} is already approved by {row.get('approved_by')}")
+    die(f"no candidate {args.id}")
+    return 1
+
+
+def lesson_reject(args: argparse.Namespace) -> int:
+    if not args.by:
+        die("a lesson is refused by a person — say who with --by")
+    if not args.reason:
+        die("a refused lesson says why — say it with --reason")
+
+    candidates = read_jsonl(CANDIDATES)
+    for index, row in enumerate(candidates):
+        if row["id"] != args.id:
+            continue
+        lesson = dict(row)
+        lesson["status"] = "rejected"
+        lesson["approved_by"] = args.by
+        lesson["rejected_reason"] = args.reason
+        lesson["approved_at"] = now()
+        candidates.pop(index)
+        write_jsonl(CANDIDATES, candidates)
+        append_jsonl(CANDIDATES, lesson)
+        print(f"{lesson['id']} rejected by {args.by}")
+        return 0
+    die(f"no candidate {args.id}")
+    return 1
+
+
+def rules_show(args: argparse.Namespace) -> int:
+    checklists = sorted(RULES_DIR.glob("*.checklist.json"))
+    if not checklists:
+        print("no checklists")
+        return 0
+    for path in checklists:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        print(f"{data.get('name', path.stem)} (version {data.get('version', 1)})")
+        for item in data.get("items", []):
+            print(f"  - {item}")
+    rules = read_jsonl(RULES)
+    if rules:
+        print("rules")
+        for rule in rules:
+            print(f"  - {rule.get('text')}   [{rule.get('lesson_ref', '-')}]")
+    return 0
+
+
+# ── plan ─────────────────────────────────────────────────────────────────────
+
+def plan(args: argparse.Namespace) -> int:
+    """The order of the work, with the forecast.
+
+    The forecast is what the history of the machine says. A machine with
+    no history says that it has none: a number that is made up is worse
+    than no number at all, because the person of the machine plans with it.
+    """
+    rows = ordered_tasks()
+    history = read_jsonl(KNOWLEDGE / "history.jsonl")
+
+    # The forecast of a task: the average of the runs of the tasks of the
+    # same labels, and the median when there is one of them.
+    by_label: dict[str, list[int]] = {}
+    for row in history:
+        seconds = row.get("seconds")
+        if not seconds:
+            continue
+        label = ",".join(sorted(row.get("labels", []))) or "*"
+        by_label.setdefault(label, []).append(int(seconds))
+
+    if args.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return 0
+
+    if not rows:
+        print("no tasks")
+        return 0
+
+    total = 0
+    known = True
+    print("order")
+    for position, row in enumerate(rows, 1):
+        label = ",".join(sorted(row.get("labels", []))) or "*"
+        samples = by_label.get(label) or []
+        if samples:
+            seconds = sorted(samples)[len(samples) // 2]
+            forecast = f"{seconds // 60}m {seconds % 60}s"
+            total += seconds
+        else:
+            forecast = "no history"
+            known = False
+        walls = [d for d in row.get("depends_on", [])]
+        print(f"  {position}. {row['id']:<8} p{row.get('priority', 0):<4} {forecast:<12} "
+              f"{row['title']}" + (f"  (after {', '.join(walls)})" if walls else ""))
+    print(f"total: {total // 60}m {total % 60}s" if known else "total: unknown — the machine has no history yet")
+    return 0
+
+
+# ── the command line ─────────────────────────────────────────────────────────
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="aipdlc", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="group", required=True)
+
+    task = sub.add_parser("task", help="the tasks of the work")
+    task_sub = task.add_subparsers(dest="action", required=True)
+    add = task_sub.add_parser("add", help="write a task down")
+    add.add_argument("title")
+    add.add_argument("--id")
+    add.add_argument("--priority", type=int, default=100)
+    add.add_argument("--description")
+    add.add_argument("--depends", nargs="*")
+    add.add_argument("--owner")
+    add.add_argument("--accept", nargs="*")
+    add.add_argument("--checks", nargs="*")
+    add.add_argument("--labels", nargs="*")
+    listing = task_sub.add_parser("list", help="the tasks, in the order they are taken")
+    listing.add_argument("--json", action="store_true")
+    show = task_sub.add_parser("show", help="one task")
+    show.add_argument("id")
+    prio = task_sub.add_parser("prioritize", help="move a task in the order")
+    prio.add_argument("id")
+    prio.add_argument("--priority", type=int, required=True)
+
+    incident = sub.add_parser("incident", help="the things that went wrong")
+    incident_sub = incident.add_subparsers(dest="action", required=True)
+    iadd = incident_sub.add_parser("add", help="write down what went wrong")
+    iadd.add_argument("title")
+    iadd.add_argument("--id")
+    iadd.add_argument("--severity", default="medium",
+                      choices=["critical", "high", "medium", "low"])
+    iadd.add_argument("--source")
+    iadd.add_argument("--symptom")
+    iadd.add_argument("--analysis")
+    iadd.add_argument("--scenario", help="the scenario that was not considered before")
+    ilist = incident_sub.add_parser("list", help="the incidents")
+    ilist.add_argument("--json", action="store_true")
+    ishow = incident_sub.add_parser("show", help="one incident")
+    ishow.add_argument("id")
+
+    lesson = sub.add_parser("lesson", help="what the machine learned")
+    lesson_sub = lesson.add_subparsers(dest="action", required=True)
+    propose = lesson_sub.add_parser("propose", help="turn an incident into a candidate lesson")
+    propose.add_argument("--incident", required=True)
+    propose.add_argument("--title", required=True)
+    propose.add_argument("--lesson", required=True,
+                         help="the sentence that is kept")
+    propose.add_argument("--id")
+    propose.add_argument("--by", help="who proposes it")
+    propose.add_argument("--applies-to", nargs="*")
+    propose.add_argument("--checklist", nargs="*")
+    propose.add_argument("--rules", nargs="*")
+    llist = lesson_sub.add_parser("list", help="the candidates and the confirmed lessons")
+    llist.add_argument("--json", action="store_true")
+    lshow = lesson_sub.add_parser("show", help="one lesson")
+    lshow.add_argument("id")
+    approve = lesson_sub.add_parser("approve", help="a person confirms the lesson")
+    approve.add_argument("id")
+    approve.add_argument("--by", required=True, help="the person who confirms it")
+    reject = lesson_sub.add_parser("reject", help="a person refuses the lesson")
+    reject.add_argument("id")
+    reject.add_argument("--by", required=True)
+    reject.add_argument("--reason", required=True)
+
+    rules = sub.add_parser("rules", help="the checklists of the machine")
+    rules_sub = rules.add_subparsers(dest="action", required=True)
+    rshow = rules_sub.add_parser("show", help="the checklists")
+    rshow.add_argument("--json", action="store_true")
+
+    plan_parser = sub.add_parser("plan", help="the order of the work, with the forecast")
+    plan_parser.add_argument("--json", action="store_true")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.group == "task":
+        return {
+            "add": task_add,
+            "list": task_list,
+            "show": task_show,
+            "prioritize": task_prioritize,
+        }[args.action](args)
+    if args.group == "incident":
+        return {
+            "add": incident_add,
+            "list": incident_list,
+            "show": incident_show,
+        }[args.action](args)
+    if args.group == "lesson":
+        return {
+            "propose": lesson_propose,
+            "list": lesson_list,
+            "show": lesson_show,
+            "approve": lesson_approve,
+            "reject": lesson_reject,
+        }[args.action](args)
+    if args.group == "rules":
+        return rules_show(args)
+    if args.group == "plan":
+        return plan(args)
+    parser.error("unknown group")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

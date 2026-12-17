@@ -1002,6 +1002,17 @@ cmd_stack() {
   esac
 }
 
+cmd_aipdlc() {
+  # dispatch passes "aipdlc" as $1 - strip it before delegating
+  [ "$#" -gt 0 ] && shift
+  # The registry of the work and the registry of the lessons.
+  #
+  # The tool is a Python program of the project, and it is a program of
+  # the project rather than of the machine: the lessons of the machine
+  # belong to the project, and they travel with it.
+  python3 "$SCRIPTS_DIR/scripts/aipdlc.py" "${@}"
+}
+
 cmd_marketplace() {
   # dispatch passes "marketplace" as $1 - strip it before delegating
   [ "$#" -gt 0 ] && shift
@@ -1606,6 +1617,7 @@ case "${1:-}" in
   stack) cmd_stack "${@}" ;;
   marketplace|market) cmd_marketplace "${@}" ;;
   context) cmd_context "${@}" ;;
+  aipdlc) cmd_aipdlc "${@}" ;;
   stability) cmd_stability "${@}" ;;
   credentials) cmd_credentials "${@}" ;;
   maintainability)

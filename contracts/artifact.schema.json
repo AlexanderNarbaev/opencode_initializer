@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/artifact.schema.json",
+  "title": "An artifact of a run",
+  "description": "An artifact is what a run leaves behind: a diff, a report, a log, the result\nof the checks. The digest is what tells that the artifact is the one that was\nmade and not another one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "run_ref",
+    "kind",
+    "path"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^A-[0-9A-Za-z._-]+$"
+    },
+    "run_ref": {
+      "type": "string",
+      "pattern": "^R-[0-9A-Za-z._-]+$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "diff",
+        "report",
+        "log",
+        "test-report",
+        "sbom",
+        "provenance",
+        "other"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "created_at": {
+      "type": "string"
+    }
+  }
+}

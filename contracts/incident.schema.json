@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/incident.schema.json",
+  "title": "An incident of the machine",
+  "description": "An incident is something that went wrong in the life of the machine: a bug in\nthe production, a failure of a check, a surprise of the person. The incident\nis the ground of the lesson: the lesson says what was not considered, and the\nincident says where it was found.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "severity",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^INC-[0-9A-Za-z._-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "analyzing",
+        "resolved",
+        "closed"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "description": "Where it was found: production, staging, local, audit."
+    },
+    "symptom": {
+      "type": "string",
+      "description": "What was seen."
+    },
+    "analysis": {
+      "type": "string",
+      "description": "What it turned out to be."
+    },
+    "scenario": {
+      "type": "string",
+      "description": "The scenario that was not considered before. This is the sentence that becomes the lesson."
+    },
+    "detected_at": {
+      "type": "string"
+    },
+    "resolved_at": {
+      "type": "string"
+    },
+    "task_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^T-[0-9A-Za-z._-]+$"
+      }
+    },
+    "lesson_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^L-[0-9A-Za-z._-]+$"
+      },
+      "description": "The lessons that came out of the incident and were confirmed by a person."
+    }
+  }
+}

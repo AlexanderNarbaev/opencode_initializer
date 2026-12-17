@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/task.schema.json",
+  "title": "A task of the work",
+  "description": "A task is a unit of work that the system plans, assigns and verifies.\nThe priority is a number where the smaller number is the more important task:\nthe person of the machine pushes the task that matters forward by lowering it,\nand the system re-plans the order at once.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "priority",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^T-[0-9A-Za-z._-]+$",
+      "description": "The identity of the task."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the task is, in one line."
+    },
+    "description": {
+      "type": "string",
+      "description": "The whole of the task, in the words of the person."
+    },
+    "priority": {
+      "type": "integer",
+      "description": "The order of the task. The smaller the number, the earlier the task is taken."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "planned",
+        "running",
+        "verifying",
+        "done",
+        "failed",
+        "cancelled"
+      ],
+      "description": "Where the task is."
+    },
+    "owner": {
+      "type": "string",
+      "description": "The agent that does the task."
+    },
+    "depends_on": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^T-[0-9A-Za-z._-]+$"
+      },
+      "description": "The tasks that have to be done before this one."
+    },
+    "acceptance": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The conditions that tell that the task is done."
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The verifications that guard the task."
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The words that group the tasks."
+    },
+    "forecast_seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "What the history of the machine says the task takes. Zero means: no history yet."
+    },
+    "created_at": {
+      "type": "string",
+      "description": "When the task was written down."
+    },
+    "updated_at": {
+      "type": "string",
+      "description": "When the task was touched last."
+    }
+  }
+}
