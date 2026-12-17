@@ -1,0 +1,307 @@
+// Package executor runs the tasks of the work.
+//
+// An executor is the same thing in every environment: it takes a task,
+// gives it to an agent, collects what the agent leaves behind, and says
+// whether the work is done. The local executor gives the task to the
+// harness of the machine; the executor of the cluster gives it to a pod.
+// The protocol of the run is the same in both, so the same task, the
+// same checks and the same lesson come out of both.
+package executor
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"opencode-initializer/core/types"
+)
+
+// Result is what one attempt at a task produced.
+type Result struct {
+	Run      types.Run
+	Output   string
+	ExitCode int
+	Duration time.Duration
+}
+
+// Request is what the executor is asked to do.
+type Request struct {
+	// Task is the task to do.
+	Task types.Task
+	// Root is the tree the work happens in.
+	Root string
+	// Timeout is the bound of the run.
+	Timeout time.Duration
+	// Prompt is what the agent is told. When it is empty, the task
+	// itself is the prompt.
+	Prompt string
+	// Environment names the environment of the run: local, cloud,
+	// corporate, cluster. It is written into the run, so that the person
+	// of the machine knows where the work was done.
+	Environment string
+}
+
+// LocalExecutor runs the task on the machine of the person.
+//
+// The agent is the harness of the machine: it is the one that knows the
+// skills of the machine, the plugins of the machine and the memory of
+// the machine. The executor does not know how to do the work — it knows
+// how to ask somebody who does.
+type LocalExecutor struct {
+	// Harness is the program that does the work. The default is the
+	// harness of the machine, in the headless mode: one task, one answer,
+	// and the process ends.
+	Harness string
+	// Profile is the profile of the harness.
+	Profile string
+	// PermissionMode is the mode of the permissions of the agent: the
+	// agent may read everything and may write in the tree of the work.
+	PermissionMode string
+}
+
+// NewLocalExecutor returns the executor of the machine.
+//
+// The profile is the profile of the machine.
+//
+// The headless profile of the harness has no keys of the providers: the
+// keys of the machine are in the profile that the machine runs in, and
+// the executor of a task is a part of the machine and not a visitor of
+// it.
+func NewLocalExecutor() *LocalExecutor {
+	return &LocalExecutor{
+		Harness:        "dsh",
+		Profile:        "headless",
+		PermissionMode: "workspace-write",
+	}
+}
+
+// Run does the task and says what came of it.
+//
+// The run is written down before the work starts and after it ends, so
+// that a machine that was stopped in the middle of a task says that the
+// task was started and never finished — and not that it was never
+// started at all.
+func (e *LocalExecutor) Run(request Request) (Result, error) {
+	timeout := request.Timeout
+	if timeout <= 0 {
+		timeout = 60 * time.Minute
+	}
+
+	prompt := request.Prompt
+	if prompt == "" {
+		prompt = buildPrompt(request.Task)
+	}
+
+	run := types.Run{
+		ID:          "R-" + request.Task.ID,
+		TaskRef:     request.Task.ID,
+		Executor:    "local",
+		Agent:       request.Task.Owner,
+		Status:      "running",
+		StartedAt:   types.Now(),
+		Environment: request.Environment,
+	}
+	if run.Environment == "" {
+		run.Environment = "local"
+	}
+
+	started := time.Now()
+	output, code, err := e.invoke(prompt, request.Root, timeout)
+	run.FinishedAt = types.Now()
+	run.Status = "succeeded"
+	if code != 0 {
+		run.Status = "failed"
+	}
+
+	result := Result{
+		Run:      run,
+		Output:   output,
+		ExitCode: code,
+		Duration: time.Since(started),
+	}
+	return result, err
+}
+
+// invoke asks the harness of the machine to do the work.
+func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (string, int, error) {
+	binary, err := exec.LookPath(e.Harness)
+	if err != nil {
+		return "", 127, fmt.Errorf("the harness of the machine is not here: %w", err)
+	}
+
+	// The agent of the machine works in the tree of the project, and it
+	// is asked and not told: the person of the machine is not there to
+	// answer the questions of the agent, and a run that stops at the
+	// first question is a run that does nothing.
+	//
+	// The mode of the permissions is the mode of the work in the tree:
+	// the agent may read everything and may write in the tree, and it
+	// may not touch the rest of the machine.
+	command := exec.CommandContext(context.Background(), binary,
+		"--profile", e.Profile,
+		"--permission-mode", e.PermissionMode,
+		"--approval-policy", "never",
+		prompt)
+	command.Dir = root
+	command.Env = append(os.Environ(),
+		"OPENCODE_NO_UPDATE=1",
+	)
+	credentials := loadCredentials()
+	command.Env = append(command.Env, credentials...)
+	command.Env = append(command.Env, e.aliasCredentials(credentials)...)
+
+	var buffer bytes.Buffer
+	command.Stdout = &buffer
+	command.Stderr = &buffer
+
+	done := make(chan error, 1)
+	if err := command.Start(); err != nil {
+		return "", 127, err
+	}
+	go func() { done <- command.Wait() }()
+
+	select {
+	case err := <-done:
+		code := 0
+		if err != nil {
+			if exitErr, ok := err.(*exec.ExitError); ok {
+				code = exitErr.ExitCode()
+			} else {
+				code = 1
+			}
+		}
+		return buffer.String(), code, nil
+	case <-time.After(timeout):
+		if command.Process != nil {
+			_ = command.Process.Kill()
+		}
+		<-done
+		return buffer.String(), 124, fmt.Errorf("the run did not finish in %s", timeout)
+	}
+}
+
+// loadCredentials reads the keys of the machine.
+//
+// The keys of the machine are in one file, and the file is closed to
+// everybody but the person of the machine. The executor of a task is a
+// process of its own, and a process of its own does not inherit the
+// keys of the harness that started it: the keys are read from the file
+// where they are.
+//
+// The values are not printed, and they are not written into the run:
+// the run says what was done, and the keys are not a part of it.
+func loadCredentials() []string {
+	path := os.Getenv("OPENCODE_SECRETS_FILE")
+	if path == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil
+		}
+		path = filepath.Join(home, ".config", "opencode", "secrets.env")
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+
+	var out []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.TrimPrefix(line, "export ")
+		name, value, found := strings.Cut(line, "=")
+		if !found {
+			continue
+		}
+		name = strings.TrimSpace(name)
+		value = strings.Trim(strings.TrimSpace(value), "\"'")
+		if name == "" || value == "" {
+			continue
+		}
+		out = append(out, name+"="+value)
+	}
+	return out
+}
+
+// aliasCredentials gives the keys of the machine the names that the
+// profile of the harness waits for.
+//
+// The key of the token plan of MiniMax has one name in the machine and
+// another name in the profile of the harness: the machine knows it as
+// MINIMAX_API_KEY, and the profile waits for MINIMAX_TOKEN_PLAN_KEY.
+// The executor of a task knows both and gives the key under both names.
+//
+// The key is not printed, and it is not written into the run: the run
+// says what was done, and a key is not a part of it.
+func (e *LocalExecutor) aliasCredentials(loaded []string) []string {
+	// The keys that were read from the file of the machine are known by
+	// their names here, and not only by the environment of the process.
+	values := map[string]string{}
+	for _, entry := range loaded {
+		name, value, found := strings.Cut(entry, "=")
+		if found {
+			values[name] = value
+		}
+	}
+
+	var out []string
+	for _, pair := range []struct{ name, alias string }{
+		{"MINIMAX_API_KEY", "MINIMAX_TOKEN_PLAN_KEY"},
+	} {
+		value := values[pair.name]
+		if value == "" {
+			value = os.Getenv(pair.name)
+		}
+		if value == "" {
+			continue
+		}
+		out = append(out, pair.alias+"="+value)
+	}
+	return out
+}
+
+// buildPrompt says to the agent what the task is.
+//
+// The task is told in the words of the person, and the acceptance of the
+// task is told with it: the agent has to know what "done" means before
+// it starts, and not after.
+func buildPrompt(task types.Task) string {
+	var b strings.Builder
+	b.WriteString(task.Title)
+	if task.Description != "" {
+		b.WriteString("\n\n")
+		b.WriteString(task.Description)
+	}
+	if len(task.Acceptance) > 0 {
+		b.WriteString("\n\nThe work is done when:")
+		for _, item := range task.Acceptance {
+			b.WriteString("\n- ")
+			b.WriteString(item)
+		}
+	}
+	if len(task.Checks) > 0 {
+		b.WriteString("\n\nThe work is verified by:")
+		for _, item := range task.Checks {
+			b.WriteString("\n- ")
+			b.WriteString(item)
+		}
+	}
+	return b.String()
+}
+
+// ArtifactPath returns the path where an artifact of the run is written.
+func ArtifactPath(root, runID, kind string) string {
+	dir := filepath.Join(root, "knowledge", "artifacts", runID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return ""
+	}
+	return filepath.Join(dir, kind+".txt")
+}

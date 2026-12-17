@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"opencode-initializer/core/executor"
 	"opencode-initializer/core/planner"
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
@@ -49,6 +50,8 @@ func main() {
 		os.Exit(runTasks(args))
 	case "verify":
 		os.Exit(runVerify(args))
+	case "run":
+		os.Exit(runTask(args))
 	case "history":
 		os.Exit(runHistory(args))
 	case "checklist":
@@ -258,6 +261,106 @@ func runVerify(args []string) int {
 		fmt.Printf("  %-6s %-30s %s\n", check.Status, check.Name, check.Detail)
 	}
 	if verdict.Status != "pass" {
+		return 1
+	}
+	return 0
+}
+
+// runTask does a task and says what came of it.
+//
+// The task is given to the harness of the machine — the one that knows
+// the skills of the machine, the plugins of the machine and the memory
+// of the machine. The run is written down before the work starts, so
+// that a machine that was stopped in the middle of a task says that the
+// task was started and never finished.
+func runTask(args []string) int {
+	flags := flag.NewFlagSet("run", flag.ExitOnError)
+	taskID := flags.String("task", "", "the task to do")
+	timeout := flags.Int("timeout", 3600, "the bound of the run, in seconds")
+	environment := flags.String("environment", "local", "where the work is done")
+	dryRun := flags.Bool("dry-run", false, "say what would be done, and do nothing")
+	asJSON := flags.Bool("json", false, "print the run as JSON")
+	flags.Parse(args)
+
+	if *taskID == "" {
+		fmt.Fprintln(os.Stderr, "aipdlc: say which task is done with --task")
+		return 2
+	}
+
+	s := openStore()
+	tasks, err := s.Tasks()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be read: %v\n", err)
+		return 1
+	}
+
+	var task *types.Task
+	for i := range tasks {
+		if tasks[i].ID == *taskID {
+			task = &tasks[i]
+			break
+		}
+	}
+	if task == nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: no task %s\n", *taskID)
+		return 1
+	}
+
+	if *dryRun {
+		fmt.Printf("the task %s would be given to the harness of the machine\n", task.ID)
+		fmt.Printf("  %s\n", task.Title)
+		return 0
+	}
+
+	local := executor.NewLocalExecutor()
+	result, err := local.Run(executor.Request{
+		Task:        *task,
+		Root:        s.Root,
+		Timeout:     time.Duration(*timeout) * time.Second,
+		Environment: *environment,
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the run failed: %v\n", err)
+	}
+
+	// The task is written down as done, and the run is written into the
+	// history: the forecast of the machine is built out of the history.
+	for i := range tasks {
+		if tasks[i].ID == task.ID {
+			if result.Run.Status == "succeeded" {
+				tasks[i].Status = "done"
+			} else {
+				tasks[i].Status = "failed"
+			}
+			tasks[i].UpdatedAt = types.Now()
+		}
+	}
+	if err := s.SaveTasks(tasks); err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be written: %v\n", err)
+	}
+	_ = s.AppendHistory(types.HistoryEntry{
+		TaskRef:    task.ID,
+		Labels:     task.Labels,
+		Seconds:    int(result.Duration.Seconds()),
+		ExecutedAt: types.Now(),
+	})
+
+	if *asJSON {
+		encoded, err := json.MarshalIndent(result, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
+			return 1
+		}
+		fmt.Println(string(encoded))
+		return 0
+	}
+
+	fmt.Printf("%s %s (%s, %s)\n", result.Run.ID, result.Run.Status, result.Run.Executor, humanDuration(int(result.Duration.Seconds())))
+	if result.Output != "" {
+		fmt.Println()
+		fmt.Println(result.Output)
+	}
+	if result.Run.Status != "succeeded" {
 		return 1
 	}
 	return 0

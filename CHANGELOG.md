@@ -32,6 +32,23 @@
 
 ### Added
 
+* **The machine does the work of the machine.** The executor of a task
+  gives the task to the harness of the machine — the one that knows the
+  skills of the machine, the plugins of the machine and the memory of the
+  machine — and collects what it leaves behind. The executor does not
+  know how to do the work: it knows how to ask somebody who does.
+
+  The task is told to the agent in the words of the person, and the
+  acceptance of the task is told with it: the agent has to know what
+  "done" means before it starts, and not after.
+
+  The keys of the machine are read from the file where they are, and
+  they are given to the agent under the names that the profile of the
+  harness waits for: the key of the token plan of MiniMax has one name in
+  the machine and another name in the profile. The keys are not printed
+  and they are not written into the run — the run says what was done,
+  and a key is not a part of it.
+
 * **The panel shows what the machine will do and what it learned.** The
   person of the machine has to be able to see the order of the work and
   the lessons of the machine without leaving the panel: the order says
