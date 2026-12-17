@@ -32,6 +32,16 @@
 
 ### Added
 
+* **The system of the machine is described, and the decisions are
+  written down.** The architecture of the system: the contracts, the
+  core, the two executors and the memory. Two decisions are recorded —
+  the language of the core and the place of the memory — and both say
+  why the other way was not taken.
+
+  The guide tells the story that the system exists for: a bug in the
+  production, a lesson proposed out of it, a person who confirms it,
+  and a checklist of the machine that grows by the item of the lesson.
+
 * **The same work is the same work in both places.** The machine of the
   person and the cluster of the person are two places where the same
   work is done, and the work that comes out of it has to be the same: the

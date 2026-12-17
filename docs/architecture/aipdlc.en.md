@@ -1,0 +1,210 @@
+# The system of the machine — AIPDLC
+
+> The architecture of the system that plans the work of the machine, runs
+> it, verifies it and learns from the things that went wrong.
+> The contracts, the core, the two executors and the memory.
+
+## What the system is
+
+The project installs a machine. The system of the machine is what the
+machine does with the work that is given to it: it plans the work, runs
+it, verifies what came of it, and keeps what it learned from the things
+that went wrong.
+
+The system has four parts and one memory:
+
+| Part | What it is | Where it lives |
+|---|---|---|
+| **The contracts** | The shapes of the things: the task, the run, the agent, the artifact, the verdict, the incident, the lesson | `contracts/` |
+| **The core** | The planner, the verifier, the forecast, the store, the executor | `core/` (Go) |
+| **The executors** | The places where the work is done: a process on the machine, a pod in the cluster | `core/executor/`, `operator/` |
+| **The operator** | The controller of the cluster: it watches the tasks and makes the pods | `operator/` |
+| **The memory** | The registry of the work and the registry of the lessons | `knowledge/` |
+
+The memory and the contracts belong to the project and travel with it.
+The core is a program of the project. The operator is a program of the
+project.
+
+## The contracts
+
+The shapes are JSON Schema, and they are the truth: the core reads
+them, the panel reads them, the operator serves them, and the gate
+checks the records against them.
+
+| Contract | What it says |
+|---|---|
+| `task` | What has to be done, in what order, and what tells that it is done |
+| `run` | One attempt of one executor at one task |
+| `agent` | A specialist: the name, the craft, the skills, the model |
+| `artifact` | What a run leaves behind, with the digest that tells it apart from another one |
+| `verdict` | Whether the work is good enough, and the answers of the checks |
+| `incident` | Something that went wrong, and the scenario that was not considered before |
+| `lesson` | What the machine learned — proposed after an incident, confirmed by a person |
+
+The priority of a task is the order: **the smaller the number, the
+earlier the task is taken**. The dependencies of a task are the walls.
+
+## The memory of the machine
+
+The memory is four files and a directory of checklists:
+
+```
+knowledge/
+├── tasks.jsonl          the work of the machine
+├── incidents.jsonl      the things that went wrong
+├── candidates.jsonl     the lessons that wait for a person
+├── entries.jsonl        the lessons that a person confirmed
+├── rules.jsonl          the rules that came out of the confirmed lessons
+└── rules/
+    └── default.checklist.json
+```
+
+The cycle of the learning is the heart of the system:
+
+```
+incident ──► candidate lesson ──► a person confirms it ──► the checklist grows
+   ▲                                      │                       the rules grow
+   └──────────────────────────────────────┘                       the incident is resolved
+```
+
+**A candidate is a guess.** It stays a guess until a person reads it
+and confirms it. Only then does it enter the registry of the lessons,
+and only then does the machine do something different next time.
+
+The gate of the memory is in the pipeline
+(`scripts/check-knowledge-consistency.sh`): a lesson that nobody
+confirmed, a lesson that came from an incident that is not there, a
+task that waits for a task that is not there — the memory of the
+machine must not contradict itself.
+
+## The core
+
+The core is written in Go, and not in the shell, for three reasons:
+
+1. The same program has to run as a process on the machine and as a
+   program in a pod of the cluster.
+2. The order of the work has to be read from the tasks under a lock
+   when many things ask for it at once.
+3. The forecast has to be read from the history of the machine without
+   a race.
+
+### The planner reads the order
+
+The order is **not stored**: it is read out of the tasks every time it
+is asked for. A change of the priority by the person of the machine is
+a change of the order at once — nothing has to be recomputed by hand and
+nothing has to be kept in step.
+
+The plan says, for every task, why it is where it is: which wall it
+waits for. A person who is told the order without the reasons cannot
+tell whether the order is right.
+
+The plan also says when the tasks wait for each other in a circle. A
+circle is a wall that can never be taken, and the person of the machine
+has to break it by hand.
+
+### The forecast reads the history
+
+The forecast of a task is the **median** of the runs of the tasks of the
+same labels. The median and not the mean: one task that took a whole
+afternoon does not move the forecast of the kind of task.
+
+A machine with no history says that it has none: a number that is made
+up is worse than no number at all, because the person of the machine
+plans with it.
+
+### The verifier runs the checks of the project
+
+The verifier does not write checks of its own. It runs the gates that
+the project already has — the ones that already run in the pipeline —
+and says what they said.
+
+The verdict is made by the machine and not by the model that did the
+work. The model says what it believes about its own work; the checks
+say what is true about it.
+
+A check that was skipped says nothing: a machine that has no mirror has
+not failed anything, and a verdict that fails because a check could not
+run is a verdict that the person of the machine learns to ignore.
+
+## The two executors
+
+An executor is the same thing in every environment: it takes a task,
+gives it to an agent, collects what the agent leaves behind, and says
+whether the work is done.
+
+### The local executor
+
+The local executor gives the task to the harness of the machine — the
+one that knows the skills of the machine, the plugins of the machine
+and the memory of the machine. The executor does not know how to do the
+work: it knows how to ask somebody who does.
+
+The task is told to the agent in the words of the person, and the
+acceptance of the task is told with it: the agent has to know what
+"done" means before it starts.
+
+The keys of the machine are read from the file where they are, and they
+are given to the agent under the names that the profile of the harness
+waits for. The keys are not printed and they are not written into the
+run — the run says what was done, and a key is not a part of it.
+
+### The operator of the cluster
+
+The operator watches the tasks and runs them: each task gets a pod of
+its own with the agent that the task names, and the status of the task
+says what came of it.
+
+The checks of the task run in a pod of their own, and the answer of
+that pod is the verdict.
+
+The operator does not know how to do the work. It knows how to make a
+pod that does the work, and it knows how to say what came of it.
+
+## The console
+
+```bash
+dev aipdlc task add "Починить двойную загрузку плагина" --priority 50 --labels plugins
+dev aipdlc task list
+dev aipdlc task prioritize T-001 --priority 1
+dev aipdlc incident add "Плагин грузится дважды" --severity high --scenario "Кэш не чистится"
+dev aipdlc lesson propose --incident INC-001 --title "..." --lesson "..."
+dev aipdlc lesson approve L-001 --by <person>
+dev aipdlc rules show
+dev aipdlc plan
+```
+
+The core of the system has its own console, for the places where the
+whole project is not at hand:
+
+```bash
+core/bin/aipdlc plan --json
+core/bin/aipdlc run --task T-001
+core/bin/aipdlc verify --task T-001
+core/bin/aipdlc history
+```
+
+## The panel
+
+The panel shows the order of the work and the lessons of the machine:
+the task, the wall it waits for, the forecast — and which lessons are
+confirmed by a person and which are still guesses.
+
+The panel reads the plan from the core and not from a second copy of
+the truth: the panel and the console cannot disagree, because they are
+the same program looking at the same registry.
+
+## The decisions
+
+- [ADR: the core of the system is in Go](./adr/aipdlc-core-language.md)
+- [ADR: the memory of the machine belongs to the project](./adr/aipdlc-memory-in-project.md)
+
+## The bounds
+
+- The operator is a **prototype**. It does one thing — it runs the
+  tasks — and it does it in a cluster of kind. The production quality of
+  an operator for a real cluster needs more weeks.
+- The forecast is only as good as the history. A machine that has just
+  been installed has no history, and says so.
+- The lessons are confirmed by a person. There is no path that confirms
+  a lesson without a person, and that is on purpose.

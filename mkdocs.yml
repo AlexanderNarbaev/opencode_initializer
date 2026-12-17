@@ -144,6 +144,9 @@ nav:
       - Agent System: architecture/agent-system.md
       - LLM Fundamentals 2026: architecture/llm-fundamentals-2026.md
       - AIPDLC Integration Guide: architecture/aipdlc-integration-guide.md
+      - The System of the Machine (AIPDLC): architecture/aipdlc.md
+      - "ADR: The core of the system is in Go": architecture/adr/aipdlc-core-language.md
+      - "ADR: The memory of the machine belongs to the project": architecture/adr/aipdlc-memory-in-project.md
       - Agent Roles 2026: architecture/agent-roles-2026.md
       - Security Model 2026: architecture/security-model-2026.md
       - Skills Organization 2026: architecture/skills-organization-2026.md
@@ -171,6 +174,7 @@ nav:
           - SOC2 Checklist: compliance/soc2-checklist.md
           - ISO27001 Mapping: compliance/iso27001-mapping.md
   - Guides:
+      - How the System of the Machine Is Used: guides/aipdlc-usage.md
       - Team Setup: guides/team-setup.md
       - Deployment Profiles: guides/deployment-profiles.md
       - Air-Gap & Offline: guides/airgap-offline.md

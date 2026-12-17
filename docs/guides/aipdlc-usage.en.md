@@ -1,0 +1,171 @@
+# How the system of the machine is used
+
+> From a bug in the production to a lesson the machine keeps — and from
+> a task the person writes down to a verdict the machine makes.
+
+## The story: a bug that nobody had considered
+
+An agent of the machine writes a plugin configuration. The plugin is
+loaded twice — once from the newest version and once from the version
+that is in the cache from the week before. The agent says nothing; the
+list of the plugins shows the plugin twice, and the person of the
+machine cannot tell whether the machine is broken or the plugin is.
+
+**What is usually done:** the file of the cache is emptied by hand, the
+machine works, and nobody writes down why it did not work. The next
+machine that has the same week of the cache fails the same way.
+
+**What the system of the machine does:**
+
+```bash
+# 1. The thing that went wrong is written down.
+dev aipdlc incident add "The plugin DCP is loaded twice" \
+  --severity high --source production \
+  --symptom "The list of the plugins of the agent shows the plugin twice" \
+  --scenario "The cache of the plugins is not cleaned when the version changes"
+
+# 2. The lesson is proposed out of the incident.
+dev aipdlc lesson propose --incident INC-001 \
+  --title "The cache of the plugins is cleaned before the configuration is written" \
+  --lesson "Before the configuration of the agent is written, the cache of the plugins is cleaned: the cache holds the newest version and the old one" \
+  --checklist "The cache of the plugins is cleaned before the configuration of the agent is written" \
+  --rules "Check that the cache of the plugins does not hold two versions of one plugin" \
+  --applies-to plugins config
+
+# 3. The lesson waits for a person.
+dev aipdlc lesson list
+```
+
+The lesson is a **candidate** until a person reads it. The person of
+the machine reads it and confirms it:
+
+```bash
+dev aipdlc lesson approve L-001 --by "the person of the machine"
+```
+
+**What happened:** the lesson entered the registry of the lessons, the
+checklist of the machine grew by the item of the lesson, the rules of the
+machine grew by the rule of the lesson, and the incident remembered the
+lesson it gave and was marked as resolved.
+
+The lesson is now in the tree of the project. It travels with it, it is
+reviewed with it, and the next machine of the team has it.
+
+**When the person does not agree:**
+
+```bash
+dev aipdlc lesson reject L-001 --by "the person of the machine" \
+  --reason "The cache is cleaned by the harness itself; the rule would be wrong"
+```
+
+The refusal is kept with the reason. The memory of the machine does
+not contradict itself: the gate of the memory checks that a lesson that
+nobody confirmed is not in the registry of the lessons.
+
+## The story: the work of the week
+
+The person of the machine writes the tasks down. The priority is the
+order — the smaller the number, the earlier the task is taken.
+
+```bash
+dev aipdlc task add "Fix the double load of the plugin" --priority 50 --labels plugins
+dev aipdlc task add "Update the documentation of the installer" --priority 20 --depends T-001
+dev aipdlc task add "Check the budget of the month" --priority 90 --labels budget
+```
+
+The plan is read out of the tasks every time it is asked for:
+
+```bash
+dev aipdlc plan
+```
+
+```
+order
+    1. T-001      p50    no history   Fix the double load of the plugin
+ !  2. T-002      p20    no history   Update the documentation of the installer   (after T-001)
+    3. T-003      p90    no history   Check the budget of the month
+total: unknown — the machine has no history of every kind of task yet
+```
+
+The `!` marks the task that waits for a wall. The forecast says "no
+history" because the machine has not done a task of that kind yet — it
+does not make a number up.
+
+**The person changes their mind about what matters:**
+
+```bash
+dev aipdlc task prioritize T-003 --priority 1
+```
+
+The order changes at once. The order is not stored anywhere: it is read
+from the tasks, and the tasks are the truth.
+
+## The story: the work is done and verified
+
+The work is done by the executor of the machine — the harness, which
+knows the skills and the plugins of the machine:
+
+```bash
+dev aipdlc run --task T-001
+```
+
+The run is written down, the task is marked as done, and the history
+grows. The forecast of the next task of that kind comes out of the
+history.
+
+**The verdict** is made by the checks of the project — the gates that
+already run in the pipeline — and by the machine, and not by the model
+that did the work:
+
+```bash
+core/bin/aipdlc verify --task T-001
+```
+
+```
+V-T-001 R-T-001: pass
+  pass   version                      version-consistency: OK (16.2.1)
+  pass   knowledge                    the memory of the machine contradicts nothing
+  pass   bash-3.2                     the shell of a machine of Apple reads every file
+```
+
+## The same work in the cluster
+
+The tasks are the same tasks, and they are the same protocol. A task
+that says `executor: k8s` is done in the cluster:
+
+```bash
+kubectl apply -f task.yaml
+kubectl get task -n aipdlc
+```
+
+```
+NAME    PHASE   VERDICT   MESSAGE
+t-001   done    pass      the work is done and the checks are green
+```
+
+The parity of the two places is a test, and not a promise:
+
+```bash
+bash tests/integration/test_aipdlc_parity.sh
+```
+
+## What the person of the machine sees
+
+The panel shows the order of the work and the lessons of the machine:
+
+- **What the Machine Will Do** — the task, the wall it waits for, the
+  forecast.
+- **What the Machine Learned** — which lessons are confirmed by a person
+  and which are still guesses.
+
+The panel reads the plan from the core of the system. The panel and the
+console cannot disagree: they are the same program looking at the same
+registry.
+
+## The bounds
+
+- A lesson is confirmed by a person. There is no path that confirms it
+  without one, and that is on purpose.
+- The forecast is only as good as the history.
+- The operator of the cluster is a prototype: it runs the tasks, and it
+  does that.
