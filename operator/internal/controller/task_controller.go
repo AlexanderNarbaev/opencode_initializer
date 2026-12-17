@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -30,8 +31,43 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/metrics"
 
 	"opencode-initializer/operator/api/v1alpha1"
+)
+
+// metrics of the operator.
+//
+// The person of the machine has to see what the operator is doing, and
+// the operator has to say it in a way that a machine can read: the
+// numbers of the tasks in every phase, and the number of the verdicts
+// that were made.
+//
+// The metrics are the same on every operator of the project: the name
+// of a metric is a promise, and a promise that changes with the version
+// is not a promise.
+var (
+	metricTasksByPhase = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Name: "aipdlc_tasks_by_phase",
+			Help: "The number of the tasks of the machine in every phase.",
+		},
+		[]string{"phase"},
+	)
+	metricVerdicts = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "aipdlc_verdicts_total",
+			Help: "The number of the verdicts that were made, by their answer.",
+		},
+		[]string{"verdict"},
+	)
+	metricRuns = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "aipdlc_runs_total",
+			Help: "The number of the runs that were started, by the executor.",
+		},
+		[]string{"executor"},
+	)
 )
 
 // TaskReconciler runs the tasks of the work in the cluster.
@@ -93,6 +129,7 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 			return ctrl.Result{}, err
 		}
 		logger.Info("the task has a job", "task", task.Name)
+		metricRuns.WithLabelValues("local").Inc()
 		return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "running", "the agent is working")
 	case job.Status.Succeeded > 0:
 		if task.Status.Phase == "done" {
@@ -176,7 +213,14 @@ func (r *TaskReconciler) jobFor(task *v1alpha1.Task) *batchv1.Job {
 		timeout = 3600
 	}
 
-	backoff := int32(0)
+	// The agent is tried again when it fails.
+	//
+	// The agent of a task is a program, and a program fails: it does not
+	// answer, the mirror is slow, the pod was killed. One failure is not
+	// a reason to say that the work cannot be done — and the failure of
+	// the checks of the task is not retried: the checks say what they
+	// said, and asking them again changes nothing.
+	backoff := int32(2)
 	labels := map[string]string{
 		"app.kubernetes.io/managed-by": "aipdlc-operator",
 		"aipdlc/task":                  task.Name,
@@ -341,6 +385,9 @@ func (r *TaskReconciler) finishTask(ctx context.Context, task *v1alpha1.Task) er
 	// the person of the machine sees the same thing.
 	verdict, found := r.readVerdict(ctx, task)
 	if found {
+		if task.Status.Verdict != verdict.Status {
+			metricVerdicts.WithLabelValues(verdict.Status).Inc()
+		}
 		task.Status.Verdict = verdict.Status
 		task.Status.Checks = verdict.Checks
 		if verdict.Status == "pass" {
@@ -413,6 +460,18 @@ func (r *TaskReconciler) mark(ctx context.Context, task *v1alpha1.Task, phase, m
 	if task.Status.Phase == phase && task.Status.Message == message {
 		return nil
 	}
+	if task.Status.Phase != phase {
+		// The task leaves the phase it was in, and enters the phase it
+		// is in now.
+		//
+		// A task that had no phase yet does not leave one: the counter
+		// of a phase that never had a task in it does not go down, and
+		// the number of the tasks of the machine is never negative.
+		if task.Status.Phase != "" {
+			metricTasksByPhase.WithLabelValues(task.Status.Phase).Dec()
+		}
+		metricTasksByPhase.WithLabelValues(phase).Inc()
+	}
 	task.Status.Phase = phase
 	task.Status.Message = message
 	if phase == "running" && task.Status.StartedAt == nil {
@@ -454,7 +513,44 @@ func joinLines(items []string) string {
 }
 
 // SetupWithManager tells the controller what to watch.
+//
+// The metrics are told to the registry of the metrics of the cluster, so
+// that the person of the machine reads them with the other metrics of
+// the cluster and not with a program of their own.
 func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
+	if err := metrics.Registry.Register(metricTasksByPhase); err != nil {
+		if _, already := err.(prometheus.AlreadyRegisteredError); !already {
+			return err
+		}
+	}
+	if err := metrics.Registry.Register(metricVerdicts); err != nil {
+		if _, already := err.(prometheus.AlreadyRegisteredError); !already {
+			return err
+		}
+	}
+	if err := metrics.Registry.Register(metricRuns); err != nil {
+		if _, already := err.(prometheus.AlreadyRegisteredError); !already {
+			return err
+		}
+	}
+
+	// The metrics are told their first values, so that they are read
+	// before the first task is done.
+	//
+	// A metric that has no value is a metric that does not exist: the
+	// person of the machine asks "how many tasks are running" and the
+	// answer is "no such metric" — and the answer that is read is the
+	// answer that is trusted.
+	for _, phase := range []string{"pending", "running", "verifying", "done", "failed"} {
+		metricTasksByPhase.WithLabelValues(phase).Set(0)
+	}
+	for _, verdict := range []string{"pass", "fail", "waived"} {
+		metricVerdicts.WithLabelValues(verdict)
+	}
+	for _, executor := range []string{"local", "k8s"} {
+		metricRuns.WithLabelValues(executor)
+	}
+
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1alpha1.Task{}).
 		Owns(&batchv1.Job{}).

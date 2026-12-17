@@ -32,6 +32,20 @@
 
 ### Added
 
+* **The operator of the cluster tells what it is doing.** The agent of a
+  task is tried again when it fails: the agent is a program, and a
+  program fails — it does not answer, the mirror is slow, the pod was
+  killed. One failure is not a reason to say that the work cannot be
+  done. The checks of the task are not tried again: the checks say what
+  they said, and asking them again changes nothing.
+
+  The operator serves the numbers of the machine: the tasks in every
+  phase, the runs that were started, the verdicts that were made. The
+  numbers are read with the other numbers of the cluster, and a metric
+  that has no value is a metric that does not exist — the person of the
+  machine asks a question and gets no answer, and no answer is not
+  trusted.
+
 * **The memory of the machine is one memory.** The lessons that a person
   confirmed on the machine of the person are the lessons of the cluster
   as well, and the lessons of the cluster are the lessons of the
