@@ -169,6 +169,19 @@ func (s *Store) AppendIncident(incident types.Incident) error {
 	return types.AppendJSONL(types.KnowledgePath(s.Root, "incidents.jsonl"), row)
 }
 
+// AppendTask writes one task into the registry of the work.
+//
+// The task of the person of the machine is written by the person. The
+// task of a source is written by the source, and it does not overwrite
+// the task of the person: the person decides what matters.
+func (s *Store) AppendTask(task types.Task) error {
+	row, err := types.ToMap(task)
+	if err != nil {
+		return err
+	}
+	return types.AppendJSONL(types.KnowledgePath(s.Root, "tasks.jsonl"), row)
+}
+
 // AppendLesson writes one lesson into the registry of the lessons.
 func (s *Store) AppendLesson(lesson types.Lesson) error {
 	row, err := types.ToMap(lesson)

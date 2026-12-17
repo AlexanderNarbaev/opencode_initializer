@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/tasksource.schema.json",
+  "title": "A source of tasks",
+  "description": "A source of tasks is where the work of the machine comes from: the tracker of the issues, the tracker of the work, the queue of the builds. The source is one protocol and many systems: the machine asks the source for the tasks, and the source answers with tasks of the contract of the task.\n\nThe source is reached through the protocol of the tools — the MCP — and the source is named, so that the person of the machine knows where the work came from.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "protocol"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^TS-[0-9A-Za-z._-]+$",
+      "description": "The identity of the source."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of the source, in the words of the person."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "issues",
+        "work",
+        "builds",
+        "plan",
+        "manual"
+      ],
+      "description": "What kind of source it is."
+    },
+    "protocol": {
+      "type": "string",
+      "enum": [
+        "mcp",
+        "http",
+        "file",
+        "none"
+      ],
+      "description": "How the machine talks to the source. The MCP is the usual one: the source is a server of tools, and the machine asks it for the tasks."
+    },
+    "endpoint": {
+      "type": "string",
+      "description": "Where the source is, when it is not a file."
+    },
+    "server": {
+      "type": "string",
+      "description": "The name of the server of tools, when the source is reached through the MCP."
+    },
+    "tool": {
+      "type": "string",
+      "description": "The name of the tool that answers with the tasks. The tool answers with the tasks of the contract of the task."
+    },
+    "project": {
+      "type": "string",
+      "description": "The project of the source that the tasks belong to."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether the source is asked at all."
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The words that group the tasks of this source."
+    },
+    "priority_of_source": {
+      "type": "integer",
+      "description": "The order of the sources among themselves: the smaller the number, the earlier the source is asked."
+    }
+  }
+}

@@ -32,6 +32,17 @@
 
 ### Added
 
+* **The work of the machine comes from the sources.** A source of tasks
+  is where the work comes from: the tracker of the issues, the tracker of
+  the work, the queue of the builds. The source is one protocol and many
+  systems — the machine asks the source for the tasks, and the source
+  answers with tasks of the contract of the task.
+
+  The sources are in the tree of the project: the list is the same on
+  every machine, and every machine decides which of them are switched
+  on. The person of the machine writes the tasks down, and that source is
+  never switched off.
+
 * **The panel of the terminal shows the plan of the work.** The plan
   comes from the core of the system, so the panel of the terminal, the
   panel of the web and the console show the same plan — they are the

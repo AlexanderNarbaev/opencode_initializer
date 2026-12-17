@@ -1,0 +1,54 @@
+{
+  "version": "1.0.0",
+  "sources": [
+    {
+      "id": "TS-MANUAL",
+      "name": "The tasks that the person of the machine writes down",
+      "kind": "manual",
+      "protocol": "file",
+      "enabled": true,
+      "priority_of_source": 10,
+      "labels": [
+        "manual"
+      ]
+    },
+    {
+      "id": "TS-ISSUES",
+      "name": "The tracker of the issues of the project",
+      "kind": "issues",
+      "protocol": "mcp",
+      "server": "",
+      "tool": "",
+      "enabled": false,
+      "priority_of_source": 20,
+      "labels": [
+        "issues"
+      ]
+    },
+    {
+      "id": "TS-WORK",
+      "name": "The tracker of the work of the team",
+      "kind": "work",
+      "protocol": "mcp",
+      "server": "",
+      "tool": "",
+      "enabled": false,
+      "priority_of_source": 30,
+      "labels": [
+        "work"
+      ]
+    },
+    {
+      "id": "TS-BUILDS",
+      "name": "The queue of the builds of the project",
+      "kind": "builds",
+      "protocol": "http",
+      "enabled": false,
+      "priority_of_source": 40,
+      "labels": [
+        "builds",
+        "ci"
+      ]
+    }
+  ]
+}
