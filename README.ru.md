@@ -69,6 +69,10 @@ sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
 
 - [Основы LLM 2026](docs/architecture/llm-fundamentals-2026.md) — трансформеры, attention, MoE, спекулятивное декодирование, KV-кэш, ландшафт GPU, ценообразование
 - [Руководство по интеграции AIPDLC](docs/architecture/aipdlc-integration-guide.md) — методология AI-Powered Development Lifecycle, Control Plane, роли агентов, изоляция, MCP
+- [Система машины (AIPDLC)](docs/architecture/aipdlc.ru.md) — контракты, ядро, два исполнителя и память машины
+- [Как пользуются системой машины](docs/guides/aipdlc-usage.ru.md) — от бага в продакшене до урока, который машина сохраняет
+- [ADR: ядро системы написано на Go](docs/architecture/adr/aipdlc-core-language.ru.md) — почему ядро не программа на shell
+- [ADR: память машины принадлежит проекту](docs/architecture/adr/aipdlc-memory-in-project.ru.md) — почему память не внутри harness'а
 - [Роли агентов 2026](docs/architecture/agent-roles-2026.md) — иерархия Commander/Planner/Worker/Reviewer, возможности, протокол коммуникации
 - [Модель безопасности 2026](docs/architecture/security-model-2026.md) — OWASP AST10, изоляция, управление секретами, политики OPA, Zero Trust
 - [Организация навыков 2026](docs/architecture/skills-organization-2026.md) — категории навыков, маппинг AIPDLC, композиция, производительность

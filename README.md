@@ -80,6 +80,10 @@ Comprehensive architecture documentation covering LLM fundamentals, AIPDLC metho
 
 - [LLM Fundamentals 2026](docs/architecture/llm-fundamentals-2026.md) — Transformers, attention, MoE, speculative decoding, KV cache, GPU landscape, pricing
 - [AIPDLC Integration Guide](docs/architecture/aipdlc-integration-guide.md) — AI-Powered Development Lifecycle methodology, Control Plane, agent roles, isolation, MCP
+- [The System of the Machine (AIPDLC)](docs/architecture/aipdlc.en.md) — the contracts, the core, the two executors and the memory of the machine
+- [How the System of the Machine Is Used](docs/guides/aipdlc-usage.en.md) — from a bug in the production to a lesson the machine keeps
+- [ADR: the core of the system is in Go](docs/architecture/adr/aipdlc-core-language.en.md) — why the core is not a shell program
+- [ADR: the memory of the machine belongs to the project](docs/architecture/adr/aipdlc-memory-in-project.en.md) — why the memory is not inside the harness
 - [Agent Roles 2026](docs/architecture/agent-roles-2026.md) — Commander/Planner/Worker/Reviewer hierarchy, capabilities, communication protocol
 - [Security Model 2026](docs/architecture/security-model-2026.md) — OWASP AST10, isolation, secret management, OPA policies, Zero Trust
 - [Skills Organization 2026](docs/architecture/skills-organization-2026.md) — Skill categories, AIPDLC mapping, composition, performance
