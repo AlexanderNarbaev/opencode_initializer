@@ -157,20 +157,35 @@ jobs:
       # artifact with the suffix ".intoto.jsonl" — that is the name the
       # check of the supply chain of the project looks for.
       - name: The provenance of the release
-        if: steps.tag.outputs.fresh == 'true'
         run: |
           set -euo pipefail
           version="${{ steps.tag.outputs.version }}"
-          python3 scripts/make-release-provenance.py \
-            "opencode_initializer-${version}.tar.gz" \
-            "opencode_initializer-${version}.tar.gz.intoto.jsonl" \
-            "$(git rev-parse HEAD)" \
-            "$GITHUB_REPOSITORY" \
-            "$GITHUB_REF"
+          # The file is made when it is not there.
+          #
+          # The step runs on every release, and not only on the new one:
+          # a release that was made before the project grew the file has
+          # no file, and a person who reads that release is told nothing
+          # about where it came from.
+          provenance="opencode_initializer-${version}.tar.gz.intoto.jsonl"
+          if [ ! -f "$provenance" ]; then
+            python3 scripts/make-release-provenance.py \
+              "opencode_initializer-${version}.tar.gz" \
+              "$provenance" \
+              "$(git rev-parse HEAD)" \
+              "$GITHUB_REPOSITORY" \
+              "$GITHUB_REF"
+          fi
 
       # The release itself.
+      # The release is made, or it is completed.
+      #
+      # The step runs on every release, and not only on the new one: a
+      # release that was made before the project grew the files has not
+      # all the files, and the person who reads that release is told less
+      # than the person who reads the new one. The step is careful about
+      # the files that are there: it adds what is missing and it does not
+      # touch what is already there.
       - name: The release
-        if: steps.tag.outputs.fresh == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.tag.outputs.version }}
