@@ -1017,6 +1017,42 @@ contradicts itself — and it says where:
 bash scripts/check-knowledge-consistency.sh
 ```
 
+### The memory did not arrive from the cluster
+
+```bash
+dev aipdlc sync --direction pull
+```
+
+Only the lessons that a person confirmed come back: a candidate in the
+cluster is a guess, and a guess does not enter the registry of the
+lessons. If a lesson that was confirmed is missing after the pull, the
+state of the lesson in the cluster is the reason — the state is written
+through the subresource of the status, and a lesson without the state is
+a lesson that nobody confirmed:
+
+```bash
+kubectl get lesson -n aipdlc -o jsonpath='{.items[0].status}'
+```
+
+The empty state is written by the push, and it is written by the
+`--subresource=status` of the cluster: the state of a thing is not a
+part of the thing, and the way into it is the subresource.
+
+### The source of the work does not answer
+
+```bash
+dev aipdlc source
+dev aipdlc source --pull
+```
+
+A source that is reached through the MCP is asked with the tool of the
+source, and the tool answers with the tasks of the contract of the task.
+A source without a tool is a source that cannot be asked — the machine
+says so and the work goes on.
+
+The manual source is never switched off: the person of the machine
+writes the tasks down.
+
 ### The operator of the cluster
 
 ```bash

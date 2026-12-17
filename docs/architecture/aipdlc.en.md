@@ -161,6 +161,38 @@ that pod is the verdict.
 The operator does not know how to do the work. It knows how to make a
 pod that does the work, and it knows how to say what came of it.
 
+## Where the work comes from
+
+A source of tasks is where the work comes from: the tracker of the
+issues, the tracker of the work, the queue of the builds. The source is
+one protocol and many systems — the machine asks the source for the
+tasks, and the source answers with tasks of the contract of the task.
+
+The contract of the source is `contracts/tasksource.schema.json`. The
+registry of the sources is `src/data/task-sources.json`: the list is
+the same on every machine, and every machine decides which of them are
+switched on. The source of the person — the tasks the person writes
+down — is never switched off.
+
+```bash
+dev aipdlc source            # the sources and their state
+dev aipdlc source --pull    # ask the sources and write their tasks
+```
+
+The tasks of a source do not overwrite the tasks of the person: the
+person decides what matters.
+
+## The memory travels between the places
+
+```bash
+dev aipdlc sync --direction push   # from the machine to the cluster
+dev aipdlc sync --direction pull   # from the cluster to the machine
+```
+
+Only the lessons that a person confirmed cross the border: a candidate
+is a guess, and a guess does not enter the registry of the lessons when
+it comes back. The person who confirmed the lesson travels with it.
+
 ## The console
 
 ```bash
