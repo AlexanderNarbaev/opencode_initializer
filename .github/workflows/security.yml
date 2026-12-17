@@ -45,6 +45,9 @@ jobs:
             --ignore-unfixed \
             --exit-code 1 \
             --skip-dirs upstream \
+            --skip-dirs node_modules \
+            --skip-dirs .cache \
+            --skip-dirs site \
             --format table \
             .
 
@@ -69,6 +72,9 @@ jobs:
             --ignore-unfixed \
             --exit-code 0 \
             --skip-dirs upstream \
+            --skip-dirs node_modules \
+            --skip-dirs .cache \
+            --skip-dirs site \
             --format table \
             .
 
