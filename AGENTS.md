@@ -9,7 +9,7 @@
 
 The codebase is overwhelmingly **Bash** (orchestrator + numbered modules), with small amounts of **Go** (Cockpit TUI, `src/cockpit/`), **JavaScript** (Web GUI, `src/gui/`), and **Python** (utility scripts in `scripts/`). There is no traditional build: "build" means syntax checks + tests; the only compiled artifact is the GUI binary (`bun build --compile`).
 
-Current status: **v16.1.0** (canonical version — README, CHANGELOG, `package.json`, `SCRIPT_VERSION`, `.version`, `pyproject.toml`, `apm.yml`, `src/cli.sh` aligned; enforced by `scripts/check-version-consistency.sh`). Recent work: OpenCode **v2.4.4** migration (config shape `mcp`/`plugin`, V2-compatible plugin set), reproducible agentic stack installer (`scripts/install-agentic-stack.sh`), per-project config unification under `~/Projects`, docs-parity gate repair.
+Current status: **v17.0.0** (canonical version — README, CHANGELOG, `package.json`, `SCRIPT_VERSION`, `.version`, `pyproject.toml`, `apm.yml`, `src/cli.sh` aligned; enforced by `scripts/check-version-consistency.sh`). Recent work: OpenCode **v2.4.4** migration (config shape `mcp`/`plugin`, V2-compatible plugin set), reproducible agentic stack installer (`scripts/install-agentic-stack.sh`), per-project config unification under `~/Projects`, docs-parity gate repair.
 
 ## Язык общения
 
@@ -224,6 +224,62 @@ Marketplaces: `src/data/marketplaces.json` + `scripts/marketplace.sh` (`dev mark
 list the curated plugin/MCP/skill registries (OpenCode ecosystem, official MCP Registry, Smithery,
 anthropics/skills, skills.sh, npm search). Install hints are part of the data.
 
+### The system of the machine (AIPDLC)
+
+The project installs a machine. The system of the machine is what the
+machine does with the work given to it: it plans the work, runs it,
+verifies what came of it, and keeps what it learned from the things that
+went wrong.
+
+| Part | Where | Language |
+|---|---|---|
+| The contracts (task, run, agent, artifact, verdict, incident, lesson) | `contracts/` | JSON Schema |
+| The core (planner, verifier, forecast, store, executor) | `core/` | Go |
+| The operator of the cluster | `operator/` | Go |
+| The memory (tasks, incidents, lessons, rules, checklists) | `knowledge/` | JSON lines |
+| The panel of the machine | `src/gui/` | JavaScript |
+
+**The priority of a task is the order** — the smaller the number, the
+earlier the task is taken — and the dependencies of a task are the
+walls. The order is **read**, not kept: `core/planner` reads it out of
+the tasks every time it is asked for, so a change of the priority by the
+person of the machine is a change of the order at once. The plan says,
+for every task, which wall it waits for; the `!` marker in
+`dev aipdlc plan` is a task that waits.
+
+**The learning cycle is the heart of the system:**
+
+```
+incident ──► candidate lesson ──► a person confirms it ──► checklist + rules grow
+```
+
+A candidate lesson is a **guess** — it stays a guess until a person
+runs `dev aipdlc lesson approve L-XXX --by <person>`. Only then does it
+enter `knowledge/entries.jsonl` and only then does the machine do
+something different next time. `dev aipdlc lesson reject` keeps the
+refusal with its reason. The gate
+`scripts/check-knowledge-consistency.sh` (in the pipeline) checks that
+the memory of the machine contradicts nothing: a lesson nobody
+confirmed, a lesson from an incident that is not there, a task waiting
+for a wall that is not there.
+
+**Two executors, one protocol.** The local executor
+(`core/executor/local.go`) gives the task to the harness of the machine
+(`dsh headless`); the operator of the cluster gives it to a pod of its
+own (`operator/`). The parity of the two places is a test, not a
+promise: `tests/integration/test_aipdlc_parity.sh` runs one scenario in
+both and compares what came out.
+
+**The verdict is made by the checks, not by the model.** `core/verifier`
+runs the gates the project already has and reports what they said. A
+check that was skipped says nothing — a machine with no mirror has not
+failed anything.
+
+Decisions: `docs/architecture/adr/aipdlc-core-language.{en,ru}.md` (the
+core is Go) and `docs/architecture/adr/aipdlc-memory-in-project.{en,ru}.md`
+(the memory belongs to the project, not to the harness). The guide is
+`docs/guides/aipdlc-usage.{en,ru}.md`.
+
 ### Documentation gates
 
 `scripts/check-doc-counts.sh` keeps the prose free of volatile inventory
@@ -361,7 +417,7 @@ The primary agent operates as a **Universal AI Coprocessor** (`.opencode/skills/
 
 - **Optimized for WSL2/Linux**; macOS paths are best-effort (needs `brew install bash grep`; Docker Desktop for infra modules; no launchd equivalents for systemd user services). Windows-native is unsupported.
 - `declare -A` is fully eliminated from code (0 usages; only historical mentions in comments) — parallel indexed arrays and case-dispatch lookups are used instead.
-- Canonical version: **v16.1.0** (enforced by `scripts/check-version-consistency.sh`).
+- Canonical version: **v17.0.0** (enforced by `scripts/check-version-consistency.sh`).
 - `docs/`, `site/`, `upstream/`, `.opencode/skills/` are large; prefer targeted Grep/Glob over broad walks.
 
 ## Permanent Goals (Mandatory for Every Commit)
