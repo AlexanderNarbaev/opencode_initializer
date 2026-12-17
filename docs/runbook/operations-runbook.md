@@ -956,6 +956,92 @@ shell of the fourth accepts them without a word:
   of the third version. The answer of such a check is given by a
   function, and the function is called from the loop.
 
+## The system of the machine
+
+The system plans the work, runs it, verifies it and keeps what it
+learned. The commands are in `dev aipdlc`; the architecture is in
+`docs/architecture/aipdlc.md`.
+
+### The plan does not come out
+
+```bash
+dev aipdlc plan
+```
+
+The order is read out of the tasks every time it is asked for. The
+priority of a task is the order — **the smaller the number, the earlier
+the task is taken** — and the dependencies of a task are the walls. A
+task that waits for a wall is marked with `!` and says which one.
+
+**"no history" in the forecast means the machine has not done a task of
+that kind yet.** It is not an error and it is not zero: the forecast is
+the median of the history, and a machine without a history says so.
+
+If the plan does not come out at all, the core is not built:
+
+```bash
+cd core && go build -o bin/aipdlc ./cmd/aipdlc
+```
+
+### The work does not happen
+
+```bash
+dev aipdlc run --task T-001
+```
+
+The task is given to the harness of the machine. The harness must be
+installed (`dsh --version`), and the keys of the machine must be in
+`~/.config/opencode/secrets.env` — the executor reads them from there
+and gives them to the harness under the names the profile waits for.
+
+If the run says `MISSING_CREDENTIAL`, the key of the provider is not in
+the file of the keys. The name the profile waits for is
+`MINIMAX_TOKEN_PLAN_KEY`, and the name in the file of the machine is
+`MINIMAX_API_KEY`; the executor gives the key under both.
+
+### The lesson is not confirmed
+
+```bash
+dev aipdlc lesson list
+dev aipdlc lesson approve L-001 --by "<person>"
+```
+
+A lesson is a **guess** until a person confirms it. That is on purpose:
+a lesson that nobody read is not a lesson, it is a guess that changes
+what the machine does.
+
+The gate of the memory is in the pipeline. When it is red, the memory
+contradicts itself — and it says where:
+
+```bash
+bash scripts/check-knowledge-consistency.sh
+```
+
+### The operator of the cluster
+
+```bash
+# The CRDs and the operator.
+kubectl apply -f operator/config/crd/
+kubectl apply -f operator/config/manager.yaml
+
+# The state of the work.
+kubectl get task -n aipdlc
+kubectl logs -n aipdlc deploy/aipdlc-operator --tail=20
+```
+
+The operator is a **prototype**: it runs the tasks and it says what came
+of them. A task that says `executor: local` is done on the machine of
+the person, and the operator does not touch it.
+
+The same work in both places is checked by a test:
+
+```bash
+bash tests/integration/test_aipdlc_parity.sh
+```
+
+Without a cluster of kind the test says that the cluster is not here and
+passes — the parity of the cluster is not checked, and the test says so.
+
 ## The supply chain of the project, checked by itself
 
 The checks of the supply chain of the project are the ones of the
