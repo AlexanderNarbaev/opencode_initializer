@@ -1,10 +1,9 @@
 {
   "name": "default",
-  "version": 4,
+  "version": 1,
   "items": [
     "The work is verified by the checks of the project, and the checks are green.",
     "The change is committed with the sign-off and the reason is written down.",
-    "The documentation of the user is changed with the change of the code.",
-    "Реестр знаний синхронизирован"
+    "The documentation of the user is changed with the change of the code."
   ]
 }

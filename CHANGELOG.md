@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The panel of the terminal shows the plan of the work.** The plan
+  comes from the core of the system, so the panel of the terminal, the
+  panel of the web and the console show the same plan — they are the
+  same program looking at the same registry.
+
+  The tab of the plan is the last one: the tabs before it keep their
+  numbers, and the person of the machine who learned them does not
+  learn them again.
+
 * **The operator of the cluster tells what it is doing.** The agent of a
   task is tried again when it fails: the agent is a program, and a
   program fails — it does not answer, the mirror is slow, the pod was

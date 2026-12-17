@@ -274,6 +274,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.tables[2].SetRows(msg.gpu)
 		m.tables[3].SetRows(msg.sessions)
 		m.tables[4].SetRows(msg.tasks)
+		// The plan of the work comes from the core of the system: the
+		// panel of the terminal and the panel of the web read the same
+		// plan, and the console of the system reads it too.
+		m.tables[len(m.tables)-1].SetRows(fetchPlan())
 		m.tables[6].SetRows(msg.infra)
 		m.tables[7].SetRows(msg.grafana)
 		m.logsLines = msg.logs
@@ -1466,6 +1470,68 @@ func isIsolated() bool {
 	return false
 }
 
+// fetchPlan reads the plan of the work from the core of the system.
+//
+// The core is the one program that builds the plan: the panel of the
+// web asks it, the console asks it, and the panel of the terminal asks
+// it. The plan of the terminal and the plan of the web cannot differ,
+// because they are the same plan.
+//
+// The core may not be built yet — the machine is being installed. The
+// panel says that it does not know the plan, and it does not make one
+// up.
+func fetchPlan() []table.Row {
+	var rows []table.Row
+
+	binary := filepath.Join(projectRoot(), "core", "bin", "aipdlc")
+	if _, err := os.Stat(binary); err != nil {
+		return []table.Row{table.Row{"—", "", "", "the core of the system is not built"}}
+	}
+
+	command := exec.Command(binary, "plan", "--json")
+	command.Dir = projectRoot()
+	output, err := command.Output()
+	if err != nil {
+		return []table.Row{table.Row{"—", "", "", "the plan cannot be read"}}
+	}
+
+	var plan struct {
+		Positions []struct {
+			Task struct {
+				ID       string `json:"id"`
+				Title    string `json:"title"`
+				Priority int    `json:"priority"`
+			} `json:"task"`
+			WaitingFor []string `json:"waiting_for"`
+			Blocked    bool     `json:"blocked"`
+			Forecast   int      `json:"forecast_seconds"`
+			Known      bool     `json:"known"`
+		} `json:"positions"`
+	}
+	if err := json.Unmarshal(output, &plan); err != nil {
+		return []table.Row{table.Row{"—", "", "", "the plan cannot be read"}}
+	}
+
+	for _, position := range plan.Positions {
+		wall := ""
+		if len(position.WaitingFor) > 0 {
+			wall = strings.Join(position.WaitingFor, ", ")
+		}
+		forecast := "no history"
+		if position.Known {
+			forecast = fmt.Sprintf("%dm %ds", position.Forecast/60, position.Forecast%60)
+		}
+		rows = append(rows, table.Row{
+			position.Task.ID,
+			fmt.Sprintf("%d", position.Task.Priority),
+			wall,
+			forecast,
+			position.Task.Title,
+		})
+	}
+	return rows
+}
+
 func fetchTasks() []table.Row {
 	var rows []table.Row
 
@@ -1983,7 +2049,11 @@ func main() {
 	// to open the panel of the web and read the diagnostics there. The
 	// question "what is wrong and what do I run about it" is asked of
 	// the terminal as often as of the panel of the web.
-	tabs := []string{"Services", "Plugins", "GPU", "Sessions", "Tasks", "Logs", "Infra", "Grafana", "Health"}
+	//
+	// The tab of the plan is the last one: the tabs before it keep
+	// their numbers, and the person of the machine who learned them
+	// does not learn them again.
+	tabs := []string{"Services", "Plugins", "GPU", "Sessions", "Tasks", "Logs", "Infra", "Grafana", "Health", "Plan"}
 
 	svcCols := []table.Column{
 		{Title: "Name", Width: 35},
@@ -2016,6 +2086,13 @@ func main() {
 	logsCols := []table.Column{
 		{Title: "Logs", Width: 110},
 	}
+	planCols := []table.Column{
+		{Title: "Task", Width: 40},
+		{Title: "Priority", Width: 12},
+		{Title: "Wall", Width: 24},
+		{Title: "Forecast", Width: 16},
+		{Title: "What", Width: 50},
+	}
 	infraCols := []table.Column{
 		{Title: "Service", Width: 40},
 		{Title: "Status", Width: 35},
@@ -2044,6 +2121,7 @@ func main() {
 		newTable(infraCols),
 		newTable(grafanaCols),
 		newTable(healthCols),
+		newTable(planCols),
 	}
 
 	m := model{
