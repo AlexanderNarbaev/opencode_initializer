@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The same work is the same work in both places.** The machine of the
+  person and the cluster of the person are two places where the same
+  work is done, and the work that comes out of it has to be the same: the
+  same task, the same acceptance, the same verdict.
+
+  The test runs one scenario in both places and compares what came out.
+  A difference is not a warning — it is a failure: the two places are
+  supposed to be one product.
+
 * **The machine runs the work in the cluster.** The operator of the
   machine watches the tasks of the work and runs them: each task gets a
   pod of its own with the agent that the task names, and the status of
