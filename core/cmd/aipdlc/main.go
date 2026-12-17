@@ -1,0 +1,356 @@
+// Command aipdlc is the console of the system.
+//
+// The same program runs in every environment: on the machine of the
+// person, in a pod of the cluster, and in the pipeline. It reads the
+// registry of the machine and writes the plan, the verdict and the
+// forecast.
+//
+// The commands:
+//
+//	plan          — the order of the work, with the forecast
+//	tasks         — the tasks of the work
+//	verify        — run the checks of a task and write the verdict
+//	history       — what the finished runs taught the forecast
+//	checklist     — the checklist of the machine
+//	rules         — the rules of the machine
+//	version       — the version of the core
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"opencode-initializer/core/planner"
+	"opencode-initializer/core/store"
+	"opencode-initializer/core/types"
+	"opencode-initializer/core/verifier"
+)
+
+const coreVersion = "1.0.0"
+
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(2)
+	}
+	command := os.Args[1]
+	args := os.Args[2:]
+
+	switch command {
+	case "plan":
+		os.Exit(runPlan(args))
+	case "tasks":
+		os.Exit(runTasks(args))
+	case "verify":
+		os.Exit(runVerify(args))
+	case "history":
+		os.Exit(runHistory(args))
+	case "checklist":
+		os.Exit(runChecklist(args))
+	case "rules":
+		os.Exit(runRules(args))
+	case "version":
+		fmt.Printf("aipdlc-core %s\n", coreVersion)
+		return
+	case "-h", "--help", "help":
+		usage()
+		return
+	default:
+		fmt.Fprintf(os.Stderr, "aipdlc: unknown command %q\n", command)
+		usage()
+		os.Exit(2)
+	}
+}
+
+func usage() {
+	fmt.Fprint(os.Stderr, `aipdlc — the console of the system of the machine
+
+  plan          the order of the work, with the forecast
+  tasks         the tasks of the work
+  verify        run the checks of a task and write the verdict
+  history       what the finished runs taught the forecast
+  checklist     the checklist of the machine
+  rules         the rules of the machine
+  version       the version of the core
+`)
+}
+
+// openStore finds the tree of the project and opens the registry.
+func openStore() *store.Store {
+	start, err := os.Getwd()
+	if err != nil {
+		start = "."
+	}
+	if root := os.Getenv("AIPDLC_ROOT"); root != "" {
+		start = root
+	}
+	s, err := store.New(start)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the tree of the project is not here: %v\n", err)
+		os.Exit(1)
+	}
+	return s
+}
+
+// runPlan prints the order of the work.
+func runPlan(args []string) int {
+	flags := flag.NewFlagSet("plan", flag.ExitOnError)
+	asJSON := flags.Bool("json", false, "print the plan as JSON")
+	flags.Parse(args)
+
+	s := openStore()
+	tasks, err := s.Tasks()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be read: %v\n", err)
+		return 1
+	}
+	history, err := s.History()
+	if err != nil {
+		history = nil
+	}
+	plan := planner.Build(tasks, history)
+
+	if *asJSON {
+		payload := map[string]any{
+			"positions": plan.Positions,
+			"total":     plan.Total,
+			"complete":  plan.Complete,
+			"cycles":    plan.Cycles,
+		}
+		encoded, err := json.MarshalIndent(payload, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
+			return 1
+		}
+		fmt.Println(string(encoded))
+		return 0
+	}
+
+	if len(plan.Positions) == 0 {
+		fmt.Println("no tasks")
+		return 0
+	}
+
+	fmt.Println("order")
+	for number, position := range plan.Positions {
+		forecast := "no history"
+		if position.Known {
+			forecast = humanDuration(position.Forecast)
+		}
+		mark := " "
+		if position.Blocked {
+			mark = "!"
+		}
+		fmt.Printf(" %s %2d. %-10s p%-5d %-12s %s", mark, number+1,
+			position.Task.ID, position.Task.Priority, forecast, position.Task.Title)
+		if len(position.WaitingFor) > 0 {
+			fmt.Printf("  (after %s)", strings.Join(position.WaitingFor, ", "))
+		}
+		fmt.Println()
+	}
+
+	if plan.Complete {
+		fmt.Printf("total: %s\n", humanDuration(plan.Total))
+	} else {
+		fmt.Println("total: unknown — the machine has no history of every kind of task yet")
+	}
+
+	for _, cycle := range plan.Cycles {
+		fmt.Printf("warning: the tasks %s wait for each other — the plan cannot be carried out until the circle is broken\n",
+			strings.Join(cycle, " → "))
+	}
+	return 0
+}
+
+// runTasks prints the tasks of the work.
+func runTasks(args []string) int {
+	flags := flag.NewFlagSet("tasks", flag.ExitOnError)
+	asJSON := flags.Bool("json", false, "print the tasks as JSON")
+	flags.Parse(args)
+
+	s := openStore()
+	tasks, err := s.Tasks()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be read: %v\n", err)
+		return 1
+	}
+	if *asJSON {
+		encoded, err := json.MarshalIndent(tasks, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
+			return 1
+		}
+		fmt.Println(string(encoded))
+		return 0
+	}
+	for _, task := range tasks {
+		fmt.Printf("%-10s p%-5d %-10s %s\n", task.ID, task.Priority, task.Status, task.Title)
+	}
+	return 0
+}
+
+// runVerify runs the checks of a task and writes the verdict.
+//
+// The verdict is made by the checks and by the machine, and not by the
+// model that did the work: the model says what it believes, and the
+// checks say what is true.
+func runVerify(args []string) int {
+	flags := flag.NewFlagSet("verify", flag.ExitOnError)
+	taskID := flags.String("task", "", "the task to verify")
+	runID := flags.String("run", "", "the run that is verified")
+	project := flags.String("project", "", "the tree the checks run in")
+	asJSON := flags.Bool("json", false, "print the verdict as JSON")
+	flags.Parse(args)
+
+	if *taskID == "" {
+		fmt.Fprintln(os.Stderr, "aipdlc: say which task is verified with --task")
+		return 2
+	}
+
+	s := openStore()
+	tasks, err := s.Tasks()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be read: %v\n", err)
+		return 1
+	}
+
+	var task *types.Task
+	for i := range tasks {
+		if tasks[i].ID == *taskID {
+			task = &tasks[i]
+			break
+		}
+	}
+	if task == nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: no task %s\n", *taskID)
+		return 1
+	}
+
+	root := *project
+	if root == "" {
+		root = s.Root
+	}
+
+	verdict := verifier.Verify(verifier.Request{
+		Task:   *task,
+		RunRef: *runID,
+		Root:   root,
+	})
+
+	if *asJSON {
+		encoded, err := json.MarshalIndent(verdict, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
+			return 1
+		}
+		fmt.Println(string(encoded))
+		return 0
+	}
+
+	fmt.Printf("%s %s: %s\n", verdict.ID, verdict.RunRef, verdict.Status)
+	for _, check := range verdict.Checks {
+		fmt.Printf("  %-6s %-30s %s\n", check.Status, check.Name, check.Detail)
+	}
+	if verdict.Status != "pass" {
+		return 1
+	}
+	return 0
+}
+
+// runHistory prints what the finished runs taught the forecast.
+func runHistory(args []string) int {
+	flags := flag.NewFlagSet("history", flag.ExitOnError)
+	asJSON := flags.Bool("json", false, "print the history as JSON")
+	flags.Parse(args)
+
+	s := openStore()
+	history, err := s.History()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the history cannot be read: %v\n", err)
+		return 1
+	}
+	if *asJSON {
+		encoded, err := json.MarshalIndent(history, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
+			return 1
+		}
+		fmt.Println(string(encoded))
+		return 0
+	}
+	if len(history) == 0 {
+		fmt.Println("the machine has no history yet")
+		return 0
+	}
+	for _, entry := range history {
+		labels := strings.Join(entry.Labels, ",")
+		if labels == "" {
+			labels = "-"
+		}
+		fmt.Printf("%-10s %-12s %-20s %s\n", entry.TaskRef, humanDuration(entry.Seconds), labels, entry.ExecutedAt)
+	}
+	return 0
+}
+
+// runChecklist prints the checklist of the machine.
+func runChecklist(args []string) int {
+	flags := flag.NewFlagSet("checklist", flag.ExitOnError)
+	name := flags.String("name", "default", "the checklist to show")
+	flags.Parse(args)
+
+	s := openStore()
+	checklist, err := s.Checklist(*name)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the checklist cannot be read: %v\n", err)
+		return 1
+	}
+	fmt.Printf("%s (version %d)\n", checklist.Name, checklist.Version)
+	for _, item := range checklist.Items {
+		fmt.Printf("  - %s\n", item)
+	}
+	return 0
+}
+
+// runRules prints the rules of the machine.
+func runRules(args []string) int {
+	flags := flag.NewFlagSet("rules", flag.ExitOnError)
+	flags.Parse(args)
+
+	s := openStore()
+	rules, err := s.Rules()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the rules cannot be read: %v\n", err)
+		return 1
+	}
+	for _, rule := range rules {
+		fmt.Printf("%-10s %s\n", rule.ID, rule.Text)
+	}
+	return 0
+}
+
+// humanDuration says how long a time is, in the words of a person.
+func humanDuration(seconds int) string {
+	if seconds <= 0 {
+		return "0s"
+	}
+	if seconds < 60 {
+		return fmt.Sprintf("%ds", seconds)
+	}
+	minutes := seconds / 60
+	if minutes < 60 {
+		return fmt.Sprintf("%dm %ds", minutes, seconds%60)
+	}
+	hours := minutes / 60
+	return fmt.Sprintf("%dh %dm", hours, minutes%60)
+}
+
+// unusedGuard keeps the imports that the commands of the future use.
+var _ = exec.Command
+var _ = filepath.Join
+var _ = time.Now

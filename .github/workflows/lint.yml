@@ -113,7 +113,7 @@ jobs:
       - name: gofmt
         run: |
           set -euo pipefail
-          unformatted="$(gofmt -l src/cockpit/*.go)"
+          unformatted="$(gofmt -l src/cockpit/*.go core/*.go core/*/*.go core/*/*/*.go 2>/dev/null || true)"
           if [ -n "$unformatted" ]; then
             echo "Unformatted Go files:"
             echo "$unformatted"
@@ -123,12 +123,18 @@ jobs:
       - name: go vet
         run: |
           set -euo pipefail
-          cd src/cockpit
-          go vet ./...
+          (cd src/cockpit && go vet ./...)
+          (cd core && go vet ./...)
 
-      # go test is intentionally absent: src/cockpit has no _test.go file yet,
-      # so the job would report success without checking anything. Add it
-      # together with the first real Go test.
+      - name: go test — the core of the system
+        run: |
+          set -euo pipefail
+          cd core
+          go test ./...
+
+      # go test is intentionally absent for src/cockpit: it has no _test.go
+      # file yet, so the job would report success without checking
+      # anything. Add it together with the first real Go test.
 
   # The shell of a machine of Apple is the shell of the third version.
   #

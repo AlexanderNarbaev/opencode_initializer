@@ -1,0 +1,225 @@
+// Package verifier runs the checks of a task and says whether the work is
+// good enough.
+//
+// The checks are the checks of the project: the gates that are already
+// written, that already run in the pipeline, and that already catch what
+// they catch. The verifier does not write checks of its own — it runs the
+// ones that are there and says what they said.
+//
+// The verdict is made by the machine and not by the model that did the
+// work. The model says what it believes about its own work; the checks
+// say what is true about it. A person who trusts the verdict of the
+// model trusts the wrong thing.
+package verifier
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"opencode-initializer/core/types"
+)
+
+// Request is what the verifier is asked to do.
+type Request struct {
+	Task types.Task
+	// RunRef is the run that is verified. It is empty when the checks
+	// are run for the sake of the task alone.
+	RunRef string
+	// Root is the tree the checks run in.
+	Root string
+	// Timeout is the bound of one check. A check that never ends is a
+	// check that says nothing.
+	Timeout time.Duration
+}
+
+// gate is one check of the project that the machine runs.
+type gate struct {
+	// Name is what the check is called.
+	Name string
+	// Script is the file of the check, relative to the tree.
+	Script string
+	// Arg is what the check is asked.
+	Arg string
+	// Needed says whether the check must pass for the verdict to pass.
+	// A check of the house of the project is needed; a check that the
+	// machine may not have — the tools of the language, the mirror — is
+	// not: a machine that has no mirror has not failed anything.
+	Needed bool
+	// Needs is what the check needs to be there.
+	Needs string
+}
+
+// gates are the checks of the project, in the order they are run.
+//
+// The order is the order of the pipeline: the cheapest that says the
+// most goes first, so that the machine knows the answer before it waits
+// for the slowest.
+var gates = []gate{
+	{Name: "version", Script: "scripts/check-version-consistency.sh", Needed: true},
+	{Name: "knowledge", Script: "scripts/check-knowledge-consistency.sh", Needed: true},
+	{Name: "bash-3.2", Script: "scripts/check-bash-compat.sh", Needed: true},
+	{Name: "doc-counts", Script: "scripts/check-doc-counts.sh", Needed: true},
+	{Name: "tool-versions", Script: "scripts/check-tool-versions.sh", Needed: true},
+	{Name: "doc-links", Script: "scripts/check-doc-links.sh", Needed: false},
+	{Name: "action-pinning", Script: "scripts/check-action-pinning.sh", Needed: false, Needs: "gh"},
+}
+
+// Verify runs the checks of a task and returns the verdict.
+func Verify(request Request) types.Verdict {
+	timeout := request.Timeout
+	if timeout <= 0 {
+		timeout = 10 * time.Minute
+	}
+
+	verdict := types.Verdict{
+		ID:        "V-" + request.Task.ID,
+		RunRef:    request.RunRef,
+		DecidedAt: types.Now(),
+		DecidedBy: "machine",
+	}
+
+	// The checks of the task are asked first: the task says what has to
+	// be true of it, and the checks of the project come after.
+	for _, check := range taskChecks(request.Task) {
+		result := runCheck(request.Root, check, timeout)
+		verdict.Checks = append(verdict.Checks, result)
+	}
+
+	for _, check := range gates {
+		path := filepath.Join(request.Root, check.Script)
+		if _, err := os.Stat(path); err != nil {
+			verdict.Checks = append(verdict.Checks, types.CheckResult{
+				Name:   check.Name,
+				Status: "skip",
+				Detail: "the check is not in this tree",
+			})
+			continue
+		}
+		if check.Needs != "" {
+			if _, err := exec.LookPath(check.Needs); err != nil {
+				verdict.Checks = append(verdict.Checks, types.CheckResult{
+					Name:   check.Name,
+					Status: "skip",
+					Detail: fmt.Sprintf("the check needs %s, and the machine has no %s", check.Needs, check.Needs),
+				})
+				continue
+			}
+		}
+		result := runCheck(request.Root, check, timeout)
+		if check.Needed && result.Status == "fail" {
+			result.Status = "fail"
+		}
+		verdict.Checks = append(verdict.Checks, result)
+	}
+
+	verdict.Status = decide(verdict.Checks)
+	return verdict
+}
+
+// decide says what the checks mean.
+//
+// A check that failed and is needed fails the verdict. A check that was
+// skipped says nothing: a machine that has no mirror has not failed
+// anything, and a verdict that fails because a check could not run is a
+// verdict that the person of the machine learns to ignore.
+func decide(checks []types.CheckResult) string {
+	for _, check := range checks {
+		if check.Status == "fail" {
+			return "fail"
+		}
+	}
+	return "pass"
+}
+
+// taskChecks returns the checks that the task names.
+func taskChecks(task types.Task) []gate {
+	var out []gate
+	for _, name := range task.Checks {
+		out = append(out, gate{Name: name, Script: name, Needed: true})
+	}
+	return out
+}
+
+// runCheck runs one check and says what it said.
+func runCheck(root string, check gate, timeout time.Duration) types.CheckResult {
+	result := types.CheckResult{Name: check.Name}
+
+	script := filepath.Join(root, check.Script)
+	if _, err := os.Stat(script); err != nil {
+		result.Status = "skip"
+		result.Detail = "the check is not there"
+		return result
+	}
+
+	command := exec.Command("bash", script, check.Arg)
+	command.Dir = root
+	command.Env = append(os.Environ(), "AIPDLC_CHECK=1")
+	output, err := runWithTimeout(command, timeout)
+
+	switch {
+	case err == nil:
+		result.Status = "pass"
+		result.Detail = lastLine(output)
+	case timedOut(err):
+		result.Status = "fail"
+		result.Detail = fmt.Sprintf("the check did not finish in %s", timeout)
+	default:
+		result.Status = "fail"
+		result.Detail = lastLine(output)
+	}
+	return result
+}
+
+// runWithTimeout runs the command and stops it when the time is up.
+func runWithTimeout(command *exec.Cmd, timeout time.Duration) ([]byte, error) {
+	done := make(chan struct{})
+	var output []byte
+	var err error
+	go func() {
+		output, err = command.CombinedOutput()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return output, err
+	case <-time.After(timeout):
+		if command.Process != nil {
+			_ = command.Process.Kill()
+		}
+		<-done
+		return output, fmt.Errorf("the check did not finish in %s", timeout)
+	}
+}
+
+// timedOut says whether the command was stopped for the time.
+func timedOut(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "did not finish in")
+}
+
+// lastLine says the last thing the check said that is worth reading.
+//
+// The checks say a lot: the whole log of the machine goes through them.
+// The verdict wants the reason, and the reason is the last line.
+func lastLine(output []byte) string {
+	lines := strings.Split(strings.TrimRight(string(output), "\n"), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		return truncate(line, 160)
+	}
+	return ""
+}
+
+// truncate shortens a line so that the verdict stays readable.
+func truncate(line string, limit int) string {
+	if len(line) <= limit {
+		return line
+	}
+	return line[:limit-1] + "…"
+}

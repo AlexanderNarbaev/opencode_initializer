@@ -32,6 +32,27 @@
 
 ### Added
 
+* **The order of the work is read, not kept.** The core of the system is
+  written in Go, and the order of the tasks is read out of them every time
+  it is asked for. The priority of a task is the order, and the
+  dependencies of a task are the walls: a change of the priority by the
+  person of the machine is a change of the order at once, and nothing has
+  to be recomputed by hand and nothing has to be kept in step.
+
+  The plan says, for every task, why it is where it is — which wall it
+  waits for — and a person who is told the order without the reasons
+  cannot tell whether the order is right.
+
+* **The verdict of the work is made by the checks.** The verifier runs
+  the checks that the project already has — the gates that already run in
+  the pipeline — and says what they said. The verdict is made by the
+  machine and not by the model that did the work: the model says what it
+  believes about its own work, and the checks say what is true about it.
+
+  A check that was skipped says nothing: a machine that has no mirror has
+  not failed anything, and a verdict that fails because a check could not
+  run is a verdict that the person of the machine learns to ignore.
+
 * **The machine keeps what it learned, and a person says that it may.**
   The system knows two things that the person of the machine does not have
   to keep in their head: what has to be done, and what the machine has

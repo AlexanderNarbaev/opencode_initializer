@@ -1,0 +1,276 @@
+// Package types holds the shapes of the things the system knows about.
+//
+// The shapes come from the contracts of the project: the files of JSON
+// Schema in the directory "contracts". The contracts are the truth, and
+// this package is their reading in the language of the core.
+//
+// The core is written in Go and not in the shell for three reasons: the
+// same program has to run as a process on the machine and as a program in
+// a pod of the cluster; the order of the work has to be read from the
+// tasks under a lock when many things ask for it at once; and the
+// forecast of the work has to be read from the history of the machine
+// without a race.
+package types
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// Task is a unit of work that the system plans, assigns and verifies.
+//
+// The priority is the order: the smaller the number, the earlier the
+// task is taken. The person of the machine pushes the task that matters
+// forward by lowering it, and the order is read from the tasks every
+// time it is asked for.
+type Task struct {
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description,omitempty"`
+	Priority    int      `json:"priority"`
+	Status      string   `json:"status"`
+	Owner       string   `json:"owner,omitempty"`
+	DependsOn   []string `json:"depends_on,omitempty"`
+	Acceptance  []string `json:"acceptance,omitempty"`
+	Checks      []string `json:"checks,omitempty"`
+	Labels      []string `json:"labels,omitempty"`
+	Forecast    int      `json:"forecast_seconds,omitempty"`
+	CreatedAt   string   `json:"created_at,omitempty"`
+	UpdatedAt   string   `json:"updated_at,omitempty"`
+}
+
+// Agent is a specialist: it has a name, a craft, the skills it uses and
+// the model it thinks with.
+type Agent struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Kind        string   `json:"kind"`
+	Model       string   `json:"model,omitempty"`
+	Skills      []string `json:"skills,omitempty"`
+	Tools       []string `json:"tools,omitempty"`
+	Budget      int      `json:"budget_seconds,omitempty"`
+	Description string   `json:"description,omitempty"`
+}
+
+// Run is one attempt of one executor to do one task. The executor is the
+// same thing in every environment: a process on the machine, or a pod in
+// the cluster. The protocol of the run is the same in both.
+type Run struct {
+	ID          string   `json:"id"`
+	TaskRef     string   `json:"task_ref"`
+	Executor    string   `json:"executor"`
+	Agent       string   `json:"agent,omitempty"`
+	Status      string   `json:"status"`
+	StartedAt   string   `json:"started_at,omitempty"`
+	FinishedAt  string   `json:"finished_at,omitempty"`
+	Artifacts   []string `json:"artifacts,omitempty"`
+	VerdictRef  string   `json:"verdict_ref,omitempty"`
+	LogRef      string   `json:"log_ref,omitempty"`
+	Environment string   `json:"environment,omitempty"`
+}
+
+// Artifact is what a run leaves behind: a diff, a report, a log.
+type Artifact struct {
+	ID        string `json:"id"`
+	RunRef    string `json:"run_ref"`
+	Kind      string `json:"kind"`
+	Path      string `json:"path"`
+	Digest    string `json:"digest,omitempty"`
+	Size      int64  `json:"size,omitempty"`
+	CreatedAt string `json:"created_at,omitempty"`
+}
+
+// CheckResult is the answer of one verification.
+type CheckResult struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// Verdict says whether the work of a run is good enough. It is made by
+// the checks, and it is made by the machine and not by the model that did
+// the work.
+type Verdict struct {
+	ID        string        `json:"id"`
+	RunRef    string        `json:"run_ref"`
+	Status    string        `json:"status"`
+	Checks    []CheckResult `json:"checks,omitempty"`
+	DecidedAt string        `json:"decided_at,omitempty"`
+	DecidedBy string        `json:"decided_by,omitempty"`
+}
+
+// Incident is something that went wrong in the life of the machine. The
+// incident is the ground of the lesson: the lesson says what was not
+// considered, and the incident says where it was found.
+type Incident struct {
+	ID         string   `json:"id"`
+	Title      string   `json:"title"`
+	Severity   string   `json:"severity"`
+	Status     string   `json:"status"`
+	Source     string   `json:"source,omitempty"`
+	Symptom    string   `json:"symptom,omitempty"`
+	Analysis   string   `json:"analysis,omitempty"`
+	Scenario   string   `json:"scenario,omitempty"`
+	DetectedAt string   `json:"detected_at,omitempty"`
+	ResolvedAt string   `json:"resolved_at,omitempty"`
+	TaskRefs   []string `json:"task_refs,omitempty"`
+	LessonRefs []string `json:"lesson_refs,omitempty"`
+}
+
+// Lesson is what the machine learned. It is proposed after an incident
+// and it is confirmed by a person.
+type Lesson struct {
+	ID             string   `json:"id"`
+	Title          string   `json:"title"`
+	Lesson         string   `json:"lesson"`
+	Context        string   `json:"context,omitempty"`
+	IncidentRef    string   `json:"incident_ref,omitempty"`
+	AppliesTo      []string `json:"applies_to,omitempty"`
+	Checklist      []string `json:"checklist,omitempty"`
+	Rules          []string `json:"rules,omitempty"`
+	Status         string   `json:"status"`
+	ProposedBy     string   `json:"proposed_by,omitempty"`
+	ApprovedBy     string   `json:"approved_by,omitempty"`
+	ApprovedAt     string   `json:"approved_at,omitempty"`
+	RejectedReason string   `json:"rejected_reason,omitempty"`
+	CreatedAt      string   `json:"created_at,omitempty"`
+}
+
+// Checklist is the list of what the machine checks before it says that
+// the work is done. The checklist grows by the items of the confirmed
+// lessons.
+type Checklist struct {
+	Name    string   `json:"name"`
+	Version int      `json:"version"`
+	Items   []string `json:"items"`
+}
+
+// Rule is a rule of the machine that came out of a confirmed lesson.
+type Rule struct {
+	ID        string   `json:"id"`
+	Text      string   `json:"text"`
+	LessonRef string   `json:"lesson_ref,omitempty"`
+	AppliesTo []string `json:"applies_to,omitempty"`
+	CreatedAt string   `json:"created_at,omitempty"`
+}
+
+// HistoryEntry is what one finished run teaches the forecast.
+type HistoryEntry struct {
+	TaskRef    string   `json:"task_ref"`
+	Labels     []string `json:"labels,omitempty"`
+	Seconds    int      `json:"seconds"`
+	ExecutedAt string   `json:"executed_at,omitempty"`
+}
+
+// Now returns the time in the format the contracts use.
+func Now() string {
+	return time.Now().UTC().Format("2006-01-02T15:04:05Z")
+}
+
+// ContractPath returns the path of a contract of the project.
+//
+// The contracts live in the tree of the project, and the core finds them
+// by walking up from the place it runs: the core is a program of the
+// project, and the project is the tree the program belongs to.
+func ContractPath(root, name string) string {
+	return filepath.Join(root, "contracts", name+".schema.json")
+}
+
+// KnowledgePath returns the path of a file of the registry of the machine.
+func KnowledgePath(root, name string) string {
+	return filepath.Join(root, "knowledge", name)
+}
+
+// LoadJSONL reads the records of a file of the registry. A line that is
+// not JSON is skipped: the file is written by the machine and read by the
+// machine, and a line that was half-written when the machine was stopped
+// is not the end of the world.
+func LoadJSONL(path string) ([]map[string]any, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []map[string]any
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		var row map[string]any
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
+			continue
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+// SaveJSONL writes the records of a file of the registry.
+func SaveJSONL(path string, rows []map[string]any) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	var b strings.Builder
+	for _, row := range rows {
+		encoded, err := json.Marshal(row)
+		if err != nil {
+			return fmt.Errorf("the record %v is not JSON: %w", row, err)
+		}
+		b.Write(encoded)
+		b.WriteByte('\n')
+	}
+	return os.WriteFile(path, []byte(b.String()), 0o644)
+}
+
+// AppendJSONL adds one record to a file of the registry.
+func AppendJSONL(path string, row map[string]any) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	encoded, err := json.Marshal(row)
+	if err != nil {
+		return err
+	}
+	handle, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer handle.Close()
+	if _, err := handle.Write(append(encoded, '\n')); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ToMap turns a record into the map of the registry.
+func ToMap(value any) (map[string]any, error) {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := json.Unmarshal(encoded, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// FromMap turns the record of the registry into a typed thing.
+func FromMap[T any](row map[string]any) (T, error) {
+	var out T
+	encoded, err := json.Marshal(row)
+	if err != nil {
+		return out, err
+	}
+	if err := json.Unmarshal(encoded, &out); err != nil {
+		return out, err
+	}
+	return out, nil
+}
