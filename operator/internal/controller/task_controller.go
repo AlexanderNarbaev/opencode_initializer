@@ -253,9 +253,50 @@ func (r *TaskReconciler) jobFor(task *v1alpha1.Task) *batchv1.Job {
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},
 				Spec: corev1.PodSpec{
 					RestartPolicy: corev1.RestartPolicyNever,
+					// The temporary directory of the agent is the only
+					// place where it may write: the agent is a program
+					// that writes code, and the code it writes must not
+					// be able to take the machine.
+					Volumes: []corev1.Volume{{
+						Name: "work",
+						VolumeSource: corev1.VolumeSource{
+							EmptyDir: &corev1.EmptyDirVolumeSource{},
+						},
+					}},
+					// The agent of a task runs as a person who is not the
+					// root of the cluster.
+					//
+					// The agent is a program that writes code, and the
+					// code it writes must not be able to take the
+					// machine. The pod of the agent may not raise its
+					// rights, may not write outside its own tree, and
+					// may not use the rights of the kernel that the
+					// container of the agent would have by default.
+					SecurityContext: &corev1.PodSecurityContext{
+						RunAsNonRoot: boolPtr(true),
+						RunAsUser:    int64Ptr(65532),
+						RunAsGroup:   int64Ptr(65532),
+						FSGroup:      int64Ptr(65532),
+						SeccompProfile: &corev1.SeccompProfile{
+							Type: corev1.SeccompProfileTypeRuntimeDefault,
+						},
+					},
 					Containers: []corev1.Container{{
 						Name:  "agent",
 						Image: image,
+						VolumeMounts: []corev1.VolumeMount{{
+							Name:      "work",
+							MountPath: "/tmp",
+						}},
+						SecurityContext: &corev1.SecurityContext{
+							AllowPrivilegeEscalation: boolPtr(false),
+							ReadOnlyRootFilesystem:   boolPtr(true),
+							Capabilities: &corev1.Capabilities{
+								Drop: []corev1.Capability{"ALL"},
+							},
+						},
+						// The temporary directory of the checks is the
+						// only place where they may write.
 						Env: []corev1.EnvVar{
 							{Name: "AIPDLC_TASK_ID", Value: task.Name},
 							{Name: "AIPDLC_TASK_TITLE", Value: task.Spec.Title},
@@ -318,9 +359,40 @@ func (r *TaskReconciler) verdictJobFor(task *v1alpha1.Task) *batchv1.Job {
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},
 				Spec: corev1.PodSpec{
 					RestartPolicy: corev1.RestartPolicyNever,
+					// The filesystem of the pod of the checks is read-only
+					// apart from the temporary directory: the checks
+					// write their temporary files, and they write
+					// nothing else.
+					Volumes: []corev1.Volume{{
+						Name: "work",
+						VolumeSource: corev1.VolumeSource{
+							EmptyDir: &corev1.EmptyDirVolumeSource{},
+						},
+					}},
+					SecurityContext: &corev1.PodSecurityContext{
+						RunAsNonRoot: boolPtr(true),
+						RunAsUser:    int64Ptr(65532),
+						RunAsGroup:   int64Ptr(65532),
+						SeccompProfile: &corev1.SeccompProfile{
+							Type: corev1.SeccompProfileTypeRuntimeDefault,
+						},
+					},
 					Containers: []corev1.Container{{
 						Name:  "checks",
 						Image: image,
+						SecurityContext: &corev1.SecurityContext{
+							AllowPrivilegeEscalation: boolPtr(false),
+							ReadOnlyRootFilesystem:   boolPtr(true),
+							Capabilities: &corev1.Capabilities{
+								Drop: []corev1.Capability{"ALL"},
+							},
+						},
+						// The temporary directory of the checks is the
+						// only place where they may write.
+						VolumeMounts: []corev1.VolumeMount{{
+							Name:      "work",
+							MountPath: "/tmp",
+						}},
 						Command: []string{
 							"/bin/sh", "-c",
 							// The checks of the task are run by the core of
@@ -448,6 +520,11 @@ func (r *TaskReconciler) readVerdict(ctx context.Context, task *v1alpha1.Task) (
 		}
 	}
 	return verdict, found
+}
+
+// int64Ptr is a pointer to a number.
+func int64Ptr(value int64) *int64 {
+	return &value
 }
 
 // int32Ptr is a pointer to a number.

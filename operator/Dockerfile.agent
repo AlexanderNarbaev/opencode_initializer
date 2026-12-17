@@ -75,4 +75,15 @@ COPY CITATION.cff /aipdlc/CITATION.cff
 WORKDIR /aipdlc
 ENV AIPDLC_ROOT=/aipdlc
 
+# The tree of the project belongs to the person the agent runs as.
+#
+# The agent runs without the rights of the root of the machine, and the
+# checks of the task read the tree and write their temporary files
+# beside it. A tree that belongs to the root is a tree that the agent
+# cannot read, and the checks that cannot read say nothing.
+RUN groupadd --gid 65532 nonroot \
+    && useradd --uid 65532 --gid 65532 --no-create-home --shell /bin/sbin/nologin nonroot \
+    && chown -R 65532:65532 /aipdlc \
+    && chmod -R u+rwX /aipdlc
+
 ENTRYPOINT ["/bin/sh"]

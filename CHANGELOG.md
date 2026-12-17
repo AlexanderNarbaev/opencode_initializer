@@ -32,6 +32,18 @@
 
 ### Added
 
+* **The agent of a task runs without the rights of the root of the
+  cluster.** The pod of the agent may not raise its rights, may not write
+  outside its own temporary directory, may not use the rights of the
+  kernel that the container would have by default, and runs as a person
+  who is not the root. The tree of the project in the image belongs to
+  that person, because a tree that belongs to the root is a tree the
+  agent cannot read — and the checks that cannot read say nothing.
+
+  Checked in a cluster of kind: the pod of the agent and the pod of the
+  checks run under the hardened policy, seven checks answer with their
+  details, and the verdict of the task is pass.
+
 * **The images of the operator are pinned by their hash.** A name of an
   image is a name that moves, and the image of the build is the program
   that builds the tree. The packages of the images are named by their
