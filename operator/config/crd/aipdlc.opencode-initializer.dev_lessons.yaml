@@ -1,0 +1,89 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: lessons.aipdlc.opencode-initializer.dev
+spec:
+  group: aipdlc.opencode-initializer.dev
+  scope: Namespaced
+  names:
+    plural: lessons
+    singular: lesson
+    kind: Lesson
+    listKind: LessonList
+    shortNames:
+      - alesson
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: ApprovedBy
+          type: string
+          jsonPath: .status.approvedBy
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: |
+            What the machine learned. A lesson is proposed after an incident
+            and it is confirmed by a person: a lesson that nobody read is a
+            guess, and a guess does not change what the machine does.
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - title
+                - lesson
+              properties:
+                title:
+                  type: string
+                  description: What the lesson is about, in one line.
+                lesson:
+                  type: string
+                  description: The sentence that is kept.
+                incidentRef:
+                  type: string
+                  description: The incident the lesson came from.
+                appliesTo:
+                  type: array
+                  items:
+                    type: string
+                  description: The words the lesson is about.
+                checklist:
+                  type: array
+                  items:
+                    type: string
+                  description: The items that are added to the checklist of the machine.
+                rules:
+                  type: array
+                  items:
+                    type: string
+                  description: The rules that are added to the rules of the machine.
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  description: The state — candidate, approved, rejected.
+                approvedBy:
+                  type: string
+                  description: The person who confirmed the lesson. Empty until then.
+                approvedAt:
+                  type: string
+                  format: date-time
+                rejectedReason:
+                  type: string
+                  description: Why the person refused the lesson.

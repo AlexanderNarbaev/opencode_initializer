@@ -1,0 +1,81 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: incidents.aipdlc.opencode-initializer.dev
+spec:
+  group: aipdlc.opencode-initializer.dev
+  scope: Namespaced
+  names:
+    plural: incidents
+    singular: incident
+    kind: Incident
+    listKind: IncidentList
+    shortNames:
+      - ainc
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Severity
+          type: string
+          jsonPath: .spec.severity
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: |
+            Something that went wrong in the life of the machine. The incident
+            is the ground of the lesson: the lesson says what was not
+            considered, and the incident says where it was found.
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - title
+                - severity
+              properties:
+                title:
+                  type: string
+                  description: What went wrong, in one line.
+                severity:
+                  type: string
+                  description: How bad it was — critical, high, medium, low.
+                source:
+                  type: string
+                  description: Where it was found — production, staging, local, audit.
+                symptom:
+                  type: string
+                  description: What was seen.
+                analysis:
+                  type: string
+                  description: What it turned out to be.
+                scenario:
+                  type: string
+                  description: |
+                    The scenario that was not considered before. This is the
+                    sentence that becomes the lesson.
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  description: Where the incident is — open, analyzing, resolved, closed.
+                lessonRefs:
+                  type: array
+                  items:
+                    type: string
+                  description: The lessons that came out of the incident and were confirmed by a person.

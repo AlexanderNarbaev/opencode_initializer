@@ -1,0 +1,132 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: tasks.aipdlc.opencode-initializer.dev
+spec:
+  group: aipdlc.opencode-initializer.dev
+  scope: Namespaced
+  names:
+    plural: tasks
+    singular: task
+    kind: Task
+    listKind: TaskList
+    shortNames:
+      - atask
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Priority
+          type: integer
+          jsonPath: .spec.priority
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Verdict
+          type: string
+          jsonPath: .status.verdict
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: |
+            A task of the work. The priority is the order: the smaller the
+            number, the earlier the task is taken. The person of the machine
+            pushes the task that matters forward by lowering it.
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - title
+                - priority
+              properties:
+                title:
+                  type: string
+                  description: What the task is, in one line.
+                description:
+                  type: string
+                  description: The whole of the task, in the words of the person.
+                priority:
+                  type: integer
+                  description: The order of the task. The smaller the number, the earlier the task is taken.
+                owner:
+                  type: string
+                  description: The agent that does the task.
+                dependsOn:
+                  type: array
+                  items:
+                    type: string
+                  description: The tasks that have to be done before this one.
+                acceptance:
+                  type: array
+                  items:
+                    type: string
+                  description: The conditions that tell that the task is done.
+                checks:
+                  type: array
+                  items:
+                    type: string
+                  description: The verifications that guard the task.
+                labels:
+                  type: array
+                  items:
+                    type: string
+                  description: The words that group the tasks.
+                image:
+                  type: string
+                  description: The image of the agent that does the task.
+                executor:
+                  type: string
+                  description: Where the work is done — local or k8s.
+                timeoutSeconds:
+                  type: integer
+                  description: The bound of the run.
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  description: Where the task is — pending, running, verifying, done, failed.
+                runRef:
+                  type: string
+                artifacts:
+                  type: array
+                  items:
+                    type: string
+                verdict:
+                  type: string
+                  description: Whether the work is good enough.
+                checks:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      status:
+                        type: string
+                      detail:
+                        type: string
+                forecastSeconds:
+                  type: integer
+                  description: What the history of the machine says the task takes.
+                message:
+                  type: string
+                  description: What happened, in the words of a person.
+                startedAt:
+                  type: string
+                  format: date-time
+                finishedAt:
+                  type: string
+                  format: date-time

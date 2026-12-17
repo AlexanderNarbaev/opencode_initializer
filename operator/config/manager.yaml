@@ -1,0 +1,108 @@
+# The operator of the machine, in the cluster.
+#
+# The operator watches the tasks of the work and runs them: each task
+# gets a pod of its own with the agent that the task names.
+#
+# The rights of the operator are the rights it needs and no more: the
+# tasks of the machine, the incidents, the lessons, and the jobs of the
+# agents.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aipdlc
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aipdlc-operator
+  namespace: aipdlc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: aipdlc-operator
+rules:
+  # The tasks of the work, the incidents and the lessons.
+  - apiGroups: ["aipdlc.opencode-initializer.dev"]
+    resources: ["tasks", "incidents", "lessons"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["aipdlc.opencode-initializer.dev"]
+    resources: ["tasks/status", "incidents/status", "lessons/status"]
+    verbs: ["get", "update", "patch"]
+  # The pods of the agents.
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list", "watch"]
+  # The events of the cluster, so that the operator can say what happened.
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: aipdlc-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: aipdlc-operator
+subjects:
+  - kind: ServiceAccount
+    name: aipdlc-operator
+    namespace: aipdlc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aipdlc-operator
+  namespace: aipdlc
+  labels:
+    app.kubernetes.io/name: aipdlc-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aipdlc-operator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aipdlc-operator
+    spec:
+      serviceAccountName: aipdlc-operator
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: operator
+          image: aipdlc-operator:dev
+          imagePullPolicy: IfNotPresent
+          args:
+            - --namespace=aipdlc
+            - --health-probe-bind-address=:8081
+            - --metrics-bind-address=127.0.0.1:8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

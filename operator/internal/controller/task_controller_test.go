@@ -1,0 +1,140 @@
+package controller
+
+import (
+	"testing"
+
+	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+
+	"opencode-initializer/operator/api/v1alpha1"
+)
+
+func TestTheJobCarriesTheTaskIntoTheEnvironment(t *testing.T) {
+	// The agent has to know what to do and what "done" means before it
+	// starts: the task travels in the environment of the pod.
+	reconciler := &TaskReconciler{Namespace: "aipdlc", Image: "agent:1"}
+
+	task := &v1alpha1.Task{
+		ObjectMeta: metav1.ObjectMeta{Name: "t-001", Namespace: "aipdlc", UID: "uid-1"},
+		Spec: v1alpha1.TaskSpec{
+			Title:      "Написать приветствие",
+			Priority:   50,
+			Acceptance: []string{"Есть приветствие"},
+			Checks:     []string{"scripts/check-doc-counts.sh"},
+			Owner:      "writer",
+			Image:      "busybox:1.36",
+		},
+	}
+
+	job := reconciler.jobFor(task)
+	if job == nil {
+		t.Fatal("the job of the task must be made")
+	}
+	if job.Name != "t-001" {
+		t.Fatalf("the job is named after the task, got %s", job.Name)
+	}
+	if job.Namespace != "aipdlc" {
+		t.Fatalf("the job is in the namespace of the operator, got %s", job.Namespace)
+	}
+	if len(job.Spec.Template.Spec.Containers) != 1 {
+		t.Fatalf("the pod carries one container, got %d", len(job.Spec.Template.Spec.Containers))
+	}
+
+	environment := map[string]string{}
+	for _, item := range job.Spec.Template.Spec.Containers[0].Env {
+		environment[item.Name] = item.Value
+	}
+
+	for name, wanted := range map[string]string{
+		"AIPDLC_TASK_ID":         "t-001",
+		"AIPDLC_TASK_TITLE":      "Написать приветствие",
+		"AIPDLC_TASK_ACCEPTANCE": "Есть приветствие",
+		"AIPDLC_TASK_CHECKS":     "scripts/check-doc-counts.sh",
+		"AIPDLC_TASK_OWNER":      "writer",
+	} {
+		if environment[name] != wanted {
+			t.Fatalf("the environment must carry %s=%q, got %q", name, wanted, environment[name])
+		}
+	}
+
+	if job.Spec.Template.Spec.Containers[0].Image != "busybox:1.36" {
+		t.Fatalf("the pod carries the image of the task, got %s", job.Spec.Template.Spec.Containers[0].Image)
+	}
+}
+
+func TestTheJobBelongsToTheTask(t *testing.T) {
+	// The owner is what makes the controller hear about the job: a job
+	// that belongs to nothing is a job that the task waits for forever.
+	reconciler := &TaskReconciler{Namespace: "aipdlc", Image: "agent:1"}
+	task := &v1alpha1.Task{
+		ObjectMeta: metav1.ObjectMeta{Name: "t-001", Namespace: "aipdlc", UID: "uid-1"},
+		Spec:       v1alpha1.TaskSpec{Title: "x", Priority: 1},
+	}
+
+	job := reconciler.jobFor(task)
+	if len(job.OwnerReferences) != 1 {
+		t.Fatalf("the job belongs to the task, got %d owner(s)", len(job.OwnerReferences))
+	}
+	owner := job.OwnerReferences[0]
+	if owner.Kind != "Task" || owner.Name != "t-001" {
+		t.Fatalf("the owner is the task, got %s/%s", owner.Kind, owner.Name)
+	}
+	if owner.Controller == nil || !*owner.Controller {
+		t.Fatal("the owner is the controller of the job")
+	}
+}
+
+func TestTheLinesOfTheTaskTravelTogether(t *testing.T) {
+	// The acceptance of the task is a list of lines, and it travels as
+	// one value with the lines in it: the agent reads it as a list.
+	joined := joinLines([]string{"первая", "вторая", "третья"})
+	if joined != "первая\nвторая\nтретья" {
+		t.Fatalf("the lines must travel together, got %q", joined)
+	}
+	if joinLines(nil) != "" {
+		t.Fatal("an empty list travels as nothing")
+	}
+}
+
+func TestTheVerdictJobIsNamedAfterTheTask(t *testing.T) {
+	reconciler := &TaskReconciler{Namespace: "aipdlc", Image: "agent:1"}
+	task := &v1alpha1.Task{
+		ObjectMeta: metav1.ObjectMeta{Name: "t-001", Namespace: "aipdlc", UID: "uid-1"},
+		Spec: v1alpha1.TaskSpec{
+			Title:    "x",
+			Priority: 1,
+			Checks:   []string{"scripts/check-doc-counts.sh"},
+		},
+	}
+
+	job := reconciler.verdictJobFor(task)
+	if job.Name != "t-001-verdict" {
+		t.Fatalf("the job of the checks is named after the task, got %s", job.Name)
+	}
+	if len(job.OwnerReferences) != 1 {
+		t.Fatal("the job of the checks belongs to the task")
+	}
+}
+
+func TestTheSchemeKnowsTheKindsOfTheOperator(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := clientgoscheme.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := v1alpha1.AddToScheme(scheme); err != nil {
+		t.Fatalf("the kinds of the operator must be in the scheme: %v", err)
+	}
+	for _, kind := range []string{"Task", "TaskList", "Incident", "Lesson"} {
+		if !scheme.Recognizes(v1alpha1.GroupVersion.WithKind(kind)) {
+			t.Fatalf("the scheme must know the kind %s", kind)
+		}
+	}
+}
+
+// The types of the cluster are here so that the test does not depend on
+// the operator: the test of the operator is the test of the operator.
+var _ = batchv1.Job{}
+var _ = corev1.Pod{}

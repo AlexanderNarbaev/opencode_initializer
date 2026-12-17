@@ -222,6 +222,7 @@ fi
 if command -v go >/dev/null 2>&1; then
   run_test "Go tests: cockpit" "cd '$PROJECT_DIR/src/cockpit' && go test ./... >/dev/null 2>&1"
   run_test "Go tests: core" "cd '$PROJECT_DIR/core' && go test ./... >/dev/null 2>&1"
+  run_test "Go tests: operator" "cd '$PROJECT_DIR/operator' && go test ./... >/dev/null 2>&1"
 fi
 fi
 

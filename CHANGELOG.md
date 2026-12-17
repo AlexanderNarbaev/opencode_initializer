@@ -32,6 +32,27 @@
 
 ### Added
 
+* **The machine runs the work in the cluster.** The operator of the
+  machine watches the tasks of the work and runs them: each task gets a
+  pod of its own with the agent that the task names, and the status of
+  the task says what came of it.
+
+  The operator does not know how to do the work. It knows how to make a
+  pod that does the work, and it knows how to say what came of it. The
+  work itself is done by the same core of the system that does it on
+  the machine of the person: the protocol of the run is the same in both
+  places, and the lessons of the machine are the same lessons.
+
+  The verdict of the work is made by the checks of the task, and the
+  checks run in a pod of their own: the verdict is made by the machine
+  and not by the model that did the work. A task whose checks could not
+  be run is a task that is not done.
+
+  The task waits for its walls in the cluster as it does on the
+  machine, and the person of the machine pushes the task that matters
+  forward by lowering its priority — and the operator re-plans the order
+  at once.
+
 * **The machine does the work of the machine.** The executor of a task
   gives the task to the harness of the machine — the one that knows the
   skills of the machine, the plugins of the machine and the memory of the
