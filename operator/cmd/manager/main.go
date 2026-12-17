@@ -16,6 +16,7 @@ import (
 	"os"
 
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/kubernetes"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
@@ -78,8 +79,18 @@ func main() {
 		os.Exit(1)
 	}
 
+	// The plain client of the cluster is made apart from the client of
+	// the controller: the log of a pod of the checks is read through
+	// it, and the answer of the checks is in that log.
+	clientset, err := kubernetes.NewForConfig(ctrl.GetConfigOrDie())
+	if err != nil {
+		setupLog.Error(err, "the client of the cluster cannot be made")
+		os.Exit(1)
+	}
+
 	if err := (&controller.TaskReconciler{
 		Client:    mgr.GetClient(),
+		Clientset: clientset,
 		Scheme:    mgr.GetScheme(),
 		Namespace: namespace,
 		Image:     image,

@@ -13,6 +13,7 @@
 package verifier
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -118,6 +119,38 @@ func Verify(request Request) types.Verdict {
 
 	verdict.Status = decide(verdict.Checks)
 	return verdict
+}
+
+// PrintJSON writes the verdict in the format of the contract.
+//
+// The verdict is written as one line of JSON, and the line is the last
+// line of the output of the checks: the pod of the checks prints it,
+// and the controller of the cluster reads it from the log of the pod.
+// The person of the machine sees the same verdict that the controller
+// reads, and the controller does not have to guess what the checks
+// said.
+func PrintJSON(verdict types.Verdict) {
+	encoded, err := json.Marshal(verdict)
+	if err != nil {
+		return
+	}
+	fmt.Println(string(encoded))
+}
+
+// VerdictPrefix is the mark of the line of the verdict.
+//
+// The line of the verdict is told from the rest of the output of the
+// checks by the mark, and not by the hope that it is the last line: the
+// checks say a lot, and the verdict is somewhere in the middle of it.
+const VerdictPrefix = "AIPDLC-VERDICT: "
+
+// PrintJSONMarked writes the verdict as one line, with the mark.
+func PrintJSONMarked(verdict types.Verdict) {
+	encoded, err := json.Marshal(verdict)
+	if err != nil {
+		return
+	}
+	fmt.Println(VerdictPrefix + string(encoded))
 }
 
 // decide says what the checks mean.

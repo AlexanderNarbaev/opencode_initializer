@@ -209,6 +209,8 @@ func runVerify(args []string) int {
 	runID := flags.String("run", "", "the run that is verified")
 	project := flags.String("project", "", "the tree the checks run in")
 	asJSON := flags.Bool("json", false, "print the verdict as JSON")
+	emit := flags.Bool("emit", false,
+		"print the verdict as one marked line — the form the pod of the checks answers in")
 	flags.Parse(args)
 
 	if *taskID == "" {
@@ -223,11 +225,20 @@ func runVerify(args []string) int {
 		return 1
 	}
 
-	var task *types.Task
-	for i := range tasks {
-		if tasks[i].ID == *taskID {
-			task = &tasks[i]
-			break
+	// The task comes from the registry, or from the environment.
+	//
+	// In the cluster the task is not a file: it is a resource of the
+	// cluster, and the pod of the checks is told about it in its
+	// environment. The environment is the same task — the same title,
+	// the same acceptance, the same checks — and the verifier does not
+	// care where the task came from.
+	task := taskFromEnvironment()
+	if task == nil {
+		for i := range tasks {
+			if tasks[i].ID == *taskID {
+				task = &tasks[i]
+				break
+			}
 		}
 	}
 	if task == nil {
@@ -245,6 +256,16 @@ func runVerify(args []string) int {
 		RunRef: *runID,
 		Root:   root,
 	})
+
+	if *emit {
+		// The pod of the checks answers with one marked line, and the
+		// controller of the cluster reads it from the log of the pod.
+		verifier.PrintJSONMarked(verdict)
+		if verdict.Status != "pass" {
+			return 1
+		}
+		return 0
+	}
 
 	if *asJSON {
 		encoded, err := json.MarshalIndent(verdict, "", "  ")
@@ -364,6 +385,49 @@ func runTask(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// taskFromEnvironment reads the task out of the environment.
+//
+// The pod of the checks of the cluster is told about the task in its
+// environment, and the task of the pod is the same task that the
+// registry holds: the same title, the same acceptance, the same checks.
+// The verifier does not ask where the task came from.
+func taskFromEnvironment() *types.Task {
+	id := os.Getenv("AIPDLC_TASK_ID")
+	title := os.Getenv("AIPDLC_TASK_TITLE")
+	if id == "" || title == "" {
+		return nil
+	}
+
+	task := &types.Task{
+		ID:          id,
+		Title:       title,
+		Description: os.Getenv("AIPDLC_TASK_DESCRIPTION"),
+		Owner:       os.Getenv("AIPDLC_TASK_OWNER"),
+		Priority:    1,
+		Status:      "running",
+	}
+	if acceptance := os.Getenv("AIPDLC_TASK_ACCEPTANCE"); acceptance != "" {
+		task.Acceptance = splitLines(acceptance)
+	}
+	if checks := os.Getenv("AIPDLC_TASK_CHECKS"); checks != "" {
+		task.Checks = splitLines(checks)
+	}
+	return task
+}
+
+// splitLines splits a value that carries a list of lines.
+func splitLines(value string) []string {
+	var out []string
+	for _, line := range strings.Split(value, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		out = append(out, line)
+	}
+	return out
 }
 
 // runHistory prints what the finished runs taught the forecast.

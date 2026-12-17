@@ -32,6 +32,20 @@
 
 ### Added
 
+* **The verdict of the work is read out of the pod of the checks.**
+  The pod of the checks answers with one marked line, and the line is
+  the verdict with the answers of every check in it. The controller of
+  the cluster reads that line from the log of the pod, and the person of
+  the machine sees the same thing in the panel.
+
+  A pod that said nothing did not verify anything, and the task is not
+  done: a check that says nothing is not a check that passed. The
+  controller says so instead of guessing.
+
+  The image of the agent carries the tree of the project, because the
+  checks of the task are the gates of the project and the gates read
+  the tree they guard.
+
 * **The system of the machine is described, and the decisions are
   written down.** The architecture of the system: the contracts, the
   core, the two executors and the memory. Two decisions are recorded —

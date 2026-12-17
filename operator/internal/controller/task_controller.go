@@ -14,7 +14,10 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"strings"
 	"time"
 
 	batchv1 "k8s.io/api/batch/v1"
@@ -23,6 +26,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	kubernetes "k8s.io/client-go/kubernetes"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -33,7 +37,13 @@ import (
 // TaskReconciler runs the tasks of the work in the cluster.
 type TaskReconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
+	// Clientset is the plain client of the cluster.
+	//
+	// The log of a pod is read through the clientset: the controller
+	// reads the answer of the checks of the task, and the answer is in
+	// the log of the pod of the checks.
+	Clientset kubernetes.Interface
+	Scheme    *runtime.Scheme
 	// Namespace is where the pods of the agent are made.
 	Namespace string
 	// Image is the image of the agent that does the tasks.
@@ -267,8 +277,30 @@ func (r *TaskReconciler) verdictJobFor(task *v1alpha1.Task) *batchv1.Job {
 					Containers: []corev1.Container{{
 						Name:  "checks",
 						Image: image,
+						Command: []string{
+							"/bin/sh", "-c",
+							// The checks of the task are run by the core of
+							// the system, and the core answers with one
+							// marked line: the verdict. The controller of
+							// the cluster reads that line from the log of
+							// this pod, and the person of the machine sees
+							// the same answer in the panel.
+							//
+							// The core is the same program that verifies
+							// the work on the machine of the person — one
+							// program, two places.
+							"if [ -x /aipdlc/aipdlc ]; then" +
+								" /aipdlc/aipdlc verify --task \"$AIPDLC_TASK_ID\" --emit;" +
+								" else" +
+								" echo 'the core of the system is not in the image of the agent';" +
+								" exit 1;" +
+								" fi",
+						},
 						Env: []corev1.EnvVar{
 							{Name: "AIPDLC_TASK_ID", Value: task.Name},
+							{Name: "AIPDLC_TASK_TITLE", Value: task.Spec.Title},
+							{Name: "AIPDLC_TASK_DESCRIPTION", Value: task.Spec.Description},
+							{Name: "AIPDLC_TASK_OWNER", Value: task.Spec.Owner},
 							{Name: "AIPDLC_TASK_CHECKS", Value: joinLines(task.Spec.Checks)},
 							{Name: "AIPDLC_TASK_ACCEPTANCE", Value: joinLines(task.Spec.Acceptance)},
 						},
@@ -300,15 +332,75 @@ func (r *TaskReconciler) finishTask(ctx context.Context, task *v1alpha1.Task) er
 	if err != nil {
 		return r.mark(ctx, task, "verifying", "the checks are running")
 	}
+	// The verdict of the checks is read out of the log of the pod of
+	// the checks.
+	//
+	// The pod answers with one marked line, and the line is the
+	// verdict with the answers of every check in it. The controller
+	// does not guess what the checks said: it reads what they said, and
+	// the person of the machine sees the same thing.
+	verdict, found := r.readVerdict(ctx, task)
+	if found {
+		task.Status.Verdict = verdict.Status
+		task.Status.Checks = verdict.Checks
+		if verdict.Status == "pass" {
+			return r.mark(ctx, task, "done", "the work is done and the checks are green")
+		}
+		return r.mark(ctx, task, "failed", "the checks did not pass")
+	}
+
+	// The pod finished and said nothing: the checks could not be run.
+	//
+	// A task whose checks could not be run is not a task that is
+	// done: a check that says nothing is not a check that passed.
 	if verdictJob.Status.Succeeded > 0 {
-		task.Status.Verdict = "pass"
-		return r.mark(ctx, task, "done", "the work is done and the checks are green")
+		task.Status.Verdict = "waived"
+		return r.mark(ctx, task, "failed",
+			"the checks of the task could not be run — the work is not verified")
 	}
 	if verdictJob.Status.Failed > 0 {
 		task.Status.Verdict = "fail"
 		return r.mark(ctx, task, "failed", "the checks did not pass")
 	}
 	return r.mark(ctx, task, "verifying", "the checks are running")
+}
+
+// readVerdict reads the verdict out of the log of the pod of the checks.
+//
+// The pod of the checks prints one marked line, and the line is the
+// verdict. The pods of the job are read one by one, and the last one
+// that answered is the one that counts.
+func (r *TaskReconciler) readVerdict(ctx context.Context, task *v1alpha1.Task) (v1alpha1.Verdict, bool) {
+	pods := &corev1.PodList{}
+	err := r.List(ctx, pods, client.InNamespace(r.namespace()),
+		client.MatchingLabels{"aipdlc/verdict": task.Name})
+	if err != nil {
+		return v1alpha1.Verdict{}, false
+	}
+
+	var verdict v1alpha1.Verdict
+	found := false
+	for i := range pods.Items {
+		pod := &pods.Items[i]
+		if pod.Status.Phase != corev1.PodSucceeded && pod.Status.Phase != corev1.PodFailed {
+			continue
+		}
+		logs := &corev1.PodLogOptions{Container: "checks"}
+		stream, err := r.Clientset.CoreV1().Pods(pod.Namespace).GetLogs(pod.Name, logs).Stream(ctx)
+		if err != nil {
+			continue
+		}
+		output, err := io.ReadAll(stream)
+		stream.Close()
+		if err != nil {
+			continue
+		}
+		if parsed, ok := parseVerdict(output); ok {
+			verdict = parsed
+			found = true
+		}
+	}
+	return verdict, found
 }
 
 // int32Ptr is a pointer to a number.
@@ -371,3 +463,36 @@ func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 // waitFor is the bound of the controller when it waits for something.
 const waitFor = 30 * time.Second
+
+// VerdictPrefix is the mark of the line of the verdict.
+//
+// The line of the verdict is told from the rest of the output of the
+// checks by the mark. The mark is the same in the core and here, and
+// it is written down in one place — the contract of the verdict —
+// because a mark that is written twice is a mark that drifts.
+const VerdictPrefix = "AIPDLC-VERDICT: "
+
+// parseVerdict reads the verdict out of the output of the checks.
+//
+// The output of the checks is a lot of text, and the verdict is one
+// line of it. The last line with the mark is the verdict: the run that
+// finished last is the run that counts.
+func parseVerdict(output []byte) (v1alpha1.Verdict, bool) {
+	var verdict v1alpha1.Verdict
+	found := false
+
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, VerdictPrefix) {
+			continue
+		}
+		payload := strings.TrimPrefix(line, VerdictPrefix)
+		var parsed v1alpha1.Verdict
+		if err := json.Unmarshal([]byte(payload), &parsed); err != nil {
+			continue
+		}
+		verdict = parsed
+		found = true
+	}
+	return verdict, found
+}

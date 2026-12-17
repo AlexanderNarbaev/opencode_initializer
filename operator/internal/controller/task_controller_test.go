@@ -138,3 +138,50 @@ func TestTheSchemeKnowsTheKindsOfTheOperator(t *testing.T) {
 // the operator: the test of the operator is the test of the operator.
 var _ = batchv1.Job{}
 var _ = corev1.Pod{}
+
+func TestTheVerdictIsReadOutOfTheOutputOfTheChecks(t *testing.T) {
+	// The output of the checks is a lot of text, and the verdict is one
+	// line of it. The line is found by the mark, and the last line with
+	// the mark is the verdict.
+	output := []byte(`the checks said something
+the checks said something else
+AIPDLC-VERDICT: {"status":"pass","checks":[{"name":"version","status":"pass"}]}
+the checks said the last thing
+`)
+
+	verdict, found := parseVerdict(output)
+	if !found {
+		t.Fatal("the verdict must be found in the output of the checks")
+	}
+	if verdict.Status != "pass" {
+		t.Fatalf("the status of the verdict must be pass, got %s", verdict.Status)
+	}
+	if len(verdict.Checks) != 1 || verdict.Checks[0].Name != "version" {
+		t.Fatalf("the answers of the checks must travel with the verdict, got %v", verdict.Checks)
+	}
+}
+
+func TestTheOutputWithoutAVerdictHasNoVerdict(t *testing.T) {
+	// A pod of the checks that said nothing did not verify anything, and
+	// the controller has to know that: a task whose checks could not be
+	// run is not a task that is done.
+	verdict, found := parseVerdict([]byte("the checks said something\n"))
+	if found {
+		t.Fatalf("there is no verdict in this output, got %v", verdict)
+	}
+}
+
+func TestTheLastVerdictIsTheOneThatCounts(t *testing.T) {
+	// A pod that is restarted says twice, and the answer of the run that
+	// finished last is the answer of the task.
+	output := []byte(`AIPDLC-VERDICT: {"status":"fail"}
+AIPDLC-VERDICT: {"status":"pass"}
+`)
+	verdict, found := parseVerdict(output)
+	if !found {
+		t.Fatal("the verdict must be found")
+	}
+	if verdict.Status != "pass" {
+		t.Fatalf("the last verdict must count, got %s", verdict.Status)
+	}
+}

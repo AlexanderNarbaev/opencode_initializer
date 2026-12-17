@@ -123,6 +123,40 @@ type TaskList struct {
 	Items           []Task `json:"items"`
 }
 
+// VerdictSpec is the answer of the checks of a task.
+//
+// The verdict is made by the checks and by the machine, and not by the
+// model that did the work: the model says what it believes about its
+// own work, and the checks say what is true about it.
+type VerdictSpec struct {
+	// Status is whether the work is good enough.
+	Status string `json:"status"`
+	// Checks are the answers of the verifications.
+	Checks []CheckResult `json:"checks,omitempty"`
+	// DecidedAt is when the verdict was made.
+	DecidedAt string `json:"decided_at,omitempty"`
+	// DecidedBy is who made it.
+	DecidedBy string `json:"decided_by,omitempty"`
+}
+
+// Verdict is the answer of the checks of a task.
+//
+// The verdict travels in the log of the pod of the checks, and the
+// controller of the cluster reads it from there.
+type Verdict struct {
+	metav1.TypeMeta `json:",inline"`
+	// Status is the answer of the checks: pass, fail, waived.
+	Status string `json:"status"`
+	// Checks are the answers of every check.
+	Checks []CheckResult `json:"checks,omitempty"`
+	// RunRef is the run that was verified.
+	RunRef string `json:"run_ref,omitempty"`
+	// DecidedAt is when the verdict was made.
+	DecidedAt string `json:"decided_at,omitempty"`
+	// DecidedBy is who made it — the machine, or a person.
+	DecidedBy string `json:"decided_by,omitempty"`
+}
+
 // IncidentSpec is something that went wrong in the life of the machine.
 type IncidentSpec struct {
 	Title    string `json:"title"`

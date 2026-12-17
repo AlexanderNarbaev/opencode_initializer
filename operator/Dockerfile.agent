@@ -1,0 +1,70 @@
+# The image of the agent of the machine.
+#
+# The agent of the machine does the work of the task, and the checks of
+# the task are run by the core of the system. Both are in the image: the
+# core is the same program that verifies the work on the machine of the
+# person, and the person of the machine sees the same answer in both
+# places.
+#
+# The core is a program of the project, and it is built from the source
+# of the project. The image takes the source of the core from the
+# context of the build, and the context says where the project is.
+FROM golang:1.26-bookworm AS core
+
+WORKDIR /core
+# The core has no dependencies beyond the standard library of Go, and
+# the build says so: the sum of the dependencies is not there, and the
+# build must not pretend that it is.
+COPY core/go.mod ./
+COPY core/ ./
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/aipdlc ./cmd/aipdlc
+
+# The agent: the base of the image is the image of the agent of the
+# machine, and the core is added to it.
+#
+# The base carries the shell of the project: the checks of the task are
+# the gates of the project, and the gates are programs of the shell. An
+# image without the shell of the project cannot run them, and a check
+# that cannot run says nothing — and a task whose checks say nothing is
+# not a task that is done.
+FROM debian:bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       bash ca-certificates curl git python3 jq \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=core /out/aipdlc /aipdlc/aipdlc
+
+# The core of the system looks for the tree of the project, and the
+# contracts live in it. The contracts travel with the image: the checks
+# of the task are the gates of the project, and the gates read the
+# contracts.
+COPY contracts/ /aipdlc/contracts/
+COPY knowledge/ /aipdlc/knowledge/
+COPY scripts/ /aipdlc/scripts/
+
+# The gates of the project read the tree of the project: the version of
+# the project is in its files, and the check of the versions compares
+# them. The tree of the project travels with the image of the agent,
+# because the checks of the task are the gates of the project, and the
+# gates need the project they guard.
+COPY .version /aipdlc/.version
+COPY src/data/version-sources.json /aipdlc/src/data/version-sources.json
+COPY src/data/tool-versions.json /aipdlc/src/data/tool-versions.json
+COPY src/ /aipdlc/src/
+COPY docs/ /aipdlc/docs/
+COPY tests/ /aipdlc/tests/
+COPY setup.sh dev.sh /aipdlc/
+COPY .github/ /aipdlc/.github/
+COPY CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE /aipdlc/
+COPY opencode.json /aipdlc/opencode.json
+COPY package.json /aipdlc/package.json
+COPY pyproject.toml /aipdlc/pyproject.toml
+COPY apm.yml /aipdlc/apm.yml
+COPY CITATION.cff /aipdlc/CITATION.cff
+
+WORKDIR /aipdlc
+ENV AIPDLC_ROOT=/aipdlc
+
+ENTRYPOINT ["/bin/sh"]
