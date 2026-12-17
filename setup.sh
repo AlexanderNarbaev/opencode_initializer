@@ -1343,6 +1343,7 @@ _run_step step_isolated "Isolated Circuit Mode" "$SCRIPT_DIR/src/lib/32-isolated
 [ "${SKIP_DEVBOX:-false}" != "true" ] && _run_step step_devbox "Devbox (Nix)" "$SCRIPT_DIR/src/lib/28-devbox.sh"
 [ "${SKIP_GUI:-false}" != "true" ] && _run_step step_gui "Web GUI Interface" "$SCRIPT_DIR/src/lib/35-gui.sh"
 [ "${SKIP_COCKPIT:-false}" != "true" ] && _run_step step_cockpit "Cockpit TUI" "$SCRIPT_DIR/src/lib/31-cockpit.sh"
+[ "${SKIP_AIPDLC_CORE:-false}" != "true" ] && _run_step step_aipdlc_core "The core of the system" "$SCRIPT_DIR/src/lib/31a-aipdlc-core.sh"
 [ "${OBSERVABILITY_ENABLED:-false}" = "true" ] && _run_step step_observability "Observability Stack" "$SCRIPT_DIR/src/lib/34-observability.sh"
 _run_step step_model_router "Model Routing Intelligence" "$SCRIPT_DIR/src/lib/36-model-router.sh"
 _run_step step_context_selector "Context-Aware MCP/LSP Selector" "$SCRIPT_DIR/src/lib/52-context-selector.sh"

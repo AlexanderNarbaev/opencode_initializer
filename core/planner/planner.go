@@ -20,18 +20,16 @@ import (
 )
 
 // Position is one task of the plan.
+//
+// The fields of the plan carry the names of the contracts: the plan is
+// read by the panel and by the console, and they are the same words in
+// both.
 type Position struct {
-	Task types.Task
-	// WaitingFor names the walls that are not taken yet.
-	WaitingFor []string
-	// Blocked says that the task waits for a wall.
-	Blocked bool
-	// Forecast is what the history says the task takes. Zero means that
-	// the machine has no history of this kind of task, and the plan says
-	// so rather than making a number up.
-	Forecast int
-	// Known says whether the forecast comes from the history.
-	Known bool
+	Task       types.Task `json:"task"`
+	WaitingFor []string   `json:"waiting_for,omitempty"`
+	Blocked    bool       `json:"blocked"`
+	Forecast   int        `json:"forecast_seconds"`
+	Known      bool       `json:"known"`
 }
 
 // Plan is the order of the work.

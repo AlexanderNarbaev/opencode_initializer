@@ -145,6 +145,22 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
 <div class="card"><h3>OpenCode Config</h3><pre id="config-summary">Loading...</pre></div>
 </div>
 
+<!-- The work of the machine and what it learned.
+     The panel shows the order of the work and the lessons of the
+     machine: the person of the machine has to be able to see what is
+     going to be done, in what order, and what the machine keeps from
+     the things that went wrong. -->
+<div class="dash-cards">
+  <div class="card">
+    <h3>What the Machine Will Do</h3>
+    <div id="aipdlc-plan">Loading...</div>
+  </div>
+  <div class="card">
+    <h3>What the Machine Learned</h3>
+    <div id="aipdlc-lessons">Loading...</div>
+  </div>
+</div>
+
 <div class="section" id="model-manager">
 <h2>Model Manager</h2>
 <div class="action-bar">
@@ -366,7 +382,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcLessons();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -428,6 +444,76 @@ async function loadDashTrace(){
 // The route that the agent takes and what the route is good at. The
 // question "can this model call a tool?" is answered here, and not by
 // the person of the machine guessing.
+// The order of the work.
+//
+// The panel asks the core of the system for the order — the panel does
+// not build the order itself, so the panel and the console cannot
+// disagree. A task that waits for another task says so: the person of
+// the machine has to see the wall, not a number that says that
+// something is blocked.
+async function loadAipdlcPlan(){
+  try{
+    const d=await fetch(API+'/aipdlc/plan').then(r=>r.json());
+    const plan=d.plan||{};
+    const rows=plan.positions||[];
+    if(!rows.length){
+      document.getElementById('aipdlc-plan').innerHTML=
+        '<div class="small">No work is written down yet — the person of the machine writes it down.</div>';
+      return;
+    }
+    const body=rows.map((p)=>{
+      const walls=(p.waiting_for||[]).join(', ');
+      const wall=walls?`<td><span class="badge badge-warn">waits for ${esc(walls)}</span></td>`
+        :'<td><span class="small">—</span></td>';
+      const forecast=p.known?`${Math.round((p.forecast_seconds||0)/60)} min`:'no history';
+      const task=p.task||{};
+      return `<tr><td><span class="small">${esc(task.id||'')}</span></td>`+
+        `<td title="${esc(task.title||'')}">${esc(task.title||'')}</td>`+
+        wall+
+        `<td><span class="small">${esc(forecast)}</span></td></tr>`;
+    }).join('');
+    const head='<table><thead><tr><th>Task</th><th>What</th><th>Wall</th><th>Forecast</th></tr></thead><tbody>';
+    document.getElementById('aipdlc-plan').innerHTML=head+body+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-plan').innerHTML=
+      '<div class="small">The order of the work could not be read.</div>';
+  }
+}
+
+// What the machine learned.
+//
+// A lesson that waits for a person is a guess, and the panel says so —
+// the candidate and the confirmed lesson are told apart, because the
+// difference between them is the difference between what the machine
+// knows and what it believes.
+async function loadAipdlcLessons(){
+  try{
+    const d=await fetch(API+'/aipdlc/lessons').then(r=>r.json());
+    const lessons=d.lessons||d;
+    const confirmed=lessons.confirmed||[], candidates=lessons.candidates||[];
+    if(!confirmed.length && !candidates.length){
+      document.getElementById('aipdlc-lessons').innerHTML=
+        '<div class="small">The machine has learned nothing yet — a lesson comes from an incident.</div>';
+      return;
+    }
+    const line=(l,kind)=>{
+      const mark=kind==='approved'
+        ?'<span class="badge badge-ok">confirmed</span>'
+        :'<span class="badge badge-warn">waits for a person</span>';
+      const who=kind==='approved'?(l.approved_by||''):(l.proposed_by||'');
+      return `<tr><td>${mark}</td><td title="${esc(l.lesson||'')}">${esc(l.title||'')}</td>`+
+        `<td><span class="small">${esc(who)}</span></td></tr>`;
+    };
+    const body=candidates.map(l=>line(l,'candidate')).join('')+
+      confirmed.map(l=>line(l,'approved')).join('');
+    const head='<table><thead><tr><th>State</th><th>Lesson</th><th>Who</th></tr></thead><tbody>';
+    document.getElementById('aipdlc-lessons').innerHTML=head+body+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-lessons').innerHTML=
+      '<div class="small">The lessons of the machine could not be read.</div>';
+  }
+}
+
 async function loadDashCapabilities(){
   try{
     const d=await fetch(API+'/capabilities').then(r=>r.json());
@@ -756,7 +842,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcLessons();
 setInterval(loadOverview,15000);
 </script>
 </body>

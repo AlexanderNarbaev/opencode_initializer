@@ -32,6 +32,16 @@
 
 ### Added
 
+* **The panel shows what the machine will do and what it learned.** The
+  person of the machine has to be able to see the order of the work and
+  the lessons of the machine without leaving the panel: the order says
+  which task waits for which, and the lessons say which are confirmed by
+  a person and which are still guesses.
+
+  The panel reads the plan from the core of the system and not from a
+  second copy of the truth: the panel and the console cannot disagree,
+  because they are the same program looking at the same registry.
+
 * **The order of the work is read, not kept.** The core of the system is
   written in Go, and the order of the tasks is read out of them every time
   it is asked for. The priority of a task is the order, and the

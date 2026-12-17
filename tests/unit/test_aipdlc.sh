@@ -28,6 +28,27 @@ for item in scripts contracts knowledge; do
 done
 rm -rf "$WORK/tree/scripts/__pycache__" 2>/dev/null || true
 
+# The registry of the copy is empty.
+#
+# The test is about what the machine does when it learns something, and
+# the machine of the tree of the project has already learned something:
+# the copy starts with an empty registry, so that the test says the same
+# thing on every machine and on every day.
+: > "$WORK/tree/knowledge/tasks.jsonl" 2>/dev/null || true
+: > "$WORK/tree/knowledge/incidents.jsonl" 2>/dev/null || true
+: > "$WORK/tree/knowledge/entries.jsonl" 2>/dev/null || true
+: > "$WORK/tree/knowledge/candidates.jsonl" 2>/dev/null || true
+: > "$WORK/tree/knowledge/rules.jsonl" 2>/dev/null || true
+cat > "$WORK/tree/knowledge/rules/default.checklist.json" <<'CLEARCHECK'
+{
+  "name": "default",
+  "version": 1,
+  "items": [
+    "The work is verified by the checks of the project, and the checks are green."
+  ]
+}
+CLEARCHECK
+
 cd "$WORK/tree" || exit 1
 
 aipdlc() { python3 scripts/aipdlc.py "$@"; }

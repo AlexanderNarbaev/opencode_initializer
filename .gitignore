@@ -56,3 +56,8 @@ specs/
 # the tree of the project.
 opencode_initializer-*.tar.gz
 opencode_initializer-*.tar.gz.sha256
+
+# The binary of the core of the system: it is built from the source in
+# the tree, and a binary in the tree is a binary that drifts from the
+# source it was made of.
+core/bin/

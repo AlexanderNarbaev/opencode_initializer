@@ -63,6 +63,84 @@ function json(res, data) {
   res.end(JSON.stringify(data));
 }
 
+// ── The registry of the machine ─────────────────────────────────────────────
+//
+// The panel reads the registry of the machine: the tasks of the work, the
+// incidents, the lessons and the checklist. The files are the truth, and
+// the panel reads them directly — the panel is a window on the machine,
+// not a second copy of the truth.
+//
+// The tree of the project is found by walking up from the panel: the
+// panel is a program of the project, and the registry belongs to it.
+function projectRoot() {
+  let dir = path.resolve(__dirname, '..', '..');
+  for (let i = 0; i < 6; i++) {
+    if (fs.existsSync(path.join(dir, 'contracts', 'task.schema.json'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(__dirname, '..', '..');
+}
+
+function readJsonl(file) {
+  try {
+    return fs.readFileSync(file, 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .map((line) => { try { return JSON.parse(line); } catch (e) { return null; } })
+      .filter((row) => row);
+  } catch (e) {
+    return [];
+  }
+}
+
+function readAipdlcTasks() {
+  return readJsonl(path.join(projectRoot(), 'knowledge', 'tasks.jsonl'));
+}
+
+function readAipdlcIncidents() {
+  return readJsonl(path.join(projectRoot(), 'knowledge', 'incidents.jsonl'));
+}
+
+function readAipdlcLessons() {
+  const root = projectRoot();
+  const confirmed = readJsonl(path.join(root, 'knowledge', 'entries.jsonl'));
+  const candidates = readJsonl(path.join(root, 'knowledge', 'candidates.jsonl'));
+  return { confirmed, candidates };
+}
+
+function readAipdlcChecklist() {
+  try {
+    const file = path.join(projectRoot(), 'knowledge', 'rules', 'default.checklist.json');
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    return { name: 'default', version: 0, items: [] };
+  }
+}
+
+// The order of the work.
+//
+// The panel does not build the order itself: the core of the system
+// builds it, and the panel asks the core. The panel shows what the core
+// says, so the panel and the console cannot disagree.
+function readAipdlcPlan() {
+  const root = projectRoot();
+  try {
+    const result = require('child_process').spawnSync(
+      path.join(root, 'core', 'bin', 'aipdlc'), ['plan', '--json'],
+      { cwd: root, encoding: 'utf8', timeout: 20000 });
+    if (result.status === 0 && result.stdout) {
+      return JSON.parse(result.stdout);
+    }
+  } catch (e) {
+    // The core may not be built yet — the panel says that it does not
+    // know the order, and it does not make an order up.
+  }
+  return { positions: [], total: 0, complete: false, cycles: [], unavailable: true };
+}
+
 function readOpencodeConfig() {
   try {
     let raw = fs.readFileSync(path.join(HOME, '.config/opencode/opencode.json'), 'utf-8');
@@ -229,6 +307,36 @@ const server = http.createServer((req, res) => {
       version = '';
     }
     json(res, { version });
+    return;
+  }
+
+  // ── The system of the machine: the work and the lessons ──────────────────
+  //
+  // The panel reads the same registry that the core reads, and the same
+  // program that builds the plan. The panel is a window on the machine,
+  // not a second copy of the truth.
+  if (api === '/aipdlc/tasks') {
+    json(res, { tasks: readAipdlcTasks() });
+    return;
+  }
+
+  if (api === '/aipdlc/plan') {
+    json(res, { plan: readAipdlcPlan() });
+    return;
+  }
+
+  if (api === '/aipdlc/incidents') {
+    json(res, { incidents: readAipdlcIncidents() });
+    return;
+  }
+
+  if (api === '/aipdlc/lessons') {
+    json(res, { lessons: readAipdlcLessons() });
+    return;
+  }
+
+  if (api === '/aipdlc/checklist') {
+    json(res, { checklist: readAipdlcChecklist() });
     return;
   }
 

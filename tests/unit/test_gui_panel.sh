@@ -90,6 +90,35 @@ for id in dash-budget dash-trace dash-capabilities; do
   fi
 done
 
+# The work of the machine and what it learned.
+#
+# The person of the machine has to be able to see what is going to be
+# done and what the machine keeps from the things that went wrong.
+for id in aipdlc-plan aipdlc-lessons; do
+  if grep -q "id=\"$id\"" "$PAGE"; then
+    ok "the panel has the card $id"
+  else
+    no "the panel does not have the card $id"
+  fi
+done
+
+# The cards are filled when the page opens.
+for loader in loadAipdlcPlan loadAipdlcLessons; do
+  if grep -q "$loader();" "$PAGE"; then
+    ok "the panel calls $loader"
+  else
+    no "the panel does not call $loader"
+  fi
+done
+
+# The panel reads the plan from the core of the system, and it does not
+# build the plan itself: the panel and the console cannot disagree.
+if grep -q "aipdlc/plan" "$PAGE" && grep -q "aipdlc/lessons" "$PAGE"; then
+  ok "the panel reads the plan and the lessons of the machine"
+else
+  no "the panel does not read the plan and the lessons of the machine"
+fi
+
 # The cards are filled when the page opens, and not only when the person
 # presses the button of the refresh.
 initial="$(grep -c 'loadDashBudget();' "$PAGE")"
