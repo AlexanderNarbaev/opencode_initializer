@@ -1,4 +1,4 @@
-# ISO27001 Compliance Mapping — opencode_initializer v16.2.1
+# ISO27001 Compliance Mapping — opencode_initializer v17.0.0
 
 > **Based on:** T1.5 audit, SOC2 checklist, v3.0 architecture
 > **Target:** ISO27001:2022 Annex A controls applicable to AI dev harness

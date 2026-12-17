@@ -1,0 +1,34 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "opencode-initializer-17.0.0",
+  "documentNamespace": "https://github.com/AlexanderNarbaev/opencode_initializer/sbom/17.0.0",
+  "creationInfo": {
+    "created": "2026-12-17T06:51:18Z",
+    "creators": [
+      "Tool: opencode-init-sbom-generator",
+      "Organization: AlexanderNarbaev"
+    ]
+  },
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package",
+      "name": "opencode-initializer",
+      "versionInfo": "17.0.0",
+      "downloadLocation": "https://github.com/AlexanderNarbaev/opencode_initializer/archive/refs/tags/v17.0.0.tar.gz",
+      "filesAnalyzed": true,
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2026 Alexander Narbaev",
+      "supplier": "Organization: AlexanderNarbaev"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package"
+    }
+  ]
+}

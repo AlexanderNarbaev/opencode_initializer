@@ -1,5 +1,5 @@
 # OpenCode Personal Home Station — Comprehensive Configuration
-# Version: 16.2.1
+# Version: 17.0.0
 # Profile: Maximum Efficiency, Reasonable Security
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -7,7 +7,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 [core]
-version = "16.2.1"
+version = "17.0.0"
 profile = "personal-home-station"
 language = "en"
 timezone = "auto"

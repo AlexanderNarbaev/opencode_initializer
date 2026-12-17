@@ -1,6 +1,6 @@
 [EN](README.md) | [RU](README.ru.md)
 
-# OpenCode Initializer v16.2.1
+# OpenCode Initializer v17.0.0
 
 > Линия релизов: **v16.x** — точная патч-версия хранится в `package.json`.
 
