@@ -32,6 +32,18 @@
 
 ### Added
 
+* **The memory of the machine is one memory.** The lessons that a person
+  confirmed on the machine of the person are the lessons of the cluster
+  as well, and the lessons of the cluster are the lessons of the
+  machine. The direction is chosen by the person who runs the command.
+
+  Only the lessons that a person confirmed cross the border: a candidate
+  is a guess, and a guess does not enter the registry of the lessons
+  when it comes back. The person who confirmed the lesson travels with
+  it — a lesson without the person who confirmed it is a guess in the
+  cluster, and the memory of the machine would lose the lesson every
+  time it crossed the border.
+
 * **The verdict of the work is read out of the pod of the checks.**
   The pod of the checks answers with one marked line, and the line is
   the verdict with the answers of every check in it. The controller of

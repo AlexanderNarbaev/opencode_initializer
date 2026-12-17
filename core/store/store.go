@@ -141,6 +141,34 @@ func (s *Store) SaveCandidates(lessons []types.Lesson) error {
 	return types.SaveJSONL(types.KnowledgePath(s.Root, "candidates.jsonl"), rows)
 }
 
+// SaveLessons writes the confirmed lessons of the machine.
+//
+// The lessons are written as they are: the file of the lessons holds
+// the lessons that a person confirmed, and the file of the candidates
+// holds the ones that wait for a person. A lesson that is confirmed
+// and a lesson that waits are different things, and they are in
+// different files.
+func (s *Store) SaveLessons(lessons []types.Lesson) error {
+	rows := make([]map[string]any, 0, len(lessons))
+	for _, lesson := range lessons {
+		row, err := types.ToMap(lesson)
+		if err != nil {
+			return err
+		}
+		rows = append(rows, row)
+	}
+	return types.SaveJSONL(types.KnowledgePath(s.Root, "entries.jsonl"), rows)
+}
+
+// AppendIncident writes one incident into the registry of the machine.
+func (s *Store) AppendIncident(incident types.Incident) error {
+	row, err := types.ToMap(incident)
+	if err != nil {
+		return err
+	}
+	return types.AppendJSONL(types.KnowledgePath(s.Root, "incidents.jsonl"), row)
+}
+
 // AppendLesson writes one lesson into the registry of the lessons.
 func (s *Store) AppendLesson(lesson types.Lesson) error {
 	row, err := types.ToMap(lesson)

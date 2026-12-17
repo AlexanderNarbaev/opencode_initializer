@@ -1,0 +1,464 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"opencode-initializer/core/store"
+	"opencode-initializer/core/types"
+)
+
+// syncRegistry moves the registry of the machine between the machine and
+// the cluster.
+//
+// The memory of the machine is one memory: the lessons that a person
+// confirmed on the machine of the person are the lessons of the cluster
+// as well, and the lessons of the cluster are the lessons of the
+// machine. The two places read the same contracts and speak the same
+// protocol, and the memory is the one thing that has to be the same in
+// both.
+//
+// The direction is chosen by the person who runs the command:
+//   - pull — the cluster is the source, the machine is written
+//   - push — the machine is the source, the cluster is written
+//
+// What is moved is the lessons and the incidents: the tasks of the
+// machine are the tasks of the machine, and the cluster has its own.
+func runSync(args []string) int {
+	flags := flag.NewFlagSet("sync", flag.ExitOnError)
+	direction := flags.String("direction", "pull", "pull or push")
+	namespace := flags.String("namespace", "aipdlc", "the namespace of the cluster")
+	kubectl := flags.String("kubectl", "kubectl", "the program that talks to the cluster")
+	context := flags.String("context", "", "the context of the cluster")
+	asJSON := flags.Bool("json", false, "print what was moved as JSON")
+	flags.Parse(args)
+
+	s := openStore()
+
+	switch *direction {
+	case "pull":
+		return syncPull(s, *kubectl, *context, *namespace, *asJSON)
+	case "push":
+		return syncPush(s, *kubectl, *context, *namespace, *asJSON)
+	default:
+		fmt.Fprintf(os.Stderr, "aipdlc: the direction is pull or push, got %q\n", *direction)
+		return 2
+	}
+}
+
+// syncPull writes the registry of the cluster into the machine.
+func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON bool) int {
+	lessons, err := readClusterLessons(kubectl, kubeContext, namespace)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the lessons of the cluster cannot be read: %v\n", err)
+		return 1
+	}
+	incidents, err := readClusterIncidents(kubectl, kubeContext, namespace)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the incidents of the cluster cannot be read: %v\n", err)
+		return 1
+	}
+
+	moved := map[string]any{"lessons": len(lessons), "incidents": len(incidents)}
+
+	// The lessons of the cluster are written into the registry of the
+	// machine — and only those that a person confirmed: a candidate in
+	// the cluster is a guess, and a guess does not enter the registry.
+	confirmed := make([]types.Lesson, 0, len(lessons))
+	for _, lesson := range lessons {
+		if lesson.Status.Phase != "approved" {
+			continue
+		}
+		confirmed = append(confirmed, types.Lesson{
+			ID:          lesson.ID,
+			Title:       lesson.Spec.Title,
+			Lesson:      lesson.Spec.Lesson,
+			Context:     lesson.Spec.IncidentRef,
+			IncidentRef: lesson.Spec.IncidentRef,
+			AppliesTo:   lesson.Spec.AppliesTo,
+			Checklist:   lesson.Spec.Checklist,
+			Rules:       lesson.Spec.Rules,
+			Status:      "approved",
+			ApprovedBy:  lesson.Status.ApprovedBy,
+			ApprovedAt:  lesson.Status.ApprovedAt,
+			CreatedAt:   lesson.Status.ApprovedAt,
+		})
+	}
+	if len(confirmed) > 0 {
+		if err := s.SaveLessons(confirmed); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the lessons cannot be written: %v\n", err)
+			return 1
+		}
+	}
+	moved["lessons_written"] = len(confirmed)
+
+	// The incidents of the cluster are written into the registry of the
+	// machine, and the ones that are already there are not written
+	// twice.
+	existing := map[string]bool{}
+	for _, incident := range mustIncidents(s) {
+		existing[incident.ID] = true
+	}
+	written := 0
+	for _, incident := range incidents {
+		if existing[incident.ID] {
+			continue
+		}
+		if err := s.AppendIncident(types.Incident{
+			ID:         incident.ID,
+			Title:      incident.Spec.Title,
+			Severity:   incident.Spec.Severity,
+			Status:     incident.Status.Phase,
+			Source:     incident.Spec.Source,
+			Symptom:    incident.Spec.Symptom,
+			Analysis:   incident.Spec.Analysis,
+			Scenario:   incident.Spec.Scenario,
+			DetectedAt: incident.Status.Phase,
+		}); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the incident cannot be written: %v\n", err)
+			return 1
+		}
+		written++
+	}
+	moved["incidents_written"] = written
+
+	if asJSON {
+		printJSON(moved)
+		return 0
+	}
+	fmt.Printf("pulled from the cluster: %v\n", moved)
+	return 0
+}
+
+// syncPush writes the registry of the machine into the cluster.
+func syncPush(s *store.Store, kubectl, kubeContext, namespace string, asJSON bool) int {
+	lessons := mustLessons(s)
+	incidents := mustIncidents(s)
+
+	moved := map[string]any{"lessons": 0, "incidents": 0}
+
+	// Only the lessons that a person confirmed go to the cluster: a
+	// candidate is a guess, and the cluster has no use for a guess.
+	for _, lesson := range lessons {
+		if lesson.Status != "approved" {
+			continue
+		}
+		manifest := map[string]any{
+			"apiVersion": "aipdlc.opencode-initializer.dev/v1alpha1",
+			"kind":       "Lesson",
+			"metadata": map[string]any{
+				"name":      strings.ToLower(lesson.ID),
+				"namespace": namespace,
+				"labels":    map[string]string{"aipdlc/lesson": lesson.ID},
+			},
+			"spec": map[string]any{
+				"title":       lesson.Title,
+				"lesson":      lesson.Lesson,
+				"incidentRef": lesson.IncidentRef,
+				"appliesTo":   lesson.AppliesTo,
+				"checklist":   lesson.Checklist,
+				"rules":       lesson.Rules,
+			},
+			// The state of the lesson travels with it.
+			//
+			// A lesson that a person confirmed on the machine is a
+			// lesson that a person confirmed everywhere: the cluster
+			// has to know who confirmed it, or the lesson of the
+			// cluster is a guess — and a guess does not become the
+			// registry of the lessons when it comes back.
+			"status": map[string]any{
+				"phase":      "approved",
+				"approvedBy": lesson.ApprovedBy,
+				"approvedAt": lesson.ApprovedAt,
+			},
+		}
+		if err := applyManifest(kubectl, kubeContext, manifest); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the lesson %s cannot be written to the cluster: %v\n", lesson.ID, err)
+			return 1
+		}
+		// The state of the lesson is written through the subresource of
+		// the status.
+		//
+		// The status of a thing of the cluster is not a part of the
+		// thing: the cluster writes it through the subresource of the
+		// status, and the subresource is the only way to write it.
+		// A lesson without its state is a lesson that nobody confirmed.
+		if err := patchStatus(kubectl, kubeContext, namespace, "lesson",
+			strings.ToLower(lesson.ID), map[string]any{
+				"phase":      "approved",
+				"approvedBy": lesson.ApprovedBy,
+				"approvedAt": lesson.ApprovedAt,
+			}); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the state of the lesson %s cannot be written: %v\n", lesson.ID, err)
+			return 1
+		}
+		moved["lessons"] = moved["lessons"].(int) + 1
+	}
+
+	for _, incident := range incidents {
+		manifest := map[string]any{
+			"apiVersion": "aipdlc.opencode-initializer.dev/v1alpha1",
+			"kind":       "Incident",
+			"metadata": map[string]any{
+				"name":      strings.ToLower(incident.ID),
+				"namespace": namespace,
+				"labels":    map[string]string{"aipdlc/incident": incident.ID},
+			},
+			"spec": map[string]any{
+				"title":    incident.Title,
+				"severity": incident.Severity,
+				"source":   incident.Source,
+				"symptom":  incident.Symptom,
+				"analysis": incident.Analysis,
+				"scenario": incident.Scenario,
+			},
+			"status": map[string]any{
+				"phase": incident.Status,
+			},
+		}
+		if err := applyManifest(kubectl, kubeContext, manifest); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the incident %s cannot be written to the cluster: %v\n", incident.ID, err)
+			return 1
+		}
+		phase := incident.Status
+		if phase == "" {
+			phase = "open"
+		}
+		if err := patchStatus(kubectl, kubeContext, namespace, "incident",
+			strings.ToLower(incident.ID), map[string]any{"phase": phase}); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the state of the incident %s cannot be written: %v\n", incident.ID, err)
+			return 1
+		}
+		moved["incidents"] = moved["incidents"].(int) + 1
+	}
+
+	if asJSON {
+		printJSON(moved)
+		return 0
+	}
+	fmt.Printf("pushed to the cluster: %v\n", moved)
+	return 0
+}
+
+// clusterLesson is a lesson of the cluster, in the shape the cluster
+// gives it.
+type clusterLesson struct {
+	Metadata struct {
+		Name string `json:"name"`
+	} `json:"metadata"`
+	Spec struct {
+		Title       string   `json:"title"`
+		Lesson      string   `json:"lesson"`
+		IncidentRef string   `json:"incidentRef"`
+		AppliesTo   []string `json:"appliesTo"`
+		Checklist   []string `json:"checklist"`
+		Rules       []string `json:"rules"`
+	} `json:"spec"`
+	Status clusterLessonStatus `json:"status"`
+	ID     string              `json:"id"`
+}
+
+// clusterLessonStatus is the state of a lesson of the cluster.
+type clusterLessonStatus struct {
+	Phase      string `json:"phase"`
+	ApprovedBy string `json:"approvedBy"`
+	ApprovedAt string `json:"approvedAt"`
+}
+
+// clusterIncident is an incident of the cluster.
+type clusterIncident struct {
+	Metadata struct {
+		Name string `json:"name"`
+	} `json:"metadata"`
+	Spec struct {
+		Title    string `json:"title"`
+		Severity string `json:"severity"`
+		Source   string `json:"source"`
+		Symptom  string `json:"symptom"`
+		Analysis string `json:"analysis"`
+		Scenario string `json:"scenario"`
+	} `json:"spec"`
+	Status struct {
+		Phase string `json:"phase"`
+	} `json:"status"`
+	ID string `json:"id"`
+}
+
+// readCluster reads the resources of the cluster.
+//
+// The resources of the cluster are read as they are and are given to
+// the caller as the things of the project: the shape of the cluster and
+// the shape of the registry are the same thing, and the translation
+// happens in one place.
+func readCluster(kubectl, kubeContext, namespace, kind string) ([]map[string]any, error) {
+	args := []string{}
+	if kubeContext != "" {
+		args = append(args, "--context", kubeContext)
+	}
+	args = append(args, "get", kind, "-n", namespace, "-o", "json")
+
+	command := exec.Command(kubectl, args...)
+	output, err := command.Output()
+	if err != nil {
+		return nil, fmt.Errorf("the %s of the cluster cannot be read: %w", kind, err)
+	}
+
+	var list struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(output, &list); err != nil {
+		return nil, err
+	}
+	return list.Items, nil
+}
+
+// applyManifest writes one resource into the cluster.
+func applyManifest(kubectl, kubeContext string, manifest map[string]any) error {
+	encoded, err := json.Marshal(manifest)
+	if err != nil {
+		return err
+	}
+
+	args := []string{}
+	if kubeContext != "" {
+		args = append(args, "--context", kubeContext)
+	}
+	args = append(args, "apply", "-f", "-")
+
+	command := exec.Command(kubectl, args...)
+	command.Stdin = strings.NewReader(string(encoded))
+	command.Stderr = os.Stderr
+	return command.Run()
+}
+
+// printJSON writes a value as JSON.
+func printJSON(value any) {
+	encoded, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
+		return
+	}
+	fmt.Println(string(encoded))
+}
+
+// writeJSONL writes the records of the registry.
+func writeJSONL(path string, rows []map[string]any) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	handle, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer handle.Close()
+
+	writer := bufio.NewWriter(handle)
+	for _, row := range rows {
+		encoded, err := json.Marshal(row)
+		if err != nil {
+			return err
+		}
+		if _, err := writer.Write(append(encoded, '\n')); err != nil {
+			return err
+		}
+	}
+	return writer.Flush()
+}
+
+// readClusterLessons reads the lessons of the cluster.
+func readClusterLessons(kubectl, kubeContext, namespace string) ([]clusterLesson, error) {
+	raw, err := readCluster(kubectl, kubeContext, namespace, "lessons")
+	if err != nil {
+		return nil, err
+	}
+	var out []clusterLesson
+	for _, item := range raw {
+		encoded, err := json.Marshal(item)
+		if err != nil {
+			continue
+		}
+		var lesson clusterLesson
+		if err := json.Unmarshal(encoded, &lesson); err != nil {
+			continue
+		}
+		if lesson.ID == "" {
+			lesson.ID = strings.ToUpper(lesson.Metadata.Name)
+		}
+		out = append(out, lesson)
+	}
+	return out, nil
+}
+
+// readClusterIncidents reads the incidents of the cluster.
+func readClusterIncidents(kubectl, kubeContext, namespace string) ([]clusterIncident, error) {
+	raw, err := readCluster(kubectl, kubeContext, namespace, "incidents")
+	if err != nil {
+		return nil, err
+	}
+	var out []clusterIncident
+	for _, item := range raw {
+		encoded, err := json.Marshal(item)
+		if err != nil {
+			continue
+		}
+		var incident clusterIncident
+		if err := json.Unmarshal(encoded, &incident); err != nil {
+			continue
+		}
+		if incident.ID == "" {
+			incident.ID = strings.ToUpper(incident.Metadata.Name)
+		}
+		out = append(out, incident)
+	}
+	return out, nil
+}
+
+// mustLessons reads the lessons of the machine.
+//
+// The lessons that wait for a person are read too: the person of the
+// machine has to see them, and the cluster does not take them.
+func mustLessons(s *store.Store) []types.Lesson {
+	lessons, err := s.Lessons()
+	if err != nil {
+		return nil
+	}
+	return lessons
+}
+
+// mustIncidents reads the incidents of the machine.
+func mustIncidents(s *store.Store) []types.Incident {
+	incidents, err := s.Incidents()
+	if err != nil {
+		return nil
+	}
+	return incidents
+}
+
+// patchStatus writes the state of a thing of the cluster.
+//
+// The state is written through the subresource of the status, and not
+// as a part of the thing: the cluster holds the state apart from the
+// thing, and the subresource is the way into it.
+func patchStatus(kubectl, kubeContext, namespace, kind, name string, status map[string]any) error {
+	payload, err := json.Marshal(map[string]any{"status": status})
+	if err != nil {
+		return err
+	}
+
+	args := []string{}
+	if kubeContext != "" {
+		args = append(args, "--context", kubeContext)
+	}
+	args = append(args, "patch", kind, name, "-n", namespace,
+		"--subresource=status", "--type=merge", "-p", string(payload))
+
+	command := exec.Command(kubectl, args...)
+	command.Stderr = os.Stderr
+	return command.Run()
+}
