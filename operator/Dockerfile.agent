@@ -9,7 +9,10 @@
 # The core is a program of the project, and it is built from the source
 # of the project. The image takes the source of the core from the
 # context of the build, and the context says where the project is.
-FROM golang:1.26-bookworm AS core
+# The image is pinned by its hash, and not by its name: a name is a
+# name that moves, and the image of the build is the program that
+# builds the tree.
+FROM golang@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS core
 
 WORKDIR /core
 # The core has no dependencies beyond the standard library of Go, and
@@ -27,11 +30,16 @@ RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/aipdlc ./cmd/aipdlc
 # image without the shell of the project cannot run them, and a check
 # that cannot run says nothing — and a task whose checks say nothing is
 # not a task that is done.
-FROM debian:bookworm-slim
+FROM debian@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-       bash ca-certificates curl git python3 jq \
+       bash=5.2.15-2+b13 \
+       ca-certificates=20250419~deb12u2 \
+       curl=7.88.1-10+deb12u15 \
+       git=1:2.39.5-0+deb12u3 \
+       jq=1.6-2.1+deb12u3 \
+       python3=3.11.2-1+b1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=core /out/aipdlc /aipdlc/aipdlc

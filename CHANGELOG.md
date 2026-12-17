@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The images of the operator are pinned by their hash.** A name of an
+  image is a name that moves, and the image of the build is the program
+  that builds the tree. The packages of the images are named by their
+  versions as well.
+
+  The operator reads the log of the pod of the checks with a client of
+  the cluster, and the client needs a shell — so the operator runs on the
+  same small Debian as the agent, and not on the image without a shell.
+
 * **The work of the machine comes from the sources.** A source of tasks
   is where the work comes from: the tracker of the issues, the tracker of
   the work, the queue of the builds. The source is one protocol and many
