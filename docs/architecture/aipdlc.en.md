@@ -193,6 +193,39 @@ Only the lessons that a person confirmed cross the border: a candidate
 is a guess, and a guess does not enter the registry of the lessons when
 it comes back. The person who confirmed the lesson travels with it.
 
+## The gates of the system
+
+Every part of the system is checked by a gate, and the gate stands in the
+pipeline:
+
+- `scripts/check-knowledge-consistency.sh` — the memory of the machine
+  contradicts nothing: a lesson nobody confirmed, a lesson from an
+  incident that is not there, a rule from a lesson that is not there.
+- `scripts/check-image-pins.sh` — **the pins of the images and of the
+  packages are current**. A pin that is old is not a pin that is wrong —
+  it is a pin that stops the build: the build of the image fails with the
+  message of the checksum, and the person who reads it does not know that
+  the pin moved and not the tree.
+- `scripts/check-security-rules.sh` — **the tree holds nothing that the
+  rules forbid**. The rules were calibrated: a rule that is too wide
+  finds the danger in the notes of the release and in the comments of the
+  code. A rule that cannot be met without forbidding the work of the
+  machine is a rule that is turned off, and a rule that is turned off is
+  not a rule.
+
+## How the work of the machine is measured
+
+`scripts/eval-runner.sh` reads the state of the machine and counts the
+metrics of the scenario from `src/data/eval-scenarios.json`.
+
+A metric that **cannot be measured** is not a zero. The machine without
+incidents has no incident-to-lesson rate, and a score that says zero
+would say that the machine never learned — which is not the same as
+saying that there was nothing to learn from.
+
+The runner reads the state and **does not change it**: the evaluation is
+a reading, and a reading that changes what it reads is not a reading.
+
 ## The console
 
 ```bash

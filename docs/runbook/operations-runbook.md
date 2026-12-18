@@ -1053,6 +1053,44 @@ says so and the work goes on.
 The manual source is never switched off: the person of the machine
 writes the tasks down.
 
+### The build of the image failed with the message of a checksum
+
+```bash
+bash scripts/check-image-pins.sh
+```
+
+The pin of the installer of Rust moved: the team of Rust ships a new
+installer, and the old sum does not match the new file. The gate says
+which of the two it is — the sum of the tree or the sum that the team
+publishes — and the sum of the tree is the one to change.
+
+The same is true of every package that is fetched from outside: the sum
+of the archive is checked before the archive is unpacked.
+
+### The gate of the rules of the security says that the tree is not clean
+
+```bash
+bash scripts/check-security-rules.sh
+```
+
+The gate reads the code of the project and not the text about the code.
+A finding names the file, the line and the rule.
+
+Two things are read and are not findings: the places that are allowed
+(the installer gives the person of the machine the rights of the Docker
+group on purpose) and the comments (the readme says what the project
+does not do).
+
+### The work of the machine is measured
+
+```bash
+bash scripts/eval-runner.sh --scenario aipdlc-learning
+```
+
+A metric that cannot be measured is not a zero: the machine without
+incidents has no incident-to-lesson rate, and the runner says so
+instead of saying that the machine never learned.
+
 ### The operator of the cluster is started from the release
 
 ```bash
