@@ -46,6 +46,9 @@ jobs:
       - name: The memory of the machine contradicts nothing
         run: bash scripts/check-knowledge-consistency.sh
 
+      - name: The pins of the images are current
+        run: bash scripts/check-image-pins.sh
+
       - name: The shell of a machine of Apple reads every file
         run: bash scripts/check-bash-compat.sh
 

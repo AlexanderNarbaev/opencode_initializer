@@ -6,11 +6,26 @@
       "name": "Default Evaluation",
       "description": "Standard evaluation scenario for any skill",
       "metrics": [
-        { "name": "completion_rate", "weight": 25 },
-        { "name": "quality_score", "weight": 25 },
-        { "name": "docs_score", "weight": 20 },
-        { "name": "test_score", "weight": 15 },
-        { "name": "security_score", "weight": 15 }
+        {
+          "name": "completion_rate",
+          "weight": 25
+        },
+        {
+          "name": "quality_score",
+          "weight": 25
+        },
+        {
+          "name": "docs_score",
+          "weight": 20
+        },
+        {
+          "name": "test_score",
+          "weight": 15
+        },
+        {
+          "name": "security_score",
+          "weight": 15
+        }
       ]
     },
     {
@@ -18,11 +33,26 @@
       "name": "Code Review Evaluation",
       "description": "Evaluation scenario for code review skills",
       "metrics": [
-        { "name": "completion_rate", "weight": 20 },
-        { "name": "quality_score", "weight": 30 },
-        { "name": "docs_score", "weight": 15 },
-        { "name": "test_score", "weight": 15 },
-        { "name": "security_score", "weight": 20 }
+        {
+          "name": "completion_rate",
+          "weight": 20
+        },
+        {
+          "name": "quality_score",
+          "weight": 30
+        },
+        {
+          "name": "docs_score",
+          "weight": 15
+        },
+        {
+          "name": "test_score",
+          "weight": 15
+        },
+        {
+          "name": "security_score",
+          "weight": 20
+        }
       ]
     },
     {
@@ -30,11 +60,53 @@
       "name": "Documentation Evaluation",
       "description": "Evaluation scenario for documentation skills",
       "metrics": [
-        { "name": "completion_rate", "weight": 15 },
-        { "name": "quality_score", "weight": 20 },
-        { "name": "docs_score", "weight": 40 },
-        { "name": "test_score", "weight": 10 },
-        { "name": "security_score", "weight": 15 }
+        {
+          "name": "completion_rate",
+          "weight": 15
+        },
+        {
+          "name": "quality_score",
+          "weight": 20
+        },
+        {
+          "name": "docs_score",
+          "weight": 40
+        },
+        {
+          "name": "test_score",
+          "weight": 10
+        },
+        {
+          "name": "security_score",
+          "weight": 15
+        }
+      ]
+    },
+    {
+      "id": "aipdlc-learning",
+      "name": "The Machine Learns Evaluation",
+      "description": "The scenario of the machine that learns: something goes wrong, the machine reads it, it proposes what was not considered, and a person confirms it. The scenario is measured by what the machine does next time — not by how much it knows.",
+      "metrics": [
+        {
+          "name": "incident_to_lesson_rate",
+          "weight": 25
+        },
+        {
+          "name": "human_confirmation_rate",
+          "weight": 25
+        },
+        {
+          "name": "applied_to_checklist_rate",
+          "weight": 20
+        },
+        {
+          "name": "regression_rate",
+          "weight": 15
+        },
+        {
+          "name": "memory_consistency",
+          "weight": 15
+        }
       ]
     }
   ]

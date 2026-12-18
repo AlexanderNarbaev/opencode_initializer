@@ -68,7 +68,7 @@ ENV PATH="/usr/local/go/bin:${PATH}"
 # against the checksum that the project of Rust publishes, and the
 # checksum is the one of the file of today - a newer file is a newer
 # checksum, and the change is visible in the review.
-ARG RUSTUP_SHA256="b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55"
+ARG RUSTUP_SHA256="dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13"
 RUN curl --proto '=https' --tlsv1.2 -fsSL --connect-timeout 10 --max-time 300 \
         https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init \
         -o /tmp/rustup-init \

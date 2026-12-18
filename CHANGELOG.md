@@ -32,6 +32,17 @@
 
 ### Added
 
+* **The pins of the images are checked for being current.** The images
+  of the project are pinned by their hashes: a name of an image is a name
+  that moves, and the image of the build is the program that builds the
+  tree.
+
+  A pin that is old is not a pin that is wrong — it is a pin that stops
+  the build. The build of the image fails with the message of the
+  checksum, and the person who reads it does not know that the pin moved
+  and not the tree. The gate compares the pin with the sum that the team
+  of Rust publishes, and it says which of the two it is.
+
 * **The resources of a task go with the task.** A task that is deleted
   and leaves its job behind is a task whose agent keeps working for a
   task that is not there. The job of the task and the job of the checks

@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "pins": {
+    "rustup-init": {
+      "url": "https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init",
+      "sha256": "dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13",
+      "sums_url": "https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init.sha256",
+      "note": "The team of Rust ships a new installer, and the old sum does not match the new file. The sum is kept here and in the file of the image, and the gate says when the two disagree."
+    }
+  }
+}
