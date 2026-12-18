@@ -32,6 +32,15 @@
 
 ### Added
 
+* **One place where the person of the machine sees the state of the
+  machine.** The command `dev aipdlc status` says what is going to be
+  done, what the machine learned, what waits for a person, what went
+  wrong, and the rules the machine works by — and it says how to
+  confirm a lesson that waits.
+
+  The command reads the registry and it does not change it: the state
+  is read, and a reading that changes what it reads is not a reading.
+
 * **The operator says what it did, in the events of the cluster.** The
   events are what a person reads with `kubectl describe`: the events say
   what happened to the task, in the words of the operator, and not only

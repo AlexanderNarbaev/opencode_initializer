@@ -141,6 +141,28 @@ func (s *Store) SaveCandidates(lessons []types.Lesson) error {
 	return types.SaveJSONL(types.KnowledgePath(s.Root, "candidates.jsonl"), rows)
 }
 
+// Candidates reads the lessons that wait for a person.
+//
+// The candidates are the lessons that were proposed and were not
+// confirmed yet. They are in their own file, and the file of the
+// lessons holds the ones that were confirmed — a lesson that waits and
+// a lesson that was confirmed are different things.
+func (s *Store) Candidates() ([]types.Lesson, error) {
+	rows, err := types.LoadJSONL(types.KnowledgePath(s.Root, "candidates.jsonl"))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]types.Lesson, 0, len(rows))
+	for _, row := range rows {
+		lesson, err := types.FromMap[types.Lesson](row)
+		if err != nil {
+			continue
+		}
+		out = append(out, lesson)
+	}
+	return out, nil
+}
+
 // SaveLessons writes the confirmed lessons of the machine.
 //
 // The lessons are written as they are: the file of the lessons holds

@@ -56,6 +56,8 @@ func main() {
 		os.Exit(runSync(args))
 	case "source":
 		os.Exit(runSource(args))
+	case "status":
+		os.Exit(runStatus(args))
 	case "history":
 		os.Exit(runHistory(args))
 	case "checklist":
