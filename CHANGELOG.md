@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The plan says why every task is where it is.** The order of the work
+  is read out of the tasks every time it is asked for, and the person of
+  the machine changes the priority at any moment. The person has to be
+  able to see why the order is the order it is: the priority is the
+  order, the walls are the waits, and the forecast is what the history
+  of the machine says.
+
+  A plan that cannot be explained is a plan that cannot be trusted.
+
 * **One place where the person of the machine sees the state of the
   machine.** The command `dev aipdlc status` says what is going to be
   done, what the machine learned, what waits for a person, what went

@@ -111,6 +111,8 @@ func openStore() *store.Store {
 func runPlan(args []string) int {
 	flags := flag.NewFlagSet("plan", flag.ExitOnError)
 	asJSON := flags.Bool("json", false, "print the plan as JSON")
+	explain := flags.Bool("explain", false,
+		"say why every task is where it is — the order, the walls and the forecast")
 	flags.Parse(args)
 
 	s := openStore()
@@ -124,6 +126,11 @@ func runPlan(args []string) int {
 		history = nil
 	}
 	plan := planner.Build(tasks, history)
+
+	if *explain {
+		printPlanExplained(plan)
+		return 0
+	}
 
 	if *asJSON {
 		payload := map[string]any{
@@ -527,3 +534,52 @@ func humanDuration(seconds int) string {
 var _ = exec.Command
 var _ = filepath.Join
 var _ = time.Now
+
+// printPlanExplained says why every task is where it is.
+//
+// The order of the work is read out of the tasks every time it is asked
+// for, and the person of the machine changes the priority at any
+// moment. The person has to be able to see why the order is the order
+// it is: the priority is the order, the walls are the waits, and the
+// forecast is what the history of the machine says.
+//
+// A plan that cannot be explained is a plan that cannot be trusted.
+func printPlanExplained(plan planner.Plan) {
+	fmt.Println("The plan of the work:")
+
+	if len(plan.Positions) == 0 {
+		fmt.Println("  there is no work")
+		return
+	}
+
+	for i, position := range plan.Positions {
+		task := position.Task
+
+		wall := "no wall"
+		if len(position.WaitingFor) > 0 {
+			wall = "waits for " + strings.Join(position.WaitingFor, ", ")
+		}
+
+		forecast := "the machine has no history of this kind of work"
+		if position.Known {
+			forecast = fmt.Sprintf("the machine expects %dm %ds of it",
+				position.Forecast/60, position.Forecast%60)
+		}
+
+		fmt.Printf("%d. %-10s priority %-4d %s\n", i+1, task.ID, task.Priority, task.Title)
+		fmt.Printf("   order:  the priority is %d, and the smaller the number the earlier the task\n", task.Priority)
+		fmt.Printf("   wall:   %s\n", wall)
+		fmt.Printf("   time:   %s\n", forecast)
+		if task.Owner != "" {
+			fmt.Printf("   owner:  %s\n", task.Owner)
+		}
+	}
+
+	if len(plan.Cycles) > 0 {
+		fmt.Println()
+		fmt.Println("The work waits for itself — the walls of these tasks form a circle:")
+		for _, cycle := range plan.Cycles {
+			fmt.Printf("  %s\n", strings.Join(cycle, " -> "))
+		}
+	}
+}
