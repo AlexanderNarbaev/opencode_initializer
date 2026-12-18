@@ -32,6 +32,19 @@
 
 ### Added
 
+* **The work of the machine is measured, and the measurement says what it
+  does not know.** The registry of the scenarios says what is measured
+  and how much every measurement weighs; the runner says what the
+  measurements are, at this moment, in the state of the machine.
+
+  A metric that cannot be measured is not a zero: the machine without
+  incidents has no incident-to-lesson rate, and a score that says zero
+  would say that the machine never learned — which is not the same as
+  saying that there was nothing to learn from.
+
+  The runner reads the state and does not change it: the evaluation is a
+  reading, and a reading that changes what it reads is not a reading.
+
 * **The person confirms a lesson from the panel of the web.** The
   buttons are only on the lessons that wait for a person, and the person
   is asked for their name: a lesson that nobody confirmed is a guess,
