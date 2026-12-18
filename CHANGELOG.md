@@ -32,6 +32,17 @@
 
 ### Added
 
+* **The panel of the terminal shows the lessons of the machine.** The
+  lessons that a person confirmed and the lessons that wait for a person
+  are told apart: a candidate is a guess, and the person of the machine
+  has to see which of the two they are looking at.
+
+  The panel also finds the tree of the project again. The panel is
+  started from anywhere — from the home of the person, from the
+  directory of a temporary file — and the tree of the project is where
+  the panel was built. The name of the tree is read from the
+  configuration of the machine.
+
 * **The packages of the image are fetched by their archive and checked
   against its sum.** The name of a package is a name that moves, and the
   archive of the package is the program that runs on the machine. The

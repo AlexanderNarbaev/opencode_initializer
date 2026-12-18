@@ -159,8 +159,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.activeTab = 7
 			return m, nil
 		case "9", "F9":
-			// The last tab is the health of the machine: what is wrong
-			// with it, and what to run about it.
+			// The health of the machine: what is wrong with it, and what
+			// to run about it.
+			m.activeTab = len(m.tabs) - 3
+			return m, nil
+		case "0", "F10":
+			// The plan of the work: what is going to be done, in what
+			// order, and what each task waits for.
+			m.activeTab = len(m.tabs) - 2
+			return m, nil
+		case "-", "F11":
+			// The lessons of the machine: what it learned, and which of
+			// them a person confirmed.
 			m.activeTab = len(m.tabs) - 1
 			return m, nil
 
@@ -277,7 +287,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// The plan of the work comes from the core of the system: the
 		// panel of the terminal and the panel of the web read the same
 		// plan, and the console of the system reads it too.
-		m.tables[len(m.tables)-1].SetRows(fetchPlan())
+		m.tables[len(m.tables)-2].SetRows(fetchPlan())
+		m.tables[len(m.tables)-1].SetRows(fetchLessons())
 		m.tables[6].SetRows(msg.infra)
 		m.tables[7].SetRows(msg.grafana)
 		m.logsLines = msg.logs
@@ -372,7 +383,9 @@ func (m model) View() string {
 		content = m.infraView()
 	} else if m.activeTab == 1 {
 		content = m.pluginsView()
-	} else if m.activeTab == len(m.tabs)-1 {
+	} else if m.activeTab == len(m.tabs)-3 {
+		// The health of the machine: what is wrong with it, and what to
+		// run about it.
 		content = m.healthView()
 	} else {
 		content = m.tables[m.activeTab].View()
@@ -1470,6 +1483,49 @@ func isIsolated() bool {
 	return false
 }
 
+// fetchLessons reads the lessons of the machine from the registry.
+//
+// The lessons that a person confirmed and the lessons that wait for a
+// person are told apart: a candidate is a guess, and the person of the
+// machine has to see which of the two they are looking at.
+func fetchLessons() []table.Row {
+	var rows []table.Row
+
+	root := projectRoot()
+	for _, item := range []struct {
+		file  string
+		state string
+	}{
+		{"entries.jsonl", "confirmed"},
+		{"candidates.jsonl", "candidate"},
+	} {
+		raw, err := os.ReadFile(filepath.Join(root, "knowledge", item.file))
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(raw), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			var lesson struct {
+				Title      string `json:"title"`
+				ApprovedBy string `json:"approved_by"`
+				ProposedBy string `json:"proposed_by"`
+			}
+			if err := json.Unmarshal([]byte(line), &lesson); err != nil {
+				continue
+			}
+			who := lesson.ApprovedBy
+			if who == "" {
+				who = lesson.ProposedBy
+			}
+			rows = append(rows, table.Row{item.state, lesson.Title, who})
+		}
+	}
+	return rows
+}
+
 // fetchPlan reads the plan of the work from the core of the system.
 //
 // The core is the one program that builds the plan: the panel of the
@@ -1885,7 +1941,9 @@ func (m model) walView() string {
 // project, and the program prints the problems and the commands that
 // fix them.
 func (m model) healthView() string {
-	rows := m.tables[len(m.tables)-1]
+	// The table of the health is the third from the end: the plan and
+	// the lessons came after it.
+	rows := m.tables[len(m.tables)-3]
 
 	if len(rows.Rows()) > 0 {
 		return rows.View()
@@ -1937,21 +1995,94 @@ func (m model) healthView() string {
 // machine are in the project: the program walks up from the working
 // directory until it finds the file of the package of the project.
 func projectRoot() string {
-	dir, err := os.Getwd()
-	if err != nil {
-		return "."
+	// The tree of the project is found from the place the panel was
+	// started in, from the place the panel itself lives, and from the
+	// place the person named.
+	//
+	// The panel is often started from another directory — from the home
+	// of the person, or from the directory of a temporary file — and the
+	// tree of the project is where the panel was built, not where it
+	// was started. The person may also name the tree: the machine
+	// writes the place of the tree into its own configuration.
+	// The person may name the tree, and the configuration of the
+	// machine keeps the name: the machine wrote it there when it built
+	// the panel.
+	for _, named := range []string{
+		os.Getenv("OPENCODE_PROJECT_DIR"),
+		configValue("PROJECT_DIR"),
+	} {
+		if named == "" {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(named, "package.json")); err == nil {
+			return named
+		}
 	}
-	for i := 0; i < 6; i++ {
-		if _, err := os.Stat(filepath.Join(dir, "package.json")); err == nil {
-			return dir
+	//
+	// The panel is often started from another directory — from the
+	// home of the person, or from the directory of a temporary file —
+	// and the tree of the project is where the panel was built, not
+	// where it was started.
+	for _, start := range []string{workingDirectory(), programDirectory()} {
+		if start == "" {
+			continue
 		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
+		dir := start
+		for i := 0; i < 6; i++ {
+			if _, err := os.Stat(filepath.Join(dir, "package.json")); err == nil {
+				return dir
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
 		}
-		dir = parent
 	}
 	return "."
+}
+
+// configValue reads one value out of the configuration of the machine.
+//
+// The configuration of the machine is a file of lines of the form
+// NAME=value. The panel reads it for the places it needs — the tree of
+// the project, the ports of the services — and it reads nothing else.
+func configValue(name string) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	path := filepath.Join(home, ".config", "opencode-setup", "setup.conf")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, name+"=") {
+			continue
+		}
+		return strings.Trim(strings.TrimPrefix(line, name+"="), "\"'")
+	}
+	return ""
+}
+
+// workingDirectory is the directory the panel was started in.
+func workingDirectory() string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	return dir
+}
+
+// programDirectory is the directory the program of the panel lives in.
+func programDirectory() string {
+	executable, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return filepath.Dir(executable)
 }
 
 func (m model) pluginsView() string {
@@ -2053,7 +2184,7 @@ func main() {
 	// The tab of the plan is the last one: the tabs before it keep
 	// their numbers, and the person of the machine who learned them
 	// does not learn them again.
-	tabs := []string{"Services", "Plugins", "GPU", "Sessions", "Tasks", "Logs", "Infra", "Grafana", "Health", "Plan"}
+	tabs := []string{"Services", "Plugins", "GPU", "Sessions", "Tasks", "Logs", "Infra", "Grafana", "Health", "Plan", "Lessons"}
 
 	svcCols := []table.Column{
 		{Title: "Name", Width: 35},
@@ -2105,6 +2236,11 @@ func main() {
 		{Title: "Action", Width: 20},
 	}
 
+	lessonCols := []table.Column{
+		{Title: "State", Width: 12},
+		{Title: "Lesson", Width: 62},
+		{Title: "Who", Width: 22},
+	}
 	healthCols := []table.Column{
 		{Title: "What", Width: 52},
 		{Title: "Why", Width: 44},
@@ -2122,6 +2258,7 @@ func main() {
 		newTable(grafanaCols),
 		newTable(healthCols),
 		newTable(planCols),
+		newTable(lessonCols),
 	}
 
 	m := model{

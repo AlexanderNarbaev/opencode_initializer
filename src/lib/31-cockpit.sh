@@ -19,6 +19,18 @@ if [ ! -f "$BIN_PATH" ] || [ "$MODE" = "reinit" ]; then
     CGO_ENABLED=0 go build -ldflags="-s -w" -o "$BIN_PATH" . 2>/dev/null && \
       log "cockpit installed to $BIN_PATH" || \
       warn "cockpit build failed — check Go version (need 1.22+)"
+
+    # The place of the tree of the project is written into the
+    # configuration of the machine.
+    #
+    # The panel is started from anywhere — from the home of the person,
+    # from the directory of a temporary file — and it has to find the
+    # tree of the project to read the plan and the lessons of the
+    # machine. The configuration of the machine is the place that the
+    # person and the panel both read.
+    if command -v _set_config >/dev/null 2>&1 && [ -n "${SCRIPT_DIR:-}" ]; then
+      _set_config PROJECT_DIR "$SCRIPT_DIR" || true
+    fi
   else
     warn "cockpit: Go not found or source missing"
   fi
