@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The panel of the web shows what went wrong and what the machine does
+  about it.** The incidents are the things that went wrong, and the
+  checklist is what the machine does because of them. The panel shows
+  both: a person who sees the incident and does not see the rule cannot
+  say whether the machine learned anything.
+
+  The three routes of the machine that the panel did not read — the
+  tasks, the incidents and the checklist — are read now.
+
 * **The contracts and the core are checked for speaking the same
   shapes.** The shape of a thing is written twice — in the contract and
   in the core — and the two are written by hand, so they drift. A shape

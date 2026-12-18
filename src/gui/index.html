@@ -159,6 +159,14 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <h3>What the Machine Learned</h3>
     <div id="aipdlc-lessons">Loading...</div>
   </div>
+  <div class="card">
+    <h3>What Went Wrong</h3>
+    <div id="aipdlc-incidents">Loading...</div>
+  </div>
+  <div class="card">
+    <h3>The Rules of the Machine</h3>
+    <div id="aipdlc-checklist">Loading...</div>
+  </div>
 </div>
 
 <div class="section" id="model-manager">
@@ -382,7 +390,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcLessons();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -526,6 +534,60 @@ async function loadAipdlcLessons(){
 // a guess, and the name of the person who confirmed it is part of the
 // lesson. The registry of the machine is changed by the tool of the
 // registry, and the panel only shows what it said.
+// What went wrong, and what the machine does about it.
+//
+// The incidents are the things that went wrong, and the checklist is
+// what the machine does because of them. The panel shows both: a
+// person who sees the incident and does not see the rule cannot say
+// whether the machine learned anything.
+async function loadAipdlcIncidents(){
+  try{
+    const d=await fetch(API+'/aipdlc/incidents').then(r=>r.json());
+    const incidents=d.incidents||[];
+    if(!incidents.length){
+      document.getElementById('aipdlc-incidents').innerHTML=
+        '<div class="small">Nothing went wrong yet — an incident comes from the work.</div>';
+      return;
+    }
+    const rows=incidents.map(i=>{
+      const state=i.status==='resolved'
+        ?'<span class="badge badge-ok">resolved</span>'
+        :'<span class="badge badge-warn">open</span>';
+      return `<tr><td>${state}</td><td title="${esc(i.scenario||'')}">${esc(i.title||'')}</td>`+
+        `<td><span class="small">${esc(i.severity||'')}</span></td></tr>`;
+    }).join('');
+    document.getElementById('aipdlc-incidents').innerHTML=
+      '<table><thead><tr><th>State</th><th>What went wrong</th><th>Severity</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-incidents').innerHTML=
+      '<div class="small">The incidents of the machine could not be read.</div>';
+  }
+}
+
+// The rules of the machine.
+//
+// The checklist is what the machine checks before it says that the work
+// is done. It is written down here so that the person of the machine
+// can read the rules before the work is done, and not after.
+async function loadAipdlcChecklist(){
+  try{
+    const d=await fetch(API+'/aipdlc/checklist').then(r=>r.json());
+    const checklist=d.checklist||d;
+    const items=checklist.items||[];
+    if(!items.length){
+      document.getElementById('aipdlc-checklist').innerHTML=
+        '<div class="small">The machine has no rules yet.</div>';
+      return;
+    }
+    document.getElementById('aipdlc-checklist').innerHTML=
+      '<ul>'+items.map(i=>`<li>${esc(i)}</li>`).join('')+'</ul>';
+  }catch(e){
+    document.getElementById('aipdlc-checklist').innerHTML=
+      '<div class="small">The rules of the machine could not be read.</div>';
+  }
+}
+
 async function decideLesson(id, decision){
   if(!id) return;
   const who=prompt(decision==='approve'
@@ -881,7 +943,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcLessons();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcLessons();loadAipdlcIncidents();loadAipdlcChecklist();
 setInterval(loadOverview,15000);
 </script>
 </body>
