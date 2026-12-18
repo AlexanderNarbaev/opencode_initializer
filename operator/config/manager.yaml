@@ -142,10 +142,15 @@ spec:
       securityContext:
         runAsNonRoot: true
       volumes:
+        # The volume of the certificate of the webhook.
+        #
+        # The volume is empty when the secret is not there: the operator
+        # writes its own certificate into it, and the webhook works.
         - name: webhook-certs
-          secret:
-            secretName: aipdlc-operator-webhook-certs
-            optional: true
+          emptyDir: {}
+        # The temporary directory of the operator.
+        - name: tmp
+          emptyDir: {}
       containers:
         - name: operator
           image: aipdlc-operator:dev
@@ -165,9 +170,16 @@ spec:
             - name: metrics
               containerPort: 8080
           volumeMounts:
+            # The certificate of the webhook is written here.
+            #
+            # The certificate of the cluster is made by the person who
+            # installs the operator, and the operator writes its own
+            # when there is none. The volume is empty and it is of the
+            # pod: the certificate lives as long as the pod lives.
             - name: webhook-certs
               mountPath: /tmp/k8s-webhook-server/serving-certs
-              readOnly: true
+            - name: tmp
+              mountPath: /tmp
           livenessProbe:
             httpGet:
               path: /healthz

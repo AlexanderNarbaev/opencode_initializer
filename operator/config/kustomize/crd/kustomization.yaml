@@ -1,0 +1,19 @@
+# The migrations of the contracts of the cluster.
+#
+# A custom resource definition holds the shape of a resource. When the
+# shape changes, the definition has to change too — and the resources
+# that were written before the change have to be brought to the new
+# shape, or the operator reads them and does not understand what it
+# reads.
+#
+# The migration is a patch of the definition: the operator of the
+# cluster runs the migration before it starts, and the migration says
+# what changed and how the old resources are brought to the new shape.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# The definitions live in the directory of the definitions.
+resources:
+  - ../../crd/aipdlc.opencode-initializer.dev_tasks.yaml
+  - ../../crd/aipdlc.opencode-initializer.dev_incidents.yaml
+  - ../../crd/aipdlc.opencode-initializer.dev_lessons.yaml

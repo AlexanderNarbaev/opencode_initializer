@@ -645,16 +645,6 @@ func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		metricRuns.WithLabelValues(executor)
 	}
 
-	// The finalizer of the task.
-	//
-	// When a task is deleted, its job is deleted with it — and the job
-	// holds the pod of the agent, and the pod holds the work of the
-	// agent. A task that is deleted and leaves its job behind is a task
-	// whose agent keeps working for a task that is not there.
-	if err := r.setupFinalizer(mgr); err != nil {
-		return err
-	}
-
 	// The webhook of the operator.
 	//
 	// The controller hears about the tasks that are changed, and it does
@@ -677,20 +667,6 @@ func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
 // The finalizer of the task is the name of the mark that the operator
 // leaves on the task while it cleans up after it.
 const taskFinalizer = "aipdlc.opencode-initializer.dev/cleanup"
-
-// setupFinalizer tells the controller to clean up after the task.
-//
-// The controller watches the tasks, and it is told to look at the tasks
-// that are being deleted: the job of a deleted task is deleted with it.
-func (r *TaskReconciler) setupFinalizer(mgr ctrl.Manager) error {
-	if err := ctrl.NewControllerManagedBy(mgr).
-		For(&v1alpha1.Task{}).
-		Owns(&batchv1.Job{}).
-		Complete(r); err != nil {
-		return err
-	}
-	return nil
-}
 
 // cleanup removes the resources of the task that is being deleted.
 //
