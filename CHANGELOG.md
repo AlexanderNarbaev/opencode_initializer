@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The packages of the image are fetched by their archive and checked
+  against its sum.** The name of a package is a name that moves, and the
+  archive of the package is the program that runs on the machine. The
+  sum of the archive is checked before the archive is unpacked.
+
+  The same holds for the harness of the agent: it is fetched by its
+  archive, the archive is checked against the sum that the registry of
+  the tools holds, and only then it is installed.
+
 * **The pins of the images are checked for being current.** The images
   of the project are pinned by their hashes: a name of an image is a name
   that moves, and the image of the build is the program that builds the

@@ -48,7 +48,9 @@
     "dsh": {
       "version": "0.3.0-rc.3",
       "source": "https://registry.npmjs.org/@deepseek-ai/dsh",
-      "reason": "The harness of the agent. The version is named, because the program that reads the tree of the project must not fetch a moving version."
+      "reason": "The harness of the agent. The version is named, because the program that reads the tree of the project must not fetch a moving version.",
+      "sha256": "1a2b525d5892a1a5c76558d15d1cc599b2dae3c4fe5266e27172c3d15ddc7b8d",
+      "archive_url": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-{version}.tgz"
     }
   }
 }

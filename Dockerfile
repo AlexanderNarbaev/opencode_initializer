@@ -131,8 +131,33 @@ RUN curl -fsSL --max-time 120 -o bcl.nupkg \
 # that carried the agent of the first line ran a configuration of the
 # second line, and the configuration was not read by it.
 WORKDIR /tmp
-RUN npm install -g npm@12.2.3
-RUN npm install -g @colbymchenry/codegraph@1.6.7
+
+# The packages of npm are fetched by their archive and checked against
+# the sum of the archive.
+#
+# The name of a package is a name that moves, and the archive of the
+# package is the program that runs on the machine. The sum is the sum
+# of the archive of that version, and it is checked before the archive
+# is unpacked.
+ARG NPM_VERSION=12.2.3
+ARG NPM_SHA256=fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897
+RUN set -eux; \
+    curl --proto '=https' --tlsv1.2 -fsSL --connect-timeout 10 --max-time 300 \
+      "https://registry.npmjs.org/npm/-/npm-${NPM_VERSION}.tgz" \
+      -o /tmp/npm.tgz; \
+    echo "${NPM_SHA256}  /tmp/npm.tgz" | sha256sum --check --strict; \
+    npm install -g "/tmp/npm.tgz"; \
+    rm -f /tmp/npm.tgz
+
+ARG CODEGRAPH_VERSION=1.6.7
+ARG CODEGRAPH_SHA256=9099b4baa4287111f085feae21804dc9a4c57e83710204004ae83b0e3ef8133d
+RUN set -eux; \
+    curl --proto '=https' --tlsv1.2 -fsSL --connect-timeout 10 --max-time 300 \
+      "https://registry.npmjs.org/@colbymchenry/codegraph/-/codegraph-${CODEGRAPH_VERSION}.tgz" \
+      -o /tmp/codegraph.tgz; \
+    echo "${CODEGRAPH_SHA256}  /tmp/codegraph.tgz" | sha256sum --check --strict; \
+    npm install -g "/tmp/codegraph.tgz"; \
+    rm -f /tmp/codegraph.tgz
 RUN curl -fsSL --connect-timeout 10 --max-time 300 \
          "https://github.com/anomalyco/opencode/releases/download/v2.4.4/opencode-linux-x64.tar.gz" \
          -o /tmp/opencode.tar.gz \

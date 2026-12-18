@@ -272,7 +272,26 @@ for entry in data.get('plugins') or []:
   dsh_version="$(sed -nE '/"dsh"[[:space:]]*:/,/}/ s/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
     "$HAR_PROJECT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1 || true)"
   if [ -n "$dsh_version" ]; then
-    npm install -g "@deepseek-ai/dsh@${dsh_version}" 2>&1 | tail -3
+    # The archive of the harness is checked against the sum that the
+    # registry of the tools holds.
+    #
+    # The name of the package is a name that moves, and the archive of
+    # the package is the program that runs on the machine.
+    local dsh_sha dsh_tmp
+    dsh_sha="$(sed -nE '/"dsh"[[:space:]]*:/,/}/ s/.*"sha256"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
+      "$HAR_PROJECT_DIR/src/data/tool-versions.json" 2>/dev/null | head -1 || true)"
+    if [ -z "$dsh_sha" ]; then
+      warn "the registry of the tools does not carry the sum of the harness"
+      return 0
+    fi
+    dsh_tmp="$(mktemp "${TMPDIR:-/tmp}/dsh.XXXXXX.tgz")"
+    if _curl "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-${dsh_version}.tgz" "$dsh_tmp" >/dev/null 2>&1 \
+       && echo "${dsh_sha}  ${dsh_tmp}" | sha256sum --check --strict >/dev/null 2>&1; then
+      npm install -g "$dsh_tmp" 2>&1 | tail -3
+    else
+      warn "the archive of the harness did not arrive or does not match its sum"
+    fi
+    rm -f "$dsh_tmp" 2>/dev/null || true
   else
     warn "the registry of the tools does not carry the version of the harness"
   fi

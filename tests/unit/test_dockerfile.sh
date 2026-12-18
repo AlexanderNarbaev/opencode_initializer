@@ -85,12 +85,32 @@ fi
 #
 # The packages were installed with the name of the newest release, and
 # the image of the project was then not the same image on two days.
+#
+# The package may be named by the archive that is checked against its
+# sum, and the archive carries its version in the ARG of the file.
 while IFS= read -r line; do
   package="$(printf '%s' "$line" | sed -n 's/.*npm install -g \([^ ]*\).*/\1/p')"
   [ -n "$package" ] || continue
   case "$package" in
     *@*) ;;
-    *) no "the package $package of the image has no version" ;;
+    *)
+      # The archive of the package: the version of the package is named
+      # by the ARG of the file, and the sum of the archive is checked
+      # before the archive is unpacked.
+      archive="$(printf '%s' "$package" | tr -d '";' | sed -n 's/.*\///p')"
+      case "$archive" in
+        npm.tgz|codegraph.tgz)
+          if grep -qE "^ARG (NPM|CODEGRAPH)_VERSION=" "$DOCKERFILE"; then
+            ok "the package $archive of the image is named by a version"
+          else
+            no "the package $archive of the image has no version"
+          fi
+          ;;
+        *)
+          no "the package $package of the image has no version"
+          ;;
+      esac
+      ;;
   esac
 done < <(grep -E 'npm install -g' "$DOCKERFILE" || true)
 
