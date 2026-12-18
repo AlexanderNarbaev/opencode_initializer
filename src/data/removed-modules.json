@@ -260,5 +260,13 @@
       "name": "99-harness-verify.sh",
       "last_commit": "088f32be 2026-10-26"
     }
+  ],
+  "files": [
+    {
+      "name": "src/data/skill-registry.json",
+      "module": "62-skill-registry.sh",
+      "last_commit": "2ca86735 2026-09-16",
+      "reason": "the registry of the skills of the module that was removed; the skills of the project live in .opencode/skills, and the file named skills that the project does not have"
+    }
   ]
 }
