@@ -156,6 +156,10 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <div id="aipdlc-plan">Loading...</div>
   </div>
   <div class="card">
+    <h3>The Work and Who Owns It</h3>
+    <div id="aipdlc-tasks">Loading...</div>
+  </div>
+  <div class="card">
     <h3>What the Machine Learned</h3>
     <div id="aipdlc-lessons">Loading...</div>
   </div>
@@ -390,7 +394,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -534,6 +538,43 @@ async function loadAipdlcLessons(){
 // a guess, and the name of the person who confirmed it is part of the
 // lesson. The registry of the machine is changed by the tool of the
 // registry, and the panel only shows what it said.
+// The work and who owns it.
+//
+// The tasks are the work: their state, their owner and the walls they
+// wait for. The panel says who owns a task, because a task without an
+// owner is a task that nobody does.
+async function loadAipdlcTasks(){
+  try{
+    const d=await fetch(API+'/aipdlc/tasks').then(r=>r.json());
+    const tasks=d.tasks||[];
+    if(!tasks.length){
+      document.getElementById('aipdlc-tasks').innerHTML=
+        '<div class="small">There is no work yet — the work comes from the sources or from the person.</div>';
+      return;
+    }
+    const rows=tasks.map(t=>{
+      const state=t.status
+        ?`<span class="badge badge-ok">${esc(t.status)}</span>`
+        :'<span class="badge badge-warn">—</span>';
+      const walls=(t.depends_on||[]).length
+        ?`<span class="small">${esc((t.depends_on||[]).join(', '))}</span>`
+        :'<span class="small">—</span>';
+      const owner=t.owner
+        ?`<span class="small">${esc(t.owner)}</span>`
+        :'<span class="small">nobody</span>';
+      return `<tr><td>${state}</td><td>${esc(t.id||'')}</td>`+
+        `<td title="${esc(t.description||'')}">${esc(t.title||'')}</td>`+
+        `<td>${owner}</td><td>${walls}</td></tr>`;
+    }).join('');
+    document.getElementById('aipdlc-tasks').innerHTML=
+      '<table><thead><tr><th>State</th><th>Task</th><th>What</th><th>Owner</th><th>Wall</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-tasks').innerHTML=
+      '<div class="small">The work of the machine could not be read.</div>';
+  }
+}
+
 // What went wrong, and what the machine does about it.
 //
 // The incidents are the things that went wrong, and the checklist is
@@ -943,7 +984,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcLessons();loadAipdlcIncidents();loadAipdlcChecklist();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcLessons();loadAipdlcIncidents();loadAipdlcChecklist();
 setInterval(loadOverview,15000);
 </script>
 </body>

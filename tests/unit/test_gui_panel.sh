@@ -94,7 +94,7 @@ done
 #
 # The person of the machine has to be able to see what is going to be
 # done and what the machine keeps from the things that went wrong.
-for id in aipdlc-plan aipdlc-lessons aipdlc-incidents aipdlc-checklist; do
+for id in aipdlc-plan aipdlc-tasks aipdlc-lessons aipdlc-incidents aipdlc-checklist; do
   if grep -q "id=\"$id\"" "$PAGE"; then
     ok "the panel has the card $id"
   else
@@ -103,7 +103,7 @@ for id in aipdlc-plan aipdlc-lessons aipdlc-incidents aipdlc-checklist; do
 done
 
 # The cards are filled when the page opens.
-for loader in loadAipdlcPlan loadAipdlcLessons loadAipdlcIncidents loadAipdlcChecklist; do
+for loader in loadAipdlcPlan loadAipdlcTasks loadAipdlcLessons loadAipdlcIncidents loadAipdlcChecklist; do
   if grep -q "$loader();" "$PAGE"; then
     ok "the panel calls $loader"
   else
