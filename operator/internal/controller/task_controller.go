@@ -106,6 +106,11 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 		return ctrl.Result{}, err
 	}
 
+	// The task is being deleted: the resources of the task go with it.
+	if !task.DeletionTimestamp.IsZero() {
+		return ctrl.Result{}, r.cleanup(ctx, task)
+	}
+
 	// The task of the machine is not the task of the cluster: the
 	// executor says where the work is done, and the controller of the
 	// cluster does not touch the work of the machine.
@@ -117,6 +122,16 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 	err := r.Get(ctx, types.NamespacedName{Name: task.Name, Namespace: r.namespace()}, job)
 	if err != nil && !apierrors.IsNotFound(err) {
 		return ctrl.Result{}, err
+	}
+
+	// The mark of the operator is put on the task while it is alive, so
+	// that the operator is told when the task is deleted.
+	if !containsString(task.Finalizers, taskFinalizer) {
+		task.Finalizers = append(task.Finalizers, taskFinalizer)
+		if err := r.Update(ctx, task); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{RequeueAfter: waitFor}, nil
 	}
 
 	switch {
@@ -630,6 +645,16 @@ func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		metricRuns.WithLabelValues(executor)
 	}
 
+	// The finalizer of the task.
+	//
+	// When a task is deleted, its job is deleted with it — and the job
+	// holds the pod of the agent, and the pod holds the work of the
+	// agent. A task that is deleted and leaves its job behind is a task
+	// whose agent keeps working for a task that is not there.
+	if err := r.setupFinalizer(mgr); err != nil {
+		return err
+	}
+
 	// The webhook of the operator.
 	//
 	// The controller hears about the tasks that are changed, and it does
@@ -647,6 +672,80 @@ func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&v1alpha1.Task{}).
 		Owns(&batchv1.Job{}).
 		Complete(r)
+}
+
+// The finalizer of the task is the name of the mark that the operator
+// leaves on the task while it cleans up after it.
+const taskFinalizer = "aipdlc.opencode-initializer.dev/cleanup"
+
+// setupFinalizer tells the controller to clean up after the task.
+//
+// The controller watches the tasks, and it is told to look at the tasks
+// that are being deleted: the job of a deleted task is deleted with it.
+func (r *TaskReconciler) setupFinalizer(mgr ctrl.Manager) error {
+	if err := ctrl.NewControllerManagedBy(mgr).
+		For(&v1alpha1.Task{}).
+		Owns(&batchv1.Job{}).
+		Complete(r); err != nil {
+		return err
+	}
+	return nil
+}
+
+// cleanup removes the resources of the task that is being deleted.
+//
+// The job of the task and the job of the checks of the task are deleted
+// with it, and the mark of the operator is taken off the task: the task
+// is deleted, and nothing of it is left in the cluster.
+func (r *TaskReconciler) cleanup(ctx context.Context, task *v1alpha1.Task) error {
+	for _, name := range []string{task.Name, task.Name + "-verdict"} {
+		job := &batchv1.Job{}
+		err := r.Get(ctx, types.NamespacedName{Name: name, Namespace: task.Namespace}, job)
+		if err != nil {
+			if apierrors.IsNotFound(err) {
+				continue
+			}
+			return err
+		}
+		// The pods of the job go with it.
+		policy := metav1.DeletePropagationBackground
+		if err := r.Delete(ctx, job, &client.DeleteOptions{PropagationPolicy: &policy}); err != nil {
+			if !apierrors.IsNotFound(err) {
+				return err
+			}
+		}
+	}
+
+	// The mark of the operator is taken off the task.
+	if containsString(task.Finalizers, taskFinalizer) {
+		task.Finalizers = removeString(task.Finalizers, taskFinalizer)
+		if err := r.Update(ctx, task); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// containsString says whether the list holds the name.
+func containsString(list []string, name string) bool {
+	for _, item := range list {
+		if item == name {
+			return true
+		}
+	}
+	return false
+}
+
+// removeString takes the name out of the list.
+func removeString(list []string, name string) []string {
+	out := make([]string, 0, len(list))
+	for _, item := range list {
+		if item == name {
+			continue
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // setupWebhook tells the cluster to restart the pod of the agent when it

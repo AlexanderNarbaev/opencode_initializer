@@ -32,6 +32,12 @@
 
 ### Added
 
+* **The resources of a task go with the task.** A task that is deleted
+  and leaves its job behind is a task whose agent keeps working for a
+  task that is not there. The job of the task and the job of the checks
+  of the task are deleted with it, and the mark of the operator is
+  taken off the task.
+
 * **The operator hears about the pods that died with their node.** The
   controller hears about the tasks that are changed, and it did not hear
   about the pods that were killed. A pod that was killed with its node

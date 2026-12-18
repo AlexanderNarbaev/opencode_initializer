@@ -200,3 +200,23 @@ func TestTheWebhookLetsThePodBeRestarted(t *testing.T) {
 		t.Fatal("the pod of the agent must be allowed to be restarted")
 	}
 }
+
+func TestTheCleanupTakesTheMarkOfTheOperatorOff(t *testing.T) {
+	// The mark of the operator is on the task while it is alive, and it
+	// is taken off when the task is cleaned up: a task that is deleted
+	// and keeps the mark of the operator is a task that the operator
+	// watches for ever.
+	list := []string{"other/one", taskFinalizer, "other/two"}
+
+	if !containsString(list, taskFinalizer) {
+		t.Fatal("the mark of the operator must be found in the list")
+	}
+
+	cleaned := removeString(list, taskFinalizer)
+	if containsString(cleaned, taskFinalizer) {
+		t.Fatal("the mark of the operator must be taken off")
+	}
+	if len(cleaned) != 2 {
+		t.Fatalf("the other marks must stay, got %v", cleaned)
+	}
+}
