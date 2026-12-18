@@ -185,6 +185,27 @@ jobs:
       # than the person who reads the new one. The step is careful about
       # the files that are there: it adds what is missing and it does not
       # touch what is already there.
+      # The image of the operator of the cluster.
+      #
+      # The image travels with the release, so that the operator of a
+      # real cluster can be started without building it: the image is
+      # loaded into the cluster and the manifests are applied.
+      - name: The image of the operator
+        run: |
+          set -euo pipefail
+          version="${{ steps.tag.outputs.version }}"
+          docker build \
+            --file operator/Dockerfile \
+            --tag "aipdlc-operator:${version}" \
+            --tag "aipdlc-operator:latest" \
+            operator
+          # The image is saved as an archive of the layers, and the
+          # archive is what the cluster loads.
+          docker save "aipdlc-operator:${version}" \
+            | gzip -9 > "aipdlc-operator-${version}.tar.gz"
+          sha256sum "aipdlc-operator-${version}.tar.gz" \
+            > "aipdlc-operator-${version}.tar.gz.sha256"
+
       - name: The release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -198,6 +219,17 @@ jobs:
           assets=("$archive" "${archive}.sha256" "${archive}.sig" "${archive}.pem" \
                   "${archive}.intoto.jsonl")
           [ -f "sbom-${VERSION}.spdx.json" ] && assets+=("sbom-${VERSION}.spdx.json")
+
+          # The image of the operator of the cluster.
+          #
+          # The image is not signed separately: it is inside the archive
+          # of the release, and the archive is signed. The sum of the
+          # image is beside it, for the person who loads it into a
+          # cluster.
+          image="aipdlc-operator-${VERSION}.tar.gz"
+          if [ -f "$image" ]; then
+            assets+=("$image" "${image}.sha256")
+          fi
 
           for asset in "${assets[@]}"; do
             if [ ! -f "$asset" ]; then

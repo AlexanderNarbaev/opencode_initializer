@@ -32,6 +32,14 @@
 
 ### Added
 
+* **The image of the operator of the cluster travels with the release.**
+  The operator of a real cluster can be started without building it: the
+  image is loaded into the cluster and the manifests are applied.
+
+  The image is inside the archive of the release, and the archive is
+  signed. The sum of the image is beside it, for the person who loads it
+  into a cluster.
+
 * **The panel of the terminal shows the lessons of the machine.** The
   lessons that a person confirmed and the lessons that wait for a person
   are told apart: a candidate is a guess, and the person of the machine
