@@ -1011,17 +1011,27 @@ cmd_aipdlc() {
   # The memory is one memory: the lessons that a person confirmed on
   # the machine are the lessons of the cluster as well. The direction is
   # chosen by the person who runs the command.
-  if [ "${1:-}" = "sync" ]; then
-    shift
-    if [ ! -x "$SCRIPTS_DIR/core/bin/aipdlc" ]; then
-      (cd "$SCRIPTS_DIR/core" && go build -o bin/aipdlc ./cmd/aipdlc) 2>/dev/null || {
-        err "the core of the system did not build — go is needed"
-        return 1
-      }
-    fi
-    "$SCRIPTS_DIR/core/bin/aipdlc" sync "$@"
-    return $?
-  fi
+  #
+  # The commands of the core of the system.
+  #
+  # The core is the one program that knows the state of the machine, and
+  # the commands that ask it about the state go to it. The tool of the
+  # registry is the one that writes the registry, and the commands that
+  # write it go to the tool.
+  case "${1:-}" in
+    sync|status|plan|tasks|verify|run|source|history|checklist|rules)
+      command="$1"
+      shift
+      if [ ! -x "$SCRIPTS_DIR/core/bin/aipdlc" ]; then
+        (cd "$SCRIPTS_DIR/core" && go build -o bin/aipdlc ./cmd/aipdlc) 2>/dev/null || {
+          err "the core of the system did not build — go is needed"
+          return 1
+        }
+      fi
+      "$SCRIPTS_DIR/core/bin/aipdlc" "$command" "$@"
+      return $?
+      ;;
+  esac
   # The registry of the work and the registry of the lessons.
   #
   # The tool is a Python program of the project, and it is a program of
