@@ -267,6 +267,76 @@
       "module": "62-skill-registry.sh",
       "last_commit": "2ca86735 2026-09-16",
       "reason": "the registry of the skills of the module that was removed; the skills of the project live in .opencode/skills, and the file named skills that the project does not have"
+    },
+    {
+      "name": "scripts/apply-autonomy-policy.py",
+      "last_commit": "b4e4ae92 2026-10-12",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/apply-context-model.py",
+      "last_commit": "78ed7c14 2026-10-12",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/apply-adoption-quickwins.py",
+      "last_commit": "2ee4e3c6 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/apply-audit-fixes.py",
+      "last_commit": "834c400c 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/fix-context-1m.py",
+      "last_commit": "e3748415 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/fix-dcp-options.py",
+      "last_commit": "319a88f9 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/fix-v1-all-projects.py",
+      "last_commit": "319a88f9 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/fix-v1-config.py",
+      "last_commit": "319a88f9 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/fix-v1-schema.py",
+      "last_commit": "319a88f9 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/patch-health.py",
+      "last_commit": "e7f973dd 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/remove-context-limits.py",
+      "last_commit": "3bf5f555 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/remove-dcp-from-v1.py",
+      "last_commit": "0694cf12 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/restore-dcp-v1.py",
+      "last_commit": "2ee4e3c6 2026-10-16",
+      "reason": "a one-time migration of the configuration of OpenCode V1; the machine runs OpenCode V2 now, and the migration turns the configuration back into the shape that V2 does not read"
+    },
+    {
+      "name": "scripts/generate-docs.py",
+      "last_commit": "e4236bd7 2026-09-12",
+      "reason": "a generator of documentation that called no model and was called by nothing; the documentation of the project is written by the people of the project"
     }
   ]
 }
