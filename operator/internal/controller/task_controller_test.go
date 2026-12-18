@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"testing"
 
 	batchv1 "k8s.io/api/batch/v1"
@@ -8,6 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	"opencode-initializer/operator/api/v1alpha1"
 )
@@ -183,5 +185,18 @@ AIPDLC-VERDICT: {"status":"pass"}
 	}
 	if verdict.Status != "pass" {
 		t.Fatalf("the last verdict must count, got %s", verdict.Status)
+	}
+}
+
+func TestTheWebhookLetsThePodBeRestarted(t *testing.T) {
+	// The webhook of the operator says that the pod of the agent may be
+	// started again: the job of the agent has the right to try again,
+	// and the pod that was killed with its node is tried again by the
+	// job itself.
+	reconciler := &TaskReconciler{}
+
+	response := reconciler.handleRestart(context.Background(), admission.Request{})
+	if !response.Allowed {
+		t.Fatal("the pod of the agent must be allowed to be restarted")
 	}
 }

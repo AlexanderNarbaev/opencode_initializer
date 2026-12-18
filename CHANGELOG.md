@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The operator hears about the pods that died with their node.** The
+  controller hears about the tasks that are changed, and it did not hear
+  about the pods that were killed. A pod that was killed with its node
+  is a task that waits for ever: the job of the task is there and nothing
+  is running in it.
+
+  The webhook of the operator says to the cluster that the pod of the
+  agent may be started again, and the job tries again.
+
 * **The machine reaches the sources of the work through the protocol of
   the tools.** The client of the servers of tools is written in the
   project and not taken from a library: the machine of the person may

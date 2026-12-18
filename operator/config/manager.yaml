@@ -40,6 +40,11 @@ rules:
   - apiGroups: [""]
     resources: ["events"]
     verbs: ["create", "patch"]
+  # The webhook of the operator: it has to be able to say that a pod of
+  # the agent may be started again.
+  - apiGroups: ["admissionregistration.k8s.io"]
+    resources: ["mutatingwebhookconfigurations"]
+    verbs: ["get", "list", "watch", "update", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -74,6 +79,48 @@ spec:
       port: 8080
       targetPort: 8080
 ---
+# The service of the webhook.
+#
+# The webhook is how the operator hears about the pods that died with
+# their node.
+apiVersion: v1
+kind: Service
+metadata:
+  name: aipdlc-operator-webhook
+  namespace: aipdlc
+  labels:
+    app.kubernetes.io/name: aipdlc-operator
+spec:
+  selector:
+    app.kubernetes.io/name: aipdlc-operator
+  ports:
+    - name: webhook
+      port: 443
+      targetPort: 9443
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: aipdlc-operator-webhook
+  labels:
+    app.kubernetes.io/name: aipdlc-operator
+webhooks:
+  - name: restart.aipdlc.opencode-initializer.dev
+    admissionReviewVersions: ["v1"]
+    sideEffects: None
+    failurePolicy: Ignore
+    clientConfig:
+      service:
+        name: aipdlc-operator-webhook
+        namespace: aipdlc
+        path: /restart-agent-pod
+    rules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+        scope: "Namespaced"
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -94,6 +141,11 @@ spec:
       serviceAccountName: aipdlc-operator
       securityContext:
         runAsNonRoot: true
+      volumes:
+        - name: webhook-certs
+          secret:
+            secretName: aipdlc-operator-webhook-certs
+            optional: true
       containers:
         - name: operator
           image: aipdlc-operator:dev
@@ -107,6 +159,15 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          ports:
+            - name: webhook
+              containerPort: 9443
+            - name: metrics
+              containerPort: 8080
+          volumeMounts:
+            - name: webhook-certs
+              mountPath: /tmp/k8s-webhook-server/serving-certs
+              readOnly: true
           livenessProbe:
             httpGet:
               path: /healthz

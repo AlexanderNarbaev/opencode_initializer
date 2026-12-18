@@ -22,6 +22,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	"opencode-initializer/operator/api/v1alpha1"
 	"opencode-initializer/operator/internal/controller"
@@ -69,10 +70,22 @@ func main() {
 
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
 
+	// The webhook of the operator.
+	//
+	// The webhook is how the operator hears about the pods that died
+	// with their node. Without it the job of the agent waits for ever:
+	// the job is there, and nothing is running in it.
+	webhookPort := 9443
+	webhookCertDir := "/tmp/k8s-webhook-server/serving-certs"
+
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:                 scheme,
 		Metrics:                metricsserver.Options{BindAddress: metricsAddr},
 		HealthProbeBindAddress: probeAddr,
+		WebhookServer: webhook.NewServer(webhook.Options{
+			Port:    webhookPort,
+			CertDir: webhookCertDir,
+		}),
 	})
 	if err != nil {
 		setupLog.Error(err, "the manager cannot be built")

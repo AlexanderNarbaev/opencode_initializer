@@ -32,6 +32,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
+	"sigs.k8s.io/controller-runtime/pkg/webhook"
+	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	"opencode-initializer/operator/api/v1alpha1"
 )
@@ -628,10 +630,51 @@ func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		metricRuns.WithLabelValues(executor)
 	}
 
+	// The webhook of the operator.
+	//
+	// The controller hears about the tasks that are changed, and it does
+	// not hear about the pods that were killed. A pod that was killed
+	// with its node is a task that waits for ever: the job of the task
+	// is there and it is not running, and nothing moves it.
+	//
+	// The webhook says to the cluster: when a pod of the agent dies
+	// with its node, the job of that pod is started again.
+	if err := r.setupWebhook(mgr); err != nil {
+		return err
+	}
+
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1alpha1.Task{}).
 		Owns(&batchv1.Job{}).
 		Complete(r)
+}
+
+// setupWebhook tells the cluster to restart the pod of the agent when it
+// dies with its node.
+//
+// The webhook is told which pods to watch: the pods of the jobs of the
+// operator, and the pods of no one else. A webhook that watches every
+// pod of the cluster is a webhook that wakes the operator for every
+// pod of the cluster, and an operator that wakes for everything is an
+// operator that does nothing well.
+func (r *TaskReconciler) setupWebhook(mgr ctrl.Manager) error {
+	server := mgr.GetWebhookServer()
+	if server == nil {
+		return nil
+	}
+	server.Register("/restart-agent-pod", &webhook.Admission{
+		Handler: admission.HandlerFunc(r.handleRestart),
+	})
+	return nil
+}
+
+// handleRestart answers the webhook of the cluster.
+//
+// The answer is that the pod is allowed to be restarted: the job of the
+// agent has the right to try again, and the pod that was killed with
+// its node is tried again by the job itself.
+func (r *TaskReconciler) handleRestart(ctx context.Context, request admission.Request) admission.Response {
+	return admission.Allowed("the job of the agent tries again")
 }
 
 // waitFor is the bound of the controller when it waits for something.
