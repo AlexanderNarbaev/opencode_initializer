@@ -1091,6 +1091,26 @@ A metric that cannot be measured is not a zero: the machine without
 incidents has no incident-to-lesson rate, and the runner says so
 instead of saying that the machine never learned.
 
+### The webhook of the operator wants the certificate of the cluster
+
+```bash
+# The certificate is made by the person who installs the operator.
+kubectl -n aipdlc create secret tls aipdlc-operator-webhook-certs \
+  --cert=tls.crt --key=tls.key
+```
+
+The operator makes a certificate of itself when there is none, and the
+webhook works — but the cluster does not trust a certificate that the
+operator signed itself, and the person who installs the operator makes
+one that the cluster trusts. The secret is mounted at the place the
+operator reads it from.
+
+The operator says in its log which of the two it has:
+
+```
+the certificate of the operator was made by the operator itself
+```
+
 ### The operator of the cluster is started from the release
 
 ```bash

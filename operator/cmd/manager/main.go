@@ -82,6 +82,7 @@ func main() {
 	webhookPort := 9443
 	webhookCertDir := "/tmp/k8s-webhook-server/serving-certs"
 	webhookService := "aipdlc-operator-webhook"
+	clusterCertDir := "/tmp/k8s-webhook-server/cluster-certs"
 
 	options := ctrl.Options{
 		Scheme:                 scheme,
@@ -115,21 +116,31 @@ func main() {
 	}
 
 	if !certificateThere {
-		// The operator makes a certificate of itself when there is
-		// none.
+		// The certificate of the cluster wins over the certificate of
+		// the operator.
 		//
 		// The certificate of the cluster is made by the person who
-		// installs the operator, and the cluster trusts that one. The
-		// certificate of the operator is for the operator itself: the
-		// webhook works, and the cluster does not trust it — and the
-		// person of the machine knows that from the log.
-		if err := certificate.Make(webhookCertDir, webhookService, namespace); err != nil {
-			setupLog.Error(err, "the certificate of the operator cannot be made")
-			os.Exit(1)
+		// installs the operator, and the cluster trusts that one. It
+		// is mounted beside the place where the operator writes its
+		// own, and it is copied over when it is there.
+		if copied := copyClusterCertificate(clusterCertDir, webhookCertDir); copied {
+			setupLog.Info("the certificate of the cluster was used",
+				"certificates", webhookCertDir)
+		} else {
+			// The operator makes a certificate of itself when there is
+			// none.
+			//
+			// The webhook works, and the cluster does not trust the
+			// certificate — and the person of the machine knows that
+			// from the log.
+			if err := certificate.Make(webhookCertDir, webhookService, namespace); err != nil {
+				setupLog.Error(err, "the certificate of the operator cannot be made")
+				os.Exit(1)
+			}
+			setupLog.Info("the certificate of the operator was made by the operator itself",
+				"certificates", webhookCertDir,
+				"note", "the certificate of the cluster is made by the person who installs the operator")
 		}
-		setupLog.Info("the certificate of the operator was made by the operator itself",
-			"certificates", webhookCertDir,
-			"note", "the certificate of the cluster is made by the person who installs the operator")
 	}
 
 	options.WebhookServer = webhook.NewServer(webhook.Options{
@@ -209,4 +220,29 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Println("the operator of the machine has stopped")
+}
+
+// copyClusterCertificate copies the certificate of the cluster over the
+// place where the operator writes its own.
+//
+// The certificate of the cluster is the one the cluster trusts, and it
+// is the one that has to be there. The copy is made only when both of
+// its files are there: half a certificate is not a certificate.
+func copyClusterCertificate(from string, to string) bool {
+	certificate, err := os.ReadFile(filepath.Join(from, "tls.crt"))
+	if err != nil {
+		return false
+	}
+	key, err := os.ReadFile(filepath.Join(from, "tls.key"))
+	if err != nil {
+		return false
+	}
+
+	if err := os.WriteFile(filepath.Join(to, "tls.crt"), certificate, 0o600); err != nil {
+		return false
+	}
+	if err := os.WriteFile(filepath.Join(to, "tls.key"), key, 0o600); err != nil {
+		return false
+	}
+	return true
 }
