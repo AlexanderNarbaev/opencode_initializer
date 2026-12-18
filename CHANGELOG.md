@@ -32,6 +32,13 @@
 
 ### Added
 
+* **The contracts and the core are checked for speaking the same
+  shapes.** The shape of a thing is written twice — in the contract and
+  in the core — and the two are written by hand, so they drift. A shape
+  that drifted is a shape that one of the two sides does not read: the
+  panel writes a task that the core does not understand, and the error
+  is found by the person whose work stopped.
+
 * **The tree of the project holds nothing that the rules forbid.** The
   registry of the rules was there and nothing read it — the file named
   what is not to be in the tree, and nothing checked the tree.
