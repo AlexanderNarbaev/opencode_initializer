@@ -1,7 +1,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { execSync, execFileSync, exec } = require('child_process');
+const { execSync, execFileSync, exec, spawnSync } = require('child_process');
 
 const rawPort = process.env.GUI_PORT || process.env.METRICS_EXPORTER_PORT || '4200';
 const PORT = parseInt(rawPort) || 4200;
@@ -109,6 +109,32 @@ function readAipdlcLessons() {
   const confirmed = readJsonl(path.join(root, 'knowledge', 'entries.jsonl'));
   const candidates = readJsonl(path.join(root, 'knowledge', 'candidates.jsonl'));
   return { confirmed, candidates };
+}
+
+// runLessonDecision confirms a lesson, or refuses it.
+//
+// The registry of the machine is changed by the tool of the registry,
+// and not by the panel: the tool checks the answer, and the panel only
+// shows it. The person who decides is named in the answer — a lesson
+// that nobody confirmed is a guess.
+function runLessonDecision(id, decision, who) {
+  const root = projectRoot();
+  const tool = path.join(root, 'scripts', 'aipdlc.py');
+  if (!fs.existsSync(tool)) {
+    return { ok: false, error: 'the tool of the registry is not there' };
+  }
+
+  const args = [tool, 'lesson', decision, id, '--by', who];
+  const result = spawnSync('python3', args, { cwd: root, encoding: 'utf8' });
+
+  if (result.error) {
+    return { ok: false, error: String(result.error.message || result.error) };
+  }
+  if (result.status !== 0) {
+    const message = (result.stderr || result.stdout || '').trim();
+    return { ok: false, error: message || 'the registry did not take the decision' };
+  }
+  return { ok: true, id, decision, who };
 }
 
 function readAipdlcChecklist() {
@@ -337,6 +363,48 @@ const server = http.createServer((req, res) => {
 
   if (api === '/aipdlc/checklist') {
     json(res, { checklist: readAipdlcChecklist() });
+    return;
+  }
+
+  // The person confirms a lesson, or refuses it.
+  //
+  // The panel does not write the registry itself: the tool of the
+  // registry does it, and the tool checks the answer. A panel that
+  // writes the registry directly is a second way to change the memory
+  // of the machine, and the second way does not check anything.
+  if (api === '/aipdlc/lesson' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      let payload = {};
+      try {
+        payload = body ? JSON.parse(body) : {};
+      } catch (e) {
+        json(res, { ok: false, error: 'the answer of the panel is not JSON' });
+        return;
+      }
+
+      const id = String(payload.id || '').trim();
+      const decision = String(payload.decision || '').trim();
+      const who = String(payload.who || '').trim();
+
+      if (!id) {
+        json(res, { ok: false, error: 'the lesson is not named' });
+        return;
+      }
+      if (decision !== 'approve' && decision !== 'reject') {
+        json(res, { ok: false, error: 'the decision is approve or reject' });
+        return;
+      }
+      if (!who) {
+        // A lesson is confirmed by a person, and the person is named.
+        json(res, { ok: false, error: 'the person who decides is not named' });
+        return;
+      }
+
+      const result = runLessonDecision(id, decision, who);
+      json(res, result);
+    });
     return;
   }
 

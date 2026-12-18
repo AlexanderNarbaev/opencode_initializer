@@ -111,6 +111,26 @@ for loader in loadAipdlcPlan loadAipdlcLessons; do
   fi
 done
 
+# The person confirms a lesson, or refuses it, from the panel.
+#
+# The buttons are only on the lessons that wait for a person, and the
+# person is asked for their name: a lesson that nobody confirmed is a
+# guess, and the name of the person who confirmed it is part of the
+# lesson.
+if grep -q "aipdlc/lesson" "$PAGE" && grep -q "decideLesson" "$PAGE"; then
+  ok "the panel confirms the lessons of the machine"
+else
+  no "the panel does not confirm the lessons of the machine"
+fi
+
+for word in approve reject; do
+  if grep -q "decideLesson('" "$PAGE" && grep -q "'$word'" "$PAGE"; then
+    ok "the panel has the button $word of a lesson"
+  else
+    no "the panel does not have the button $word of a lesson"
+  fi
+done
+
 # The panel reads the plan from the core of the system, and it does not
 # build the plan itself: the panel and the console cannot disagree.
 if grep -q "aipdlc/plan" "$PAGE" && grep -q "aipdlc/lessons" "$PAGE"; then

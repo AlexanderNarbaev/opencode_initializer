@@ -501,16 +501,55 @@ async function loadAipdlcLessons(){
         ?'<span class="badge badge-ok">confirmed</span>'
         :'<span class="badge badge-warn">waits for a person</span>';
       const who=kind==='approved'?(l.approved_by||''):(l.proposed_by||'');
+      // The buttons are only on the lessons that wait for a person: a
+      // lesson that is confirmed is confirmed, and there is nothing to
+      // ask about it again.
+      const buttons=kind==='approved'?'':
+        `<td><button class="btn btn-sm" onclick="decideLesson('${esc(l.id||'')}','approve')">confirm</button>`+
+        `<button class="btn btn-sm" onclick="decideLesson('${esc(l.id||'')}','reject')">refuse</button></td>`;
       return `<tr><td>${mark}</td><td title="${esc(l.lesson||'')}">${esc(l.title||'')}</td>`+
-        `<td><span class="small">${esc(who)}</span></td></tr>`;
+        `<td><span class="small">${esc(who)}</span></td>${buttons}</tr>`;
     };
     const body=candidates.map(l=>line(l,'candidate')).join('')+
       confirmed.map(l=>line(l,'approved')).join('');
-    const head='<table><thead><tr><th>State</th><th>Lesson</th><th>Who</th></tr></thead><tbody>';
+    const head='<table><thead><tr><th>State</th><th>Lesson</th><th>Who</th><th></th></tr></thead><tbody>';
     document.getElementById('aipdlc-lessons').innerHTML=head+body+'</tbody></table>';
   }catch(e){
     document.getElementById('aipdlc-lessons').innerHTML=
       '<div class="small">The lessons of the machine could not be read.</div>';
+  }
+}
+
+// The person confirms a lesson, or refuses it.
+//
+// The person is asked for their name: a lesson that nobody confirmed is
+// a guess, and the name of the person who confirmed it is part of the
+// lesson. The registry of the machine is changed by the tool of the
+// registry, and the panel only shows what it said.
+async function decideLesson(id, decision){
+  if(!id) return;
+  const who=prompt(decision==='approve'
+    ?'Who confirms this lesson? The name travels with the lesson.'
+    :'Who refuses this lesson? The name travels with the lesson.');
+  if(who===null) return;
+  if(!who.trim()){
+    toast('The person who decides is not named','#d1242f');
+    return;
+  }
+  try{
+    const d=await fetch(API+'/aipdlc/lesson',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id,decision,who:who.trim()})
+    }).then(r=>r.json());
+    if(d&&d.ok){
+      toast(decision==='approve'?'The lesson is confirmed':'The lesson is refused','#1f6feb');
+      loadAipdlcLessons();
+    }else{
+      toast((d&&d.error)||'The registry did not take the decision','#d1242f');
+    }
+  }catch(e){
+    toast('The registry did not take the decision','#d1242f');
   }
 }
 

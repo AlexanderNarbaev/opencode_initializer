@@ -32,6 +32,16 @@
 
 ### Added
 
+* **The person confirms a lesson from the panel of the web.** The
+  buttons are only on the lessons that wait for a person, and the person
+  is asked for their name: a lesson that nobody confirmed is a guess,
+  and the name of the person who confirmed it is part of the lesson.
+
+  The panel does not write the registry itself: the tool of the registry
+  does it, and the tool checks the answer. A panel that writes the
+  registry directly is a second way to change the memory of the machine,
+  and the second way does not check anything.
+
 * **The image of the operator of the cluster travels with the release.**
   The operator of a real cluster can be started without building it: the
   image is loaded into the cluster and the manifests are applied.
