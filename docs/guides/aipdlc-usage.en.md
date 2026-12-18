@@ -162,6 +162,32 @@ The panel reads the plan from the core of the system. The panel and the
 console cannot disagree: they are the same program looking at the same
 registry.
 
+## The state of the machine, in one command
+
+```bash
+dev aipdlc status
+```
+
+The command says everything at once: how much work there is, how many
+lessons were confirmed, how many wait for a person, how many incidents
+are open, and the rules the machine works by.
+
+```
+The state of the machine:
+  the work        3 task(s)
+                 running 1, pending 2
+  the lessons     2 confirmed, 1 waiting for a person
+  the incidents   4, 1 open
+  the rules       2 rule(s), 5 item(s) of the checklist
+
+The lessons that wait for a person:
+  L-004    Check that the plugin is installed once
+  Confirm one with: aipdlc lesson approve <ID> --by <person>
+```
+
+The command **reads** the registry and does not change it: the state is
+read, and a reading that changes what it reads is not a reading.
+
 ## The bounds
 
 - A lesson is confirmed by a person. There is no path that confirms it
