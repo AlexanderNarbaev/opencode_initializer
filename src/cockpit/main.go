@@ -112,6 +112,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.walContent = m.fetchWAL()
 			m.walScroll = 0
 			return m, nil
+		case "m":
+			// The memory of the machine travels to the cluster.
+			//
+			// The lessons that a person confirmed on the machine are the
+			// lessons of the cluster as well, and the person presses one
+			// key to send them there. The memory is one memory, and the
+			// places that hold it are two.
+			m.loading = true
+			m.configMsg = m.syncMemory()
+			m.configMsgTime = time.Now()
+			return m, tick()
 		case "c":
 			configPath := filepath.Join(homeDir, ".config", "opencode-setup", "setup.conf")
 			editor := os.Getenv("EDITOR")
@@ -398,7 +409,7 @@ func (m model) View() string {
 	if m.pluginMsg != "" && time.Since(m.pluginMsgTime) < 5*time.Second {
 		actionBar += styleGreen.Render(" "+m.pluginMsg) + " "
 	}
-	globalActions := styleGray.Render(" r:refresh  w:WAL  c:config ")
+	globalActions := styleGray.Render(" r:refresh  w:WAL  c:config  m:memory ")
 	help := "\n" + globalActions
 	if m.activeTab == 6 {
 		help += styleGray.Render(" ↑↓:select  s:start  k:stop  x:restart  enter:toggle")
@@ -1408,6 +1419,28 @@ func isIsolated() bool {
 		}
 	}
 	return false
+}
+
+// syncMemory sends the memory of the machine to the cluster.
+//
+// The core of the system does the work: the panel asks the core to
+// push the memory, and the core knows the protocol of the cluster. The
+// panel does not talk to the cluster itself — a second way to change
+// the memory of the machine is a second way that does not check
+// anything.
+func (m model) syncMemory() string {
+	binary := filepath.Join(projectRoot(), "core", "bin", "aipdlc")
+	if _, err := os.Stat(binary); err != nil {
+		return "the core of the system is not built"
+	}
+
+	command := exec.Command(binary, "sync", "--direction", "push")
+	command.Dir = projectRoot()
+	output, err := command.CombinedOutput()
+	if err != nil {
+		return "the memory did not reach the cluster: " + strings.TrimSpace(string(output))
+	}
+	return "the memory of the machine was sent to the cluster"
 }
 
 // fetchLessons reads the lessons of the machine from the registry.

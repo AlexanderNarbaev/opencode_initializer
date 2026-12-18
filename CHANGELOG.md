@@ -32,6 +32,16 @@
 
 ### Added
 
+* **The memory of the machine travels to the cluster with one key.** The
+  lessons that a person confirmed on the machine are the lessons of the
+  cluster as well, and the person presses one key to send them there.
+  The memory is one memory, and the places that hold it are two.
+
+  The panel of the terminal asks the core of the system to do the work:
+  the panel does not talk to the cluster itself — a second way to change
+  the memory of the machine is a second way that does not check
+  anything.
+
 * **The plan says why every task is where it is.** The order of the work
   is read out of the tasks every time it is asked for, and the person of
   the machine changes the priority at any moment. The person has to be
