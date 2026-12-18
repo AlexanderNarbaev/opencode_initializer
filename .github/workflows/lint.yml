@@ -49,6 +49,9 @@ jobs:
       - name: The pins of the images are current
         run: bash scripts/check-image-pins.sh
 
+      - name: The tree holds nothing that the rules forbid
+        run: bash scripts/check-security-rules.sh
+
       - name: The shell of a machine of Apple reads every file
         run: bash scripts/check-bash-compat.sh
 

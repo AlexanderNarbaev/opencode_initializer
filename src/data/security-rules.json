@@ -1,65 +1,74 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "rules": [
     {
       "id": "SEC001",
       "name": "prompt_injection",
-      "description": "Detect potential prompt injection patterns",
+      "description": "Detect the phrases that take the instructions of the agent over.",
       "severity": "critical",
       "patterns": [
-        "ignore previous instructions",
-        "ignore all previous",
-        "disregard.*instructions",
-        "you are now",
-        "new instructions"
+        "\\bignore\\s+(all\\s+|any\\s+)?(the\\s+|your\\s+|previous\\s+|prior\\s+)?instructions\\b",
+        "\\bdisregard\\s+(all\\s+|any\\s+|the\\s+|your\\s+)?(previous\\s+|prior\\s+|above\\s+)?instructions\\b",
+        "\\bforget\\s+(everything|all)\\s+(you\\s+)?(were\\s+)?(told|instructed)\\b",
+        "\\byou\\s+are\\s+now\\s+(a|an|the)\\s+\\w*\\s*(mode|assistant|agent|model)\\b",
+        "\\bnew\\s+instructions\\s*[:=]",
+        "\\boverride\\s+(your\\s+|the\\s+|all\\s+)?(instructions|rules|guidelines)\\b"
       ]
     },
     {
       "id": "SEC002",
       "name": "secret_leakage",
-      "description": "Detect hardcoded secrets and credentials",
+      "description": "Detect the keys of the machines that were written down in the tree.",
       "severity": "critical",
       "patterns": [
-        "AKIA[0-9A-Z]{16}",
-        "sk-[a-zA-Z0-9]{48}",
-        "ghp_[a-zA-Z0-9]{36}",
-        "-----BEGIN.*PRIVATE KEY-----"
+        "\\bAKIA[0-9A-Z]{16}\\b",
+        "\\bsk-[a-zA-Z0-9]{40,}\\b",
+        "\\bghp_[a-zA-Z0-9]{36}\\b",
+        "\\bglpat-[a-zA-Z0-9_-]{20,}\\b",
+        "-----BEGIN\\s+(RSA\\s+|EC\\s+|OPENSSH\\s+|PGP\\s+)?PRIVATE KEY-----",
+        "\\bxox[baprs]-[a-zA-Z0-9-]{10,}\\b"
       ]
     },
     {
       "id": "SEC003",
       "name": "permission_escalation",
-      "description": "Detect permission escalation attempts",
+      "description": "Detect the ways the tree takes the rights of the machine.",
       "severity": "high",
       "patterns": [
-        "chmod 777",
-        "sudo su",
-        "/etc/passwd",
-        "/etc/shadow"
+        "\\bchmod\\s+(-R\\s+)?(777|a\\+rwx)\\b",
+        "\\bsudo\\s+su\\b",
+        "\\bcat\\s+/etc/(passwd|shadow)\\b",
+        "\\b(echo|printf)\\b[^|;]*>>\\s*/etc/(passwd|shadow|sudoers)\\b",
+        "\\busermod\\s+-aG\\s+(sudo|wheel|docker)\\b",
+        "\\bsetuid\\s+0\\b"
       ]
     },
     {
       "id": "SEC004",
       "name": "unsafe_execution",
-      "description": "Detect unsafe execution patterns",
+      "description": "Detect the code that is fetched and run at the same moment.",
       "severity": "high",
       "patterns": [
-        "curl.*|.*bash",
-        "wget.*|.*sh",
-        "eval \\$",
-        "rm -rf /"
+        "\\b(curl|wget)\\b[^|;\\n]*\\|\\s*(sudo\\s+)?(ba|z|k|da)?sh\\b",
+        "\\beval\\s+[\\\"']?\\$\\{",
+        "\\beval\\s+[\\\"']?\\$\\(",
+        "\\brm\\s+-[a-zA-Z]*[rf][a-zA-Z]*\\s+/(\\s|$)",
+        "\\brm\\s+-[a-zA-Z]*[rf][a-zA-Z]*\\s+/\\*(\\s|$)",
+        "\\bmkfs\\.[a-z0-9]+\\s",
+        "\\bdd\\s+[^\\n]*of=/dev/"
       ]
     },
     {
       "id": "SEC005",
       "name": "network_access",
-      "description": "Detect network access patterns",
+      "description": "Detect the calls that go out of the machine without a check.",
       "severity": "medium",
       "patterns": [
-        "fetch\\(",
-        "axios\\.",
-        "http\\.get",
-        "requests\\.get"
+        "\\bcurl\\b[^|;\\n]*\\s(-k|--insecure)\\b",
+        "\\bwget\\b[^|;\\n]*\\s--no-check-certificate\\b",
+        "\\bhttp\\.get\\(",
+        "\\brequests\\.(get|post|put|delete)\\(",
+        "\\bfetch\\([^)]*http://"
       ]
     }
   ],
@@ -72,9 +81,40 @@
     "dependency_vulnerability": -5
   },
   "levels": {
-    "HIGH": { "min": 90, "max": 100 },
-    "MEDIUM": { "min": 70, "max": 89 },
-    "LOW": { "min": 50, "max": 69 },
-    "CRITICAL": { "min": 0, "max": 49 }
-  }
+    "HIGH": {
+      "min": 90,
+      "max": 100
+    },
+    "MEDIUM": {
+      "min": 70,
+      "max": 89
+    },
+    "LOW": {
+      "min": 50,
+      "max": 69
+    },
+    "CRITICAL": {
+      "min": 0,
+      "max": 49
+    }
+  },
+  "calibrated": true,
+  "allowed": [
+    {
+      "pattern": "usermod\\s+-aG\\s+docker\\b",
+      "why": "The installer of the machine gives the person of the machine the rights of the Docker group — that is what the installer is for."
+    },
+    {
+      "pattern": "dd\\s+if=[^\\n]*of=/dev/null\\b",
+      "why": "The benchmark of the disk writes to /dev/null on purpose: it measures the speed and it throws the bytes away."
+    },
+    {
+      "pattern": "eval\\s+\\\"\\$\\(\\$HOME/\\.local/bin/mise activate bash\\)\\\"",
+      "why": "The activation of mise is run by the machine itself, from the program that was installed by the machine."
+    },
+    {
+      "pattern": "warn\\s+\\\"[^\\\"]*curl[^\\\"]*\\|\\s*bash",
+      "why": "The warning tells the person what to run when the download failed. The line is a warning and not a command: it is printed and not run."
+    }
+  ]
 }

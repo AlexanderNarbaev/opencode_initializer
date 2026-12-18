@@ -32,6 +32,20 @@
 
 ### Added
 
+* **The tree of the project holds nothing that the rules forbid.** The
+  registry of the rules was there and nothing read it — the file named
+  what is not to be in the tree, and nothing checked the tree.
+
+  The rules were calibrated before they were used: they named dangers
+  so wide that they found every danger of the project in the notes of
+  the release and in the comments of the code. A rule that cannot be
+  met without forbidding the work of the machine is a rule that is
+  turned off, and a rule that is turned off is not a rule.
+
+  The gate reads the code and not the text about the code, and it reads
+  the places that are allowed — the installer gives the person of the
+  machine the rights of the Docker group on purpose.
+
 * **The work of the machine is measured, and the measurement says what it
   does not know.** The registry of the scenarios says what is measured
   and how much every measurement weighs; the runner says what the
