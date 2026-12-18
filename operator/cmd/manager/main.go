@@ -169,6 +169,7 @@ func main() {
 		Scheme:    mgr.GetScheme(),
 		Namespace: namespace,
 		Image:     image,
+		Recorder:  mgr.GetEventRecorderFor("aipdlc-operator"),
 	}
 
 	if err := reconciler.SetupWithManager(mgr); err != nil {

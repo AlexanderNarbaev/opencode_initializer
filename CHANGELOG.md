@@ -32,6 +32,11 @@
 
 ### Added
 
+* **The operator says what it did, in the events of the cluster.** The
+  events are what a person reads with `kubectl describe`: the events say
+  what happened to the task, in the words of the operator, and not only
+  in the log of the pod — which is gone when the pod is gone.
+
 * **The panel of the web shows what went wrong and what the machine does
   about it.** The incidents are the things that went wrong, and the
   checklist is what the machine does because of them. The panel shows

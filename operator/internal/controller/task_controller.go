@@ -28,6 +28,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	kubernetes "k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -75,6 +76,14 @@ var (
 // TaskReconciler runs the tasks of the work in the cluster.
 type TaskReconciler struct {
 	client.Client
+	// Recorder writes what the operator did.
+	//
+	// The events of the cluster are what a person reads with
+	// `kubectl describe`: the events say what happened to the task, in
+	// the words of the operator, and not only in the log of the pod,
+	// which is gone when the pod is gone.
+	Recorder record.EventRecorder
+
 	// Clientset is the plain client of the cluster.
 	//
 	// The log of a pod is read through the clientset: the controller
@@ -565,6 +574,11 @@ func (r *TaskReconciler) mark(ctx context.Context, task *v1alpha1.Task, phase, m
 			metricTasksByPhase.WithLabelValues(task.Status.Phase).Dec()
 		}
 		metricTasksByPhase.WithLabelValues(phase).Inc()
+	}
+	if task.Status.Phase != phase {
+		if r.Recorder != nil {
+			r.Recorder.Event(task, corev1.EventTypeNormal, "Phase", phase+": "+message)
+		}
 	}
 	task.Status.Phase = phase
 	task.Status.Message = message
