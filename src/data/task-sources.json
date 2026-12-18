@@ -23,7 +23,8 @@
       "priority_of_source": 20,
       "labels": [
         "issues"
-      ]
+      ],
+      "arguments": {}
     },
     {
       "id": "TS-WORK",

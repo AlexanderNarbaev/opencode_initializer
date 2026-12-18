@@ -90,3 +90,81 @@ func projectRootForTest(t *testing.T) string {
 	t.Fatal("the tree of the project is not here")
 	return ""
 }
+
+// The answer of the source is read as tasks.
+//
+// The answer is a list of tasks, and the tasks that do not fit the
+// contract are dropped: a task that does not fit is a guess of the
+// source, and a guess does not enter the registry of the work.
+func TestTheAnswerOfTheSourceIsReadAsTasks(t *testing.T) {
+	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
+
+	answer := `[{"id":"T-1","title":"the first task","priority":10},
+	           {"id":"T-2","title":"the second task"}]`
+
+	tasks, err := parseTasks(answer, source)
+	if err != nil {
+		t.Fatalf("the answer cannot be read: %v", err)
+	}
+	if len(tasks) != 2 {
+		t.Fatalf("both tasks must be read, got %d", len(tasks))
+	}
+	if tasks[0].Title != "the first task" {
+		t.Fatalf("the title of the task must be kept, got %q", tasks[0].Title)
+	}
+	if tasks[0].Priority != 10 {
+		t.Fatalf("the priority of the task must be kept, got %d", tasks[0].Priority)
+	}
+	if tasks[1].Priority == 0 {
+		t.Fatal("a task without a priority gets the priority of the ordinary")
+	}
+	if tasks[1].Status == "" {
+		t.Fatal("a task without a state gets the state of the proposed")
+	}
+}
+
+// The answer that holds the tasks under a key is read as well.
+//
+// The tracker of the work answers with an object, and the object holds
+// the tasks under a key. The machine looks for the list wherever it is.
+func TestTheAnswerWithTheTasksUnderAKeyIsRead(t *testing.T) {
+	source := TaskSource{ID: "TS-WORK", Kind: "work"}
+
+	answer := `{"issues":[{"id":"T-9","title":"the ninth task"}]}`
+
+	tasks, err := parseTasks(answer, source)
+	if err != nil {
+		t.Fatalf("the answer cannot be read: %v", err)
+	}
+	if len(tasks) != 1 || tasks[0].ID != "T-9" {
+		t.Fatalf("the tasks under the key must be read, got %v", tasks)
+	}
+}
+
+// The answer that is not JSON is an error, and not an empty answer.
+//
+// An empty answer and an answer that says "I cannot" are different
+// things, and the person of the machine has to know which one it got.
+func TestTheAnswerThatIsNotJSONIsAnError(t *testing.T) {
+	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
+
+	if _, err := parseTasks("this is not JSON", source); err == nil {
+		t.Fatal("the answer that is not JSON must be an error")
+	}
+}
+
+// The task without a title is dropped.
+//
+// A task without a title is not a task: there is nothing to do and
+// nothing to say about it.
+func TestTheTaskWithoutATitleIsDropped(t *testing.T) {
+	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
+
+	tasks, err := parseTasks(`[{"id":"T-1"},{"id":"T-2","title":"kept"}]`, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tasks) != 1 || tasks[0].ID != "T-2" {
+		t.Fatalf("only the task with a title is kept, got %v", tasks)
+	}
+}

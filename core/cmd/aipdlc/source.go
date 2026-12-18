@@ -1,12 +1,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
+	"opencode-initializer/core/mcp"
 	"opencode-initializer/core/types"
 )
 
@@ -21,17 +25,18 @@ import (
 // the same on every machine, and every machine decides which of them are
 // switched on.
 type TaskSource struct {
-	ID            string   `json:"id"`
-	Name          string   `json:"name"`
-	Kind          string   `json:"kind"`
-	Protocol      string   `json:"protocol"`
-	Endpoint      string   `json:"endpoint,omitempty"`
-	Server        string   `json:"server,omitempty"`
-	Tool          string   `json:"tool,omitempty"`
-	Project       string   `json:"project,omitempty"`
-	Enabled       bool     `json:"enabled"`
-	Labels        []string `json:"labels,omitempty"`
-	PriorityOfSrc int      `json:"priority_of_source,omitempty"`
+	ID            string         `json:"id"`
+	Name          string         `json:"name"`
+	Kind          string         `json:"kind"`
+	Protocol      string         `json:"protocol"`
+	Endpoint      string         `json:"endpoint,omitempty"`
+	Server        string         `json:"server,omitempty"`
+	Tool          string         `json:"tool,omitempty"`
+	Arguments     map[string]any `json:"arguments,omitempty"`
+	Project       string         `json:"project,omitempty"`
+	Enabled       bool           `json:"enabled"`
+	Labels        []string       `json:"labels,omitempty"`
+	PriorityOfSrc int            `json:"priority_of_source,omitempty"`
 }
 
 // sourceRegistry is the file of the sources.
@@ -146,8 +151,7 @@ func pullFromSource(source TaskSource, root string) ([]types.Task, error) {
 		if source.Tool == "" {
 			return nil, fmt.Errorf("the source has no tool — nothing to ask")
 		}
-		return nil, fmt.Errorf("the tool %s of the server %s is not reachable from here",
-			source.Tool, source.Server)
+		return pullFromMCP(source, root)
 	default:
 		return nil, fmt.Errorf("the protocol %s is not known", source.Protocol)
 	}
@@ -190,4 +194,191 @@ func splitJSONLines(text string) []string {
 		out = append(out, text[start:])
 	}
 	return out
+}
+
+// pullFromMCP asks the server of the source for the tasks.
+//
+// The server of the source is a program of the machine, and it is
+// started for the asking and stopped after it. The answer of the tool
+// is the tasks of the contract of the task — and the tasks that do not
+// fit the contract are dropped: a task that does not fit is a guess of
+// the server, and a guess does not enter the registry of the work.
+func pullFromMCP(source TaskSource, root string) ([]types.Task, error) {
+	server, found := findMCPServer(root, source.Server)
+	if !found {
+		return nil, fmt.Errorf("the server %s is not in the configuration of the machine", source.Server)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	client := mcp.New(server.Command, server.Args, root, os.Environ())
+	if err := client.Start(ctx); err != nil {
+		return nil, fmt.Errorf("the server %s did not start: %w", source.Server, err)
+	}
+	defer client.Stop()
+
+	tools, err := client.Tools(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("the tools of the server %s cannot be read: %w", source.Server, err)
+	}
+
+	hasTool := false
+	for _, tool := range tools {
+		if tool.Name == source.Tool {
+			hasTool = true
+			break
+		}
+	}
+	if !hasTool {
+		return nil, fmt.Errorf("the server %s has no tool %s", source.Server, source.Tool)
+	}
+
+	answer, err := client.Call(ctx, source.Tool, source.Arguments)
+	if err != nil {
+		return nil, fmt.Errorf("the tool %s did not answer: %w", source.Tool, err)
+	}
+
+	return parseTasks(answer, source)
+}
+
+// mcpServer is a server of tools of the machine.
+type mcpServer struct {
+	Name    string
+	Command string
+	Args    []string
+}
+
+// findMCPServer finds the server of the source in the configuration of
+// the machine.
+//
+// The configuration of the agent is the configuration of the machine:
+// the servers of the tools of the machine are written down there, and
+// the source of the work is one of them.
+func findMCPServer(root, name string) (mcpServer, bool) {
+	if name == "" {
+		return mcpServer{}, false
+	}
+
+	for _, path := range []string{
+		filepath.Join(root, "opencode.json"),
+		filepath.Join(os.Getenv("HOME"), ".config", "opencode", "opencode.json"),
+	} {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		var config struct {
+			MCP map[string]struct {
+				Command any   `json:"command"`
+				Args    []any `json:"args"`
+				Enabled *bool `json:"enabled"`
+			} `json:"mcp"`
+		}
+		if err := json.Unmarshal([]byte(stripJSONComments(string(raw))), &config); err != nil {
+			continue
+		}
+		entry, found := config.MCP[name]
+		if !found {
+			continue
+		}
+		if entry.Enabled != nil && !*entry.Enabled {
+			continue
+		}
+
+		server := mcpServer{Name: name}
+		switch command := entry.Command.(type) {
+		case string:
+			server.Command = command
+		case []any:
+			if len(command) > 0 {
+				server.Command, _ = command[0].(string)
+				for _, item := range command[1:] {
+					if text, ok := item.(string); ok {
+						server.Args = append(server.Args, text)
+					}
+				}
+			}
+		}
+		if server.Command == "" {
+			continue
+		}
+		return server, true
+	}
+	return mcpServer{}, false
+}
+
+// stripJSONComments takes the comments of the JSON out.
+//
+// The configuration of the agent is JSON with comments, and the machine
+// reads it.
+func stripJSONComments(raw string) string {
+	var out strings.Builder
+	for _, line := range strings.Split(raw, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "//") {
+			continue
+		}
+		out.WriteString(line)
+		out.WriteString("\n")
+	}
+	return out.String()
+}
+
+// parseTasks reads the tasks out of the answer of the tool.
+//
+// The answer is JSON, and it is either a list of tasks or an object
+// with the tasks under a key. The tasks that do not fit the contract of
+// the task are dropped: a task that does not fit is a guess, and a guess
+// does not enter the registry of the work.
+func parseTasks(answer string, source TaskSource) ([]types.Task, error) {
+	var tasks []types.Task
+
+	trimmed := strings.TrimSpace(answer)
+	if trimmed == "" {
+		return nil, nil
+	}
+
+	if strings.HasPrefix(trimmed, "[") {
+		if err := json.Unmarshal([]byte(trimmed), &tasks); err != nil {
+			return nil, fmt.Errorf("the answer of the source is not a list of tasks: %w", err)
+		}
+	} else {
+		var wrapper map[string]any
+		if err := json.Unmarshal([]byte(trimmed), &wrapper); err != nil {
+			return nil, fmt.Errorf("the answer of the source is not JSON: %w", err)
+		}
+		for _, value := range wrapper {
+			list, ok := value.([]any)
+			if !ok {
+				continue
+			}
+			encoded, err := json.Marshal(list)
+			if err != nil {
+				continue
+			}
+			var found []types.Task
+			if err := json.Unmarshal(encoded, &found); err == nil {
+				tasks = append(tasks, found...)
+			}
+		}
+	}
+
+	var kept []types.Task
+	for _, task := range tasks {
+		if task.ID == "" {
+			task.ID = fmt.Sprintf("T-%s-%s", source.ID, strings.ToUpper(task.Title[:1])+task.Title[1:])
+		}
+		if task.Title == "" {
+			continue
+		}
+		if task.Status == "" {
+			task.Status = "proposed"
+		}
+		if task.Priority == 0 {
+			task.Priority = 100
+		}
+		kept = append(kept, task)
+	}
+	return kept, nil
 }

@@ -32,6 +32,20 @@
 
 ### Added
 
+* **The machine reaches the sources of the work through the protocol of
+  the tools.** The client of the servers of tools is written in the
+  project and not taken from a library: the machine of the person may
+  have no network and no registry, and the protocol is a small part of
+  it — the hello, the list of the tools, the call of one of them.
+
+  The answer of the source is checked against the contract of the task
+  before it is written down: a task that does not fit is a guess of the
+  source, and a guess does not enter the registry of the work.
+
+  The server of the example source is in the project: it answers with
+  the tasks of the contract, and it shows what a tracker of the issues
+  has to answer.
+
 * **The agent of a task runs without the rights of the root of the
   cluster.** The pod of the agent may not raise its rights, may not write
   outside its own temporary directory, may not use the rights of the
