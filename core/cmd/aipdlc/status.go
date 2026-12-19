@@ -147,6 +147,26 @@ func runStatus(args []string) int {
 		fmt.Println("  Confirm one with: aipdlc lesson approve <ID> --by <person>")
 	}
 
+	// The incidents that wait for a reading.
+	//
+	// An incident that is not resolved is something that went wrong and
+	// that nobody has read yet. The person has to see it: an incident
+	// that waits in a file is an incident that nobody knows about.
+	var waiting []types.Incident
+	for _, incident := range incidents {
+		if incident.Status != "resolved" {
+			waiting = append(waiting, incident)
+		}
+	}
+	if len(waiting) > 0 {
+		fmt.Println()
+		fmt.Println("The things that went wrong and that nobody has read yet:")
+		for _, incident := range waiting {
+			fmt.Printf("  %-8s [%s] %s\n", incident.ID, incident.Severity, incident.Title)
+		}
+		fmt.Println("  Read one with: aipdlc incident show <ID>")
+	}
+
 	return 0
 }
 
