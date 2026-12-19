@@ -24,6 +24,14 @@ func (in *TaskSpec) DeepCopyInto(out *TaskSpec) {
 		out.Acceptance = make([]string, len(in.Acceptance))
 		copy(out.Acceptance, in.Acceptance)
 	}
+	if in.Artifacts != nil {
+		out.Artifacts = make([]string, len(in.Artifacts))
+		copy(out.Artifacts, in.Artifacts)
+	}
+	if in.Command != nil {
+		out.Command = make([]string, len(in.Command))
+		copy(out.Command, in.Command)
+	}
 	if in.Checks != nil {
 		out.Checks = make([]string, len(in.Checks))
 		copy(out.Checks, in.Checks)

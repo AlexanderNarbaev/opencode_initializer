@@ -456,6 +456,7 @@ func (r *TaskReconciler) verdictJobFor(task *v1alpha1.Task) *batchv1.Job {
 							{Name: "AIPDLC_TASK_OWNER", Value: task.Spec.Owner},
 							{Name: "AIPDLC_TASK_CHECKS", Value: joinLines(task.Spec.Checks)},
 							{Name: "AIPDLC_TASK_ACCEPTANCE", Value: joinLines(task.Spec.Acceptance)},
+							{Name: "AIPDLC_TASK_ARTIFACTS", Value: joinLines(task.Spec.Artifacts)},
 						},
 					}},
 				},

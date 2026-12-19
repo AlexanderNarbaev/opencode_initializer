@@ -82,6 +82,13 @@ COPY package.json /aipdlc/package.json
 COPY pyproject.toml /aipdlc/pyproject.toml
 COPY apm.yml /aipdlc/apm.yml
 COPY CITATION.cff /aipdlc/CITATION.cff
+COPY README.md /aipdlc/README.md
+COPY README.ru.md /aipdlc/README.ru.md
+COPY AGENTS.md /aipdlc/AGENTS.md
+COPY SECURITY.md /aipdlc/SECURITY.md
+COPY CHANGELOG.md /aipdlc/CHANGELOG.md
+COPY current_wave.md /aipdlc/current_wave.md
+COPY session_checkpoint.json /aipdlc/session_checkpoint.json
 
 WORKDIR /aipdlc
 ENV AIPDLC_ROOT=/aipdlc
