@@ -188,6 +188,55 @@ The lessons that wait for a person:
 The command **reads** the registry and does not change it: the state is
 read, and a reading that changes what it reads is not a reading.
 
+## Where the work comes from
+
+```bash
+dev aipdlc source            # the sources and their state
+dev aipdlc source --pull    # ask the sources and write their tasks
+```
+
+The sources are the places the work comes from: the tracker of the
+issues, the tracker of the work, the queue of the builds. The source is
+one protocol and many systems — the machine asks the source for the
+tasks, and the source answers with tasks of the contract of the task.
+
+The source of the person — the tasks the person writes down — is never
+switched off. The others are switched on by the decision of the person.
+
+The source that did not answer is **named in the line of the source**,
+and the work of the machine goes on: the source is asked again.
+
+## The memory travels between the places
+
+```bash
+dev aipdlc sync --direction push   # from the machine to the cluster
+dev aipdlc sync --direction pull   # from the cluster to the machine
+```
+
+Only the lessons that a person confirmed cross the border: a candidate
+is a guess, and a guess does not enter the registry of the lessons when
+it comes back. The person who confirmed the lesson travels with it.
+
+The lesson that came from the cluster is **applied here**: the checklist
+of the machine grows, and the rule of the lesson is written down. A
+lesson that is applied twice is applied once.
+
+Where there is no cluster the command says so plainly: the memory of
+the machine did not travel.
+
+## The plan explains itself
+
+```bash
+dev aipdlc plan --explain
+```
+
+Every task says why it is where it is: the priority is the order, the
+walls are the waits, and the forecast is what the history of the machine
+says. The spread of the history is visible too: "the machine expects 4
+minutes (the history spreads from 3 to 5 minutes)".
+
+A plan that cannot be explained is a plan that cannot be trusted.
+
 ## The bounds
 
 - A lesson is confirmed by a person. There is no path that confirms it
