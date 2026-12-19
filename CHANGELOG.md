@@ -32,6 +32,19 @@
 
 ### Added
 
+* **The gate says that the servers of the tools are there.** The
+  configuration of the agent names the servers of the tools, and the
+  machine asks them. A configuration that names a program that is not
+  there is a configuration that promises something the machine cannot
+  keep: the agent asks the server and gets nothing, and the person
+  learns about it from the log of the agent.
+
+  The gate reads the configuration of the machine and the template of
+  the project — a template that names a program that nothing installs is
+  a template that makes the machine wrong. This is the second time that
+  a server of the configuration was not there; the gate says it before
+  the person does.
+
 * **The work of the machine comes from the issues of the project on
   GitHub.** The server of the tools that talks to GitHub is installed
   from the archive of its release and checked against the sum of that

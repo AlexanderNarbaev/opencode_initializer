@@ -55,6 +55,9 @@ jobs:
       - name: The contracts and the core speak the same shapes
         run: bash scripts/check-contracts.sh
 
+      - name: The servers of the tools are there
+        run: bash scripts/check-mcp-servers.sh
+
       - name: The shell of a machine of Apple reads every file
         run: bash scripts/check-bash-compat.sh
 

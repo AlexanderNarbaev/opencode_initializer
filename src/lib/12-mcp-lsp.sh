@@ -48,6 +48,21 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
     done
   fi
 
+  # The server of the tools that talks to GitHub.
+  #
+  # The server is a program of GitHub, not a package of the registry of
+  # npm: it is fetched by the archive of its release and checked against
+  # the sum of that archive. The version and the sum are named in the
+  # registry of the tools of the project.
+  #
+  # The configuration of the agent points at this server, and the
+  # configuration is written whether the server is there or not — so
+  # without this step the machine has a configuration that names a
+  # program that does not exist.
+  if command -v curl &>/dev/null; then
+    bash "$SCRIPT_DIR/scripts/install-github-mcp-server.sh" 2>&1 | tail -2 || true
+  fi
+
   # Open-Orchestra — multi-agent orchestrator (bun cold-start preferred)
   command -v bun &>/dev/null && _timeout "${BUN_INSTALL_TIMEOUT:-120}" bun install -g open-orchestra@latest 2>/dev/null && log "Tool: open-orchestra (bun)" || {
     _npm_install "open-orchestra" "open-orchestra" || true
