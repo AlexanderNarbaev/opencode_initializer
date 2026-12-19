@@ -212,6 +212,14 @@ def task_add(args: argparse.Namespace) -> int:
         task["acceptance"] = list(args.accept)
     if args.artifacts:
         task["artifacts"] = list(args.artifacts)
+    if args.command:
+        try:
+            command = json.loads(args.command)
+        except json.JSONDecodeError:
+            die("the command of the task is a JSON list of words")
+        if not isinstance(command, list):
+            die("the command of the task is a JSON list of words")
+        task["command"] = [str(word) for word in command]
     if args.checks:
         task["checks"] = list(args.checks)
     if args.labels:
@@ -618,6 +626,13 @@ def build_parser() -> argparse.ArgumentParser:
     # The artifacts of the task are the files that it leaves behind, and
     # the acceptance of the task is checked by them.
     add.add_argument("--artifacts", nargs="*", action="extend")
+    # The command of the task is the work of the agent of the task.
+    #
+    # The command is given as JSON — a list of the words of the command.
+    # The words of a command often begin with a dash, and a dash is
+    # what an option of this program begins with; a JSON list says
+    # where the words of the command begin and where they end.
+    add.add_argument("--command", help="the command of the agent, as a JSON list of words")
     listing = task_sub.add_parser("list", help="the tasks, in the order they are taken")
     listing.add_argument("--json", action="store_true")
     show = task_sub.add_parser("show", help="one task")
