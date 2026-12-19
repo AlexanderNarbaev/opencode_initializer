@@ -448,6 +448,14 @@ func runTask(args []string) int {
 		ExecutedAt: types.Now(),
 	})
 
+	// The run says what it left behind.
+	//
+	// The artifacts of the task are the files that it promised, and the
+	// run says which of them are really there. The person of the machine
+	// reads the run and sees what the work left — and the acceptance of
+	// the task is checked by exactly those files.
+	result.Run.Artifacts = artifactsThatExist(s.Root, task.Artifacts)
+
 	if *asJSON {
 		encoded, err := json.MarshalIndent(result, "", "  ")
 		if err != nil {
@@ -788,4 +796,21 @@ func tasksFromCluster() ([]types.Task, error) {
 		})
 	}
 	return tasks, nil
+}
+
+// artifactsThatExist says which of the artifacts are really there.
+//
+// The task promises the files that it leaves behind, and the run says
+// which of them are there. A promised file that is not there is not an
+// artifact of the run: the run did not leave it.
+func artifactsThatExist(root string, artifacts []string) []string {
+	var out []string
+	for _, artifact := range artifacts {
+		path := filepath.Join(root, artifact)
+		if _, err := os.Stat(path); err != nil {
+			continue
+		}
+		out = append(out, artifact)
+	}
+	return out
 }
