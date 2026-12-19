@@ -580,6 +580,11 @@ func printPlanExplained(plan planner.Plan) {
 		if position.Known {
 			forecast = fmt.Sprintf("the machine expects %dm %ds of it",
 				position.Forecast/60, position.Forecast%60)
+			if position.ForecastHigh > position.ForecastLow {
+				forecast += fmt.Sprintf(" (the history spreads from %dm %ds to %dm %ds)",
+					position.ForecastLow/60, position.ForecastLow%60,
+					position.ForecastHigh/60, position.ForecastHigh%60)
+			}
 		}
 
 		fmt.Printf("%d. %-10s priority %-4d %s\n", i+1, task.ID, task.Priority, task.Title)

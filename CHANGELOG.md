@@ -32,6 +32,13 @@
 
 ### Added
 
+* **The forecast says how wide the history is around it.** The middle of
+  the history is the forecast, and the range is the spread of the history
+  around it. The person is told the spread, because a forecast without a
+  spread is a promise that the machine cannot keep — and a person who was
+  told only the middle would believe that the work always takes exactly
+  that long.
+
 * **The state of the machine says what the memory of the cluster holds.**
   The memory is one memory, and the person has to see both of the places
   that hold it — otherwise the person does not know whether the lesson

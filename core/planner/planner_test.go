@@ -160,3 +160,51 @@ func TestTheOrderIsStableForTheSamePriority(t *testing.T) {
 		t.Fatalf("the order of the same priority is the identity, got %s", plan.Positions[0].Task.ID)
 	}
 }
+
+// The forecast says how wide the history is around it.
+//
+// A forecast without a spread is a promise that the machine cannot
+// keep, and a person who was told only the middle would believe that
+// the work always takes exactly that long.
+func TestTheForecastSaysHowWideTheHistoryIs(t *testing.T) {
+	history := []types.HistoryEntry{
+		{Seconds: 120, Labels: []string{"documents"}},
+		{Seconds: 300, Labels: []string{"documents"}},
+		{Seconds: 180, Labels: []string{"documents"}},
+		{Seconds: 900, Labels: []string{"documents"}},
+		{Seconds: 240, Labels: []string{"documents"}},
+	}
+
+	forecast := History(history)
+	task := types.Task{ID: "T-001", Labels: []string{"documents"}}
+
+	middle, known := forecast.Of(task)
+	if !known {
+		t.Fatal("the forecast must be known")
+	}
+	if middle != 240 {
+		t.Fatalf("the forecast must be the middle of the history, got %d", middle)
+	}
+
+	low, high, known := forecast.Range(task)
+	if !known {
+		t.Fatal("the spread must be known")
+	}
+	if low >= middle || high <= middle {
+		t.Fatalf("the spread must hold the forecast, got %d..%d around %d", low, high, middle)
+	}
+}
+
+// The task of a kind that the machine has never done has no forecast
+// and no spread.
+func TestTheTaskWithoutHistoryHasNoSpread(t *testing.T) {
+	forecast := History(nil)
+	task := types.Task{ID: "T-001", Labels: []string{"documents"}}
+
+	if _, known := forecast.Of(task); known {
+		t.Fatal("there is no history, and the forecast must not be known")
+	}
+	if _, _, known := forecast.Range(task); known {
+		t.Fatal("there is no history, and the spread must not be known")
+	}
+}

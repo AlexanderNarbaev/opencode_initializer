@@ -30,6 +30,10 @@ type Position struct {
 	Blocked    bool       `json:"blocked"`
 	Forecast   int        `json:"forecast_seconds"`
 	Known      bool       `json:"known"`
+	// ForecastLow and ForecastHigh are the spread of the history around
+	// the forecast.
+	ForecastLow  int `json:"forecast_low_seconds,omitempty"`
+	ForecastHigh int `json:"forecast_high_seconds,omitempty"`
 }
 
 // Plan is the order of the work.
@@ -106,6 +110,7 @@ func Build(tasks []types.Task, history []types.HistoryEntry) Plan {
 		}
 		position := Position{Task: task}
 		position.Forecast, position.Known = forecast.Of(task)
+		position.ForecastLow, position.ForecastHigh, _ = forecast.Range(task)
 		if position.Known {
 			plan.Total += position.Forecast
 		} else {
@@ -207,6 +212,28 @@ func (f ForecastByLabel) Of(task types.Task) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// Range says how wide the forecast of the task is.
+//
+// The middle of the history is the forecast, and the range is the
+// spread of the history around it: a task that was done in three
+// minutes and in three hours has a forecast of an hour and a half, and
+// a spread of two hours and fifty seven minutes.
+//
+// The person is told the spread, because a forecast without a spread is
+// a promise that the machine cannot keep — and a person who was told
+// only the middle would believe that the work always takes exactly that
+// long.
+func (f ForecastByLabel) Range(task types.Task) (int, int, bool) {
+	for _, key := range labelKeys(task) {
+		if samples, found := f[key]; found && len(samples) > 0 {
+			sorted := append([]int{}, samples...)
+			sort.Ints(sorted)
+			return sorted[len(sorted)/4], sorted[(3*len(sorted))/4], true
+		}
+	}
+	return 0, 0, false
 }
 
 // labelKeys returns the keys of the forecast that speak about a task,
