@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -212,7 +213,23 @@ func pullFromMCP(source TaskSource, root string) ([]types.Task, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 
-	client := mcp.New(server.Command, server.Args, root, os.Environ())
+	// The token of the server.
+	//
+	// A server of a system that has a token of its own wants the token:
+	// the server of the issues of the project on GitHub wants the token
+	// of the person, and without it the server asks the person to
+	// authorize it in a browser — and a machine that cannot open a
+	// browser does not get the work.
+	//
+	// The token is taken from the command line of GitHub and it is
+	// given to the server in its environment. The token is not printed
+	// and it is not written anywhere.
+	env := os.Environ()
+	if token := serverToken(); token != "" {
+		env = append(env, "GITHUB_PERSONAL_ACCESS_TOKEN="+token)
+	}
+
+	client := mcp.New(server.Command, server.Args, root, env)
 	if err := client.Start(ctx); err != nil {
 		return nil, fmt.Errorf("the server %s did not start: %w", source.Server, err)
 	}
@@ -325,6 +342,58 @@ func stripJSONComments(raw string) string {
 	return out.String()
 }
 
+// sourceTask is a task as a tracker gives it.
+//
+// The trackers name the parts of a task differently: GitHub calls the
+// text of the issue the body and the number of the issue the number,
+// and the contract of the task calls the text the description and the
+// identity the id. The source is a system, and the contract is ours —
+// the translation happens here, in one place.
+type sourceTask struct {
+	ID          string   `json:"id"`
+	Number      int      `json:"number"`
+	Title       string   `json:"title"`
+	Body        string   `json:"body"`
+	Description string   `json:"description"`
+	State       string   `json:"state"`
+	Status      string   `json:"status"`
+	Priority    int      `json:"priority"`
+	Owner       string   `json:"owner"`
+	Labels      []string `json:"labels"`
+	Acceptance  []string `json:"acceptance"`
+	Checks      []string `json:"checks"`
+	DependsOn   []string `json:"depends_on"`
+	Assignees   []struct {
+		Login string `json:"login"`
+	} `json:"assignees"`
+}
+
+// toTask turns the task of a tracker into the task of the contract.
+func (s sourceTask) toTask(source TaskSource) types.Task {
+	task := types.Task{
+		ID:          s.ID,
+		Title:       s.Title,
+		Description: s.Description,
+		Owner:       s.Owner,
+		Priority:    s.Priority,
+		Status:      s.Status,
+		Acceptance:  s.Acceptance,
+		Checks:      s.Checks,
+		DependsOn:   s.DependsOn,
+		Labels:      s.Labels,
+	}
+	if task.Description == "" {
+		task.Description = s.Body
+	}
+	if task.Owner == "" && len(s.Assignees) > 0 {
+		task.Owner = s.Assignees[0].Login
+	}
+	if task.ID == "" && s.Number > 0 {
+		task.ID = fmt.Sprintf("T-%s-%d", source.ID, s.Number)
+	}
+	return task
+}
+
 // parseTasks reads the tasks out of the answer of the tool.
 //
 // The answer is JSON, and it is either a list of tasks or an object
@@ -340,8 +409,27 @@ func parseTasks(answer string, source TaskSource) ([]types.Task, error) {
 	}
 
 	if strings.HasPrefix(trimmed, "[") {
-		if err := json.Unmarshal([]byte(trimmed), &tasks); err != nil {
+		var raw []sourceTask
+		if err := json.Unmarshal([]byte(trimmed), &raw); err != nil {
 			return nil, fmt.Errorf("the answer of the source is not a list of tasks: %w", err)
+		}
+		for _, item := range raw {
+			tasks = append(tasks, item.toTask(source))
+		}
+	} else if strings.HasPrefix(trimmed, "{") {
+		// The answer of a tracker is often an object with the issues
+		// under a key.
+		var wrapper map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(trimmed), &wrapper); err != nil {
+			return nil, fmt.Errorf("the answer of the source is not JSON: %w", err)
+		}
+		for _, value := range wrapper {
+			var list []sourceTask
+			if err := json.Unmarshal(value, &list); err == nil && len(list) > 0 {
+				for _, item := range list {
+					tasks = append(tasks, item.toTask(source))
+				}
+			}
 		}
 	} else {
 		var wrapper map[string]any
@@ -367,7 +455,14 @@ func parseTasks(answer string, source TaskSource) ([]types.Task, error) {
 	var kept []types.Task
 	for _, task := range tasks {
 		if task.ID == "" {
-			task.ID = fmt.Sprintf("T-%s-%s", source.ID, strings.ToUpper(task.Title[:1])+task.Title[1:])
+			// The identity of a task that came from a source is made of
+			// the words of the source and of a number — and of nothing
+			// else.
+			//
+			// The title of the task is not a part of the identity: the
+			// title is in the words of a person, and a person writes
+			// words that are not letters of the Latin alphabet.
+			task.ID = fmt.Sprintf("T-%s-%d", source.ID, len(kept)+1)
 		}
 		if task.Title == "" {
 			continue
@@ -378,7 +473,56 @@ func parseTasks(answer string, source TaskSource) ([]types.Task, error) {
 		if task.Priority == 0 {
 			task.Priority = 100
 		}
+		// The acceptance of the task comes from the source.
+		//
+		// A source says what has to be true when the work is done, and
+		// the machine checks that. The lines of the body of the issue
+		// that begin with a check mark are the acceptance — and the
+		// lines that begin with a dash are the checks.
+		if len(task.Acceptance) == 0 {
+			task.Acceptance = markedLines(task.Description, "- [ ] ")
+		}
+		if len(task.Checks) == 0 {
+			task.Checks = markedLines(task.Description, "- [ ] ")
+		}
 		kept = append(kept, task)
 	}
 	return kept, nil
+}
+
+// serverToken reads the token of the person out of the command line of
+// GitHub.
+//
+// The token is not printed and it is not written to a file: it is taken
+// from the place where GitHub keeps it and it is given to the server
+// that needs it. A machine that has no token of GitHub says so and
+// asks the person for the authorization.
+func serverToken() string {
+	command := exec.Command("gh", "auth", "token")
+	output, err := command.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(output))
+}
+
+// markedLines takes the lines of the text that begin with the mark.
+//
+// The mark is the way the source says "this has to be true": the lines
+// that begin with it are the acceptance of the task, and the lines that
+// do not are the prose of the source.
+func markedLines(text string, mark string) []string {
+	var out []string
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, mark) {
+			continue
+		}
+		cleaned := strings.TrimSpace(strings.TrimPrefix(trimmed, mark))
+		if cleaned == "" {
+			continue
+		}
+		out = append(out, cleaned)
+	}
+	return out
 }

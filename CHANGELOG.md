@@ -32,6 +32,26 @@
 
 ### Added
 
+* **The work of the machine comes from the issues of the project on
+  GitHub.** The server of the tools that talks to GitHub is installed
+  from the archive of its release and checked against the sum of that
+  archive — the version and the sum are named in the registry of the
+  tools of the project.
+
+  The configuration of the agent pointed at a server that nothing
+  installed, so the server was never there and the source of the work
+  was a plan that named nothing.
+
+  The tracker names the text of the issue the body and the number of the
+  issue the number, and the contract of the task calls the text the
+  description and the identity the id. The translation happens in one
+  place, and the task that comes out of the tracker is a task of the
+  contract: its acceptance is the lines of the issue that are marked.
+
+  The token of the person is taken from the command line of GitHub and
+  given to the server in its environment. The token is not printed and
+  it is not written anywhere.
+
 * **The memory of the machine travels to the cluster with one key.** The
   lessons that a person confirmed on the machine are the lessons of the
   cluster as well, and the person presses one key to send them there.

@@ -168,3 +168,65 @@ func TestTheTaskWithoutATitleIsDropped(t *testing.T) {
 		t.Fatalf("only the task with a title is kept, got %v", tasks)
 	}
 }
+
+// The answer of the tracker of the issues is read.
+//
+// The tracker names the text of the issue the body and the number of
+// the issue the number, and the contract of the task calls the text the
+// description and the identity the id. The translation happens in one
+// place, and the task that comes out of the tracker is a task of the
+// contract.
+func TestTheAnswerOfTheTrackerIsRead(t *testing.T) {
+	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
+
+	answer := `{"issues":[
+		{"number":8,"title":"the task of the tracker","body":"the text of the task",
+		 "state":"OPEN","user":{"login":"someone"}},
+		{"number":9,"title":"the second task","body":"- [ ] the first acceptance"}
+	]}`
+
+	tasks, err := parseTasks(answer, source)
+	if err != nil {
+		t.Fatalf("the answer cannot be read: %v", err)
+	}
+	if len(tasks) != 2 {
+		t.Fatalf("both tasks must be read, got %d", len(tasks))
+	}
+
+	// The identity comes from the number of the issue.
+	if tasks[0].ID != "T-TS-ISSUES-8" {
+		t.Fatalf("the identity must come from the number of the issue, got %q", tasks[0].ID)
+	}
+
+	// The text of the issue is the description of the task.
+	if tasks[0].Description != "the text of the task" {
+		t.Fatalf("the body of the issue must be the description, got %q", tasks[0].Description)
+	}
+
+	// The acceptance comes from the lines that are marked.
+	if len(tasks[1].Acceptance) != 1 || tasks[1].Acceptance[0] != "the first acceptance" {
+		t.Fatalf("the acceptance must come from the marked lines, got %v", tasks[1].Acceptance)
+	}
+}
+
+// The task of a tracker that has no identity gets one.
+//
+// The identity is made of the words of the source and of a number — and
+// of nothing else. The title is in the words of a person, and a person
+// writes words that are not letters of the Latin alphabet.
+func TestTheTaskWithoutAnIdentityGetsOne(t *testing.T) {
+	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
+
+	answer := `[{"title":"Проверка источника задач из GitHub"}]`
+
+	tasks, err := parseTasks(answer, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tasks) != 1 {
+		t.Fatalf("the task must be read, got %d", len(tasks))
+	}
+	if tasks[0].ID != "T-TS-ISSUES-1" {
+		t.Fatalf("the identity must be made of the words of the source and a number, got %q", tasks[0].ID)
+	}
+}

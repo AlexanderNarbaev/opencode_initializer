@@ -14,17 +14,21 @@
     },
     {
       "id": "TS-ISSUES",
-      "name": "The tracker of the issues of the project",
+      "name": "The issues of the project on GitHub",
       "kind": "issues",
       "protocol": "mcp",
-      "server": "",
-      "tool": "",
-      "enabled": false,
+      "server": "github",
+      "tool": "list_issues",
+      "enabled": true,
       "priority_of_source": 20,
       "labels": [
         "issues"
       ],
-      "arguments": {}
+      "arguments": {
+        "owner": "AlexanderNarbaev",
+        "repo": "opencode_initializer",
+        "state": "OPEN"
+      }
     },
     {
       "id": "TS-WORK",

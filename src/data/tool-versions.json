@@ -51,6 +51,14 @@
       "reason": "The harness of the agent. The version is named, because the program that reads the tree of the project must not fetch a moving version.",
       "sha256": "1a2b525d5892a1a5c76558d15d1cc599b2dae3c4fe5266e27172c3d15ddc7b8d",
       "archive_url": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-{version}.tgz"
+    },
+    "github-mcp-server": {
+      "version": "2.4.1",
+      "source": "https://github.com/github/github-mcp-server",
+      "reason": "The server of the tools that talks to the issues of the project on GitHub. The version is named, because the program that reads the tree of the project must not fetch a moving version.",
+      "sha256": "0cfa5ad51b4351c33d4f8ffd81a7216a08dc30833af578d25d5df1bb8c662c17",
+      "archive_url": "https://github.com/github/github-mcp-server/releases/download/v{version}/github-mcp-server_Linux_x86_64.tar.gz",
+      "archive_name": "github-mcp-server"
     }
   }
 }
