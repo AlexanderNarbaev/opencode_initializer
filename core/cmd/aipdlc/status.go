@@ -119,6 +119,19 @@ func runStatus(args []string) int {
 	fmt.Printf("  the incidents   %d, %d open\n", len(incidents), openIncidents)
 	fmt.Printf("  the rules       %d rule(s), %d item(s) of the checklist\n", len(rules), len(checklist.Items))
 
+	// The last run of the machine.
+	//
+	// The person has to see that the machine works: the last run, when
+	// it was and how long it took. A machine that has never run and a
+	// machine that ran an hour ago are different machines, and the state
+	// of the machine says which one it is.
+	history, err := s.History()
+	if err == nil && len(history) > 0 {
+		last := history[len(history)-1]
+		fmt.Printf("  the last run   %s, %dm %ds\n",
+			last.When(), last.Seconds/60, last.Seconds%60)
+	}
+
 	// The work is counted by the place it came from.
 	//
 	// The person has to see where the work comes from: the work that

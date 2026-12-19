@@ -167,10 +167,29 @@ type Rule struct {
 
 // HistoryEntry is what one finished run teaches the forecast.
 type HistoryEntry struct {
-	TaskRef    string   `json:"task_ref"`
-	Labels     []string `json:"labels,omitempty"`
-	Seconds    int      `json:"seconds"`
-	ExecutedAt string   `json:"executed_at,omitempty"`
+	TaskRef string   `json:"task_ref"`
+	Labels  []string `json:"labels,omitempty"`
+	Seconds int      `json:"seconds"`
+	// ExecutedAt is when the run finished.
+	ExecutedAt string `json:"executed_at,omitempty"`
+	// FinishedAt is the same moment under the other name.
+	//
+	// The history of the machine is written by the core and read by
+	// the panel, and the two do not have to name the moment the same
+	// way — the reading of the history takes the moment under either
+	// name.
+	FinishedAt string `json:"finished_at,omitempty"`
+}
+
+// When says when the run finished.
+//
+// The moment is under one of two names, and the history takes it under
+// either of them.
+func (h HistoryEntry) When() string {
+	if h.ExecutedAt != "" {
+		return h.ExecutedAt
+	}
+	return h.FinishedAt
 }
 
 // Now returns the time in the format the contracts use.
