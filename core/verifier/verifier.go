@@ -117,8 +117,62 @@ func Verify(request Request) types.Verdict {
 		verdict.Checks = append(verdict.Checks, result)
 	}
 
+	// The acceptance of the task is checked.
+	//
+	// The acceptance says what "done" means, and the checks say whether
+	// the gates of the project are green. A task whose acceptance cannot
+	// be checked is a task whose "done" is a word without a meaning —
+	// and a verdict that says "pass" for it is a verdict that says
+	// nothing.
+	//
+	// The acceptance is checked by the artifacts of the task: the files
+	// that the task says it leaves behind. A task that leaves what it
+	// promised has met its acceptance; a task that does not has not.
+	if len(request.Task.Acceptance) > 0 {
+		verdict.Checks = append(verdict.Checks, checkAcceptance(request))
+	}
+
 	verdict.Status = decide(verdict.Checks)
 	return verdict
+}
+
+// checkAcceptance checks the acceptance of the task by its artifacts.
+//
+// The acceptance of the task says what has to be true when the work is
+// done, and the artifacts of the task say what the work leaves behind.
+// A task that leaves what it promised has met its acceptance.
+//
+// A task that promises nothing and leaves nothing is not a failure: it
+// is a task with nothing to say, and the check says so.
+func checkAcceptance(request Request) types.CheckResult {
+	result := types.CheckResult{
+		Name: "acceptance",
+	}
+
+	if len(request.Task.Artifacts) == 0 {
+		result.Status = "skip"
+		result.Detail = "the task names no artifacts — there is nothing to check the acceptance by"
+		return result
+	}
+
+	var missing []string
+	for _, artifact := range request.Task.Artifacts {
+		path := filepath.Join(request.Root, artifact)
+		if _, err := os.Stat(path); err != nil {
+			missing = append(missing, artifact)
+		}
+	}
+
+	if len(missing) == 0 {
+		result.Status = "pass"
+		result.Detail = fmt.Sprintf("the task leaves the %d artifact(s) it promised", len(request.Task.Artifacts))
+		return result
+	}
+
+	result.Status = "fail"
+	result.Detail = fmt.Sprintf("the task promised %d artifact(s) and %d of them are not there: %v",
+		len(request.Task.Artifacts), len(missing), missing)
+	return result
 }
 
 // PrintJSON writes the verdict in the format of the contract.

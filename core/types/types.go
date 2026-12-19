@@ -37,10 +37,17 @@ type Task struct {
 	DependsOn   []string `json:"depends_on,omitempty"`
 	Acceptance  []string `json:"acceptance,omitempty"`
 	Checks      []string `json:"checks,omitempty"`
-	Labels      []string `json:"labels,omitempty"`
-	Forecast    int      `json:"forecast_seconds,omitempty"`
-	CreatedAt   string   `json:"created_at,omitempty"`
-	UpdatedAt   string   `json:"updated_at,omitempty"`
+	// Artifacts are the files that the task leaves behind.
+	//
+	// The acceptance of the task is checked by them: a task that leaves
+	// what it promised has met its acceptance, and a task that does not
+	// has not — and the acceptance of a task that promises nothing is
+	// a word without a meaning.
+	Artifacts []string `json:"artifacts,omitempty"`
+	Labels    []string `json:"labels,omitempty"`
+	Forecast  int      `json:"forecast_seconds,omitempty"`
+	CreatedAt string   `json:"created_at,omitempty"`
+	UpdatedAt string   `json:"updated_at,omitempty"`
 }
 
 // Agent is a specialist: it has a name, a craft, the skills it uses and

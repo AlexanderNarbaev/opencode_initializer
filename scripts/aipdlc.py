@@ -210,6 +210,8 @@ def task_add(args: argparse.Namespace) -> int:
         task["owner"] = args.owner
     if args.accept:
         task["acceptance"] = list(args.accept)
+    if args.artifacts:
+        task["artifacts"] = list(args.artifacts)
     if args.checks:
         task["checks"] = list(args.checks)
     if args.labels:
@@ -613,6 +615,9 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--accept", nargs="*", action="extend")
     add.add_argument("--checks", nargs="*", action="extend")
     add.add_argument("--labels", nargs="*", action="extend")
+    # The artifacts of the task are the files that it leaves behind, and
+    # the acceptance of the task is checked by them.
+    add.add_argument("--artifacts", nargs="*", action="extend")
     listing = task_sub.add_parser("list", help="the tasks, in the order they are taken")
     listing.add_argument("--json", action="store_true")
     show = task_sub.add_parser("show", help="one task")

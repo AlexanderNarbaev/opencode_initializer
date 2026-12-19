@@ -69,6 +69,13 @@
       },
       "description": "The verifications that guard the task."
     },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The files that the task leaves behind. The acceptance of the task is checked by them."
+    },
     "labels": {
       "type": "array",
       "items": {
