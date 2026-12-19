@@ -32,6 +32,13 @@
 
 ### Added
 
+* **The state of the machine says what the cluster holds.** The machine
+  has one memory and two places, and the person has to see both: the work
+  of the machine of the person and the work of the cluster.
+
+  The cluster that is not there is said and is not an error — a person
+  who works without a cluster is not broken.
+
 * **The images of the machine are published in the registry of the
   project.** The image of the operator of the cluster and the image of
   the agent of a task are pushed to the registry of the project, so that

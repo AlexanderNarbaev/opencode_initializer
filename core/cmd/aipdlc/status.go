@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 
 	"opencode-initializer/core/types"
@@ -118,6 +119,16 @@ func runStatus(args []string) int {
 	fmt.Printf("  the incidents   %d, %d open\n", len(incidents), openIncidents)
 	fmt.Printf("  the rules       %d rule(s), %d item(s) of the checklist\n", len(rules), len(checklist.Items))
 
+	// The cluster is asked about itself.
+	//
+	// The machine has one memory and two places, and the person has to
+	// see both: the work of the machine of the person and the work of
+	// the cluster. The cluster that is not there is said and is not an
+	// error — a person who works without a cluster is not broken.
+	if cluster, ok := clusterState(); ok {
+		fmt.Printf("  the cluster    %s\n", cluster)
+	}
+
 	if len(candidates) > 0 {
 		fmt.Println()
 		fmt.Println("The lessons that wait for a person:")
@@ -144,3 +155,78 @@ func sortStrings(names []string) {
 
 // ensure the encoding is used — the state may be printed as JSON.
 var _ = json.Marshal
+
+// clusterState asks the cluster about the work that is in it.
+//
+// The cluster is asked with the plain client of the cluster, and the
+// answer is one line: the tasks and their phases. The cluster that is
+// not there is not a failure of the machine — a person who works
+// without a cluster is not broken, and the machine says that the
+// cluster is not there.
+func clusterState() (string, bool) {
+	kubectl := os.Getenv("AIPDLC_KUBECTL")
+	if kubectl == "" {
+		kubectl = "kubectl"
+	}
+	if _, err := os.Stat(kubectl); err != nil {
+		if found, lookErr := exec.LookPath("kubectl"); lookErr == nil {
+			kubectl = found
+		} else {
+			return "", false
+		}
+	}
+
+	namespace := os.Getenv("AIPDLC_NAMESPACE")
+	if namespace == "" {
+		namespace = "aipdlc"
+	}
+
+	// The answer of the cluster is read as JSON, and the phases are
+	// counted here.
+	//
+	// The path of the answer asks for one thing at a time: the answer
+	// of the cluster is a list of tasks, and the list is read whole.
+	args := []string{"get", "tasks", "-n", namespace, "-o", "json"}
+	command := exec.Command(kubectl, args...)
+	output, err := command.Output()
+	if err != nil {
+		return "", false
+	}
+
+	var list struct {
+		Items []struct {
+			Status struct {
+				Phase string `json:"phase"`
+			} `json:"status"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(output, &list); err != nil {
+		return "", false
+	}
+	if len(list.Items) == 0 {
+		return "no task(s)", true
+	}
+
+	counts := map[string]int{}
+	for _, item := range list.Items {
+		phase := item.Status.Phase
+		if phase == "" {
+			phase = "unknown"
+		}
+		counts[phase]++
+	}
+
+	names := make([]string, 0, len(counts))
+	for name := range counts {
+		names = append(names, name)
+	}
+	sortStrings(names)
+
+	parts := make([]string, 0, len(names))
+	total := 0
+	for _, name := range names {
+		parts = append(parts, fmt.Sprintf("%s %d", name, counts[name]))
+		total += counts[name]
+	}
+	return fmt.Sprintf("%d task(s) — %s", total, strings.Join(parts, ", ")), true
+}
