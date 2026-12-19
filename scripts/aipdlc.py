@@ -335,21 +335,43 @@ def task_prioritize(args: argparse.Namespace) -> int:
 
 def incident_add(args: argparse.Namespace) -> int:
     rows = read_jsonl(INCIDENTS)
+
+    # The incident may come from an issue of the project on GitHub.
+    #
+    # The incident is what went wrong, and the issue is where the
+    # person writes down what went wrong. The incident is made from it —
+    # so the person does not write the same thing twice.
+    title = args.title
+    symptom = args.symptom
+    scenario = args.scenario
+    source = args.source
+    if args.from_issue:
+        issue = github_issue(args.from_issue)
+        if not title:
+            title = issue["title"]
+        body = (issue.get("body") or "").strip()
+        if not symptom:
+            symptom = body[:400]
+        if not scenario:
+            scenario = body[:400]
+        if not source:
+            source = f"github issue {args.from_issue}"
+
     incident = {
         "id": args.id or next_id(rows, "INC"),
-        "title": args.title,
+        "title": title,
         "severity": args.severity,
         "status": "open",
         "detected_at": now(),
     }
-    if args.source:
-        incident["source"] = args.source
-    if args.symptom:
-        incident["symptom"] = args.symptom
+    if source:
+        incident["source"] = source
+    if symptom:
+        incident["symptom"] = symptom
+    if scenario:
+        incident["scenario"] = scenario
     if args.analysis:
         incident["analysis"] = args.analysis
-    if args.scenario:
-        incident["scenario"] = args.scenario
 
     problems = validate("incident", incident)
     if problems:
@@ -692,7 +714,9 @@ def build_parser() -> argparse.ArgumentParser:
     incident = sub.add_parser("incident", help="the things that went wrong")
     incident_sub = incident.add_subparsers(dest="action", required=True)
     iadd = incident_sub.add_parser("add", help="write down what went wrong")
-    iadd.add_argument("title")
+    iadd.add_argument("title", nargs="?")
+    # The incident may come from an issue of the project on GitHub.
+    iadd.add_argument("--from-issue", help="the number of the issue of the project on GitHub")
     iadd.add_argument("--id")
     iadd.add_argument("--severity", default="medium",
                       choices=["critical", "high", "medium", "low"])
