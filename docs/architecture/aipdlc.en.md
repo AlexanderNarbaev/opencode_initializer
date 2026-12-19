@@ -193,6 +193,27 @@ Only the lessons that a person confirmed cross the border: a candidate
 is a guess, and a guess does not enter the registry of the lessons when
 it comes back. The person who confirmed the lesson travels with it.
 
+## The command of the agent is the work
+
+The task of the cluster carries the **command** that the agent runs:
+
+```yaml
+spec:
+  command: ["/bin/sh", "-c", "do the work"]
+```
+
+Without a command the agent starts with the shell of the image and stops
+at once — and the job of the task says that the work is done, and
+**nobody did it**. The verdict of the task was then the verdict of the
+checks of an empty work.
+
+The command of the task is a list of the words of the command and not a
+line of a shell: a command of a shell is a command that the shell has to
+read, and the shell is not there.
+
+The harness of the agent runs by default (`dsh headless`) — the same
+thing that does the work on the machine of the person.
+
 ## The gates of the system
 
 Every part of the system is checked by a gate, and the gate stands in the
