@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The images of the machine are published in the registry of the
+  project.** The image of the operator of the cluster and the image of
+  the agent of a task are pushed to the registry of the project, so that
+  a person who installs the operator of a real cluster does not build
+  it — the image is pulled, and the manifests are applied.
+
+  The image of the release is the image of that release, and the image
+  of the main branch moves.
+
 * **The gate says that the servers of the tools are there.** The
   configuration of the agent names the servers of the tools, and the
   machine asks them. A configuration that names a program that is not

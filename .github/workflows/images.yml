@@ -1,0 +1,112 @@
+name: Images
+
+# The images of the machine.
+#
+# The image of the operator of the cluster and the image of the agent of
+# a task are published in the registry of the project, so that a person
+# who installs the operator of a real cluster does not build it.
+#
+# The images are pushed only from the main branch, and only when the
+# tree is the tree of a release: the image of a release is the image of
+# that release, and the image of the main branch moves.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  OPERATOR: ${{ github.repository }}-operator
+  AGENT: ${{ github.repository }}-agent
+
+jobs:
+  operator:
+    name: The image of the operator
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up the Buildx
+        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa16ece964efeb # v3.3.0
+
+      - name: Log in to the registry
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The names of the image
+        id: names
+        run: |
+          set -euo pipefail
+          version="$(python3 scripts/version-tool.py show)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        uses: docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75 # v6.9.0
+        with:
+          context: operator
+          file: operator/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OPERATOR }}:${{ steps.names.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ env.OPERATOR }}:latest
+          labels: |
+            org.opencontainers.image.title=the operator of the machine
+            org.opencontainers.image.version=${{ steps.names.outputs.version }}
+            org.opencontainers.image.source=${{ github.repository }}
+          provenance: false
+
+  agent:
+    name: The image of the agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up the Buildx
+        uses: docker/setup-buildx-action@d70bba72b1f3fd22344832f00baa16ece964efeb # v3.3.0
+
+      - name: Log in to the registry
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The names of the image
+        id: names
+        run: |
+          set -euo pipefail
+          version="$(python3 scripts/version-tool.py show)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        uses: docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75 # v6.9.0
+        with:
+          context: .
+          file: operator/Dockerfile.agent
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.AGENT }}:${{ steps.names.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ env.AGENT }}:latest
+          labels: |
+            org.opencontainers.image.title=the agent of a task
+            org.opencontainers.image.version=${{ steps.names.outputs.version }}
+            org.opencontainers.image.source=${{ github.repository }}
+          provenance: false
