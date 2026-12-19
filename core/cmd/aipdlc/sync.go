@@ -90,13 +90,16 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON boo
 			CreatedAt:   lesson.Status.ApprovedAt,
 		})
 	}
+	applied := 0
 	if len(confirmed) > 0 {
 		if err := s.SaveLessons(confirmed); err != nil {
 			fmt.Fprintf(os.Stderr, "aipdlc: the lessons cannot be written: %v\n", err)
 			return 1
 		}
+		applied = applyLessons(s, confirmed)
 	}
 	moved["lessons_written"] = len(confirmed)
+	moved["lessons_applied"] = applied
 
 	// The incidents of the cluster are written into the registry of the
 	// machine, and the ones that are already there are not written
@@ -461,4 +464,76 @@ func patchStatus(kubectl, kubeContext, namespace, kind, name string, status map[
 	command := exec.Command(kubectl, args...)
 	command.Stderr = os.Stderr
 	return command.Run()
+}
+
+// applyLessons applies the lessons that came from the cluster.
+//
+// The lesson that came from the cluster is a lesson that a person
+// confirmed there, and it is applied here as it is applied there: the
+// checklist of the machine grows, and the rule of the lesson is written
+// down.
+//
+// A lesson that is applied twice is applied once: the machine does not
+// grow two copies of the same rule because the memory was moved twice.
+func applyLessons(s *store.Store, lessons []types.Lesson) int {
+	checklist, err := s.Checklist("default")
+	if err != nil {
+		checklist = types.Checklist{Name: "default"}
+	}
+
+	existing := map[string]bool{}
+	for _, item := range checklist.Items {
+		existing[item] = true
+	}
+
+	rules, _ := s.Rules()
+	knownRules := map[string]bool{}
+	for _, rule := range rules {
+		knownRules[rule.LessonRef+"|"+rule.Text] = true
+	}
+
+	applied := 0
+	for _, lesson := range lessons {
+		touched := false
+
+		for _, item := range lesson.Checklist {
+			if existing[item] {
+				continue
+			}
+			checklist.Items = append(checklist.Items, item)
+			existing[item] = true
+			touched = true
+		}
+
+		for _, text := range lesson.Rules {
+			key := lesson.ID + "|" + text
+			if knownRules[key] {
+				continue
+			}
+			knownRules[key] = true
+			if err := s.AppendRule(types.Rule{
+				ID:        fmt.Sprintf("RULE-%s", lesson.ID),
+				Text:      text,
+				LessonRef: lesson.ID,
+				AppliesTo: lesson.AppliesTo,
+				CreatedAt: types.Now(),
+			}); err != nil {
+				continue
+			}
+			touched = true
+		}
+
+		if !touched {
+			continue
+		}
+		applied++
+	}
+
+	if len(checklist.Items) > 0 {
+		checklist.Version++
+		if err := s.SaveChecklist(checklist); err != nil {
+			return applied
+		}
+	}
+	return applied
 }

@@ -2,7 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"opencode-initializer/core/store"
+	"opencode-initializer/core/types"
 )
 
 // The lesson that a person confirmed travels to the cluster with the
@@ -89,5 +94,80 @@ func TestTheStateIsWrittenThroughTheSubresource(t *testing.T) {
 	}
 	if string(encoded) != `{"status":{"phase":"approved"}}` {
 		t.Fatalf("the payload of the state must carry the status, got %s", encoded)
+	}
+}
+
+// The lesson that came from the cluster is applied here.
+//
+// The lesson that came from the cluster is a lesson that a person
+// confirmed there, and it is applied here as it is applied there: the
+// checklist of the machine grows, and the rule of the lesson is written
+// down.
+//
+// A lesson that is applied twice is applied once: the machine does not
+// grow two copies of the same rule because the memory was moved twice.
+func TestTheLessonFromTheClusterIsApplied(t *testing.T) {
+	root := t.TempDir()
+	knowledge := filepath.Join(root, "knowledge", "rules")
+	if err := os.MkdirAll(knowledge, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// The store of the machine finds the tree of the project by the
+	// contract of the task, so the contract has to be there.
+	if err := os.MkdirAll(filepath.Join(root, "contracts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "contracts", "task.schema.json"),
+		[]byte(`{"type":"object"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(knowledge, "default.checklist.json"),
+		[]byte(`{"name":"default","version":1,"items":["the first rule"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := store.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lessons := []types.Lesson{{
+		ID:         "L-001",
+		Title:      "the lesson",
+		Status:     "approved",
+		ApprovedBy: "the person of the machine",
+		Checklist:  []string{"the item of the lesson"},
+		Rules:      []string{"the rule of the lesson"},
+	}}
+
+	applied := applyLessons(s, lessons)
+	if applied != 1 {
+		t.Fatalf("the lesson must be applied, got %d", applied)
+	}
+
+	checklist, err := s.Checklist("default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(checklist.Items) != 2 {
+		t.Fatalf("the checklist must grow, got %d items", len(checklist.Items))
+	}
+
+	rules, err := s.Rules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rules) != 1 {
+		t.Fatalf("the rule must be written, got %d", len(rules))
+	}
+
+	// The lesson that is applied twice is applied once.
+	again := applyLessons(s, lessons)
+	if again != 0 {
+		t.Fatalf("the lesson that is applied twice must not be applied again, got %d", again)
+	}
+	checklist, _ = s.Checklist("default")
+	if len(checklist.Items) != 2 {
+		t.Fatalf("the checklist must not grow twice, got %d items", len(checklist.Items))
 	}
 }
