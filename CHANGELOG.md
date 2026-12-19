@@ -32,6 +32,11 @@
 
 ### Added
 
+* **The task of the cluster can be verified from the machine.** The person
+  asks "is the work of that task good enough" about a task that the
+  cluster holds, and the answer comes from the cluster — not from a file
+  that may name another task.
+
 * **The state of the machine says what the cluster holds.** The machine
   has one memory and two places, and the person has to see both: the work
   of the machine of the person and the work of the cluster.

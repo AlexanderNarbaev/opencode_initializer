@@ -224,6 +224,8 @@ func runVerify(args []string) int {
 	asJSON := flags.Bool("json", false, "print the verdict as JSON")
 	emit := flags.Bool("emit", false,
 		"print the verdict as one marked line — the form the pod of the checks answers in")
+	fromCluster := flags.Bool("from-cluster", false,
+		"read the task out of the cluster — the task is a resource of the cluster, not a file")
 	flags.Parse(args)
 
 	if *taskID == "" {
@@ -246,6 +248,20 @@ func runVerify(args []string) int {
 	// the same acceptance, the same checks — and the verifier does not
 	// care where the task came from.
 	task := taskFromEnvironment()
+	if task == nil && *fromCluster {
+		// The task of the cluster is a resource of the cluster.
+		//
+		// The person asks "is the work of that task good enough" about
+		// a task that the cluster holds, and the answer has to come
+		// from the cluster — not from a file that may name another
+		// task.
+		clusterTask, err := taskFromCluster(*taskID)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the task of the cluster cannot be read: %v\n", err)
+			return 1
+		}
+		task = clusterTask
+	}
 	if task == nil {
 		for i := range tasks {
 			if tasks[i].ID == *taskID {
@@ -582,4 +598,62 @@ func printPlanExplained(plan planner.Plan) {
 			fmt.Printf("  %s\n", strings.Join(cycle, " -> "))
 		}
 	}
+}
+
+// taskFromCluster reads a task out of the cluster.
+//
+// The task of the cluster is a resource of the cluster, and the resource
+// holds the same fields as the contract of the task: the title, the
+// acceptance and the checks. The translation is the same one the
+// tracker of the issues needs — the shape of the system and the shape
+// of the contract are the same thing.
+func taskFromCluster(id string) (*types.Task, error) {
+	kubectl := os.Getenv("AIPDLC_KUBECTL")
+	if kubectl == "" {
+		kubectl = "kubectl"
+	}
+	if _, err := os.Stat(kubectl); err != nil {
+		if found, lookErr := exec.LookPath("kubectl"); lookErr == nil {
+			kubectl = found
+		} else {
+			return nil, fmt.Errorf("there is no kubectl on this machine")
+		}
+	}
+
+	namespace := os.Getenv("AIPDLC_NAMESPACE")
+	if namespace == "" {
+		namespace = "aipdlc"
+	}
+
+	args := []string{"get", "task", id, "-n", namespace, "-o", "json"}
+	command := exec.Command(kubectl, args...)
+	output, err := command.Output()
+	if err != nil {
+		return nil, err
+	}
+
+	var resource struct {
+		Spec struct {
+			Title       string   `json:"title"`
+			Description string   `json:"description"`
+			Acceptance  []string `json:"acceptance"`
+			Checks      []string `json:"checks"`
+			Owner       string   `json:"owner"`
+			Priority    int      `json:"priority"`
+		} `json:"spec"`
+	}
+	if err := json.Unmarshal(output, &resource); err != nil {
+		return nil, err
+	}
+
+	return &types.Task{
+		ID:          id,
+		Title:       resource.Spec.Title,
+		Description: resource.Spec.Description,
+		Acceptance:  resource.Spec.Acceptance,
+		Checks:      resource.Spec.Checks,
+		Owner:       resource.Spec.Owner,
+		Priority:    resource.Spec.Priority,
+		Status:      "running",
+	}, nil
 }
