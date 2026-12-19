@@ -34,6 +34,13 @@ type TaskSpec struct {
 	// Owner is the agent that does the task.
 	Owner string `json:"owner,omitempty"`
 
+	// Command is what the agent of the task runs.
+	//
+	// Without it the agent of the task starts and stops at once, and
+	// the job of the task says that the work is done — and the work was
+	// not done by anybody. The command is the work.
+	Command []string `json:"command,omitempty"`
+
 	// DependsOn names the tasks that have to be done before this one.
 	DependsOn []string `json:"dependsOn,omitempty"`
 

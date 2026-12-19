@@ -313,6 +313,13 @@ func (r *TaskReconciler) jobFor(task *v1alpha1.Task) *batchv1.Job {
 					Containers: []corev1.Container{{
 						Name:  "agent",
 						Image: image,
+						// The agent runs what the task says.
+						//
+						// Without a command the agent starts and stops
+						// at once, and the job of the task says that
+						// the work is done — and the work was not
+						// done by anybody.
+						Command: agentCommand(task),
 						VolumeMounts: []corev1.VolumeMount{{
 							Name:      "work",
 							MountPath: "/tmp",
@@ -803,4 +810,23 @@ func parseVerdict(output []byte) (v1alpha1.Verdict, bool) {
 		found = true
 	}
 	return verdict, found
+}
+
+// agentCommand says what the agent of the task runs.
+//
+// The command of the task is the work. Without it the agent has nothing
+// to do, and the job of the task says that the work is done — and the
+// work was not done by anybody.
+//
+// The command of the task is a list of the words of the command, and
+// not a line of a shell: a command of a shell is a command that the
+// shell has to read, and the shell is a thing that is not there.
+func agentCommand(task *v1alpha1.Task) []string {
+	if len(task.Spec.Command) > 0 {
+		return task.Spec.Command
+	}
+	// The default is the harness of the agent: it is the thing that
+	// does the work of a task on the machine of the person, and it is
+	// the same thing that does it in the cluster.
+	return []string{"dsh", "headless", "--permission-mode", "workspace-write"}
 }

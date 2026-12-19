@@ -62,6 +62,15 @@ spec:
                   description: The order of the task. The smaller the number, the earlier the task is taken.
                 owner:
                   type: string
+                command:
+                  description: |-
+                    What the agent of the task runs. Without it the agent
+                    of the task starts and stops at once, and the job of
+                    the task says that the work is done - and the work
+                    was not done by anybody.
+                  type: array
+                  items:
+                    type: string
                   description: The agent that does the task.
                 dependsOn:
                   type: array

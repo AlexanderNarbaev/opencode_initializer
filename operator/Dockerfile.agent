@@ -37,10 +37,21 @@ RUN apt-get update \
        bash=5.2.15-2+b13 \
        ca-certificates=20250419~deb12u2 \
        curl=7.88.1-10+deb12u15 \
+       gh=2.23.0+dfsg1-1 \
        git=1:2.39.5-0+deb12u3 \
        jq=1.6-2.1+deb12u3 \
        python3=3.11.2-1+b1 \
     && rm -rf /var/lib/apt/lists/*
+
+# The checks of the project that need the command line of GitHub are
+# skipped when the machine has no GitHub.
+#
+# The check of the actions that are pinned needs the command line of
+# GitHub, and a check that is skipped says nothing — so the command
+# line is in the image, and the check is run.
+#
+# The command line is without a token: the check asks the registry of
+# the actions whether the commit is there, and that needs no more.
 
 COPY --from=core /out/aipdlc /aipdlc/aipdlc
 
