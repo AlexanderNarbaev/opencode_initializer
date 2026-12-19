@@ -241,3 +241,52 @@ func TestTheMetricOfTheRunsSaysWhereTheWorkIsDone(t *testing.T) {
 		t.Fatal("the metric of the runs must know both the places of the work")
 	}
 }
+
+func TestTheAgentRunsWhatTheTaskSays(t *testing.T) {
+	// The task of the cluster carries no command, and the container of
+	// the agent started with the shell of the image and stopped at
+	// once — and the job of the task said that the work was done, and
+	// the work was not done by anybody.
+	//
+	// The command of the task is the work.
+	task := &v1alpha1.Task{
+		ObjectMeta: metaObjectMeta("t-001"),
+		Spec: v1alpha1.TaskSpec{
+			Title:   "the task",
+			Command: []string{"/bin/sh", "-c", "echo работа"},
+		},
+	}
+
+	command := agentCommand(task)
+	if len(command) != 3 {
+		t.Fatalf("the agent must run the command of the task, got %v", command)
+	}
+	if command[2] != "echo работа" {
+		t.Fatalf("the command of the task must be the command of the task, got %q", command[2])
+	}
+}
+
+// The task without a command has the command of the harness of the
+// agent.
+//
+// The harness is the thing that does the work of a task on the machine
+// of the person, and it is the same thing that does it in the cluster.
+func TestTheTaskWithoutACommandHasTheHarnessOfTheAgent(t *testing.T) {
+	task := &v1alpha1.Task{
+		ObjectMeta: metaObjectMeta("t-002"),
+		Spec:       v1alpha1.TaskSpec{Title: "the task"},
+	}
+
+	command := agentCommand(task)
+	if len(command) == 0 {
+		t.Fatal("the agent must have something to run")
+	}
+	if command[0] != "dsh" {
+		t.Fatalf("the agent must run the harness of the agent, got %q", command[0])
+	}
+}
+
+// metaObjectMeta makes the name of a resource of the cluster.
+func metaObjectMeta(name string) metav1.ObjectMeta {
+	return metav1.ObjectMeta{Name: name, Namespace: "aipdlc"}
+}
