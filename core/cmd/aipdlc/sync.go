@@ -41,6 +41,18 @@ func runSync(args []string) int {
 
 	s := openStore()
 
+	// The cluster is asked whether it is there.
+	//
+	// A machine without a cluster is not a broken machine, and the
+	// person has to be told that the memory did not travel — a command
+	// that says "nothing was sent" and means "there was nowhere to send
+	// it" is a command that lies.
+	if !clusterThere(*kubectl, *context) {
+		fmt.Fprintf(os.Stderr,
+			"aipdlc: the cluster is not there — the memory of the machine did not travel\n")
+		return 1
+	}
+
 	switch *direction {
 	case "pull":
 		return syncPull(s, *kubectl, *context, *namespace, *asJSON)
@@ -536,4 +548,28 @@ func applyLessons(s *store.Store, lessons []types.Lesson) int {
 		}
 	}
 	return applied
+}
+
+// clusterThere asks the cluster whether it is there.
+//
+// The question is cheap and it is asked before anything is written: a
+// cluster that is not there is said, and the memory of the machine
+// stays where it is.
+func clusterThere(kubectl, kubeContext string) bool {
+	if _, err := os.Stat(kubectl); err != nil {
+		if found, lookErr := exec.LookPath(kubectl); lookErr == nil {
+			kubectl = found
+		} else {
+			return false
+		}
+	}
+
+	args := []string{}
+	if kubeContext != "" {
+		args = append(args, "--context", kubeContext)
+	}
+	args = append(args, "get", "namespace")
+
+	command := exec.Command(kubectl, args...)
+	return command.Run() == nil
 }
