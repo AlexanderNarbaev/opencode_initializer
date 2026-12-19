@@ -34,6 +34,13 @@ type TaskSpec struct {
 	// Owner is the agent that does the task.
 	Owner string `json:"owner,omitempty"`
 
+	// Artifacts are the files that the task leaves behind.
+	//
+	// The acceptance of the task is checked by them: a task that leaves
+	// what it promised has met its acceptance, and a task that does not
+	// has not.
+	Artifacts []string `json:"artifacts,omitempty"`
+
 	// Command is what the agent of the task runs.
 	//
 	// Without it the agent of the task starts and stops at once, and

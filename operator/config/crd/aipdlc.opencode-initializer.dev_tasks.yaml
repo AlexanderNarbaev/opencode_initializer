@@ -77,6 +77,14 @@ spec:
                   items:
                     type: string
                   description: The tasks that have to be done before this one.
+                artifacts:
+                  description: |-
+                    The files that the task leaves behind. The acceptance
+                    of the task is checked by them: a task that leaves
+                    what it promised has met its acceptance.
+                  type: array
+                  items:
+                    type: string
                 acceptance:
                   type: array
                   items:

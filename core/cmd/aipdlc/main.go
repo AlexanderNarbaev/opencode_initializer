@@ -479,6 +479,11 @@ func taskFromEnvironment() *types.Task {
 	if checks := os.Getenv("AIPDLC_TASK_CHECKS"); checks != "" {
 		task.Checks = splitLines(checks)
 	}
+	// The artifacts of the task travel with it, and the acceptance of
+	// the task is checked by them.
+	if artifacts := os.Getenv("AIPDLC_TASK_ARTIFACTS"); artifacts != "" {
+		task.Artifacts = splitLines(artifacts)
+	}
 	return task
 }
 
