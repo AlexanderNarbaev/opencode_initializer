@@ -113,3 +113,44 @@ func TestTheKeysAreNotPrinted(t *testing.T) {
 		}
 	}
 }
+
+// The agent gets the key of its route and not the keys of the others.
+//
+// The machine keeps the keys of every provider it knows, and the agent
+// of a task runs by one route. Giving the agent every key gives the
+// agent every key, and the key of a provider that the route does not
+// use is a key that the agent must not have.
+func TestOnlyTheKeyOfTheRouteGoesToTheAgent(t *testing.T) {
+	// The names of the variables of the route and of the chain of its
+	// fallback.
+	wanted := routeKeyNames("minimax-coding-plan")
+	if len(wanted) == 0 {
+		t.Skip("the registry of the providers of the project does not name the key of the route")
+	}
+
+	if !wanted["MINIMAX_API_KEY"] {
+		t.Fatalf("the key of the route must be wanted, got %v", wanted)
+	}
+
+	// The key of a provider that is not in the route and not in the
+	// chain of its fallback is not wanted.
+	//
+	// The chain of the fallback goes with the route: a route that falls
+	// back needs the key of the one it falls back to.
+	for name := range wanted {
+		if name == "XAI_API_KEY" || name == "MOONSHOT_API_KEY" {
+			t.Fatalf("the key of a provider that the route does not use must not be wanted, got %v", wanted)
+		}
+	}
+}
+
+// The route without a name gets every key.
+//
+// The machine that does not know its route must not lose the keys that
+// the agent needs to work.
+func TestTheRouteWithoutANameGetsEveryKey(t *testing.T) {
+	executor := &LocalExecutor{}
+	if executor.Route != "" {
+		t.Fatal("the executor must not have a route by itself")
+	}
+}

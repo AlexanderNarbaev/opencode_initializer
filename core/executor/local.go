@@ -11,6 +11,7 @@ package executor
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -62,6 +63,12 @@ type LocalExecutor struct {
 	// PermissionMode is the mode of the permissions of the agent: the
 	// agent may read everything and may write in the tree of the work.
 	PermissionMode string
+	// Route is the provider that the agent runs by.
+	//
+	// The route names the key of the provider, and only that key goes
+	// to the agent: the machine keeps the keys of every provider it
+	// knows, and the agent of a task runs by one route.
+	Route string
 }
 
 // NewLocalExecutor returns the executor of the machine.
@@ -151,7 +158,14 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 	command.Env = append(os.Environ(),
 		"OPENCODE_NO_UPDATE=1",
 	)
-	credentials := loadCredentials()
+	// The keys of the machine are given to the agent — and only the
+	// keys of the route that the agent runs by.
+	//
+	// The machine keeps the keys of every provider it knows, and the
+	// agent of a task runs by one route. Giving the agent every key
+	// gives the agent every key, and the key of a provider that the
+	// route does not use is a key that the agent must not have.
+	credentials := loadCredentialsForRoute(e.Route)
 	command.Env = append(command.Env, credentials...)
 	command.Env = append(command.Env, e.aliasCredentials(credentials)...)
 
@@ -195,6 +209,140 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 //
 // The values are not printed, and they are not written into the run:
 // the run says what was done, and the keys are not a part of it.
+// loadCredentialsForRoute reads the keys of the route.
+//
+// The route names the provider, and the provider names the variable of
+// the environment that holds its key. The keys of the providers of the
+// chain of the fallback go with them: a route that falls back needs the
+// key of the one it falls back to.
+func loadCredentialsForRoute(route string) []string {
+	all := loadCredentials()
+	if route == "" {
+		return all
+	}
+
+	wanted := routeKeyNames(route)
+	if len(wanted) == 0 {
+		return all
+	}
+
+	var out []string
+	for _, entry := range all {
+		name, _, _ := strings.Cut(entry, "=")
+		if wanted[strings.TrimSpace(name)] {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
+// routeKeyNames says the names of the variables that hold the keys of
+// the route and of the chain of its fallback.
+//
+// The route comes from the registry of the routing of the project, and
+// the provider comes from the registry of the providers. The chain of
+// the fallback is the chain that the route itself carries.
+func routeKeyNames(route string) map[string]bool {
+	wanted := map[string]bool{}
+
+	providers := readProviders()
+	routing := readRouting()
+
+	names := []string{route}
+	if defaults, ok := routing["defaults"].(map[string]any); ok {
+		if chain, ok := defaults["fallback_chain"].([]any); ok {
+			for _, item := range chain {
+				if name, ok := item.(string); ok {
+					names = append(names, name)
+				}
+			}
+		}
+	}
+
+	// The key of the route and the key of the one it falls back to.
+	//
+	// The chain of the fallback of the provider is not walked: the
+	// chain of the provider of a provider reaches every provider of the
+	// machine, and the agent of a task gets the key of every provider
+	// of the machine. The chain that the route carries is the chain of
+	// the route, and it is short.
+	for _, name := range names {
+		provider, ok := providers[name].(map[string]any)
+		if !ok {
+			continue
+		}
+		if env, ok := provider["api_key_env"].(string); ok && env != "" {
+			wanted[env] = true
+		}
+	}
+
+	return wanted
+}
+
+// readProviders reads the registry of the providers of the project.
+func readProviders() map[string]any {
+	raw, err := os.ReadFile(filepath.Join(repoRoot(), "src", "data", "providers.json"))
+	if err != nil {
+		return map[string]any{}
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(stripJSONComments(string(raw))), &out); err != nil {
+		return map[string]any{}
+	}
+	if providers, ok := out["providers"].(map[string]any); ok {
+		return providers
+	}
+	return out
+}
+
+// readRouting reads the registry of the routing of the project.
+func readRouting() map[string]any {
+	raw, err := os.ReadFile(filepath.Join(repoRoot(), "src", "data", "routing.json"))
+	if err != nil {
+		return map[string]any{}
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(stripJSONComments(string(raw))), &out); err != nil {
+		return map[string]any{}
+	}
+	return out
+}
+
+// stripJSONComments takes the comments of the JSON out.
+//
+// The registries of the project are JSON with comments, and the machine
+// reads them.
+func stripJSONComments(raw string) string {
+	var out []string
+	for _, line := range strings.Split(raw, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "//") {
+			continue
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
+}
+
+// repoRoot finds the tree of the project.
+func repoRoot() string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "."
+	}
+	for i := 0; i < 6; i++ {
+		if _, err := os.Stat(filepath.Join(dir, "src", "data", "providers.json")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return "."
+}
+
 func loadCredentials() []string {
 	path := os.Getenv("OPENCODE_SECRETS_FILE")
 	if path == "" {

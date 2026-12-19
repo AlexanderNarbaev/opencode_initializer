@@ -377,6 +377,8 @@ func runTask(args []string) int {
 	flags := flag.NewFlagSet("run", flag.ExitOnError)
 	taskID := flags.String("task", "", "the task to do")
 	timeout := flags.Int("timeout", 3600, "the bound of the run, in seconds")
+	route := flags.String("route", "",
+		"the provider that the agent runs by — only the key of that provider goes to the agent")
 	environment := flags.String("environment", "local", "where the work is done")
 	dryRun := flags.Bool("dry-run", false, "say what would be done, and do nothing")
 	asJSON := flags.Bool("json", false, "print the run as JSON")
@@ -413,6 +415,7 @@ func runTask(args []string) int {
 	}
 
 	local := executor.NewLocalExecutor()
+	local.Route = *route
 	result, err := local.Run(executor.Request{
 		Task:        *task,
 		Root:        s.Root,
