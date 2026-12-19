@@ -113,6 +113,10 @@ func runPlan(args []string) int {
 	asJSON := flags.Bool("json", false, "print the plan as JSON")
 	explain := flags.Bool("explain", false,
 		"say why every task is where it is — the order, the walls and the forecast")
+	fromCluster := flags.Bool("from-cluster", false,
+		"read the work out of the cluster — the work of the cluster is not in the file")
+	withDone := flags.Bool("all", false,
+		"show the work that is done as well — the plan is what will be, the whole is what was")
 	flags.Parse(args)
 
 	s := openStore()
@@ -121,11 +125,43 @@ func runPlan(args []string) int {
 		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be read: %v\n", err)
 		return 1
 	}
+
+	// The plan of the cluster.
+	//
+	// The work of the cluster is the work of the machine, and the plan
+	// of the cluster is read from the cluster: a plan that is built from
+	// the file of the machine and is about the cluster is a plan about
+	// a work that is not there.
+	if *fromCluster {
+		clusterTasks, err := tasksFromCluster()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the tasks of the cluster cannot be read: %v\n", err)
+			return 1
+		}
+		tasks = clusterTasks
+	}
+
 	history, err := s.History()
 	if err != nil {
 		history = nil
 	}
 	plan := planner.Build(tasks, history)
+	if *withDone {
+		// The whole of the work: the tasks that are done are in it too.
+		//
+		// The plan is what will be, and the person has to see what
+		// was — a machine whose plan does not show the work it has
+		// done cannot be asked what it has done.
+		for _, task := range tasks {
+			if task.Status != "done" && task.Status != "cancelled" {
+				continue
+			}
+			plan.Positions = append(plan.Positions, planner.Position{
+				Task:  task,
+				Known: false,
+			})
+		}
+	}
 
 	if *explain {
 		printPlanExplained(plan)
@@ -661,4 +697,73 @@ func taskFromCluster(id string) (*types.Task, error) {
 		Priority:    resource.Spec.Priority,
 		Status:      "running",
 	}, nil
+}
+
+// tasksFromCluster reads the work of the cluster.
+//
+// The tasks of the cluster are the tasks of the contract, and the
+// cluster holds them as resources. The translation is the same one that
+// the verification of the task of the cluster needs.
+func tasksFromCluster() ([]types.Task, error) {
+	kubectl := os.Getenv("AIPDLC_KUBECTL")
+	if kubectl == "" {
+		kubectl = "kubectl"
+	}
+	if _, err := os.Stat(kubectl); err != nil {
+		if found, lookErr := exec.LookPath("kubectl"); lookErr == nil {
+			kubectl = found
+		} else {
+			return nil, fmt.Errorf("there is no kubectl on this machine")
+		}
+	}
+
+	namespace := os.Getenv("AIPDLC_NAMESPACE")
+	if namespace == "" {
+		namespace = "aipdlc"
+	}
+
+	args := []string{"get", "tasks", "-n", namespace, "-o", "json"}
+	command := exec.Command(kubectl, args...)
+	output, err := command.Output()
+	if err != nil {
+		return nil, err
+	}
+
+	var list struct {
+		Items []struct {
+			Metadata struct {
+				Name string `json:"name"`
+			} `json:"metadata"`
+			Spec struct {
+				Title       string   `json:"title"`
+				Description string   `json:"description"`
+				Acceptance  []string `json:"acceptance"`
+				Checks      []string `json:"checks"`
+				Owner       string   `json:"owner"`
+				Priority    int      `json:"priority"`
+				Executor    string   `json:"executor"`
+			} `json:"spec"`
+			Status struct {
+				Phase string `json:"phase"`
+			} `json:"status"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(output, &list); err != nil {
+		return nil, err
+	}
+
+	var tasks []types.Task
+	for _, item := range list.Items {
+		tasks = append(tasks, types.Task{
+			ID:          item.Metadata.Name,
+			Title:       item.Spec.Title,
+			Description: item.Spec.Description,
+			Acceptance:  item.Spec.Acceptance,
+			Checks:      item.Spec.Checks,
+			Owner:       item.Spec.Owner,
+			Priority:    item.Spec.Priority,
+			Status:      item.Status.Phase,
+		})
+	}
+	return tasks, nil
 }
