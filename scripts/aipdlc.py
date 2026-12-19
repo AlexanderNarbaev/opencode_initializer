@@ -45,6 +45,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -193,23 +194,46 @@ def save_tasks(rows: list[dict]) -> None:
 
 def task_add(args: argparse.Namespace) -> int:
     rows = load_tasks()
+
+    # The task may come from an issue of the project on GitHub.
+    #
+    # The person names the issue, and the task is the issue: its title,
+    # its text and the lines of it that are marked. The work of the
+    # machine begins where the work of the person is written down.
+    title = args.title
+    description = args.description
+    acceptance = list(args.accept) if args.accept else []
+    labels = list(args.labels) if args.labels else []
+    if args.from_issue:
+        issue = github_issue(args.from_issue)
+        if title is None:
+            title = issue["title"]
+        if not description:
+            description = issue.get("body", "")
+        if not acceptance:
+            acceptance = marked_lines(issue.get("body", ""))
+        if not labels:
+            labels = list(issue.get("labels") or [])
+
     for row in rows:
-        if row.get("title") == args.title and row.get("status") not in ("done", "cancelled"):
-            die(f"the task {args.title!r} is already there ({row['id']})")
+        if row.get("title") == title and row.get("status") not in ("done", "cancelled"):
+            die(f"the task {title!r} is already there ({row['id']})")
     task = {
         "id": args.id or next_id(rows, "T"),
-        "title": args.title,
+        "title": title,
         "priority": args.priority,
         "status": "proposed",
     }
-    if args.description:
-        task["description"] = args.description
+    if description:
+        task["description"] = description
+    if acceptance:
+        task["acceptance"] = acceptance
+    if labels:
+        task["labels"] = labels
     if args.depends:
         task["depends_on"] = list(args.depends)
     if args.owner:
         task["owner"] = args.owner
-    if args.accept:
-        task["acceptance"] = list(args.accept)
     if args.artifacts:
         task["artifacts"] = list(args.artifacts)
     if args.command:
@@ -222,8 +246,6 @@ def task_add(args: argparse.Namespace) -> int:
         task["command"] = [str(word) for word in command]
     if args.checks:
         task["checks"] = list(args.checks)
-    if args.labels:
-        task["labels"] = list(args.labels)
     task["created_at"] = now()
     task["updated_at"] = task["created_at"]
 
@@ -608,7 +630,9 @@ def build_parser() -> argparse.ArgumentParser:
     task = sub.add_parser("task", help="the tasks of the work")
     task_sub = task.add_subparsers(dest="action", required=True)
     add = task_sub.add_parser("add", help="write a task down")
-    add.add_argument("title")
+    # The title of the task is optional when the task comes from an
+    # issue: the issue carries the title.
+    add.add_argument("title", nargs="?")
     add.add_argument("--id")
     add.add_argument("--priority", type=int, default=100)
     add.add_argument("--description")
@@ -633,6 +657,8 @@ def build_parser() -> argparse.ArgumentParser:
     # what an option of this program begins with; a JSON list says
     # where the words of the command begin and where they end.
     add.add_argument("--command", help="the command of the agent, as a JSON list of words")
+    # The task may come from an issue of the project on GitHub.
+    add.add_argument("--from-issue", help="the number of the issue of the project on GitHub")
     listing = task_sub.add_parser("list", help="the tasks, in the order they are taken")
     listing.add_argument("--json", action="store_true")
     show = task_sub.add_parser("show", help="one task")
@@ -692,6 +718,49 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+
+def github_issue(number: str) -> dict:
+    """Read an issue of the project on GitHub.
+
+    The issue is read with the command line of GitHub, and the token of
+    the person is the token that the command line already has. The
+    issue is data, and the data is not a command.
+    """
+    try:
+        raw = subprocess.run(
+            ["gh", "issue", "view", str(number), "--json",
+             "number,title,body,labels,state,assignees"],
+            capture_output=True, text=True, check=False,
+        )
+    except FileNotFoundError:
+        die("the command line of GitHub is not here — the issue cannot be read")
+    if raw.returncode != 0:
+        die(f"the issue {number} cannot be read: {raw.stderr.strip()}")
+    try:
+        return json.loads(raw.stdout)
+    except json.JSONDecodeError:
+        die(f"the answer about the issue {number} is not JSON")
+
+
+def marked_lines(text: str, mark: str = "- [ ] ") -> list:
+    """The lines of the text that begin with the mark.
+
+    The mark is the way the source says "this has to be true": the lines
+    that begin with it are the acceptance of the task, and the lines that
+    do not are the prose of the source.
+    """
+    out = []
+    for line in (text or "").splitlines():
+        stripped = line.strip()
+        if not stripped.startswith(mark):
+            continue
+        cleaned = stripped[len(mark):].strip()
+        if cleaned:
+            out.append(cleaned)
+    return out
+
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -727,3 +796,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

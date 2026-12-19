@@ -32,6 +32,11 @@
 
 ### Added
 
+* **The task may come from an issue of the project on GitHub.** The
+  person names the issue, and the task is the issue: its title, its text
+  and the lines of it that are marked. The work of the machine begins
+  where the work of the person is written down.
+
 * **The memory travels on its own.** The memory is one memory, and the
   two places that hold it are the machine of the person and the cluster.
   The timer travels the lessons every hour, so that the person does not
