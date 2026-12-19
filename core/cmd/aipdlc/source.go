@@ -116,7 +116,15 @@ func runSource(args []string) int {
 		}
 		tasks, err := pullFromSource(source, s.Root)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the source %s cannot be read: %v\n", source.ID, err)
+			// The source that did not answer is said in the line of the
+			// source, and not only in the error.
+			//
+			// The person reads the lines of the sources and sees
+			// which of them answered and which of them did not — and
+			// the source that did not answer is not a failure of the
+			// machine: the work goes on, and the source is asked again
+			// at the next turn.
+			fmt.Printf("%-12s did not answer — %v\n", source.ID, err)
 			continue
 		}
 		written := 0
