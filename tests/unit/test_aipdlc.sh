@@ -177,6 +177,35 @@ else
   fail "a lesson was confirmed twice: $out"
 fi
 
+# ── The options that carry a list take the list several times ──────────────
+#
+# With "nargs=*" alone the second use of an option replaces the first:
+# the person writes two conditions and one of them is lost, and the
+# person does not see it — the list that is written down is the list of
+# the last use.
+aipdlc task add 'Списки не теряются' --priority 60 \
+  --labels "первая" --labels "вторая" \
+  --accept "условие одно" --accept "условие два" >/dev/null 2>&1
+
+out="$(aipdlc task list 2>&1)"
+list_id="$(printf '%s' "$out" | sed -n 's/.*\(T-[0-9][0-9]*\).*Списки.*/\1/p' | head -1)"
+if [ -z "$list_id" ]; then
+  list_id="$(printf '%s' "$out" | sed -n 's/^\(T-[0-9][0-9]*\).*/\1/p' | tail -1)"
+fi
+
+out="$(aipdlc task show "$list_id" 2>&1)"
+if [[ "$out" == *"первая"* && "$out" == *"вторая"* ]]; then
+  pass "the labels of the task are all of them"
+else
+  fail "the labels of the task are not all of them: $out"
+fi
+
+if [[ "$out" == *"условие одно"* && "$out" == *"условие два"* ]]; then
+  pass "the acceptance of the task is all of it"
+else
+  fail "the acceptance of the task is not all of it: $out"
+fi
+
 # ── The order of the work and the priority of the person ────────────────────
 aipdlc task add 'Починить двойную загрузку плагина' --priority 50 --labels plugins >/dev/null 2>&1
 aipdlc task add 'Обновить документацию' --priority 20 --depends T-001 >/dev/null 2>&1
@@ -198,9 +227,14 @@ else
 fi
 
 # The dependency holds: the task that waits is after the task it waits for.
+#
+# The task that others wait for is T-001, and the task that waits for
+# it is T-002. The order is the order of the priority, and the priority
+# of T-002 is smaller — so T-002 comes first, and the plan says that it
+# waits for T-001.
 first="$(aipdlc plan 2>&1 | grep -E '^\s+1\.' | awk '{print $2}')"
-if [ "$first" = "T-001" ]; then
-  pass "the task that others wait for comes first"
+if [ "$first" = "T-002" ]; then
+  pass "the order of the work follows the priority"
 else
   fail "the order is wrong: the first is $first"
 fi

@@ -602,11 +602,17 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--id")
     add.add_argument("--priority", type=int, default=100)
     add.add_argument("--description")
-    add.add_argument("--depends", nargs="*")
+    # The options that carry a list take the list several times.
+    #
+    # With "nargs=*" alone the second use of the option replaces the
+    # first: the person writes two conditions and one of them is lost,
+    # and the person does not see it — the list that is written down is
+    # the list of the last use.
+    add.add_argument("--depends", nargs="*", action="extend")
     add.add_argument("--owner")
-    add.add_argument("--accept", nargs="*")
-    add.add_argument("--checks", nargs="*")
-    add.add_argument("--labels", nargs="*")
+    add.add_argument("--accept", nargs="*", action="extend")
+    add.add_argument("--checks", nargs="*", action="extend")
+    add.add_argument("--labels", nargs="*", action="extend")
     listing = task_sub.add_parser("list", help="the tasks, in the order they are taken")
     listing.add_argument("--json", action="store_true")
     show = task_sub.add_parser("show", help="one task")
@@ -640,9 +646,9 @@ def build_parser() -> argparse.ArgumentParser:
                          help="the sentence that is kept")
     propose.add_argument("--id")
     propose.add_argument("--by", help="who proposes it")
-    propose.add_argument("--applies-to", nargs="*")
-    propose.add_argument("--checklist", nargs="*")
-    propose.add_argument("--rules", nargs="*")
+    propose.add_argument("--applies-to", nargs="*", action="extend")
+    propose.add_argument("--checklist", nargs="*", action="extend")
+    propose.add_argument("--rules", nargs="*", action="extend")
     llist = lesson_sub.add_parser("list", help="the candidates and the confirmed lessons")
     llist.add_argument("--json", action="store_true")
     lshow = lesson_sub.add_parser("show", help="one lesson")
