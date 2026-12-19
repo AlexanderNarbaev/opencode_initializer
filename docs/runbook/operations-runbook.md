@@ -1113,8 +1113,26 @@ the certificate of the operator was made by the operator itself
 
 ### The operator of the cluster is started from the release
 
+The image of the operator is published in the registry of the project,
+so the operator of a real cluster is pulled and not built:
+
 ```bash
-# The image of the operator comes with the release.
+# The image is pulled from the registry of the project.
+docker pull ghcr.io/alexandernarbaev/opencode_initializer-operator:17.0.0
+
+# The manifests are applied.
+kubectl apply -f operator/config/crd/
+kubectl apply -f operator/config/manager.yaml
+
+# The image of the operator is told to the cluster.
+kubectl -n aipdlc set image deploy/aipdlc-operator \
+  operator=ghcr.io/alexandernarbaev/opencode_initializer-operator:17.0.0
+```
+
+The image also comes with the release as an archive, for a machine
+without a network to the registry:
+
+```bash
 gh release download v17.0.0 --repo AlexanderNarbaev/opencode_initializer \
   --pattern 'aipdlc-operator-*.tar.gz*'
 
@@ -1123,15 +1141,10 @@ sha256sum --check aipdlc-operator-17.0.0.tar.gz.sha256
 
 # The image is loaded into the cluster.
 gunzip -c aipdlc-operator-17.0.0.tar.gz | docker load
-
-# The manifests are applied.
-kubectl apply -f operator/config/crd/
-kubectl apply -f operator/config/manager.yaml
 ```
 
-The image is inside the archive of the release, and the archive is
-signed: the sum of the image is beside it, and the signature of the
-archive covers it.
+The archive of the release is signed, and the sum of the image is beside
+it — the signature of the archive covers the image that is in it.
 
 ### The operator of the cluster
 
