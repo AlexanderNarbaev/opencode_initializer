@@ -1019,10 +1019,23 @@ cmd_aipdlc() {
   # registry is the one that writes the registry, and the commands that
   # write it go to the tool.
   case "${1:-}" in
-    sync|status|plan|tasks|verify|run|source|history|checklist|rules)
+    sync|status|plan|tasks|verify|run|source|history|checklist|rules|version)
       command="$1"
       shift
+      # The core is built when it is not there, and when the tree of
+      # it is newer than the program.
+      #
+      # The program that was built before the last change of the tree
+      # is a program that does not know about the change — and the
+      # person is told that the machine does something that it stopped
+      # doing a week ago.
+      _core_stale=false
       if [ ! -x "$SCRIPTS_DIR/core/bin/aipdlc" ]; then
+        _core_stale=true
+      elif [ -n "$(find "$SCRIPTS_DIR/core" -name '*.go' -newer "$SCRIPTS_DIR/core/bin/aipdlc" 2>/dev/null | head -1)" ]; then
+        _core_stale=true
+      fi
+      if [ "$_core_stale" = true ]; then
         (cd "$SCRIPTS_DIR/core" && go build -o bin/aipdlc ./cmd/aipdlc) 2>/dev/null || {
           err "the core of the system did not build — go is needed"
           return 1
