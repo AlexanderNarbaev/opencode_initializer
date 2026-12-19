@@ -8,8 +8,15 @@
 // The commands:
 //
 //	plan          — the order of the work, with the forecast
+//	              (--explain says why every task is where it is)
 //	tasks         — the tasks of the work
 //	verify        — run the checks of a task and write the verdict
+//	              (--from-cluster reads the task out of the cluster)
+//	run           — give the task to the harness of the machine
+//	source        — the sources the work comes from (--pull asks them)
+//	sync          — the memory between the machine and the cluster
+//	              (--direction pull or push)
+//	status        — the state of the machine, in one place
 //	history       — what the finished runs taught the forecast
 //	checklist     — the checklist of the machine
 //	rules         — the rules of the machine
@@ -81,8 +88,15 @@ func usage() {
 	fmt.Fprint(os.Stderr, `aipdlc — the console of the system of the machine
 
   plan          the order of the work, with the forecast
+                (--explain says why every task is where it is)
   tasks         the tasks of the work
   verify        run the checks of a task and write the verdict
+                (--from-cluster reads the task out of the cluster)
+  run           give the task to the harness of the machine
+  source        the sources the work comes from (--pull asks them)
+  sync          the memory between the machine and the cluster
+                (--direction pull or push)
+  status        the state of the machine, in one place
   history       what the finished runs taught the forecast
   checklist     the checklist of the machine
   rules         the rules of the machine
