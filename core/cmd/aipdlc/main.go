@@ -456,6 +456,21 @@ func runTask(args []string) int {
 	// the task is checked by exactly those files.
 	result.Run.Artifacts = artifactsThatExist(s.Root, task.Artifacts)
 
+	// The acceptance of the task is checked right after the work.
+	//
+	// The acceptance says what "done" means, and the files that the
+	// task promised are where the meaning is. A run that finished and
+	// did not meet the acceptance is a run that did not do the work —
+	// and the person of the machine has to know that now, and not from
+	// the verdict of the next run.
+	missing := missingArtifacts(s.Root, task.Artifacts)
+	if len(task.Artifacts) > 0 && len(missing) > 0 {
+		result.Run.Status = "rejected"
+		fmt.Fprintf(os.Stderr,
+			"aipdlc: the acceptance of the task is not met — %d of %d artifact(s) are not there: %v\n",
+			len(missing), len(task.Artifacts), missing)
+	}
+
 	if *asJSON {
 		encoded, err := json.MarshalIndent(result, "", "  ")
 		if err != nil {
@@ -813,4 +828,16 @@ func artifactsThatExist(root string, artifacts []string) []string {
 		out = append(out, artifact)
 	}
 	return out
+}
+
+// missingArtifacts says which of the artifacts are not there.
+func missingArtifacts(root string, artifacts []string) []string {
+	var missing []string
+	for _, artifact := range artifacts {
+		path := filepath.Join(root, artifact)
+		if _, err := os.Stat(path); err != nil {
+			missing = append(missing, artifact)
+		}
+	}
+	return missing
 }
