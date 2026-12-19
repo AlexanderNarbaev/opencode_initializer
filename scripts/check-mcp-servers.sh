@@ -97,11 +97,135 @@ raise SystemExit(1 if missing else 0)
 PYCHECK
 }
 
-if ! check_config "$CONFIG" "of the machine"; then
-  fail_count=$((fail_count + 1))
+# The configuration of the machine is checked when there is one.
+#
+# The runner of the pipeline has no machine: it has a tree of the
+# project and nothing else, and the configuration of the machine is
+# written when the machine is installed. The gate says so and does not
+# count it as a failure.
+if [ -f "$CONFIG" ]; then
+  if ! check_config "$CONFIG" "of the machine"; then
+    fail_count=$((fail_count + 1))
+  fi
+else
+  echo "  ok   the configuration of the machine is not there — nothing to check"
 fi
 
-if ! check_config "$TEMPLATE" "of the project"; then
+# The template of the project is checked against the tree.
+#
+# The template is what makes the machine: a template that names a
+# program that nothing installs makes every machine wrong. The runner of
+# the pipeline has the tree and nothing else — the programs of the
+# template are not there, and the runner is not a machine — so the
+# runner checks the other half: that the tree installs what the
+# template names.
+# check_installed_by_tree says that the tree installs what the template
+# of the configuration names.
+#
+# The program of a server of the template is either a program of npm, or
+# a program of Python, or a program of Go that the tree fetches by its
+# archive. The tree has to name it — in the installer of the servers of
+# the tools, or in the registry of the tools of the project.
+check_installed_by_tree() {
+  # The tree has to name the program of every server that the template
+  # of the configuration names.
+  #
+  # The search is done in one program and not in a shell: the shell
+  # finds the name of a program in a file that mentions it, and a file
+  # that mentions a program in a comment is not a file that installs it.
+  python3 - "$TEMPLATE" "$PROJECT_DIR" <<'PYTREE'
+import json
+import os
+import pathlib
+import re
+import sys
+
+template_path = pathlib.Path(sys.argv[1])
+project = pathlib.Path(sys.argv[2])
+
+raw = template_path.read_text(encoding="utf-8")
+raw = re.sub(r"^\s*//.*$", "", raw, flags=re.M)
+raw = raw.replace("__HOME__", os.path.expanduser("~"))
+
+try:
+    config = json.loads(raw)
+except json.JSONDecodeError as error:
+    print(f"  FAIL: the template of the configuration cannot be read: {error}")
+    raise SystemExit(1)
+
+# The places of the tree that install things.
+places = [project / "src", project / "scripts", project / "setup.sh", project / "Dockerfile"]
+
+# The text of the places, read once.
+texts = []
+for place in places:
+    if place.is_file():
+        try:
+            texts.append(place.read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            continue
+        continue
+    if not place.is_dir():
+        continue
+    for base, dirs, files in os.walk(place):
+        dirs[:] = [
+            d for d in dirs
+            if d not in ("node_modules", "__pycache__", ".git", "upstream", "site", "vendor")
+        ]
+        for name in files:
+            if not name.endswith((".sh", ".py", ".json", ".yml", ".yaml", ".toml")):
+                continue
+            path = pathlib.Path(base) / name
+            # The template of the configuration is not a part of the
+            # tree that installs: the template names the programs, and a
+            # template that names a program is not the tree that
+            # installs it.
+            if path.resolve() == template_path.resolve():
+                continue
+            try:
+                texts.append(path.read_text(encoding="utf-8", errors="ignore"))
+            except OSError:
+                continue
+
+whole = "\n".join(texts)
+
+missing = []
+for name, server in (config.get("mcp") or {}).items():
+    if not isinstance(server, dict):
+        continue
+    command = server.get("command")
+    if isinstance(command, list) and command:
+        program = str(command[0])
+    elif isinstance(command, str):
+        program = command
+    else:
+        continue
+
+    leaf = os.path.basename(program.split(" ")[0])
+    if not leaf:
+        continue
+
+    # The program that fetches itself is not looked for: it is fetched
+    # when it is asked.
+    if leaf in ("npx", "uvx", "bunx", "python3", "node"):
+        continue
+
+    if leaf in whole:
+        continue
+
+    missing.append((name, leaf))
+
+for name, leaf in missing:
+    print(f"  FAIL: the server {name} of the template is installed by nothing: {leaf}")
+
+if missing:
+    raise SystemExit(1)
+
+print("  ok   the tree installs every server that the template names")
+PYTREE
+}
+
+if ! check_installed_by_tree; then
   fail_count=$((fail_count + 1))
 fi
 

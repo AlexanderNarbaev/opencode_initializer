@@ -48,6 +48,25 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
     done
   fi
 
+  # The server of the memory of the vectors.
+  #
+  # The configuration of the agent names the server, and the machine asks
+  # it. A configuration that names a program that is not there is a
+  # configuration that promises something the machine cannot keep — and
+  # this one was named and was installed only in the mode that installs
+  # the whole stack of the agent.
+  if command -v uv &>/dev/null; then
+    uv tool install mcp-server-qdrant >/dev/null 2>&1 \
+      && log "MCP qdrant (uv)" \
+      || warn "MCP qdrant: the server of the memory of the vectors is not there"
+  elif command -v pipx &>/dev/null; then
+    pipx install mcp-server-qdrant >/dev/null 2>&1 \
+      && log "MCP qdrant (pipx)" \
+      || warn "MCP qdrant: the server of the memory of the vectors is not there"
+  else
+    warn "MCP qdrant: neither uv nor pipx is here — the server is not installed"
+  fi
+
   # The server of the tools that talks to GitHub.
   #
   # The server is a program of GitHub, not a package of the registry of

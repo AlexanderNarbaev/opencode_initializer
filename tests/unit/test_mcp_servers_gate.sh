@@ -16,13 +16,17 @@ GATE="$PROJECT_ROOT/scripts/check-mcp-servers.sh"
 
 assert "the gate of the servers is there" "[ -x '$GATE' ]"
 
-# Every server that the machine names is there.
+# Every server that the template of the project names is there.
+#
+# The template is what makes the machine, and the template is in the tree
+# of the project — the runner of the pipeline has the tree and nothing
+# else, and the gate is checked there.
 if bash "$GATE" >/dev/null 2>&1; then
   PASS=$((PASS + 1))
-  echo "  ✅ every server that the machine names is there"
+  echo "  ✅ every server that the project names is there"
 else
   FAIL=$((FAIL + 1))
-  echo "  ❌ a server that the machine names is not there"
+  echo "  ❌ a server that the project names is not there"
 fi
 
 # The gate finds the server that is not there.
