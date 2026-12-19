@@ -25,6 +25,9 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
+  # The name of the repository in the registry is written in lower case:
+  # the registry refuses the name of a repository that has letters of
+  # another case in it.
   OPERATOR: ${{ github.repository }}-operator
   AGENT: ${{ github.repository }}-agent
 
@@ -54,6 +57,16 @@ jobs:
           version="$(python3 scripts/version-tool.py show)"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=${version}" >> "$GITHUB_OUTPUT"
+          # The name of the repository in the registry is written in
+          # lower case: the registry refuses the name of a repository
+          # that has letters of another case in it.
+          echo "operator=$(printf '%s' '${{ github.repository }}-operator' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          echo "agent=$(printf '%s' '${{ github.repository }}-agent' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          # The name of the repository in the registry is written in
+          # lower case: the registry refuses the name of a repository
+          # that has letters of another case in it.
+          echo "operator=$(printf '%s' '${{ github.repository }}-operator' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+          echo "agent=$(printf '%s' '${{ github.repository }}-agent' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
       - name: Build and push
         uses: docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75 # v6.9.0
@@ -62,8 +75,8 @@ jobs:
           file: operator/Dockerfile
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.OPERATOR }}:${{ steps.names.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.OPERATOR }}:latest
+            ${{ env.REGISTRY }}/${{ steps.names.outputs.operator }}:${{ steps.names.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ steps.names.outputs.operator }}:latest
           labels: |
             org.opencontainers.image.title=the operator of the machine
             org.opencontainers.image.version=${{ steps.names.outputs.version }}
@@ -103,8 +116,8 @@ jobs:
           file: operator/Dockerfile.agent
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.AGENT }}:${{ steps.names.outputs.tag }}
-            ${{ env.REGISTRY }}/${{ env.AGENT }}:latest
+            ${{ env.REGISTRY }}/${{ steps.names.outputs.agent }}:${{ steps.names.outputs.tag }}
+            ${{ env.REGISTRY }}/${{ steps.names.outputs.agent }}:latest
           labels: |
             org.opencontainers.image.title=the agent of a task
             org.opencontainers.image.version=${{ steps.names.outputs.version }}
