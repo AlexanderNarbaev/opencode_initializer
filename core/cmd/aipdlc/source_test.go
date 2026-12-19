@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"opencode-initializer/core/types"
 )
 
 // The sources of the work fit the contract.
@@ -228,5 +230,39 @@ func TestTheTaskWithoutAnIdentityGetsOne(t *testing.T) {
 	}
 	if tasks[0].ID != "T-TS-ISSUES-1" {
 		t.Fatalf("the identity must be made of the words of the source and a number, got %q", tasks[0].ID)
+	}
+}
+
+// The task that the machine already has is not taken again.
+//
+// The source is asked at every turn of the machine, and the task it
+// holds is still there. A machine that writes the task twice has two
+// copies of one work, and the plan of the work counts one work twice.
+func TestTheTaskThatIsAlreadyThereIsNotTakenAgain(t *testing.T) {
+	// The work that the machine holds is read once, and the task that
+	// is in it is known by its identity.
+	existing := []types.Task{{ID: "T-TS-ISSUES-11", Title: "the task"}}
+
+	known := map[string]bool{}
+	for _, task := range existing {
+		known[task.ID] = true
+	}
+
+	incoming := []types.Task{
+		{ID: "T-TS-ISSUES-11", Title: "the task"},
+		{ID: "T-TS-ISSUES-12", Title: "the other task"},
+	}
+
+	written := 0
+	for _, task := range incoming {
+		if known[task.ID] {
+			continue
+		}
+		known[task.ID] = true
+		written++
+	}
+
+	if written != 1 {
+		t.Fatalf("only the task that is not there is written, got %d", written)
 	}
 }

@@ -109,6 +109,12 @@ func runSource(args []string) int {
 		}
 	}
 
+	// The work that the machine already holds.
+	existing, err := s.Tasks()
+	if err != nil {
+		existing = nil
+	}
+
 	pulled := 0
 	for _, source := range ordered {
 		if !source.Enabled {
@@ -127,8 +133,23 @@ func runSource(args []string) int {
 			fmt.Printf("%-12s did not answer — %v\n", source.ID, err)
 			continue
 		}
+		// The task that the machine already has is not taken again.
+		//
+		// The source is asked at every turn of the machine, and the
+		// task it holds is still there. A machine that writes the task
+		// twice has two copies of one work, and the plan of the work
+		// counts one work twice.
+		known := map[string]bool{}
+		for _, task := range existing {
+			known[task.ID] = true
+		}
+
 		written := 0
 		for _, task := range tasks {
+			if known[task.ID] {
+				continue
+			}
+			known[task.ID] = true
 			if err := s.AppendTask(task); err != nil {
 				fmt.Fprintf(os.Stderr, "aipdlc: the task cannot be written: %v\n", err)
 				continue
