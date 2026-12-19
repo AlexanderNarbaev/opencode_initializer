@@ -15,9 +15,14 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# The permission of the token is the least that the workflow needs.
+#
+# The right to push the images is the right of the job that pushes them,
+# and not the right of every job of the workflow: the token of a
+# workflow that has more rights than it needs is a token that can do
+# more than it should.
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: images-${{ github.ref }}
@@ -36,6 +41,10 @@ jobs:
     name: The image of the operator
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The right to push the image is the right of this job.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -82,6 +91,10 @@ jobs:
     name: The image of the agent
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The right to push the image is the right of this job.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
