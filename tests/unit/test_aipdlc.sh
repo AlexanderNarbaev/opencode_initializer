@@ -177,6 +177,23 @@ else
   fail "a lesson was confirmed twice: $out"
 fi
 
+# ── The marked lines of the text are the acceptance ────────────────────────
+#
+# The mark is the way the source says "this has to be true": the lines
+# that begin with it are the acceptance of the task, and the lines that
+# do not are the prose of the source.
+out="$(python3 -c "
+import sys
+sys.path.insert(0, '$(cd "$SCRIPT_DIR/../.." && pwd)/scripts')
+from aipdlc import marked_lines
+print(len(marked_lines('the prose\n- [ ] the first condition\n- [ ] the second condition')))
+" 2>&1)"
+if [ "$out" = "2" ]; then
+  pass "the marked lines are the acceptance"
+else
+  fail "the marked lines are not the acceptance: $out"
+fi
+
 # ── The options that carry a list take the list several times ──────────────
 #
 # With "nargs=*" alone the second use of an option replaces the first:

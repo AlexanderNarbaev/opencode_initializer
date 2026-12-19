@@ -400,6 +400,28 @@ def lesson_propose(args: argparse.Namespace) -> int:
         if row["id"] == args.incident:
             incident = row
             break
+
+    # The incident may come from an issue of the project on GitHub.
+    #
+    # A lesson comes from an incident, and the incident is what went
+    # wrong. The issue of the project is where the person writes down
+    # what went wrong, and the incident is made from it — so the person
+    # does not write the same thing twice.
+    if incident is None and args.from_issue:
+        issue = github_issue(args.from_issue)
+        incident = {
+            "id": next_id(incidents, "INC"),
+            "title": issue["title"],
+            "severity": "medium",
+            "status": "open",
+            "source": f"github issue {args.from_issue}",
+            "symptom": (issue.get("body") or "").strip()[:400],
+            "scenario": (issue.get("body") or "").strip()[:400],
+            "detected_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        incidents.append(incident)
+        write_jsonl(INCIDENTS, incidents)
+
     if incident is None:
         die(f"no incident {args.incident} — a lesson comes from an incident")
 
@@ -686,7 +708,9 @@ def build_parser() -> argparse.ArgumentParser:
     lesson = sub.add_parser("lesson", help="what the machine learned")
     lesson_sub = lesson.add_subparsers(dest="action", required=True)
     propose = lesson_sub.add_parser("propose", help="turn an incident into a candidate lesson")
-    propose.add_argument("--incident", required=True)
+    propose.add_argument("--incident")
+    # The incident may come from an issue of the project on GitHub.
+    propose.add_argument("--from-issue", help="the number of the issue of the project on GitHub")
     propose.add_argument("--title", required=True)
     propose.add_argument("--lesson", required=True,
                          help="the sentence that is kept")
