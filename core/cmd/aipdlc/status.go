@@ -129,6 +129,15 @@ func runStatus(args []string) int {
 		fmt.Printf("  the cluster    %s\n", cluster)
 	}
 
+	// The memory of the cluster is asked about too.
+	//
+	// The memory is one memory, and the person has to see both of the
+	// places that hold it — otherwise the person does not know whether
+	// the lesson they confirmed is in the cluster or only here.
+	if lessons, incidents, ok := clusterMemory(); ok {
+		fmt.Printf("  the memory    %d lesson(s), %d incident(s) in the cluster\n", lessons, incidents)
+	}
+
 	if len(candidates) > 0 {
 		fmt.Println()
 		fmt.Println("The lessons that wait for a person:")
@@ -229,4 +238,55 @@ func clusterState() (string, bool) {
 		total += counts[name]
 	}
 	return fmt.Sprintf("%d task(s) — %s", total, strings.Join(parts, ", ")), true
+}
+
+// clusterMemory asks the cluster about the memory that it holds.
+//
+// The lessons and the incidents of the cluster are the same things that
+// the machine holds, and the cluster that is not there is not an error.
+func clusterMemory() (int, int, bool) {
+	kubectl := os.Getenv("AIPDLC_KUBECTL")
+	if kubectl == "" {
+		kubectl = "kubectl"
+	}
+	if _, err := os.Stat(kubectl); err != nil {
+		if found, lookErr := exec.LookPath("kubectl"); lookErr == nil {
+			kubectl = found
+		} else {
+			return 0, 0, false
+		}
+	}
+
+	namespace := os.Getenv("AIPDLC_NAMESPACE")
+	if namespace == "" {
+		namespace = "aipdlc"
+	}
+
+	lessons, ok := clusterCount(kubectl, namespace, "lessons")
+	if !ok {
+		return 0, 0, false
+	}
+	incidents, ok := clusterCount(kubectl, namespace, "incidents")
+	if !ok {
+		return 0, 0, false
+	}
+	return lessons, incidents, true
+}
+
+// clusterCount counts the resources of the cluster.
+func clusterCount(kubectl, namespace, kind string) (int, bool) {
+	args := []string{"get", kind, "-n", namespace, "-o", "json"}
+	command := exec.Command(kubectl, args...)
+	output, err := command.Output()
+	if err != nil {
+		return 0, false
+	}
+
+	var list struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(output, &list); err != nil {
+		return 0, false
+	}
+	return len(list.Items), true
 }

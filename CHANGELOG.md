@@ -32,6 +32,11 @@
 
 ### Added
 
+* **The state of the machine says what the memory of the cluster holds.**
+  The memory is one memory, and the person has to see both of the places
+  that hold it — otherwise the person does not know whether the lesson
+  they confirmed is in the cluster or only here.
+
 * **The task of the cluster can be verified from the machine.** The person
   asks "is the work of that task good enough" about a task that the
   cluster holds, and the answer comes from the cluster — not from a file
