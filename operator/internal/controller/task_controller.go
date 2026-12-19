@@ -155,7 +155,10 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 			return ctrl.Result{}, err
 		}
 		logger.Info("the task has a job", "task", task.Name)
-		metricRuns.WithLabelValues("local").Inc()
+		// The name of the executor in the metric is the name of the
+		// place the work is done in — and the work of this task is done
+		// in the cluster.
+		metricRuns.WithLabelValues("k8s").Inc()
 		return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "running", "the agent is working")
 	case job.Status.Succeeded > 0:
 		if task.Status.Phase == "done" {

@@ -220,3 +220,24 @@ func TestTheCleanupTakesTheMarkOfTheOperatorOff(t *testing.T) {
 		t.Fatalf("the other marks must stay, got %v", cleaned)
 	}
 }
+
+func TestTheMetricOfTheRunsSaysWhereTheWorkIsDone(t *testing.T) {
+	// The name of the executor in the metric is the name of the place
+	// the work is done in.
+	//
+	// The work of a task of the cluster is done in the cluster, and the
+	// metric that says "local" for it is a metric that lies.
+	if metricRuns == nil {
+		t.Fatal("the metric of the runs must be there")
+	}
+
+	found := false
+	for _, label := range []string{"local", "k8s"} {
+		if metricRuns.WithLabelValues(label) != nil {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the metric of the runs must know both the places of the work")
+	}
+}
