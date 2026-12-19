@@ -32,6 +32,15 @@
 
 ### Added
 
+* **The memory travels on its own.** The memory is one memory, and the
+  two places that hold it are the machine of the person and the cluster.
+  The timer travels the lessons every hour, so that the person does not
+  have to remember to.
+
+  The timer is not installed where there is no cluster to travel to: a
+  timer that fails every hour is a timer that fills the journal of the
+  machine with failures.
+
 * **The forecast says how wide the history is around it.** The middle of
   the history is the forecast, and the range is the spread of the history
   around it. The person is told the spread, because a forecast without a

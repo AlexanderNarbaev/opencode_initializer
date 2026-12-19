@@ -1,0 +1,18 @@
+[Unit]
+Description=The memory of the machine travels to the cluster, every hour
+Documentation=https://github.com/AlexanderNarbaev/opencode_initializer
+
+[Timer]
+# The memory travels every hour.
+#
+# The work of the machine is not held up by a cluster that is not there:
+# the command says that it did not travel, and it tries again at the
+# next hour.
+OnBootSec=5min
+OnUnitActiveSec=1h
+# The machine of the person is not always awake, and the memory travels
+# when the machine wakes.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

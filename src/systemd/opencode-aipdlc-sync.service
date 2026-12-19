@@ -1,0 +1,21 @@
+[Unit]
+Description=The memory of the machine travels to the cluster
+Documentation=https://github.com/AlexanderNarbaev/opencode_initializer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The memory is one memory, and the two places that hold it are the
+# machine of the person and the cluster. The lessons that a person
+# confirmed on the machine are the lessons of the cluster as well, and
+# the lessons of the cluster are the lessons of the machine.
+#
+# The timer runs this every hour. The command says what it did and what
+# it could not do: the journal of the service is the record of the
+# travels of the memory.
+ExecStart=/bin/bash -lc 'cd %h/Projects/opencode_initializer && bash dev.sh aipdlc sync --direction push --kubectl /usr/local/bin/kubectl || true'
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

@@ -38,4 +38,32 @@ else
   log "cockpit already installed"
 fi
 
+# The timer of the memory.
+#
+# The memory is one memory, and the two places that hold it are the
+# machine of the person and the cluster. The lessons that a person
+# confirmed on the machine are the lessons of the cluster as well — and
+# the timer travels them every hour, so that the person does not have to
+# remember to.
+#
+# The timer is not installed where there is no cluster to travel to: a
+# timer that fails every hour is a timer that fills the journal of the
+# machine with failures.
+if command -v kubectl &>/dev/null && kubectl get namespace aipdlc &>/dev/null 2>&1; then
+  unit_dir="$HOME/.config/systemd/user"
+  mkdir -p "$unit_dir" 2>/dev/null || true
+  for unit in opencode-aipdlc-sync.service opencode-aipdlc-sync.timer; do
+    if [ -f "$SCRIPT_DIR/src/systemd/$unit" ]; then
+      cp "$SCRIPT_DIR/src/systemd/$unit" "$unit_dir/$unit" 2>/dev/null || true
+    fi
+  done
+  if command -v systemctl &>/dev/null; then
+    systemctl --user daemon-reload &>/dev/null 2>&1 || true
+    systemctl --user enable --now opencode-aipdlc-sync.timer &>/dev/null 2>&1 || true
+    log "the timer of the memory is installed"
+  fi
+else
+  log "the timer of the memory is not installed — there is no cluster here"
+fi
+
 _step_done step_cockpit
