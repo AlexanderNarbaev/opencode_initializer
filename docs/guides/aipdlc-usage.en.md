@@ -188,6 +188,37 @@ The lessons that wait for a person:
 The command **reads** the registry and does not change it: the state is
 read, and a reading that changes what it reads is not a reading.
 
+## The path from an issue to a lesson
+
+The whole path, which the person walks in one go:
+
+```bash
+# 1. The person writes down what went wrong, in an issue of the project.
+gh issue create --title "The plugin is installed twice" --body "..."
+
+# 2. The machine takes the task from the issue.
+dev aipdlc task add --from-issue 42 --priority 20
+
+# 3. When the task is done and something went wrong again, the person
+#    proposes a lesson out of an incident - and the incident comes from
+#    the issue too.
+dev aipdlc lesson propose --from-issue 43 \
+  --title "Check that the plugin is installed once" \
+  --lesson "The plugin is installed once, and the check sees it" \
+  --checklist "The plugin is installed once"
+
+# 4. The person confirms the lesson - and only then is it in the
+#    memory of the machine.
+dev aipdlc lesson approve L-001 --by "the person of the machine"
+
+# 5. The check that grew out of the lesson is now in the checklist of
+#    the machine and in the rules - and the gate of the memory watches
+#    that they do not contradict each other.
+```
+
+Step 4 is the only one that needs the person: before it the lesson is
+a **guess**.
+
 ## Where the work comes from
 
 ```bash
