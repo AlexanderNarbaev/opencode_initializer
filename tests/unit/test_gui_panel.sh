@@ -111,6 +111,17 @@ for loader in loadAipdlcPlan loadAipdlcTasks loadAipdlcLessons loadAipdlcInciden
   fi
 done
 
+# The forecast of the panel says how wide the history is around it.
+#
+# A forecast without a spread is a promise that the machine cannot keep,
+# and the person who is told only the middle believes that the work
+# always takes exactly that long.
+if grep -q "forecast_low_seconds" "$PAGE" && grep -q "forecast_high_seconds" "$PAGE"; then
+  ok "the panel says the spread of the forecast"
+else
+  no "the panel does not say the spread of the forecast"
+fi
+
 # The person confirms a lesson, or refuses it, from the panel.
 #
 # The buttons are only on the lessons that wait for a person, and the

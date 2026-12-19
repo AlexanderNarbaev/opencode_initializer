@@ -477,7 +477,17 @@ async function loadAipdlcPlan(){
       const walls=(p.waiting_for||[]).join(', ');
       const wall=walls?`<td><span class="badge badge-warn">waits for ${esc(walls)}</span></td>`
         :'<td><span class="small">—</span></td>';
-      const forecast=p.known?`${Math.round((p.forecast_seconds||0)/60)} min`:'no history';
+      // The forecast is the middle of the history, and the spread is
+      // the history around it: a forecast without a spread is a promise
+      // that the machine cannot keep.
+      let forecast='no history';
+      if(p.known){
+        forecast=`${Math.round((p.forecast_seconds||0)/60)} min`;
+        const low=p.forecast_low_seconds, high=p.forecast_high_seconds;
+        if(typeof low==='number' && typeof high==='number' && high>low){
+          forecast+=` (${Math.round(low/60)}–${Math.round(high/60)} min)`;
+        }
+      }
       const task=p.task||{};
       return `<tr><td><span class="small">${esc(task.id||'')}</span></td>`+
         `<td title="${esc(task.title||'')}">${esc(task.title||'')}</td>`+
