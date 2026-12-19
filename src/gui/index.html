@@ -572,12 +572,23 @@ async function loadAipdlcTasks(){
       const owner=t.owner
         ?`<span class="small">${esc(t.owner)}</span>`
         :'<span class="small">nobody</span>';
+      // The origin of the work: the work that the person wrote down and
+      // the work that came from a source are not the same work.
+      const labels=t.labels||[];
+      let origin='the person of the machine';
+      for(const label of labels){
+        if(typeof label==='string' && label.startsWith('TS-')){
+          origin=label;
+          break;
+        }
+      }
       return `<tr><td>${state}</td><td>${esc(t.id||'')}</td>`+
         `<td title="${esc(t.description||'')}">${esc(t.title||'')}</td>`+
-        `<td>${owner}</td><td>${walls}</td></tr>`;
+        `<td>${owner}</td><td>${walls}</td>`+
+        `<td><span class="small">${esc(origin)}</span></td></tr>`;
     }).join('');
     document.getElementById('aipdlc-tasks').innerHTML=
-      '<table><thead><tr><th>State</th><th>Task</th><th>What</th><th>Owner</th><th>Wall</th></tr></thead>'+
+      '<table><thead><tr><th>State</th><th>Task</th><th>What</th><th>Owner</th><th>Wall</th><th>From</th></tr></thead>'+
       '<tbody>'+rows+'</tbody></table>';
   }catch(e){
     document.getElementById('aipdlc-tasks').innerHTML=

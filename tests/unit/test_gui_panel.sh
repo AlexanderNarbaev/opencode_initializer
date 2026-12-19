@@ -111,6 +111,16 @@ for loader in loadAipdlcPlan loadAipdlcTasks loadAipdlcLessons loadAipdlcInciden
   fi
 done
 
+# The panel says where the work came from.
+#
+# The work that the person wrote down and the work that came from a
+# source are not the same work, and the machine treats them differently.
+if grep -q "TS-" "$PAGE" && grep -q "aipdlc-tasks" "$PAGE"; then
+  ok "the panel says where the work came from"
+else
+  no "the panel does not say where the work came from"
+fi
+
 # The forecast of the panel says how wide the history is around it.
 #
 # A forecast without a spread is a promise that the machine cannot keep,
