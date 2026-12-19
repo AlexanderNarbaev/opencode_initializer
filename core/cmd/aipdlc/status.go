@@ -119,6 +119,35 @@ func runStatus(args []string) int {
 	fmt.Printf("  the incidents   %d, %d open\n", len(incidents), openIncidents)
 	fmt.Printf("  the rules       %d rule(s), %d item(s) of the checklist\n", len(rules), len(checklist.Items))
 
+	// The work is counted by the place it came from.
+	//
+	// The person has to see where the work comes from: the work that
+	// the person wrote down and the work that came from a source are
+	// not the same work, and the machine treats them differently.
+	byOrigin := map[string]int{}
+	for _, task := range tasks {
+		origin := "the person of the machine"
+		for _, label := range task.Labels {
+			if strings.HasPrefix(label, "TS-") {
+				origin = label
+				break
+			}
+		}
+		byOrigin[origin]++
+	}
+	if len(byOrigin) > 0 {
+		names := make([]string, 0, len(byOrigin))
+		for name := range byOrigin {
+			names = append(names, name)
+		}
+		sortStrings(names)
+		parts := make([]string, 0, len(names))
+		for _, name := range names {
+			parts = append(parts, fmt.Sprintf("%s %d", name, byOrigin[name]))
+		}
+		fmt.Printf("  the origin     %s\n", strings.Join(parts, ", "))
+	}
+
 	// The cluster is asked about itself.
 	//
 	// The machine has one memory and two places, and the person has to
