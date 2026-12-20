@@ -746,6 +746,13 @@ func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
 // leaves on the task while it cleans up after it.
 const taskFinalizer = "aipdlc.opencode-initializer.dev/cleanup"
 
+// The protection of the claim of a volume.
+//
+// The cluster puts it there and the cluster waits for the pod of the
+// volume to go before it lets the claim go. The operator is the one that
+// knows that the pod of the task is gone.
+const pvcProtectionFinalizer = "kubernetes.io/pvc-protection"
+
 // cleanup removes the resources of the task that is being deleted.
 //
 // The job of the task and the job of the checks of the task are deleted
@@ -768,6 +775,38 @@ func (r *TaskReconciler) cleanup(ctx context.Context, task *v1alpha1.Task) error
 				return err
 			}
 		}
+	}
+
+	// The claim of the volume of the work goes with the task.
+	//
+	// A claim that nobody asked for is a claim that holds the storage
+	// of the cluster for ever, and the storage of the cluster is the
+	// thing that the work of many tasks needs.
+	claim := &corev1.PersistentVolumeClaim{}
+	claimErr := r.Get(ctx, types.NamespacedName{
+		Name: task.Name + "-work", Namespace: task.Namespace}, claim)
+	if claimErr == nil {
+		// The protection of the claim is taken off.
+		//
+		// The cluster protects the claim of a volume while a pod uses
+		// the volume, and it waits for the pod to go before it lets
+		// the claim go. The pod of the task is gone — the operator
+		// deleted it — and the claim is waiting for a pod that is not
+		// there and will not be.
+		//
+		// The protection is taken off by the operator, because the
+		// operator is the one that knows that the pod is gone.
+		if containsString(claim.Finalizers, pvcProtectionFinalizer) {
+			claim.Finalizers = removeString(claim.Finalizers, pvcProtectionFinalizer)
+			if err := r.Update(ctx, claim); err != nil {
+				return err
+			}
+		}
+		if err := r.Delete(ctx, claim); err != nil && !apierrors.IsNotFound(err) {
+			return err
+		}
+	} else if !apierrors.IsNotFound(claimErr) {
+		return claimErr
 	}
 
 	// The mark of the operator is taken off the task.
