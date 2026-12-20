@@ -257,6 +257,7 @@ The state of the machine:
   the rules       2 rule(s), 5 item(s) of the checklist
   the cluster    12 task(s) — done 9, running 3
   the memory    4 lesson(s), 2 incident(s) in the cluster
+  the artifacts 7 of 9 promised file(s) are there
 
 The lessons that wait for a person:
   L-004    Проверять, что плагин ставится один раз

@@ -179,6 +179,7 @@ The state of the machine:
   the lessons     2 confirmed, 1 waiting for a person
   the incidents   4, 1 open
   the rules       2 rule(s), 5 item(s) of the checklist
+  the artifacts 7 of 9 promised file(s) are there
 
 The lessons that wait for a person:
   L-004    Check that the plugin is installed once
