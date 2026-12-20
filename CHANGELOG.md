@@ -32,6 +32,16 @@
 
 ### Added
 
+* **The order of the work is in the cluster too.** The order is read out
+  of the tasks every time it is asked for, and the order is the priority:
+  the smaller the priority, the earlier the task is taken. The person of
+  the machine changes the priority of one task, and every task that was
+  behind it comes one place closer — at once, without anybody asking the
+  cluster to change anything.
+
+  The place of the task in the order and the walls it waits for are in
+  the state of the task, and the walls that fell are not walls any more.
+
 * **The person confirms a lesson where it was written down.** The lessons
   of the cluster are the lessons of the machine, and a person may
   confirm a lesson in the cluster: the state of the lesson is written

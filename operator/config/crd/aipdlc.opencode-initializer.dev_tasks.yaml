@@ -138,6 +138,22 @@ spec:
                 forecastSeconds:
                   type: integer
                   description: What the history of the machine says the task takes.
+                position:
+                  type: integer
+                  description: |-
+                    Where the task is in the order of the work. The order is read
+                    out of the tasks every time it is asked for, and the order
+                    is the priority: the smaller the priority, the earlier the
+                    task is taken. The person of the machine changes the
+                    priority at any moment, and the order changes with it.
+                waitsFor:
+                  type: array
+                  items:
+                    type: string
+                  description: |-
+                    The walls of the task — the tasks that have to be done before
+                    it. A wall that fell is no wall, and only the walls that are
+                    still standing are named here.
                 message:
                   type: string
                   description: What happened, in the words of a person.

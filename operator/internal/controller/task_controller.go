@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -151,6 +152,17 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 	// cluster does not touch the work of the machine.
 	if task.Spec.Executor == "local" {
 		return ctrl.Result{}, r.mark(ctx, task, "pending", "the task is done on the machine of the person")
+	}
+
+	// The place of the task in the order of the work.
+	//
+	// The order is read out of the tasks of the cluster every time it is
+	// asked for, and the order is the priority: the smaller the
+	// priority, the earlier the task is taken. The person of the machine
+	// changes the priority at any moment, and the order changes with it
+	// — at once, without anybody asking the cluster to change anything.
+	if err := r.placeInOrder(ctx, task); err != nil {
+		return ctrl.Result{}, err
 	}
 
 	job := &batchv1.Job{}
@@ -1073,4 +1085,105 @@ func (r *TaskReconciler) rulesOfMachine(ctx context.Context) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// placeInOrder says where the task is in the order of the work.
+//
+// The order is read, not kept: every task of the cluster is read, the
+// tasks are sorted by their priority, and the walls are the tasks that
+// have to be done before. The person of the machine changes the
+// priority of a task, and the next round says where the task is — the
+// order is never stale, because it was never stored.
+func (r *TaskReconciler) placeInOrder(ctx context.Context, task *v1alpha1.Task) error {
+	tasks := &v1alpha1.TaskList{}
+	if err := r.List(ctx, tasks, client.InNamespace(r.namespace())); err != nil {
+		return err
+	}
+
+	// The order is by the priority, and the name breaks the tie: two
+	// tasks of the same priority have no order between them, and the
+	// name is the only thing that says which one is named first.
+	sort.SliceStable(tasks.Items, func(i, j int) bool {
+		left, right := tasks.Items[i], tasks.Items[j]
+		if left.Spec.Priority != right.Spec.Priority {
+			return left.Spec.Priority < right.Spec.Priority
+		}
+		return left.Name < right.Name
+	})
+
+	// The walls of the task are the tasks it waits for, and only those
+	// that are not done yet: a wall that fell is no wall.
+	var walls []string
+	for _, wall := range task.Spec.DependsOn {
+		done := false
+		for i := range tasks.Items {
+			if tasks.Items[i].Name != wall {
+				continue
+			}
+			done = tasks.Items[i].Status.Phase == "done"
+			break
+		}
+		if !done {
+			walls = append(walls, wall)
+		}
+	}
+
+	// The order of every task is written, and not only the order of the
+	// task that was asked about.
+	//
+	// The order of the work is one order: the person changes the
+	// priority of one task, and every task that was behind it comes
+	// one place closer. The task that was asked about is the one whose
+	// change the cluster noticed — the change of the priority of the
+	// other tasks is noticed by their own rounds, and their own rounds
+	// would leave the order stale in between.
+	for i := range tasks.Items {
+		other := &tasks.Items[i]
+		otherWalls := wallsOf(other, tasks.Items)
+		if other.Status.Position == i+1 && sameStrings(other.Status.WaitsFor, otherWalls) {
+			continue
+		}
+		other.Status.Position = i + 1
+		other.Status.WaitsFor = otherWalls
+		if err := r.Status().Update(ctx, other); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// wallsOf says the walls of the task.
+//
+// The walls are the tasks that have to be done before it, and only the
+// walls that are still standing: a wall that fell is no wall.
+func wallsOf(task *v1alpha1.Task, all []v1alpha1.Task) []string {
+	var walls []string
+	for _, wall := range task.Spec.DependsOn {
+		done := false
+		for i := range all {
+			if all[i].Name != wall {
+				continue
+			}
+			done = all[i].Status.Phase == "done"
+			break
+		}
+		if !done {
+			walls = append(walls, wall)
+		}
+	}
+	return walls
+}
+
+// sameStrings says whether the two lists hold the same words in the
+// same order.
+func sameStrings(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if left[i] != right[i] {
+			return false
+		}
+	}
+	return true
 }

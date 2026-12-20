@@ -95,6 +95,21 @@ type TaskStatus struct {
 	// ForecastSeconds is what the history says the task takes.
 	ForecastSeconds int `json:"forecastSeconds,omitempty"`
 
+	// Position is where the task is in the order of the work.
+	//
+	// The order is read out of the tasks every time it is asked for, and
+	// the order is the priority: the smaller the priority, the earlier
+	// the task is taken. The person of the machine changes the priority
+	// and the order changes with it, at once.
+	Position int `json:"position,omitempty"`
+
+	// WaitsFor are the walls of the task.
+	//
+	// The wall of a task is the task that has to be done before it. A
+	// task that waits says what it waits for, and the person sees the
+	// wait and not a task that stands still.
+	WaitsFor []string `json:"waitsFor,omitempty"`
+
 	// Message says what happened, in the words of a person.
 	Message string `json:"message,omitempty"`
 

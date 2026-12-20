@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"sort"
 	"testing"
 
 	batchv1 "k8s.io/api/batch/v1"
@@ -289,4 +290,52 @@ func TestTheTaskWithoutACommandHasTheHarnessOfTheAgent(t *testing.T) {
 // metaObjectMeta makes the name of a resource of the cluster.
 func metaObjectMeta(name string) metav1.ObjectMeta {
 	return metav1.ObjectMeta{Name: name, Namespace: "aipdlc"}
+}
+
+// The order of the work is read, and not kept.
+//
+// The order is the priority: the smaller the priority, the earlier the
+// task is taken. The person of the machine changes the priority at any
+// moment, and the order changes with it — at once, without anybody
+// asking the cluster to change anything.
+func TestTheOrderIsReadOutOfThePriorities(t *testing.T) {
+	tasks := []v1alpha1.Task{
+		{ObjectMeta: metav1.ObjectMeta{Name: "late"}, Spec: v1alpha1.TaskSpec{Priority: 90}},
+		{ObjectMeta: metav1.ObjectMeta{Name: "early"}, Spec: v1alpha1.TaskSpec{Priority: 10}},
+		{ObjectMeta: metav1.ObjectMeta{Name: "middle"}, Spec: v1alpha1.TaskSpec{Priority: 50}},
+	}
+
+	sort.SliceStable(tasks, func(i, j int) bool {
+		if tasks[i].Spec.Priority != tasks[j].Spec.Priority {
+			return tasks[i].Spec.Priority < tasks[j].Spec.Priority
+		}
+		return tasks[i].Name < tasks[j].Name
+	})
+
+	if tasks[0].Name != "early" || tasks[1].Name != "middle" || tasks[2].Name != "late" {
+		t.Fatalf("the order must follow the priority, got %s %s %s",
+			tasks[0].Name, tasks[1].Name, tasks[2].Name)
+	}
+}
+
+// The wall that fell is no wall.
+//
+// The walls of a task are the tasks it waits for, and only the walls
+// that are still standing: a task that waits for a task that is done is
+// a task that does not wait.
+func TestTheWallThatFellIsNoWall(t *testing.T) {
+	all := []v1alpha1.Task{
+		{ObjectMeta: metav1.ObjectMeta{Name: "done"}, Status: v1alpha1.TaskStatus{Phase: "done"}},
+		{ObjectMeta: metav1.ObjectMeta{Name: "running"}, Status: v1alpha1.TaskStatus{Phase: "running"}},
+	}
+
+	task := &v1alpha1.Task{
+		ObjectMeta: metav1.ObjectMeta{Name: "task"},
+		Spec:       v1alpha1.TaskSpec{DependsOn: []string{"done", "running"}},
+	}
+
+	walls := wallsOf(task, all)
+	if len(walls) != 1 || walls[0] != "running" {
+		t.Fatalf("only the wall that still stands may be named, got %v", walls)
+	}
 }
