@@ -37,6 +37,7 @@ func runSync(args []string) int {
 	kubectl := flags.String("kubectl", "kubectl", "the program that talks to the cluster")
 	context := flags.String("context", "", "the context of the cluster")
 	asJSON := flags.Bool("json", false, "print what was moved as JSON")
+	verbose := flags.Bool("verbose", false, "name every lesson and every incident that moved")
 	flags.Parse(args)
 
 	s := openStore()
@@ -55,9 +56,9 @@ func runSync(args []string) int {
 
 	switch *direction {
 	case "pull":
-		return syncPull(s, *kubectl, *context, *namespace, *asJSON)
+		return syncPull(s, *kubectl, *context, *namespace, *asJSON, *verbose)
 	case "push":
-		return syncPush(s, *kubectl, *context, *namespace, *asJSON)
+		return syncPush(s, *kubectl, *context, *namespace, *asJSON, *verbose)
 	default:
 		fmt.Fprintf(os.Stderr, "aipdlc: the direction is pull or push, got %q\n", *direction)
 		return 2
@@ -65,7 +66,7 @@ func runSync(args []string) int {
 }
 
 // syncPull writes the registry of the cluster into the machine.
-func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON bool) int {
+func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, verbose bool) int {
 	lessons, err := readClusterLessons(kubectl, kubeContext, namespace)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "aipdlc: the lessons of the cluster cannot be read: %v\n", err)
@@ -149,11 +150,16 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON boo
 		return 0
 	}
 	fmt.Printf("pulled from the cluster: %v\n", moved)
+	if verbose {
+		for _, lesson := range confirmed {
+			fmt.Printf("  %-8s %s\n", lesson.ID, lesson.Title)
+		}
+	}
 	return 0
 }
 
 // syncPush writes the registry of the machine into the cluster.
-func syncPush(s *store.Store, kubectl, kubeContext, namespace string, asJSON bool) int {
+func syncPush(s *store.Store, kubectl, kubeContext, namespace string, asJSON, verbose bool) int {
 	lessons := mustLessons(s)
 	incidents := mustIncidents(s)
 
@@ -264,6 +270,14 @@ func syncPush(s *store.Store, kubectl, kubeContext, namespace string, asJSON boo
 		return 0
 	}
 	fmt.Printf("pushed to the cluster: %v\n", moved)
+	if verbose {
+		for _, lesson := range lessons {
+			fmt.Printf("  %-8s %s\n", lesson.ID, lesson.Title)
+		}
+		for _, incident := range incidents {
+			fmt.Printf("  %-8s %s\n", incident.ID, incident.Title)
+		}
+	}
 	return 0
 }
 
