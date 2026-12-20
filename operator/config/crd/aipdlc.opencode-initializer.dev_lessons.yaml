@@ -67,6 +67,13 @@ spec:
                   items:
                     type: string
                   description: The items that are added to the checklist of the machine.
+                script:
+                  type: string
+                  description: |-
+                    The check of the project that the rule of the lesson is.
+                    A rule that names a check is a rule that the machine runs
+                    with every verdict: the lesson is applied, and not only
+                    written down.
                 rules:
                   type: array
                   items:

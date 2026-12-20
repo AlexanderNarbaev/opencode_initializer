@@ -513,6 +513,16 @@ def lesson_approve(args: argparse.Namespace) -> int:
     if not args.by:
         die("a lesson is confirmed by a person — say who with --by")
 
+    # The lesson may live in the cluster.
+    #
+    # The lessons of the cluster are the lessons of the machine, and a
+    # person may confirm a lesson where it was written down. The state
+    # of the lesson is written through the subresource of the status:
+    # the cluster holds the state apart from the thing, and the way
+    # into it is the subresource.
+    if getattr(args, "in_cluster", False):
+        return approve_in_cluster(args)
+
     candidates = read_jsonl(CANDIDATES)
     entries = read_jsonl(ENTRIES)
     incidents = read_jsonl(INCIDENTS)
@@ -772,6 +782,8 @@ def build_parser() -> argparse.ArgumentParser:
     approve = lesson_sub.add_parser("approve", help="a person confirms the lesson")
     approve.add_argument("id")
     approve.add_argument("--by", required=True, help="the person who confirms it")
+    approve.add_argument("--in-cluster", action="store_true",
+                         help="the lesson lives in the cluster, not in the registry of the machine")
     reject = lesson_sub.add_parser("reject", help="a person refuses the lesson")
     reject.add_argument("id")
     reject.add_argument("--by", required=True)
@@ -831,6 +843,44 @@ def marked_lines(text: str, mark: str = "- [ ] ") -> list:
 
 
 
+
+# approve_in_cluster confirms a lesson that lives in the cluster.
+#
+# The state of a thing of the cluster is written through the subresource
+# of the status, and not as a part of the thing: the cluster holds the
+# state apart, and the subresource is the way into it.
+def approve_in_cluster(args: argparse.Namespace) -> int:
+    kubectl = os.environ.get("AIPDLC_KUBECTL", "kubectl")
+    namespace = os.environ.get("AIPDLC_NAMESPACE", "aipdlc")
+
+    name = str(args.id).lower()
+    payload = json.dumps({
+        "status": {
+            "phase": "approved",
+            "approvedBy": args.by,
+            "approvedAt": now(),
+        }
+    })
+
+    # The command line of the cluster may be a program of the machine,
+    # or the command line of the node of the cluster: the command is
+    # written with spaces, and the spaces are the words of the command.
+    command = kubectl.split()
+
+    context = os.environ.get("AIPDLC_KIND_CONTEXT", "")
+    if context:
+        command += ["--context", context]
+    command += ["patch", "lesson", name, "-n", namespace,
+                "--subresource=status", "--type=merge", "-p", payload]
+
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        die(f"the lesson {args.id} cannot be confirmed in the cluster: {result.stderr.strip()}")
+    print(f"{args.id} approved in the cluster by {args.by}")
+    return 0
+
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -866,4 +916,5 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 

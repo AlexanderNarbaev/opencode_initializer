@@ -226,6 +226,11 @@ type LessonSpec struct {
 	Checklist []string `json:"checklist,omitempty"`
 	// Rules are the rules that are added to the rules of the machine.
 	Rules []string `json:"rules,omitempty"`
+	// Script is the check of the project that the rule of the lesson is.
+	//
+	// A rule that names a check is a rule that the machine runs with
+	// every verdict: the lesson is applied, and not only written down.
+	Script string `json:"script,omitempty"`
 }
 
 // LessonStatus says whether the lesson is a guess or a lesson.

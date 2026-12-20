@@ -124,7 +124,12 @@ func Verify(request Request) types.Verdict {
 	// when it can be one — and a rule that cannot be run is a rule that
 	// is not applied, and a lesson that is not applied is a lesson that
 	// was written down and forgot.
-	for _, rule := range rulesFromTree(request.Root) {
+	seen := map[string]bool{}
+	for _, rule := range append(rulesFromEnvironment(), rulesFromTree(request.Root)...) {
+		if rule.Script == "" || seen[rule.Script] {
+			continue
+		}
+		seen[rule.Script] = true
 		result := runCheck(request.Root, gate{
 			Name:   rule.Name,
 			Script: rule.Script,
@@ -365,6 +370,44 @@ func artifactExists(root string, artifact string) bool {
 type rule struct {
 	Name   string
 	Script string
+}
+
+// rulesFromEnvironment reads the rules that travel with the checks.
+//
+// The rules of the cluster travel in the environment of the pod of the
+// checks: a rule that a person confirmed in the cluster is a rule that
+// the cluster applies, even when the image of the agent was built
+// before the rule was confirmed.
+func rulesFromEnvironment() []rule {
+	raw := os.Getenv("AIPDLC_RULES")
+	if raw == "" {
+		return nil
+	}
+
+	var out []rule
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		// The rule travels with the check it names:
+		//
+		//     the words of the rule | scripts/check-the-rule.sh
+		//
+		// The words are what the person read, and the check is what the
+		// machine runs.
+		name := line
+		script := ""
+		if parts := strings.SplitN(line, "|", 2); len(parts) == 2 {
+			name = strings.TrimSpace(parts[0])
+			script = strings.TrimSpace(parts[1])
+		}
+		if len(name) > 60 {
+			name = name[:60]
+		}
+		out = append(out, rule{Name: name, Script: script})
+	}
+	return out
 }
 
 // rulesFromTree reads the rules of the machine out of the tree.

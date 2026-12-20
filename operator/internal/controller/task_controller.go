@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -85,6 +86,24 @@ type TaskReconciler struct {
 	// which is gone when the pod is gone.
 	Recorder record.EventRecorder
 
+	// Rules are the rules of the machine that the checks of the task
+	// get.
+	//
+	// Rules are the rules of the machine that the checks of the task
+	// get.
+	//
+	// The rules are read when the operator starts and again from time to
+	// time: a rule that a person confirmed after the operator started is
+	// a rule that the cluster applies, and the checks of the next task
+	// have to know it.
+	Rules string
+
+	// rulesMu guards the rules.
+	rulesMu sync.RWMutex
+
+	// lastRulesRead is when the rules were read the last time.
+	lastRulesRead time.Time
+
 	// Clientset is the plain client of the cluster.
 	//
 	// The log of a pod is read through the clientset: the controller
@@ -107,6 +126,12 @@ type TaskReconciler struct {
 // happened to it.
 func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
+
+	// The rules of the machine are read from time to time.
+	if time.Since(r.lastRulesRead) > rulesReadEvery {
+		r.lastRulesRead = time.Now()
+		r.refreshRules(ctx)
+	}
 
 	task := &v1alpha1.Task{}
 	if err := r.Get(ctx, request.NamespacedName, task); err != nil {
@@ -152,19 +177,15 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 			return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "pending",
 				fmt.Sprintf("waits for %v", walls))
 		}
-		// The volume of the work has to be there before the job.
+		// The claim of the volume of the work is made before the job.
 		//
-		// A cluster without a storage class cannot give the volume, and
-		// the task waits for it — and the person of the machine has to
-		// be told that it waits for the volume and not for the work.
+		// The claim is made and the job is made right after it: a claim
+		// that waits for the pod that asks for it is a claim that waits
+		// for ever, when the operator waits for the claim before it
+		// makes the pod. The operator does not wait — the pod asks for
+		// the volume, and the volume is bound to the pod.
 		if err := r.ensureWorkVolume(ctx, task); err != nil {
 			return ctrl.Result{}, err
-		}
-		if ready, err := r.workVolumeReady(ctx, task); err != nil {
-			return ctrl.Result{}, err
-		} else if !ready {
-			return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "pending",
-				"waits for the volume of the work — the cluster has no storage for it")
 		}
 		if err := r.startJob(ctx, task); err != nil {
 			return ctrl.Result{}, err
@@ -249,7 +270,7 @@ func (r *TaskReconciler) unmetWalls(ctx context.Context, task *v1alpha1.Task) []
 // task itself: the title, the description and the acceptance. The
 // acceptance is in the environment of the pod, because the agent has to
 // know what "done" means before it starts.
-func (r *TaskReconciler) jobFor(task *v1alpha1.Task) *batchv1.Job {
+func (r *TaskReconciler) jobFor(ctx context.Context, task *v1alpha1.Task) *batchv1.Job {
 	image := r.Image
 	if task.Spec.Image != "" {
 		image = task.Spec.Image
@@ -364,6 +385,14 @@ func (r *TaskReconciler) jobFor(task *v1alpha1.Task) *batchv1.Job {
 							{Name: "AIPDLC_TASK_ACCEPTANCE", Value: joinLines(task.Spec.Acceptance)},
 							{Name: "AIPDLC_TASK_CHECKS", Value: joinLines(task.Spec.Checks)},
 							{Name: "AIPDLC_TASK_ARTIFACTS", Value: joinLines(task.Spec.Artifacts)},
+							// The rules of the machine travel with the
+							// checks of the task.
+							//
+							// The rules are the lessons that people
+							// confirmed, and a rule that is not in
+							// the cluster is a rule that the cluster
+							// does not apply.
+							{Name: "AIPDLC_RULES", Value: r.Rules},
 							{Name: "AIPDLC_TASK_OWNER", Value: task.Spec.Owner},
 						},
 					}},
@@ -415,7 +444,7 @@ func (r *TaskReconciler) ensureWorkVolume(ctx context.Context, task *v1alpha1.Ta
 
 // startJob makes the job that does the work.
 func (r *TaskReconciler) startJob(ctx context.Context, task *v1alpha1.Task) error {
-	job := r.jobFor(task)
+	job := r.jobFor(ctx, task)
 	if err := r.Create(ctx, job); err != nil && !apierrors.IsAlreadyExists(err) {
 		return err
 	}
@@ -429,7 +458,7 @@ func (r *TaskReconciler) startJob(ctx context.Context, task *v1alpha1.Task) erro
 // controller can read it, and the controller writes the verdict into
 // the status of the task — so that the person of the machine sees one
 // answer and not two.
-func (r *TaskReconciler) verdictJobFor(task *v1alpha1.Task) *batchv1.Job {
+func (r *TaskReconciler) verdictJobFor(ctx context.Context, task *v1alpha1.Task) *batchv1.Job {
 	image := r.Image
 	if task.Spec.Image != "" {
 		image = task.Spec.Image
@@ -526,7 +555,7 @@ func (r *TaskReconciler) verdictJobFor(task *v1alpha1.Task) *batchv1.Job {
 
 // startVerdict makes the pod that verifies the work.
 func (r *TaskReconciler) startVerdict(ctx context.Context, task *v1alpha1.Task) error {
-	job := r.verdictJobFor(task)
+	job := r.verdictJobFor(ctx, task)
 	if err := r.Create(ctx, job); err != nil && !apierrors.IsAlreadyExists(err) {
 		return err
 	}
@@ -752,6 +781,13 @@ func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Owns(&batchv1.Job{}).
 		Complete(r)
 }
+
+// rulesReadEvery is how often the rules of the machine are read.
+//
+// The rules are read when the operator starts and once a minute after
+// that: a person confirms a lesson, and the rule of the lesson reaches
+// the checks of the next task.
+const rulesReadEvery = time.Minute
 
 // The finalizer of the task is the name of the mark that the operator
 // leaves on the task while it cleans up after it.
@@ -989,21 +1025,52 @@ func (r *TaskReconciler) artifactsInWork(ctx context.Context, task *v1alpha1.Tas
 	return found
 }
 
-// workVolumeReady says whether the volume of the work is there.
+// refreshRules reads the rules of the machine out of the cluster.
 //
-// The claim of the volume waits for the cluster to give the storage. A
-// task that waits for the storage is a task that waits, and the person
-// of the machine has to be told that it waits for the storage and not
-// for the work.
-func (r *TaskReconciler) workVolumeReady(ctx context.Context, task *v1alpha1.Task) (bool, error) {
-	claim := &corev1.PersistentVolumeClaim{}
-	err := r.Get(ctx, types.NamespacedName{
-		Name: task.Name + "-work", Namespace: r.namespace()}, claim)
-	if err != nil {
-		if apierrors.IsNotFound(err) {
-			return false, nil
-		}
-		return false, err
+// The rules are read again from time to time: a person may confirm a
+// lesson after the operator started, and the rule of that lesson is a
+// rule that the cluster applies.
+func (r *TaskReconciler) refreshRules(ctx context.Context) {
+	rules := r.rulesOfMachine(ctx)
+
+	r.rulesMu.Lock()
+	r.Rules = rules
+	r.rulesMu.Unlock()
+}
+
+// rulesOfMachine reads the rules of the machine out of the cluster.
+//
+// The rules are the lessons that people confirmed, and the cluster
+// holds them as lessons. The checks of the task get them in their
+// environment, and the core of the system reads them from there.
+//
+// The rules are the rules of the whole machine, and not the rules of
+// one task: a rule that holds for one task holds for every task, and a
+// rule that the cluster does not know is a rule that the cluster does
+// not apply.
+func (r *TaskReconciler) rulesOfMachine(ctx context.Context) string {
+	lessons := &v1alpha1.LessonList{}
+	if err := r.List(ctx, lessons, client.InNamespace(r.namespace())); err != nil {
+		return ""
 	}
-	return claim.Status.Phase == corev1.ClaimBound, nil
+
+	var lines []string
+	for _, lesson := range lessons.Items {
+		if lesson.Status.Phase != "approved" {
+			continue
+		}
+		for _, rule := range lesson.Spec.Rules {
+			// The rule travels with the check it names.
+			//
+			// The check of the rule is the check of the lesson, and
+			// the lesson of the cluster is the lesson of the machine.
+			script := lesson.Spec.Script
+			if script == "" {
+				lines = append(lines, rule)
+				continue
+			}
+			lines = append(lines, rule+" | "+script)
+		}
+	}
+	return strings.Join(lines, "\n")
 }

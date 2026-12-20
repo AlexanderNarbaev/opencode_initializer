@@ -32,6 +32,17 @@
 
 ### Added
 
+* **The person confirms a lesson where it was written down.** The lessons
+  of the cluster are the lessons of the machine, and a person may
+  confirm a lesson in the cluster: the state of the lesson is written
+  through the subresource of the status, and the rule of the lesson
+  reaches the checks of the next task.
+
+  The rules of the machine travel with the checks: the operator reads
+  them from the lessons of the cluster and gives them to the pod of the
+  checks. A rule that a person confirmed after the operator started is a
+  rule that the cluster applies.
+
 * **The lesson that a person confirmed is applied, and not only written
   down.** The rule of the lesson names a check of the project, and the
   check runs with every verdict. A rule that cannot be run is a rule that

@@ -31,7 +31,7 @@ func TestTheJobCarriesTheTaskIntoTheEnvironment(t *testing.T) {
 		},
 	}
 
-	job := reconciler.jobFor(task)
+	job := reconciler.jobFor(context.Background(), task)
 	if job == nil {
 		t.Fatal("the job of the task must be made")
 	}
@@ -76,7 +76,7 @@ func TestTheJobBelongsToTheTask(t *testing.T) {
 		Spec:       v1alpha1.TaskSpec{Title: "x", Priority: 1},
 	}
 
-	job := reconciler.jobFor(task)
+	job := reconciler.jobFor(context.Background(), task)
 	if len(job.OwnerReferences) != 1 {
 		t.Fatalf("the job belongs to the task, got %d owner(s)", len(job.OwnerReferences))
 	}
@@ -112,7 +112,7 @@ func TestTheVerdictJobIsNamedAfterTheTask(t *testing.T) {
 		},
 	}
 
-	job := reconciler.verdictJobFor(task)
+	job := reconciler.verdictJobFor(context.Background(), task)
 	if job.Name != "t-001-verdict" {
 		t.Fatalf("the job of the checks is named after the task, got %s", job.Name)
 	}
