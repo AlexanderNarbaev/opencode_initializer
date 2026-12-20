@@ -167,6 +167,15 @@ with (registry / "knowledge" / "tasks.jsonl").open("w", encoding="utf-8") as han
 PYLOCAL
 
 # ── The cluster place ──────────────────────────────────────────────────────
+#
+# The cluster is cleaned before the scenario.
+#
+# The scenario compares the work of the machine with the work of the
+# cluster, and the work of the cluster that was there before the
+# scenario is not the work of the scenario. A task that was left by
+# another run makes the scenario fail for a reason that has nothing to
+# do with the scenario.
+$KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} delete tasks -n aipdlc --all >/dev/null 2>&1 || true
 $KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} delete task "$SCENARIO_TASK" -n aipdlc >/dev/null 2>&1 || true
 scenario_task_yaml > "$WORK/task.yaml"
 # The manifest goes through the standard input.
