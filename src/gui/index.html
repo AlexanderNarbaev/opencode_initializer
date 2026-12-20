@@ -171,6 +171,10 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <h3>The Rules of the Machine</h3>
     <div id="aipdlc-checklist">Loading...</div>
   </div>
+  <div class="card">
+    <h3>The Lessons of the Cluster</h3>
+    <div id="aipdlc-cluster-lessons">Loading...</div>
+  </div>
 </div>
 
 <div class="section" id="model-manager">
@@ -394,7 +398,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -635,6 +639,40 @@ async function loadAipdlcIncidents(){
 // The checklist is what the machine checks before it says that the work
 // is done. It is written down here so that the person of the machine
 // can read the rules before the work is done, and not after.
+// The lessons of the cluster.
+//
+// The memory is one memory, and the cluster holds a part of it. A
+// lesson that a person confirmed in the cluster is a lesson of the
+// machine, and the panel shows it — otherwise the person does not know
+// that it is there.
+async function loadAipdlcClusterLessons(){
+  try{
+    const d=await fetch(API+'/aipdlc/lessons').then(r=>r.json());
+    const lessons=d.cluster||[];
+    if(!lessons.length){
+      document.getElementById('aipdlc-cluster-lessons').innerHTML=
+        '<div class="small">The cluster holds no lessons of its own.</div>';
+      return;
+    }
+    const rows=lessons.map(l=>{
+      const state=l.status==='approved'
+        ?'<span class="badge badge-ok">confirmed</span>'
+        :'<span class="badge badge-warn">waits for a person</span>';
+      const runs=l.script
+        ?`<span class="small">runs ${esc(l.script)}</span>`
+        :'<span class="small">names no check</span>';
+      return `<tr><td>${state}</td><td title="${esc(l.lesson||'')}">${esc(l.title||'')}</td>`+
+        `<td><span class="small">${esc(l.approved_by||'')}</span></td><td>${runs}</td></tr>`;
+    }).join('');
+    document.getElementById('aipdlc-cluster-lessons').innerHTML=
+      '<table><thead><tr><th>State</th><th>Lesson</th><th>Who</th><th>Rule</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-cluster-lessons').innerHTML=
+      '<div class="small">The lessons of the cluster could not be read.</div>';
+  }
+}
+
 async function loadAipdlcChecklist(){
   try{
     const d=await fetch(API+'/aipdlc/checklist').then(r=>r.json());
@@ -1008,7 +1046,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcLessons();loadAipdlcIncidents();loadAipdlcChecklist();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();
 setInterval(loadOverview,15000);
 </script>
 </body>

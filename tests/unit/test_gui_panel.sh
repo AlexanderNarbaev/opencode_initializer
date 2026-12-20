@@ -122,6 +122,17 @@ else
   no "the panel does not say what the work left behind"
 fi
 
+# The panel shows the lessons of the cluster.
+#
+# The memory is one memory, and the cluster holds a part of it. A lesson
+# that a person confirmed in the cluster is a lesson of the machine, and a
+# panel that does not show it makes the person think it is not there.
+if grep -q "aipdlc-cluster-lessons" "$PAGE" && grep -q "loadAipdlcClusterLessons" "$PAGE"; then
+  ok "the panel shows the lessons of the cluster"
+else
+  no "the panel does not show the lessons of the cluster"
+fi
+
 # The panel says where the work came from.
 #
 # The work that the person wrote down and the work that came from a

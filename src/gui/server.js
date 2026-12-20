@@ -111,6 +111,40 @@ function readAipdlcLessons() {
   return { confirmed, candidates };
 }
 
+// The lessons of the cluster.
+//
+// The memory is one memory, and the cluster holds a part of it. The
+// person of the machine has to see both: a lesson that a person
+// confirmed in the cluster is a lesson of the machine, and a panel that
+// does not show it makes the person think it is not there.
+function readAipdlcClusterLessons() {
+  const kubectl = process.env.AIPDLC_KUBECTL || 'kubectl';
+  const namespace = process.env.AIPDLC_NAMESPACE || 'aipdlc';
+  const args = [];
+  const context = process.env.AIPDLC_KIND_CONTEXT;
+  if (context) args.push('--context', context);
+  args.push('get', 'lessons', '-n', namespace, '-o', 'json');
+
+  try {
+    const raw = execFileSync(kubectl, args, { encoding: 'utf8', timeout: 10000 });
+    const list = JSON.parse(raw);
+    return (list.items || []).map((item) => ({
+      id: item.metadata && item.metadata.name,
+      title: (item.spec && item.spec.title) || '',
+      lesson: (item.spec && item.spec.lesson) || '',
+      status: (item.status && item.status.phase) || 'candidate',
+      approved_by: (item.status && item.status.approvedBy) || '',
+      rules: (item.spec && item.spec.rules) || [],
+      script: (item.spec && item.spec.script) || '',
+      in_cluster: true,
+    }));
+  } catch (e) {
+    // The cluster that is not there is not a failure: the panel shows
+    // the memory of the machine and says nothing about the cluster.
+    return [];
+  }
+}
+
 // runLessonDecision confirms a lesson, or refuses it.
 //
 // The registry of the machine is changed by the tool of the registry,
@@ -357,7 +391,10 @@ const server = http.createServer((req, res) => {
   }
 
   if (api === '/aipdlc/lessons') {
-    json(res, { lessons: readAipdlcLessons() });
+    json(res, {
+      lessons: readAipdlcLessons(),
+      cluster: readAipdlcClusterLessons(),
+    });
     return;
   }
 
