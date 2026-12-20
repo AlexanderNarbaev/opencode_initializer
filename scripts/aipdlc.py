@@ -384,6 +384,17 @@ def incident_add(args: argparse.Namespace) -> int:
 
 def incident_list(args: argparse.Namespace) -> int:
     rows = read_jsonl(INCIDENTS)
+
+    # The incidents of the cluster are the incidents of the machine.
+    #
+    # The memory is one memory, and the cluster holds a part of it: an
+    # incident that happened in the cluster is an incident of the
+    # machine, and the lesson that comes out of it is a lesson of the
+    # machine as well.
+    for incident in cluster_incidents():
+        incident["in_cluster"] = True
+        rows.append(incident)
+
     if not rows:
         print("no incidents")
         return 0
@@ -392,9 +403,9 @@ def incident_list(args: argparse.Namespace) -> int:
         return 0
     for row in rows:
         lessons = row.get("lesson_refs") or []
+        where = " [cluster]" if row.get("in_cluster") else ""
         print(f"{row['id']:<8} {row.get('severity', '?'):<9} {row.get('status', '?'):<10} "
-              f"{row['title']} {('→ ' + ', '.join(lessons)) if lessons else ''}")
-    return 0
+              f"{row['title']}{where} {('→ ' + ', '.join(lessons)) if lessons else ''}")
 
 
 def incident_show(args: argparse.Namespace) -> int:
@@ -956,6 +967,45 @@ def propose_in_cluster(args: argparse.Namespace) -> int:
 # The lessons are read through the plain client of the cluster. The
 # cluster that is not there is not a failure: the machine says what it
 # holds and says nothing about the cluster.
+# cluster_incidents reads the incidents of the cluster.
+def cluster_incidents() -> list:
+    kubectl = os.environ.get("AIPDLC_KUBECTL", "kubectl")
+    namespace = os.environ.get("AIPDLC_NAMESPACE", "aipdlc")
+
+    args = kubectl.split()
+    context = os.environ.get("AIPDLC_KIND_CONTEXT", "")
+    if context:
+        args += ["--context", context]
+    args += ["get", "incidents", "-n", namespace, "-o", "json"]
+
+    try:
+        raw = subprocess.run(args, capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        return []
+    if raw.returncode != 0:
+        return []
+
+    try:
+        data = json.loads(raw.stdout)
+    except json.JSONDecodeError:
+        return []
+
+    out = []
+    for item in data.get("items", []) or []:
+        spec = item.get("spec") or {}
+        status = item.get("status") or {}
+        out.append({
+            "id": (item.get("metadata") or {}).get("name", ""),
+            "title": spec.get("title", ""),
+            "severity": spec.get("severity", "?"),
+            "status": status.get("phase", "open"),
+            "scenario": spec.get("scenario", ""),
+            "source": spec.get("source", ""),
+        })
+    return out
+
+
+
 def cluster_lessons() -> list:
     kubectl = os.environ.get("AIPDLC_KUBECTL", "kubectl")
     namespace = os.environ.get("AIPDLC_NAMESPACE", "aipdlc")
