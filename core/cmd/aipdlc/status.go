@@ -194,6 +194,15 @@ func runStatus(args []string) int {
 		fmt.Printf("  the cluster    %s\n", cluster)
 	}
 
+	// The lessons of the cluster are asked about too.
+	//
+	// The memory is one memory, and the cluster holds a part of it: the
+	// lessons that a person confirmed in the cluster are the lessons of
+	// the machine, and the person has to see them.
+	if lessons, confirmed, ok := clusterLessons(); ok {
+		fmt.Printf("  the cluster   %d lesson(s), %d confirmed there\n", lessons, confirmed)
+	}
+
 	// The memory of the cluster is asked about too.
 	//
 	// The memory is one memory, and the person has to see both of the
@@ -374,4 +383,54 @@ func clusterCount(kubectl, namespace, kind string) (int, bool) {
 		return 0, false
 	}
 	return len(list.Items), true
+}
+
+// clusterLessons asks the cluster about the lessons it holds.
+//
+// The lessons of the cluster are read through the plain client of the
+// cluster. The cluster that is not there is not a failure: the machine
+// says what it holds and says nothing about the cluster.
+func clusterLessons() (int, int, bool) {
+	kubectl := os.Getenv("AIPDLC_KUBECTL")
+	if kubectl == "" {
+		kubectl = "kubectl"
+	}
+	if _, err := os.Stat(kubectl); err != nil {
+		if found, lookErr := exec.LookPath(kubectl); lookErr == nil {
+			kubectl = found
+		} else {
+			return 0, 0, false
+		}
+	}
+
+	namespace := os.Getenv("AIPDLC_NAMESPACE")
+	if namespace == "" {
+		namespace = "aipdlc"
+	}
+
+	args := []string{"get", "lessons", "-n", namespace, "-o", "json"}
+	command := exec.Command(kubectl, args...)
+	output, err := command.Output()
+	if err != nil {
+		return 0, 0, false
+	}
+
+	var list struct {
+		Items []struct {
+			Status struct {
+				Phase string `json:"phase"`
+			} `json:"status"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(output, &list); err != nil {
+		return 0, 0, false
+	}
+
+	confirmed := 0
+	for _, item := range list.Items {
+		if item.Status.Phase == "approved" {
+			confirmed++
+		}
+	}
+	return len(list.Items), confirmed, true
 }
