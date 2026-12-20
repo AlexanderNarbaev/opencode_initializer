@@ -96,6 +96,7 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON boo
 			AppliesTo:   lesson.Spec.AppliesTo,
 			Checklist:   lesson.Spec.Checklist,
 			Rules:       lesson.Spec.Rules,
+			Script:      lesson.Spec.Script,
 			Status:      "approved",
 			ApprovedBy:  lesson.Status.ApprovedBy,
 			ApprovedAt:  lesson.Status.ApprovedAt,
@@ -179,6 +180,11 @@ func syncPush(s *store.Store, kubectl, kubeContext, namespace string, asJSON boo
 				"appliesTo":   lesson.AppliesTo,
 				"checklist":   lesson.Checklist,
 				"rules":       lesson.Rules,
+				// The check that the rule of the lesson names.
+				//
+				// The rule travels with the check: a rule without a
+				// check is a wish, and a wish does not run.
+				"script": lesson.Script,
 			},
 			// The state of the lesson travels with it.
 			//
@@ -274,6 +280,7 @@ type clusterLesson struct {
 		AppliesTo   []string `json:"appliesTo"`
 		Checklist   []string `json:"checklist"`
 		Rules       []string `json:"rules"`
+		Script      string   `json:"script,omitempty"`
 	} `json:"spec"`
 	Status clusterLessonStatus `json:"status"`
 	ID     string              `json:"id"`
@@ -560,8 +567,23 @@ func clusterThere(kubectl, kubeContext string) bool {
 		if found, lookErr := exec.LookPath(kubectl); lookErr == nil {
 			kubectl = found
 		} else {
-			return false
+			// The command line of the cluster is a program of the
+			// machine, and the machine keeps it in the place where it
+			// keeps its programs.
+			for _, candidate := range []string{
+				filepath.Join(os.Getenv("HOME"), ".local", "bin", "kubectl"),
+				"/usr/local/bin/kubectl",
+				"/usr/bin/kubectl",
+			} {
+				if _, err := os.Stat(candidate); err == nil {
+					kubectl = candidate
+					break
+				}
+			}
 		}
+	}
+	if _, err := os.Stat(kubectl); err != nil {
+		return false
 	}
 
 	args := []string{}
