@@ -182,6 +182,25 @@ dev aipdlc source --pull    # ask the sources and write their tasks
 The tasks of a source do not overwrite the tasks of the person: the
 person decides what matters.
 
+## The plan is one
+
+`dev aipdlc plan` shows **the work of the machine and the work of the
+cluster together**, in one order. The person does not plan one work and
+then learn of another one.
+
+The work that is done is in the plan too, at the end: a machine whose
+plan empties when everything is done looks as if it never worked.
+
+```
+order
+    1. plan-open     p20    no history   The task that is not done
+    2. plan-cluster  p30    no history   The task of the cluster
+    3. wall-first    p40    no history   The first task
+total: unknown — the machine has no history of every kind of task yet
+```
+
+`--from-cluster` is the plan of the cluster **alone**.
+
 ## The registry is one — the places are two
 
 Every command of the machine shows **the machine and the cluster**:

@@ -231,9 +231,21 @@ function readAipdlcChecklist() {
 function readAipdlcPlan() {
   const root = projectRoot();
   try {
+    // The environment of the core is the environment of the machine: the
+    // command line of the cluster is told to the core the same way it
+    // is told to the person — otherwise the panel shows the plan of the
+    // machine and hides the work of the cluster.
     const result = require('child_process').spawnSync(
       path.join(root, 'core', 'bin', 'aipdlc'), ['plan', '--json'],
-      { cwd: root, encoding: 'utf8', timeout: 20000 });
+      {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 20000,
+        env: Object.assign({}, process.env, {
+          AIPDLC_KUBECTL: process.env.AIPDLC_KUBECTL || 'kubectl',
+          AIPDLC_NAMESPACE: process.env.AIPDLC_NAMESPACE || 'aipdlc',
+        }),
+      });
     if (result.status === 0 && result.stdout) {
       return JSON.parse(result.stdout);
     }
