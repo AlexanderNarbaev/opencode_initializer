@@ -111,6 +111,17 @@ for loader in loadAipdlcPlan loadAipdlcTasks loadAipdlcLessons loadAipdlcInciden
   fi
 done
 
+# The panel says what the work left behind.
+#
+# The artifacts are the files that the work left, and they are the proof
+# of the work: a task without artifacts is a task whose acceptance
+# cannot be met.
+if grep -q "artifacts" "$PAGE"; then
+  ok "the panel says what the work left behind"
+else
+  no "the panel does not say what the work left behind"
+fi
+
 # The panel says where the work came from.
 #
 # The work that the person wrote down and the work that came from a

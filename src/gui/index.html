@@ -582,13 +582,16 @@ async function loadAipdlcTasks(){
           break;
         }
       }
+      // The artifacts are the files that the work left behind.
+      const artifacts=(t.artifacts||[]).join(', ');
       return `<tr><td>${state}</td><td>${esc(t.id||'')}</td>`+
         `<td title="${esc(t.description||'')}">${esc(t.title||'')}</td>`+
         `<td>${owner}</td><td>${walls}</td>`+
-        `<td><span class="small">${esc(origin)}</span></td></tr>`;
+        `<td><span class="small">${esc(origin)}</span></td>`+
+        `<td><span class="small">${esc(artifacts||'—')}</span></td></tr>`;
     }).join('');
     document.getElementById('aipdlc-tasks').innerHTML=
-      '<table><thead><tr><th>State</th><th>Task</th><th>What</th><th>Owner</th><th>Wall</th><th>From</th></tr></thead>'+
+      '<table><thead><tr><th>State</th><th>Task</th><th>What</th><th>Owner</th><th>Wall</th><th>From</th><th>Artifacts</th></tr></thead>'+
       '<tbody>'+rows+'</tbody></table>';
   }catch(e){
     document.getElementById('aipdlc-tasks').innerHTML=
