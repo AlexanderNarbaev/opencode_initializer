@@ -413,6 +413,13 @@ def all_lessons() -> list[dict]:
 
 
 def lesson_propose(args: argparse.Namespace) -> int:
+    # The lesson may be proposed in the cluster.
+    #
+    # The lessons of the cluster are the lessons of the machine, and the
+    # person writes the lesson where the incident was written down.
+    if getattr(args, "in_cluster", False):
+        return propose_in_cluster(args)
+
     candidates = read_jsonl(CANDIDATES)
     entries = read_jsonl(ENTRIES)
     incidents = read_jsonl(INCIDENTS)
@@ -762,6 +769,8 @@ def build_parser() -> argparse.ArgumentParser:
     propose.add_argument("--incident")
     # The incident may come from an issue of the project on GitHub.
     propose.add_argument("--from-issue", help="the number of the issue of the project on GitHub")
+    propose.add_argument("--in-cluster", action="store_true",
+                         help="the lesson is proposed in the cluster, not in the registry of the machine")
     propose.add_argument("--title", required=True)
     propose.add_argument("--lesson", required=True,
                          help="the sentence that is kept")
@@ -877,6 +886,54 @@ def approve_in_cluster(args: argparse.Namespace) -> int:
     if result.returncode != 0:
         die(f"the lesson {args.id} cannot be confirmed in the cluster: {result.stderr.strip()}")
     print(f"{args.id} approved in the cluster by {args.by}")
+    return 0
+
+
+
+
+# propose_in_cluster proposes a lesson in the cluster.
+#
+# The lesson is a guess until a person confirms it, and a guess in the
+# cluster is a guess in the cluster: the state of the lesson is not
+# written here, and the person confirms it where it was written down.
+def propose_in_cluster(args: argparse.Namespace) -> int:
+    kubectl = os.environ.get("AIPDLC_KUBECTL", "kubectl")
+    namespace = os.environ.get("AIPDLC_NAMESPACE", "aipdlc")
+
+    name = str(args.id or f"l-{next_id(read_jsonl(CANDIDATES), 'L').split('-')[-1]}").lower()
+    name = name.replace("_", "-")
+
+    manifest = {
+        "apiVersion": "aipdlc.opencode-initializer.dev/v1alpha1",
+        "kind": "Lesson",
+        "metadata": {
+            "name": name,
+            "namespace": namespace,
+            "labels": {"aipdlc/lesson": name},
+        },
+        "spec": {
+            "title": args.title,
+            "lesson": args.lesson,
+            "incidentRef": args.incident or "",
+            "appliesTo": list(args.applies_to or []),
+            "checklist": list(args.checklist or []),
+            "rules": list(args.rules or []),
+            "script": args.script or "",
+        },
+    }
+
+    command = kubectl.split()
+    context = os.environ.get("AIPDLC_KIND_CONTEXT", "")
+    if context:
+        command += ["--context", context]
+    command += ["apply", "-f", "-"]
+
+    result = subprocess.run(command, input=json.dumps(manifest),
+                            capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        die(f"the lesson cannot be proposed in the cluster: {result.stderr.strip()}")
+    print(f"{name} proposed in the cluster — it waits for a person")
+    print(f"  Confirm it with: aipdlc lesson approve {name} --by <person> --in-cluster")
     return 0
 
 
