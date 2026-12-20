@@ -618,7 +618,16 @@ def rules_show(args: argparse.Namespace) -> int:
     if rules:
         print("rules")
         for rule in rules:
-            print(f"  - {rule.get('text')}   [{rule.get('lesson_ref', '-')}]")
+            # The rule that names a check is a rule that the machine runs
+            # with every verdict, and the person has to see which rules
+            # are such.
+            script = rule.get("script") or ""
+            if script:
+                print(f"  - {rule.get('text')}   [{rule.get('lesson_ref', '-')}]"
+                      f"   runs {script}")
+            else:
+                print(f"  - {rule.get('text')}   [{rule.get('lesson_ref', '-')}]"
+                      f"   names no check")
     return 0
 
 

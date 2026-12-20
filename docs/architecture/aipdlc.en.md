@@ -214,6 +214,24 @@ read, and the shell is not there.
 The harness of the agent runs by default (`dsh headless`) — the same
 thing that does the work on the machine of the person.
 
+## The lesson is applied, and not only written down
+
+The rule of the lesson **names a check** of the project, and that check
+runs with every verdict:
+
+```
+incident -> the lesson is proposed -> a person confirms it
+         -> the rule of the lesson names a check
+         -> the check runs with every verdict
+         -> the violation of the rule is a red verdict again
+```
+
+A rule without a check is a wish. A wish that runs as a check is a
+check that fails for a reason that nobody can fix.
+
+Checked live: a broken link in the documentation made the rule of the
+lesson red, and the rule was green again when the link was fixed.
+
 ## The volume of the work is one volume per task
 
 The agent leaves the files that the task promised, and the checks read
