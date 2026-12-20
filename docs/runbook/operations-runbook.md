@@ -1111,6 +1111,24 @@ The operator says in its log which of the two it has:
 the certificate of the operator was made by the operator itself
 ```
 
+### The memory of the machine did not travel
+
+```bash
+dev aipdlc sync --direction pull --verbose
+dev aipdlc sync --direction push --verbose
+```
+
+The memory travels **в обе стороны** и по расписанию: таймер
+`opencode-aipdlc-sync.timer` тянет уроки кластера на машину и уроки
+машины в кластер каждый час.
+
+`--verbose` называет каждый урок и каждый инцидент, который переехал:
+человек видит, что именно уехало, а не только число.
+
+Если кластера нет — команда говорит прямо: «память машины не
+путешествовала». Команда, которая говорит «ничего не отправлено» и
+имеет в виду «отправлять было некуда», — команда, которая врёт.
+
 ### The operator of the cluster is started from the release
 
 The image of the operator is published in the registry of the project,
