@@ -212,6 +212,9 @@ dev aipdlc lesson propose --from-issue 43 \
 #    memory of the machine.
 dev aipdlc lesson approve L-001 --by "the person of the machine"
 
+# A lesson written down in the cluster is confirmed there as well:
+dev aipdlc lesson approve l-042 --by "the person of the machine" --in-cluster
+
 # 5. The check that grew out of the lesson is now in the checklist of
 #    the machine and in the rules - and the gate of the memory watches
 #    that they do not contradict each other.
