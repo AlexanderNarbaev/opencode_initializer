@@ -55,6 +55,13 @@
         }
       }
     },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The files that the work left behind. The checks see them and the verdict carries their names."
+    },
     "decided_at": {
       "type": "string"
     },

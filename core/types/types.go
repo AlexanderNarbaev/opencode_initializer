@@ -102,6 +102,13 @@ type CheckResult struct {
 // the checks, and it is made by the machine and not by the model that did
 // the work.
 type Verdict struct {
+	// Artifacts are the files that the work left behind.
+	//
+	// The checks see the files of the work, and the verdict says which
+	// of them are there: the person of the machine reads the verdict
+	// and sees what the work left.
+	Artifacts []string `json:"artifacts,omitempty"`
+
 	ID        string        `json:"id"`
 	RunRef    string        `json:"run_ref"`
 	Status    string        `json:"status"`

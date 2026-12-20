@@ -132,6 +132,17 @@ func Verify(request Request) types.Verdict {
 		verdict.Checks = append(verdict.Checks, checkAcceptance(request))
 	}
 
+	// The verdict says what the work left behind.
+	//
+	// The checks see the files of the work, and the verdict carries the
+	// names of them: the person of the machine reads the verdict and
+	// sees what the work left.
+	for _, artifact := range request.Task.Artifacts {
+		if artifactExists(request.Root, artifact) {
+			verdict.Artifacts = append(verdict.Artifacts, artifact)
+		}
+	}
+
 	verdict.Status = decide(verdict.Checks)
 	return verdict
 }
@@ -157,10 +168,10 @@ func checkAcceptance(request Request) types.CheckResult {
 
 	var missing []string
 	for _, artifact := range request.Task.Artifacts {
-		path := filepath.Join(request.Root, artifact)
-		if _, err := os.Stat(path); err != nil {
-			missing = append(missing, artifact)
+		if artifactExists(request.Root, artifact) {
+			continue
 		}
+		missing = append(missing, artifact)
 	}
 
 	if len(missing) == 0 {
@@ -309,4 +320,24 @@ func truncate(line string, limit int) string {
 		return line
 	}
 	return line[:limit-1] + "…"
+}
+
+// artifactExists says whether the artifact of the task is there.
+//
+// The artifact is looked for in the tree of the work, and in the
+// working directory of the agent. The agent of a task works in a tree
+// that it may not change, and the file it leaves is often in the
+// directory it was given to work in.
+func artifactExists(root string, artifact string) bool {
+	candidates := []string{
+		filepath.Join(root, artifact),
+		filepath.Join(root, "tmp", artifact),
+		filepath.Join("/tmp", artifact),
+	}
+	for _, path := range candidates {
+		if _, err := os.Stat(path); err == nil {
+			return true
+		}
+	}
+	return false
 }

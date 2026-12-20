@@ -159,6 +159,8 @@ type VerdictSpec struct {
 // controller of the cluster reads it from there.
 type Verdict struct {
 	metav1.TypeMeta `json:",inline"`
+	// Artifacts are the files that the work left behind.
+	Artifacts []string `json:"artifacts,omitempty"`
 	// Status is the answer of the checks: pass, fail, waived.
 	Status string `json:"status"`
 	// Checks are the answers of every check.

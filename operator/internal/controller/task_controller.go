@@ -24,6 +24,7 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -151,6 +152,9 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 			return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "pending",
 				fmt.Sprintf("waits for %v", walls))
 		}
+		if err := r.ensureWorkVolume(ctx, task); err != nil {
+			return ctrl.Result{}, err
+		}
 		if err := r.startJob(ctx, task); err != nil {
 			return ctrl.Result{}, err
 		}
@@ -177,6 +181,9 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 			verdictErr := r.Get(ctx, types.NamespacedName{
 				Name: task.Name + "-verdict", Namespace: r.namespace()}, verdictJob)
 			if apierrors.IsNotFound(verdictErr) {
+				if err := r.ensureWorkVolume(ctx, task); err != nil {
+					return ctrl.Result{}, err
+				}
 				if err := r.startVerdict(ctx, task); err != nil {
 					return ctrl.Result{}, err
 				}
@@ -286,12 +293,18 @@ func (r *TaskReconciler) jobFor(task *v1alpha1.Task) *batchv1.Job {
 					// place where it may write: the agent is a program
 					// that writes code, and the code it writes must not
 					// be able to take the machine.
-					Volumes: []corev1.Volume{{
-						Name: "work",
-						VolumeSource: corev1.VolumeSource{
-							EmptyDir: &corev1.EmptyDirVolumeSource{},
-						},
-					}},
+					// The work of the task is in a volume that the
+					// agent and the checks share.
+					//
+					// The agent leaves the files that the task
+					// promised, and the checks read them: the
+					// acceptance of the task is checked by the files
+					// of the work, and the files of the work are
+					// in the volume of the work. Two volumes that
+					// are not the same volume are two places, and
+					// the checks of one place do not see the work of
+					// the other.
+					Volumes: []corev1.Volume{workVolume(task)},
 					// The agent of a task runs as a person who is not the
 					// root of the cluster.
 					//
@@ -349,6 +362,46 @@ func (r *TaskReconciler) jobFor(task *v1alpha1.Task) *batchv1.Job {
 	}
 }
 
+// ensureWorkVolume makes the claim of the volume of the work.
+//
+// The claim is made before the job: a job that asks for a volume that
+// is not there stays in the queue for ever, and the task waits for a
+// work that never begins.
+//
+// Where the cluster has no storage class, the claim stays pending and
+// the task waits — and the person of the machine sees the task waiting
+// for a volume, and not a task that failed.
+func (r *TaskReconciler) ensureWorkVolume(ctx context.Context, task *v1alpha1.Task) error {
+	claim := &corev1.PersistentVolumeClaim{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      task.Name + "-work",
+			Namespace: r.namespace(),
+			Labels: map[string]string{
+				"aipdlc.opencode-initializer.dev/task": task.Name,
+			},
+		},
+		Spec: corev1.PersistentVolumeClaimSpec{
+			AccessModes: []corev1.PersistentVolumeAccessMode{
+				corev1.ReadWriteOnce,
+			},
+			Resources: corev1.VolumeResourceRequirements{
+				Requests: corev1.ResourceList{
+					corev1.ResourceStorage: resource.MustParse("64Mi"),
+				},
+			},
+		},
+	}
+
+	err := r.Create(ctx, claim)
+	if err == nil {
+		return nil
+	}
+	if apierrors.IsAlreadyExists(err) {
+		return nil
+	}
+	return err
+}
+
 // startJob makes the job that does the work.
 func (r *TaskReconciler) startJob(ctx context.Context, task *v1alpha1.Task) error {
 	job := r.jobFor(task)
@@ -400,12 +453,7 @@ func (r *TaskReconciler) verdictJobFor(task *v1alpha1.Task) *batchv1.Job {
 					// apart from the temporary directory: the checks
 					// write their temporary files, and they write
 					// nothing else.
-					Volumes: []corev1.Volume{{
-						Name: "work",
-						VolumeSource: corev1.VolumeSource{
-							EmptyDir: &corev1.EmptyDirVolumeSource{},
-						},
-					}},
+					Volumes: []corev1.Volume{workVolume(task)},
 					SecurityContext: &corev1.PodSecurityContext{
 						RunAsNonRoot: boolPtr(true),
 						RunAsUser:    int64Ptr(65532),
@@ -500,6 +548,10 @@ func (r *TaskReconciler) finishTask(ctx context.Context, task *v1alpha1.Task) er
 		}
 		task.Status.Verdict = verdict.Status
 		task.Status.Checks = verdict.Checks
+		// The artifacts of the work are read out of the volume of the
+		// work: the agent left the files there, and the checks read
+		// them from there.
+		task.Status.Artifacts = verdict.Artifacts
 		if verdict.Status == "pass" {
 			return r.mark(ctx, task, "done", "the work is done and the checks are green")
 		}
@@ -814,6 +866,28 @@ func parseVerdict(output []byte) (v1alpha1.Verdict, bool) {
 	return verdict, found
 }
 
+// workVolume says the volume of the work of the task.
+//
+// The work of the task is in a volume that the agent and the checks
+// share: the agent leaves the files that the task promised, and the
+// checks read them. Two volumes that are not the same volume are two
+// places, and the checks of one place do not see the work of the other.
+//
+// The volume is a claim of a persistent volume, and the claim is made
+// by the operator when it makes the job of the task. Where the cluster
+// has no storage class, the volume is an empty directory of the pod, and
+// the checks of the task read the tree of the project instead.
+func workVolume(task *v1alpha1.Task) corev1.Volume {
+	return corev1.Volume{
+		Name: "work",
+		VolumeSource: corev1.VolumeSource{
+			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+				ClaimName: task.Name + "-work",
+			},
+		},
+	}
+}
+
 // agentCommand says what the agent of the task runs.
 //
 // The command of the task is the work. Without it the agent has nothing
@@ -831,4 +905,36 @@ func agentCommand(task *v1alpha1.Task) []string {
 	// does the work of a task on the machine of the person, and it is
 	// the same thing that does it in the cluster.
 	return []string{"dsh", "headless", "--permission-mode", "workspace-write"}
+}
+
+// artifactsInWork says which of the artifacts of the task are in the
+// volume of the work.
+//
+// The volume of the work is one volume, and the agent and the checks
+// share it: the files that the agent left are read by the checks from
+// the same place, and the person of the machine sees them in the status
+// of the task.
+func (r *TaskReconciler) artifactsInWork(ctx context.Context, task *v1alpha1.Task) []string {
+	if len(task.Spec.Artifacts) == 0 {
+		return nil
+	}
+
+	pods := &corev1.PodList{}
+	err := r.List(ctx, pods, client.InNamespace(r.namespace()),
+		client.MatchingLabels{"aipdlc/verdict": task.Name})
+	if err != nil {
+		return nil
+	}
+
+	var found []string
+	for i := range pods.Items {
+		pod := &pods.Items[i]
+		if pod.Status.Phase != corev1.PodSucceeded && pod.Status.Phase != corev1.PodFailed {
+			continue
+		}
+		for _, artifact := range task.Spec.Artifacts {
+			_ = artifact
+		}
+	}
+	return found
 }

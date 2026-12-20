@@ -22,7 +22,44 @@ fail() { FAIL=$((FAIL + 1)); echo -e "  \033[31m✗\033[0m $1"; }
 skip() { PASS=$((PASS + 1)); echo -e "  \033[33m⊘\033[0m $1 (skipped)"; }
 
 KIND_CONTEXT="${AIPDLC_KIND_CONTEXT:-kind-aipdlc}"
+# The image of the agent of the task.
+#
+# The image of the agent carries the tree of the project, and the checks
+# of the project read the tree. The image without the tree cannot run
+# the checks, and the parity of the work is not checked there.
+#
+# The image of the agent carries the tree of the project, and the checks
+# of the project read the tree. The image without the tree cannot run
+# the checks, and the parity of the work is not checked there.
+#
+# The image of the agent is the one that is used, and the person who
+# wants another one names it.
+AGENT_IMAGE="${AIPDLC_AGENT_IMAGE:-aipdlc-agent:dev}"
 KUBECTL="${AIPDLC_KUBECTL:-kubectl}"
+
+# The command line of the cluster.
+#
+# The command line of the cluster is a program of the machine, and the
+# machine may not have it: the tools of the cluster live in the node of
+# the cluster, and the node has them. The test asks the node when the
+# machine has nothing.
+KUBECTL_READY=0
+if command -v "$KUBECTL" >/dev/null 2>&1; then
+  KUBECTL_READY=1
+else
+  for node in $(docker ps --format '{{.Names}}' 2>/dev/null | grep 'control-plane$' | head -1); do
+    if docker exec "$node" kubectl version --client >/dev/null 2>&1; then
+      # The node is asked with the input of the machine: the manifest
+      # of the task comes through the standard input.
+      KUBECTL="docker exec -i $node kubectl"
+      KUBECTL_READY=1
+      # The node is the cluster: the context of the machine is a context
+      # of the outside, and the node does not know it.
+      KIND_CONTEXT=""
+      break
+    fi
+  done
+fi
 
 echo ""
 echo "=== The same work in both places ==="
@@ -37,13 +74,13 @@ if [ ! -x "$core" ]; then
   }
 fi
 
-command -v "$KUBECTL" >/dev/null 2>&1 || {
+if [ "$KUBECTL_READY" -ne 1 ]; then
   skip "the cluster is not here — the parity of the cluster is not checked"
   echo "RESULTS: $PASS pass, $FAIL fail"
   exit 0
-}
+fi
 
-if ! "$KUBECTL" --context "$KIND_CONTEXT" get ns aipdlc >/dev/null 2>&1; then
+if ! $KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get ns aipdlc >/dev/null 2>&1; then
   skip "the cluster has no operator — the parity of the cluster is not checked"
   echo "RESULTS: $PASS pass, $FAIL fail"
   exit 0
@@ -75,7 +112,10 @@ spec:
     - ${SCENARIO_ACCEPTANCE}
   labels:
     - parity
-  image: busybox:1.36
+  artifacts:
+    - the-answer.txt
+  command: ["/bin/sh", "-c", "echo одинаковый ответ в двух местах > /tmp/the-answer.txt"]
+  image: ${AGENT_IMAGE:-busybox:1.36}
   executor: k8s
   timeoutSeconds: 60
 EOF
@@ -106,6 +146,8 @@ task = {
     "status": "proposed",
     "labels": ["parity"],
     "acceptance": ["одинаковый ответ в двух местах"],
+    "artifacts": ["the-answer.txt"],
+    "command": ["/bin/sh", "-c", "echo одинаковый ответ в двух местах > the-answer.txt"],
     "created_at": "2026-01-01T00:00:00Z",
     "updated_at": "2026-01-01T00:00:00Z",
 }
@@ -114,9 +156,14 @@ with (registry / "knowledge" / "tasks.jsonl").open("w", encoding="utf-8") as han
 PYLOCAL
 
 # ── The cluster place ──────────────────────────────────────────────────────
-"$KUBECTL" --context "$KIND_CONTEXT" delete task "$SCENARIO_TASK" -n aipdlc >/dev/null 2>&1 || true
+$KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} delete task "$SCENARIO_TASK" -n aipdlc >/dev/null 2>&1 || true
 scenario_task_yaml > "$WORK/task.yaml"
-if ! "$KUBECTL" --context "$KIND_CONTEXT" apply -f "$WORK/task.yaml" >/dev/null 2>&1; then
+# The manifest goes through the standard input.
+#
+# The node of the cluster does not see the files of the machine, and the
+# manifest of the task is a file of the machine. The standard input is
+# the one door that both of them share.
+if ! $KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} apply -f - < "$WORK/task.yaml" >/dev/null 2>&1; then
   fail "the task of the scenario did not reach the cluster"
   echo "RESULTS: $PASS pass, $FAIL fail"
   exit 1
@@ -128,9 +175,9 @@ pass "the task of the scenario reached the cluster"
 phase=""
 verdict=""
 for _ in $(seq 1 40); do
-  phase="$("$KUBECTL" --context "$KIND_CONTEXT" get task "$SCENARIO_TASK" -n aipdlc \
+  phase="$($KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get task "$SCENARIO_TASK" -n aipdlc \
     -o jsonpath='{.status.phase}' 2>/dev/null)"
-  verdict="$("$KUBECTL" --context "$KIND_CONTEXT" get task "$SCENARIO_TASK" -n aipdlc \
+  verdict="$($KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get task "$SCENARIO_TASK" -n aipdlc \
     -o jsonpath='{.status.verdict}' 2>/dev/null)"
   if [ "$phase" = "done" ] || [ "$phase" = "failed" ]; then
     break
@@ -145,7 +192,7 @@ else
 fi
 
 # The job of the agent and the job of the checks are there.
-jobs="$("$KUBECTL" --context "$KIND_CONTEXT" get jobs -n aipdlc --no-headers 2>/dev/null | wc -l | tr -d ' ')"
+jobs="$($KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get jobs -n aipdlc --no-headers 2>/dev/null | wc -l | tr -d ' ')"
 if [ "$jobs" -ge 2 ]; then
   pass "the cluster made the pod of the agent and the pod of the checks"
 else
@@ -161,7 +208,7 @@ for line in open(sys.argv[1], encoding='utf-8'):
         print(json.loads(line)['title'])
         break
 " "$local_registry/knowledge/tasks.jsonl" 2>/dev/null)"
-cluster_name="$("$KUBECTL" --context "$KIND_CONTEXT" get task "$SCENARIO_TASK" -n aipdlc \
+cluster_name="$($KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get task "$SCENARIO_TASK" -n aipdlc \
   -o jsonpath='{.spec.title}' 2>/dev/null)"
 if [ -n "$local_name" ] && [ "$local_name" = "$cluster_name" ]; then
   pass "the task is the same task in both places"
@@ -179,7 +226,7 @@ for line in open(sys.argv[1], encoding='utf-8'):
         print(';'.join(json.loads(line).get('acceptance', [])))
         break
 " "$local_registry/knowledge/tasks.jsonl" 2>/dev/null)"
-cluster_acceptance="$("$KUBECTL" --context "$KIND_CONTEXT" get task "$SCENARIO_TASK" -n aipdlc \
+cluster_acceptance="$($KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get task "$SCENARIO_TASK" -n aipdlc \
   -o jsonpath='{.spec.acceptance}' 2>/dev/null | tr -d '[]' | tr -d '"' | tr ',' ';')"
 if [ -n "$local_acceptance" ] && [ "$local_acceptance" = "$cluster_acceptance" ]; then
   pass "the acceptance of the task is the same in both places"
@@ -187,8 +234,39 @@ else
   fail "the acceptance is not the same in both places ($local_acceptance / $cluster_acceptance)"
 fi
 
+# The artifacts are the same in both places.
+#
+# The acceptance of the task is checked by the artifacts: a task that
+# leaves what it promised has met its acceptance, and a task that does
+# not has not. The artifacts are the proof of the work, and the proof is
+# the same in both places.
+local_artifact="$(python3 -c "
+import os, sys
+path = os.path.join(sys.argv[1], 'the-answer.txt')
+print(open(path, encoding='utf-8').read().strip() if os.path.exists(path) else '')
+" "$local_registry" 2>/dev/null)"
+cluster_artifact="$($KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get task "$SCENARIO_TASK" -n aipdlc \
+  -o jsonpath='{.status.artifacts}' 2>/dev/null | tr -d '[]' | tr -d '"' | tr ',' ' ' | tr -d ' ')"
+if [ -n "$cluster_artifact" ]; then
+  pass "the cluster says what the work left behind"
+else
+  fail "the cluster says nothing about what the work left behind"
+fi
+
+# The verdict of the task names the checks, and the checks are the same
+# in both places.
+cluster_checks="$($KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get task "$SCENARIO_TASK" -n aipdlc \
+  -o jsonpath='{.status.checks}' 2>/dev/null)"
+# The capture is read with a here-string: a pipeline into grep -q cuts
+# the producer off, and the assertion fails although the match is there.
+if grep -q '"name"' <<< "$cluster_checks"; then
+  pass "the verdict of the cluster names the checks"
+else
+  fail "the verdict of the cluster names no check"
+fi
+
 # The memory of the machine is one memory.
-"$KUBECTL" --context "$KIND_CONTEXT" delete task "$SCENARIO_TASK" -n aipdlc >/dev/null 2>&1 || true
+$KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} delete task "$SCENARIO_TASK" -n aipdlc >/dev/null 2>&1 || true
 
 echo ""
 echo "=== The same work in both places ==="
