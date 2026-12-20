@@ -668,14 +668,24 @@ async function loadAipdlcClusterTasks(){
         ?`<span class="badge badge-ok">${esc(t.status)}</span>`
         :'<span class="badge badge-warn">—</span>';
       const owner=t.owner?esc(t.owner):'nobody';
-      const walls=(t.depends_on||[]).join(', ');
+      // The walls of the task are the tasks it waits for, and only the
+      // walls that still stand: a wall that fell is no wall.
+      const walls=(t.waits_for||t.depends_on||[]).join(', ');
+      // The place of the task in the order of the work.
+      const place=t.position?'#'+t.position:'—';
+      // The forecast of the task is what the history of the cluster says.
+      const forecast=t.forecast_seconds
+        ?Math.round(t.forecast_seconds/60)+'m'
+        :'—';
       return `<tr><td>${state}</td><td>${esc(t.id||'')}</td>`+
         `<td title="${esc(t.description||'')}">${esc(t.title||'')}</td>`+
+        `<td><span class="small">${place}</span></td>`+
         `<td><span class="small">${owner}</span></td>`+
-        `<td><span class="small">${esc(walls||'—')}</span></td></tr>`;
+        `<td><span class="small">${esc(walls||'—')}</span></td>`+
+        `<td><span class="small">${forecast}</span></td></tr>`;
     }).join('');
     document.getElementById('aipdlc-cluster-tasks').innerHTML=
-      '<table><thead><tr><th>State</th><th>Task</th><th>What</th><th>Owner</th><th>Wall</th></tr></thead>'+
+      '<table><thead><tr><th>State</th><th>Task</th><th>What</th><th>Place</th><th>Owner</th><th>Wall</th><th>Forecast</th></tr></thead>'+
       '<tbody>'+rows+'</tbody></table>';
   }catch(e){
     document.getElementById('aipdlc-cluster-tasks').innerHTML=

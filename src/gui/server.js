@@ -130,6 +130,11 @@ function readAipdlcClusterTasks() {
         acceptance: spec.acceptance || [],
         checks: spec.checks || [],
         artifacts: spec.artifacts || [],
+        // The place of the task in the order of the work, the walls it
+        // waits for and the forecast of its time.
+        position: status.position || 0,
+        waits_for: status.waitsFor || [],
+        forecast_seconds: status.forecastSeconds || 0,
         in_cluster: true,
       };
     });

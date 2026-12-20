@@ -122,6 +122,17 @@ else
   no "the panel does not say what the work left behind"
 fi
 
+# The panel shows the place of the task in the order of the work.
+#
+# The order is read out of the tasks every time it is asked for, and the
+# person changes the priority and the order changes with it. The panel
+# shows the place, so that the person sees the order the machine keeps.
+if grep -q "position" src/gui/server.js && grep -q "waits_for" src/gui/server.js; then
+  ok "the panel shows the place of the task and the walls it waits for"
+else
+  no "the panel does not show the place of the task and the walls it waits for"
+fi
+
 # The panel shows the work of the cluster.
 #
 # The work is one work, and the cluster holds a part of it. The person
