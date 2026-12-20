@@ -486,6 +486,16 @@ def lesson_propose(args: argparse.Namespace) -> int:
 
 def lesson_list(args: argparse.Namespace) -> int:
     rows = all_lessons()
+
+    # The lessons of the cluster are the lessons of the machine.
+    #
+    # The memory is one memory, and the cluster holds a part of it. The
+    # person of the machine has to see both — otherwise the person does
+    # not know that a lesson they confirmed in the cluster is there.
+    for lesson in cluster_lessons():
+        lesson["in_cluster"] = True
+        rows.append(lesson)
+
     if not rows:
         print("no lessons")
         return 0
@@ -495,8 +505,11 @@ def lesson_list(args: argparse.Namespace) -> int:
     for row in rows:
         mark = "approved" if row.get("status") == "approved" else row.get("status", "candidate")
         who = row.get("approved_by") or row.get("proposed_by") or ""
-        print(f"{row['id']:<8} {mark:<10} {row.get('incident_ref', '-'):<10} {row['title']}  ({who})")
-    return 0
+        where = "cluster" if row.get("in_cluster") else ""
+        script = row.get("script") or ""
+        runs = f"  runs {script}" if script else ""
+        print(f"{row['id']:<8} {mark:<10} {row.get('incident_ref', '-'):<10} {row['title']}"
+              f"  ({who}){' [' + where + ']' if where else ''}{runs}")
 
 
 def lesson_show(args: argparse.Namespace) -> int:
@@ -935,6 +948,51 @@ def propose_in_cluster(args: argparse.Namespace) -> int:
     print(f"{name} proposed in the cluster — it waits for a person")
     print(f"  Confirm it with: aipdlc lesson approve {name} --by <person> --in-cluster")
     return 0
+
+
+
+# cluster_lessons reads the lessons of the cluster.
+#
+# The lessons are read through the plain client of the cluster. The
+# cluster that is not there is not a failure: the machine says what it
+# holds and says nothing about the cluster.
+def cluster_lessons() -> list:
+    kubectl = os.environ.get("AIPDLC_KUBECTL", "kubectl")
+    namespace = os.environ.get("AIPDLC_NAMESPACE", "aipdlc")
+
+    args = kubectl.split()
+    context = os.environ.get("AIPDLC_KIND_CONTEXT", "")
+    if context:
+        args += ["--context", context]
+    args += ["get", "lessons", "-n", namespace, "-o", "json"]
+
+    try:
+        raw = subprocess.run(args, capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        return []
+    if raw.returncode != 0:
+        return []
+
+    try:
+        data = json.loads(raw.stdout)
+    except json.JSONDecodeError:
+        return []
+
+    out = []
+    for item in data.get("items", []) or []:
+        spec = item.get("spec") or {}
+        status = item.get("status") or {}
+        out.append({
+            "id": (item.get("metadata") or {}).get("name", ""),
+            "title": spec.get("title", ""),
+            "lesson": spec.get("lesson", ""),
+            "incident_ref": spec.get("incidentRef", ""),
+            "status": status.get("phase", "candidate"),
+            "approved_by": status.get("approvedBy", ""),
+            "rules": spec.get("rules") or [],
+            "script": spec.get("script") or "",
+        })
+    return out
 
 
 
