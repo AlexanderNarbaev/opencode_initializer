@@ -45,9 +45,15 @@ type Task struct {
 	// a word without a meaning.
 	Artifacts []string `json:"artifacts,omitempty"`
 	Labels    []string `json:"labels,omitempty"`
-	Forecast  int      `json:"forecast_seconds,omitempty"`
-	CreatedAt string   `json:"created_at,omitempty"`
-	UpdatedAt string   `json:"updated_at,omitempty"`
+	// Executor says where the work of the task is done.
+	//
+	// The task of the machine is done by the machine, and the task of
+	// the cluster is done by the cluster. An empty executor means the
+	// machine.
+	Executor  string `json:"executor,omitempty"`
+	Forecast  int    `json:"forecast_seconds,omitempty"`
+	CreatedAt string `json:"created_at,omitempty"`
+	UpdatedAt string `json:"updated_at,omitempty"`
 }
 
 // Agent is a specialist: it has a name, a craft, the skills it uses and

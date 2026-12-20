@@ -221,8 +221,35 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 func syncPush(s *store.Store, kubectl, kubeContext, namespace string, asJSON, verbose bool) int {
 	lessons := mustLessons(s)
 	incidents := mustIncidents(s)
+	tasks := mustTasks(s)
 
-	moved := map[string]any{"lessons": 0, "incidents": 0}
+	moved := map[string]any{"lessons": 0, "incidents": 0, "tasks": 0}
+
+	// The work of the machine goes to the cluster.
+	//
+	// The person of the machine writes the task on the machine, and the
+	// cluster does the work. A task that stays on the machine is a task
+	// that nobody does.
+	//
+	// Only the tasks that the cluster is to do go: the task that says
+	// "the work is done on the machine" is not the task of the cluster.
+	for _, task := range tasks {
+		if task.Executor == "local" {
+			continue
+		}
+		if task.Status == "done" || task.Status == "cancelled" {
+			continue
+		}
+		manifest := taskManifest(task, namespace)
+		if err := applyManifest(kubectl, kubeContext, manifest); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the task %s cannot reach the cluster: %v\n", task.ID, err)
+			continue
+		}
+		moved["tasks"] = moved["tasks"].(int) + 1
+		if verbose {
+			fmt.Printf("  %-8s %s\n", task.ID, task.Title)
+		}
+	}
 
 	// Only the lessons that a person confirmed go to the cluster: a
 	// candidate is a guess, and the cluster has no use for a guess.
@@ -426,7 +453,15 @@ func applyManifest(kubectl, kubeContext string, manifest map[string]any) error {
 	}
 	args = append(args, "apply", "-f", "-")
 
-	command := exec.Command(kubectl, args...)
+	// The command line of the cluster may be more than one word — the
+	// command line of the node of the cluster is "docker exec -i <node>
+	// kubectl" — and the words are the words of the command.
+	words := strings.Fields(kubectl)
+	if len(words) == 0 {
+		return fmt.Errorf("there is no command line of the cluster")
+	}
+
+	command := exec.Command(words[0], append(words[1:], args...)...)
 	command.Stdin = strings.NewReader(string(encoded))
 	command.Stderr = os.Stderr
 	return command.Run()
@@ -518,6 +553,18 @@ func readClusterIncidents(kubectl, kubeContext, namespace string) ([]clusterInci
 //
 // The lessons that wait for a person are read too: the person of the
 // machine has to see them, and the cluster does not take them.
+// mustTasks reads the tasks of the machine.
+//
+// The tasks of the machine are the work, and the work is what the
+// machine knows about.
+func mustTasks(s *store.Store) []types.Task {
+	tasks, err := s.Tasks()
+	if err != nil {
+		return nil
+	}
+	return tasks
+}
+
 func mustLessons(s *store.Store) []types.Lesson {
 	lessons, err := s.Lessons()
 	if err != nil {
@@ -676,4 +723,46 @@ func clusterThere(kubectl, kubeContext string) bool {
 
 	command := exec.Command(words[0], append(words[1:], args...)...)
 	return command.Run() == nil
+}
+
+// taskManifest makes the manifest of the task for the cluster.
+//
+// The manifest is the task of the contract, and the cluster reads the
+// same words that the machine reads. The name of the task is a name
+// that the cluster can hold: the name of the task of the machine is
+// written in the labels, and the name of the resource is the name
+// without the characters that a name of a resource may not hold.
+func taskManifest(task types.Task, namespace string) map[string]any {
+	name := strings.ToLower(task.ID)
+	name = strings.ReplaceAll(name, "_", "-")
+
+	spec := map[string]any{
+		"title":       task.Title,
+		"description": task.Description,
+		"priority":    task.Priority,
+		"acceptance":  task.Acceptance,
+		"labels":      task.Labels,
+		"artifacts":   task.Artifacts,
+		"executor":    "k8s",
+	}
+	if task.Owner != "" {
+		spec["owner"] = task.Owner
+	}
+	if len(task.DependsOn) > 0 {
+		spec["dependsOn"] = task.DependsOn
+	}
+	if len(task.Checks) > 0 {
+		spec["checks"] = task.Checks
+	}
+
+	return map[string]any{
+		"apiVersion": "aipdlc.opencode-initializer.dev/v1alpha1",
+		"kind":       "Task",
+		"metadata": map[string]any{
+			"name":      name,
+			"namespace": namespace,
+			"labels":    map[string]string{"aipdlc/task": task.ID},
+		},
+		"spec": spec,
+	}
 }

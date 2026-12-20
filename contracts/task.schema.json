@@ -83,6 +83,10 @@
       },
       "description": "The words that group the tasks."
     },
+    "executor": {
+      "type": "string",
+      "description": "Where the work of the task is done: the machine of the person or the cluster. An empty executor means the machine."
+    },
     "forecast_seconds": {
       "type": "integer",
       "minimum": 0,
