@@ -97,4 +97,27 @@ else
   echo "  ❌ the runner of the evaluation is not there"
 fi
 
+# The task says where the work is done.
+#
+# The task of the machine is done by the machine, and the task of the
+# cluster is done by the cluster. The task says where — and the memory of
+# the machine carries the task to that place.
+out="$(cd "$PROJECT_ROOT" && python3 scripts/aipdlc.py task add "Задача для кластера" \
+      --priority 20 --executor k8s >/dev/null 2>&1 && \
+      python3 -c "
+import json
+for line in open('knowledge/tasks.jsonl'):
+    row = json.loads(line)
+    if 'Задача для кластера' in row.get('title', ''):
+        print(row.get('executor', ''))
+        break
+")"
+if [ "$out" = "k8s" ]; then
+  PASS=$((PASS + 1))
+  echo "  ✅ the task says where the work is done"
+else
+  FAIL=$((FAIL + 1))
+  echo "  ❌ the task does not say where the work is done: $out"
+fi
+
 cleanup_test

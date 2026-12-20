@@ -234,6 +234,8 @@ def task_add(args: argparse.Namespace) -> int:
         task["depends_on"] = list(args.depends)
     if args.owner:
         task["owner"] = args.owner
+    if getattr(args, "executor", None):
+        task["executor"] = args.executor
     if args.artifacts:
         task["artifacts"] = list(args.artifacts)
     if args.command:
@@ -771,6 +773,12 @@ def build_parser() -> argparse.ArgumentParser:
     add.add_argument("--command", help="the command of the agent, as a JSON list of words")
     # The task may come from an issue of the project on GitHub.
     add.add_argument("--from-issue", help="the number of the issue of the project on GitHub")
+    # Where the work of the task is done.
+    #
+    # The task of the machine is done by the machine, and the task of
+    # the cluster is done by the cluster. The task says where — and the
+    # memory of the machine carries the task to that place.
+    add.add_argument("--executor", help="where the work is done — the machine (local) or the cluster (k8s)")
     listing = task_sub.add_parser("list", help="the tasks, in the order they are taken")
     listing.add_argument("--json", action="store_true")
     show = task_sub.add_parser("show", help="one task")
