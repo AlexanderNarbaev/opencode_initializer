@@ -250,6 +250,16 @@ func runTasks(args []string) int {
 		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be read: %v\n", err)
 		return 1
 	}
+
+	// The work of the cluster is the work of the machine.
+	//
+	// The list of the work holds both places: the person of the machine
+	// does not keep a list of the machine and another list of the
+	// cluster, and a list of one place hides the work of the other.
+	if clusterTasks, err := tasksFromCluster(); err == nil && len(clusterTasks) > 0 {
+		tasks = append(tasks, clusterTasks...)
+	}
+
 	if *asJSON {
 		encoded, err := json.MarshalIndent(tasks, "", "  ")
 		if err != nil {
