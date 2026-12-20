@@ -80,6 +80,17 @@ if [ "$KUBECTL_READY" -ne 1 ]; then
   exit 0
 fi
 
+# The image of the agent has to be there.
+#
+# The image of the agent carries the tree of the project, and the checks
+# of the project read the tree. An image that is not there is a check
+# that cannot run, and the parity of the work is not checked there.
+if ! docker image inspect "$AGENT_IMAGE" >/dev/null 2>&1; then
+  skip "the image of the agent ($AGENT_IMAGE) is not here — the parity of the cluster is not checked"
+  echo "RESULTS: $PASS pass, $FAIL fail"
+  exit 0
+fi
+
 if ! $KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get ns aipdlc >/dev/null 2>&1; then
   skip "the cluster has no operator — the parity of the cluster is not checked"
   echo "RESULTS: $PASS pass, $FAIL fail"
