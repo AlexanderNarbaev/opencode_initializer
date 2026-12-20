@@ -182,6 +182,38 @@ dev aipdlc source --pull    # ask the sources and write their tasks
 The tasks of a source do not overwrite the tasks of the person: the
 person decides what matters.
 
+## The registry is one — the places are two
+
+Every command of the machine shows **the machine and the cluster**:
+
+```
+dev aipdlc task list       → the tasks of the machine and of the cluster
+dev aipdlc incident list   → the incidents of the machine and of the cluster
+dev aipdlc lesson list     → the lessons of the machine and of the cluster
+dev aipdlc status          → the work, the lessons, the incidents, the artifacts, the cluster
+```
+
+The lessons and the incidents of the cluster are marked `[cluster]` — the
+person sees where the record came from, and does not look for it in
+vain.
+
+A lesson written down in the cluster is confirmed **there as well**:
+
+```bash
+dev aipdlc lesson propose --incident INC-001 --title "..." --lesson "..." \
+  --rules "..." --script "scripts/check-doc-links.sh" --in-cluster
+dev aipdlc lesson approve l-042 --by "the person of the machine" --in-cluster
+```
+
+The state of the lesson is written through the subresource of the
+status: the cluster holds the state apart from the thing, and the way
+into it is the subresource.
+
+The rule of the lesson **names a check**, and the check travels with the
+pod of the checks — even when the image of the agent was built before
+the person confirmed the lesson. The operator reads the rules out of the
+lessons of the cluster and gives them to the checks.
+
 ## The memory travels between the places
 
 ```bash
