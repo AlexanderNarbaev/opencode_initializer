@@ -152,8 +152,19 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 			return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "pending",
 				fmt.Sprintf("waits for %v", walls))
 		}
+		// The volume of the work has to be there before the job.
+		//
+		// A cluster without a storage class cannot give the volume, and
+		// the task waits for it — and the person of the machine has to
+		// be told that it waits for the volume and not for the work.
 		if err := r.ensureWorkVolume(ctx, task); err != nil {
 			return ctrl.Result{}, err
+		}
+		if ready, err := r.workVolumeReady(ctx, task); err != nil {
+			return ctrl.Result{}, err
+		} else if !ready {
+			return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "pending",
+				"waits for the volume of the work — the cluster has no storage for it")
 		}
 		if err := r.startJob(ctx, task); err != nil {
 			return ctrl.Result{}, err
@@ -976,4 +987,23 @@ func (r *TaskReconciler) artifactsInWork(ctx context.Context, task *v1alpha1.Tas
 		}
 	}
 	return found
+}
+
+// workVolumeReady says whether the volume of the work is there.
+//
+// The claim of the volume waits for the cluster to give the storage. A
+// task that waits for the storage is a task that waits, and the person
+// of the machine has to be told that it waits for the storage and not
+// for the work.
+func (r *TaskReconciler) workVolumeReady(ctx context.Context, task *v1alpha1.Task) (bool, error) {
+	claim := &corev1.PersistentVolumeClaim{}
+	err := r.Get(ctx, types.NamespacedName{
+		Name: task.Name + "-work", Namespace: r.namespace()}, claim)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return claim.Status.Phase == corev1.ClaimBound, nil
 }
