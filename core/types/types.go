@@ -138,20 +138,25 @@ type Incident struct {
 // Lesson is what the machine learned. It is proposed after an incident
 // and it is confirmed by a person.
 type Lesson struct {
-	ID             string   `json:"id"`
-	Title          string   `json:"title"`
-	Lesson         string   `json:"lesson"`
-	Context        string   `json:"context,omitempty"`
-	IncidentRef    string   `json:"incident_ref,omitempty"`
-	AppliesTo      []string `json:"applies_to,omitempty"`
-	Checklist      []string `json:"checklist,omitempty"`
-	Rules          []string `json:"rules,omitempty"`
-	Status         string   `json:"status"`
-	ProposedBy     string   `json:"proposed_by,omitempty"`
-	ApprovedBy     string   `json:"approved_by,omitempty"`
-	ApprovedAt     string   `json:"approved_at,omitempty"`
-	RejectedReason string   `json:"rejected_reason,omitempty"`
-	CreatedAt      string   `json:"created_at,omitempty"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Lesson      string   `json:"lesson"`
+	Context     string   `json:"context,omitempty"`
+	IncidentRef string   `json:"incident_ref,omitempty"`
+	AppliesTo   []string `json:"applies_to,omitempty"`
+	Checklist   []string `json:"checklist,omitempty"`
+	Rules       []string `json:"rules,omitempty"`
+	// Script is the check of the project that the rule is.
+	//
+	// A rule that names a check is a rule that the machine runs with
+	// every verdict: the lesson is applied, and not only written down.
+	Script         string `json:"script,omitempty"`
+	Status         string `json:"status"`
+	ProposedBy     string `json:"proposed_by,omitempty"`
+	ApprovedBy     string `json:"approved_by,omitempty"`
+	ApprovedAt     string `json:"approved_at,omitempty"`
+	RejectedReason string `json:"rejected_reason,omitempty"`
+	CreatedAt      string `json:"created_at,omitempty"`
 }
 
 // Checklist is the list of what the machine checks before it says that

@@ -32,6 +32,21 @@
 
 ### Added
 
+* **The lesson that a person confirmed is applied, and not only written
+  down.** The rule of the lesson names a check of the project, and the
+  check runs with every verdict. A rule that cannot be run is a rule that
+  is not applied, and a lesson that is not applied is a lesson that was
+  written down and forgot.
+
+  The cycle of the machine is closed:
+
+  ```
+  incident → the lesson is proposed → a person confirms it
+            → the rule of the lesson names a check
+            → the check runs with every verdict
+            → the violation of the rule is a red verdict again
+  ```
+
 * **The task may come from an issue of the project on GitHub.** The
   person names the issue, and the task is the issue: its title, its text
   and the lines of it that are marked. The work of the machine begins

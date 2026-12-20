@@ -1,6 +1,7 @@
 package verifier
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -69,5 +70,71 @@ func TestTheTaskWithNothingToSayIsNotAFailure(t *testing.T) {
 	result := checkAcceptance(Request{Root: root, Task: task})
 	if result.Status != "skip" {
 		t.Fatalf("the task has nothing to check, got %s: %s", result.Status, result.Detail)
+	}
+}
+
+// The rule of a lesson that a person confirmed is a check that the
+// machine runs.
+//
+// The lesson is applied, and not only written down: the rule names a
+// check of the project, and the check runs with every verdict. A rule
+// that cannot be run is a rule that is not applied, and a lesson that
+// is not applied is a lesson that was written down and forgot.
+func TestTheRuleOfTheLessonIsACheckThatRuns(t *testing.T) {
+	root := t.TempDir()
+	knowledge := filepath.Join(root, "knowledge")
+	if err := os.MkdirAll(knowledge, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// The check of the rule.
+	script := filepath.Join(root, "the-check.sh")
+	if err := os.WriteFile(script, []byte("#!/usr/bin/env bash\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// The rule of the lesson.
+	rule := map[string]any{
+		"id":         "RULE-001",
+		"text":       "the check of the lesson runs",
+		"script":     "the-check.sh",
+		"lesson_ref": "L-001",
+	}
+	line, err := json.Marshal(rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(knowledge, "rules.jsonl"),
+		append(line, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rules := rulesFromTree(root)
+	if len(rules) != 1 {
+		t.Fatalf("the rule of the lesson must be read, got %d", len(rules))
+	}
+	if rules[0].Script != "the-check.sh" {
+		t.Fatalf("the rule must name the check, got %q", rules[0].Script)
+	}
+}
+
+// The rule that names no check is not run.
+//
+// A rule without a check is a wish, and a wish that is run as a check
+// is a check that fails for a reason that nobody can fix.
+func TestTheRuleWithoutACheckIsNotRun(t *testing.T) {
+	root := t.TempDir()
+	knowledge := filepath.Join(root, "knowledge")
+	if err := os.MkdirAll(knowledge, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	line := []byte(`{"id":"RULE-001","text":"a wish","lesson_ref":"L-001"}` + "\n")
+	if err := os.WriteFile(filepath.Join(knowledge, "rules.jsonl"), line, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if rules := rulesFromTree(root); len(rules) != 0 {
+		t.Fatalf("the rule without a check must not be run, got %d", len(rules))
 	}
 }

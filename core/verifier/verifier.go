@@ -117,6 +117,21 @@ func Verify(request Request) types.Verdict {
 		verdict.Checks = append(verdict.Checks, result)
 	}
 
+	// The rules of the machine are checked.
+	//
+	// The rule is a lesson that a person confirmed, and the rule says
+	// what has to be true from now on. The rule is a file of the tree
+	// when it can be one — and a rule that cannot be run is a rule that
+	// is not applied, and a lesson that is not applied is a lesson that
+	// was written down and forgot.
+	for _, rule := range rulesFromTree(request.Root) {
+		result := runCheck(request.Root, gate{
+			Name:   rule.Name,
+			Script: rule.Script,
+		}, timeout)
+		verdict.Checks = append(verdict.Checks, result)
+	}
+
 	// The acceptance of the task is checked.
 	//
 	// The acceptance says what "done" means, and the checks say whether
@@ -340,4 +355,56 @@ func artifactExists(root string, artifact string) bool {
 		}
 	}
 	return false
+}
+
+// rule is a rule of the machine that can be run.
+//
+// The rule says what has to be true, and the rule is a program when it
+// can be one: a rule of the machine that is a check of the project is
+// run with every verdict.
+type rule struct {
+	Name   string
+	Script string
+}
+
+// rulesFromTree reads the rules of the machine out of the tree.
+//
+// The rules live in the file of the rules of the project, and the file
+// is written by the person who confirmed the lesson. The rule that names
+// a check of the project is a rule that the machine runs.
+func rulesFromTree(root string) []rule {
+	path := filepath.Join(root, "knowledge", "rules.jsonl")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+
+	var out []rule
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		var record struct {
+			Text      string   `json:"text"`
+			Script    string   `json:"script"`
+			AppliesTo []string `json:"applies_to"`
+		}
+		if err := json.Unmarshal([]byte(line), &record); err != nil {
+			continue
+		}
+		if record.Script == "" {
+			continue
+		}
+		// The rule runs only when the program of it is there.
+		if _, err := os.Stat(filepath.Join(root, record.Script)); err != nil {
+			continue
+		}
+		name := record.Text
+		if len(name) > 60 {
+			name = name[:60]
+		}
+		out = append(out, rule{Name: name, Script: record.Script})
+	}
+	return out
 }

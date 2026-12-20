@@ -463,6 +463,8 @@ def lesson_propose(args: argparse.Namespace) -> int:
         lesson["checklist"] = list(args.checklist)
     if args.rules:
         lesson["rules"] = list(args.rules)
+    if args.script:
+        lesson["script"] = args.script
 
     problems = validate("lesson", lesson)
     if problems:
@@ -541,10 +543,16 @@ def lesson_approve(args: argparse.Namespace) -> int:
             json.dumps(checklist, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
         # The rules of the machine grow by the rules of the lesson.
+        #
+        # A rule that names a check of the project is a rule that the
+        # machine runs with every verdict: the lesson is applied, and not
+        # only written down.
+        script = lesson.get("script") or ""
         for rule in lesson.get("rules", []):
             append_jsonl(RULES, {
                 "id": f"RULE-{len(read_jsonl(RULES)) + 1:03d}",
                 "text": rule,
+                "script": script,
                 "lesson_ref": lesson["id"],
                 "applies_to": lesson.get("applies_to", []),
                 "created_at": now(),
@@ -743,6 +751,11 @@ def build_parser() -> argparse.ArgumentParser:
     propose.add_argument("--applies-to", nargs="*", action="extend")
     propose.add_argument("--checklist", nargs="*", action="extend")
     propose.add_argument("--rules", nargs="*", action="extend")
+    # The check of the project that the rule of the lesson is.
+    #
+    # A rule that names a check is a rule that the machine runs with
+    # every verdict — the lesson is applied, and not only written down.
+    propose.add_argument("--script", help="the check of the project that the rule is")
     llist = lesson_sub.add_parser("list", help="the candidates and the confirmed lessons")
     llist.add_argument("--json", action="store_true")
     lshow = lesson_sub.add_parser("show", help="one lesson")
