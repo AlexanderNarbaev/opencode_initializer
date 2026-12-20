@@ -14,7 +14,14 @@ Type=oneshot
 # The timer runs this every hour. The command says what it did and what
 # it could not do: the journal of the service is the record of the
 # travels of the memory.
-ExecStart=/bin/bash -lc 'cd %h/Projects/opencode_initializer && bash dev.sh aipdlc sync --direction push --kubectl /usr/local/bin/kubectl || true'
+#
+# The memory travels both ways: the lessons that a person confirmed on
+# the machine are the lessons of the cluster, and the lessons that a
+# person confirmed in the cluster are the lessons of the machine. The
+# lessons of the cluster are applied here — the checklist grows and the
+# rule is written down — and the lessons of the machine are applied
+# there.
+ExecStart=/bin/bash -lc 'cd %h/Projects/opencode_initializer && bash dev.sh aipdlc sync --direction pull --kubectl /usr/local/bin/kubectl || true; bash dev.sh aipdlc sync --direction push --kubectl /usr/local/bin/kubectl || true'
 TimeoutStartSec=120
 
 [Install]
