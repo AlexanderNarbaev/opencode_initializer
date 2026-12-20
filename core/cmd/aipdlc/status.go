@@ -210,6 +210,10 @@ func runStatus(args []string) int {
 	if incidents, ok := clusterIncidentCount(); ok {
 		fmt.Printf("  the memory    %d incident(s) in the cluster\n", incidents)
 	}
+	if forecast, waiting, ok := clusterForecast(); ok {
+		fmt.Printf("  the forecast  %s of work waiting in the cluster\n", forecast)
+		_ = waiting
+	}
 
 	if len(candidates) > 0 {
 		fmt.Println()
@@ -440,4 +444,66 @@ func clusterLessons() (int, int, bool) {
 		}
 	}
 	return len(list.Items), confirmed, true
+}
+
+// clusterForecast says how much work the cluster has in front of it.
+//
+// The forecast of every task of the cluster is what the history of the
+// cluster says about it, and the sum of the forecasts of the tasks that
+// are not done is the work that is waiting. A cluster whose history says
+// nothing says nothing, and the person sees that instead of a number
+// that was made up.
+func clusterForecast() (string, int, bool) {
+	kubectl := os.Getenv("AIPDLC_KUBECTL")
+	if kubectl == "" {
+		kubectl = "kubectl"
+	}
+	if _, err := os.Stat(kubectl); err != nil {
+		if found, lookErr := exec.LookPath(kubectl); lookErr == nil {
+			kubectl = found
+		} else {
+			return "", 0, false
+		}
+	}
+
+	namespace := os.Getenv("AIPDLC_NAMESPACE")
+	if namespace == "" {
+		namespace = "aipdlc"
+	}
+
+	args := []string{"get", "tasks", "-n", namespace, "-o", "json"}
+	command := exec.Command(kubectl, args...)
+	output, err := command.Output()
+	if err != nil {
+		return "", 0, false
+	}
+
+	var list struct {
+		Items []struct {
+			Status struct {
+				Phase           string `json:"phase"`
+				ForecastSeconds int    `json:"forecastSeconds"`
+			} `json:"status"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(output, &list); err != nil {
+		return "", 0, false
+	}
+
+	total := 0
+	waiting := 0
+	for _, item := range list.Items {
+		if item.Status.Phase == "done" || item.Status.Phase == "failed" {
+			continue
+		}
+		waiting++
+		total += item.Status.ForecastSeconds
+	}
+	if waiting == 0 {
+		return "nothing", 0, true
+	}
+	if total == 0 {
+		return "an unknown amount of", waiting, true
+	}
+	return fmt.Sprintf("%dm %ds of", total/60, total%60), waiting, true
 }
