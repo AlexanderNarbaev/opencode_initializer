@@ -199,17 +199,16 @@ func runStatus(args []string) int {
 	// The memory is one memory, and the cluster holds a part of it: the
 	// lessons that a person confirmed in the cluster are the lessons of
 	// the machine, and the person has to see them.
-	if lessons, confirmed, ok := clusterLessons(); ok {
-		fmt.Printf("  the cluster   %d lesson(s), %d confirmed there\n", lessons, confirmed)
-	}
-
 	// The memory of the cluster is asked about too.
 	//
 	// The memory is one memory, and the person has to see both of the
 	// places that hold it — otherwise the person does not know whether
 	// the lesson they confirmed is in the cluster or only here.
-	if lessons, incidents, ok := clusterMemory(); ok {
-		fmt.Printf("  the memory    %d lesson(s), %d incident(s) in the cluster\n", lessons, incidents)
+	if lessons, confirmed, ok := clusterLessons(); ok {
+		fmt.Printf("  the cluster   %d lesson(s) there, %d confirmed there\n", lessons, confirmed)
+	}
+	if incidents, ok := clusterIncidentCount(); ok {
+		fmt.Printf("  the memory    %d incident(s) in the cluster\n", incidents)
 	}
 
 	if len(candidates) > 0 {
@@ -338,7 +337,13 @@ func clusterState() (string, bool) {
 //
 // The lessons and the incidents of the cluster are the same things that
 // the machine holds, and the cluster that is not there is not an error.
-func clusterMemory() (int, int, bool) {
+// clusterIncidentCount asks the cluster about the incidents it holds.
+//
+// The incidents are the things that went wrong, and the cluster holds
+// the ones that went wrong there. The cluster that is not there is not
+// a failure: the machine says what it holds and says nothing about the
+// cluster.
+func clusterIncidentCount() (int, bool) {
 	kubectl := os.Getenv("AIPDLC_KUBECTL")
 	if kubectl == "" {
 		kubectl = "kubectl"
@@ -347,7 +352,7 @@ func clusterMemory() (int, int, bool) {
 		if found, lookErr := exec.LookPath("kubectl"); lookErr == nil {
 			kubectl = found
 		} else {
-			return 0, 0, false
+			return 0, false
 		}
 	}
 
@@ -356,15 +361,11 @@ func clusterMemory() (int, int, bool) {
 		namespace = "aipdlc"
 	}
 
-	lessons, ok := clusterCount(kubectl, namespace, "lessons")
-	if !ok {
-		return 0, 0, false
-	}
 	incidents, ok := clusterCount(kubectl, namespace, "incidents")
 	if !ok {
-		return 0, 0, false
+		return 0, false
 	}
-	return lessons, incidents, true
+	return incidents, true
 }
 
 // clusterCount counts the resources of the cluster.
@@ -390,6 +391,12 @@ func clusterCount(kubectl, namespace, kind string) (int, bool) {
 // The lessons of the cluster are read through the plain client of the
 // cluster. The cluster that is not there is not a failure: the machine
 // says what it holds and says nothing about the cluster.
+// clusterLessons asks the cluster about the lessons it holds.
+//
+// The lessons are the ones that a person confirmed, and the cluster
+// holds the ones they confirmed there. The cluster that is not there is
+// not a failure: the machine says what it holds and says nothing about
+// the cluster.
 func clusterLessons() (int, int, bool) {
 	kubectl := os.Getenv("AIPDLC_KUBECTL")
 	if kubectl == "" {
