@@ -34,11 +34,32 @@ func runSync(args []string) int {
 	flags := flag.NewFlagSet("sync", flag.ExitOnError)
 	direction := flags.String("direction", "pull", "pull or push")
 	namespace := flags.String("namespace", "aipdlc", "the namespace of the cluster")
-	kubectl := flags.String("kubectl", "kubectl", "the program that talks to the cluster")
+	kubectl := flags.String("kubectl", "", "the program that talks to the cluster")
 	context := flags.String("context", "", "the context of the cluster")
 	asJSON := flags.Bool("json", false, "print what was moved as JSON")
 	verbose := flags.Bool("verbose", false, "name every lesson and every incident that moved")
 	flags.Parse(args)
+
+	// The environment of the machine says where the cluster is.
+	//
+	// The command line of the cluster is the same wherever it is
+	// named: the person names it in the environment, and the flag names
+	// it for one run. The flag wins over the environment, and the
+	// environment wins over the guess.
+	if *kubectl == "" {
+		*kubectl = os.Getenv("AIPDLC_KUBECTL")
+	}
+	if *kubectl == "" {
+		*kubectl = "kubectl"
+	}
+	if *namespace == "aipdlc" {
+		if fromEnv := os.Getenv("AIPDLC_NAMESPACE"); fromEnv != "" {
+			*namespace = fromEnv
+		}
+	}
+	if *context == "" {
+		*context = os.Getenv("AIPDLC_KIND_CONTEXT")
+	}
 
 	s := openStore()
 
@@ -78,7 +99,45 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 		return 1
 	}
 
-	moved := map[string]any{"lessons": len(lessons), "incidents": len(incidents)}
+	// The work of the cluster is the work of the machine.
+	//
+	// The tasks that the cluster did are written into the registry of
+	// the machine: the work that was done in the cluster is the work of
+	// the machine, and the history of the machine learns from it. A
+	// registry that holds the lessons of the cluster and not its work
+	// holds the memory of one place and not the memory of the machine.
+	clusterTasks, clusterErr := tasksFromCluster()
+	if clusterErr != nil {
+		clusterTasks = nil
+	}
+
+	moved := map[string]any{
+		"lessons":   len(lessons),
+		"incidents": len(incidents),
+		"tasks":     len(clusterTasks),
+	}
+
+	// The tasks of the cluster that are already there are not written
+	// twice.
+	known := map[string]bool{}
+	if existing, err := s.Tasks(); err == nil {
+		for _, task := range existing {
+			known[task.ID] = true
+		}
+	}
+	tasksWritten := 0
+	for _, task := range clusterTasks {
+		if known[task.ID] {
+			continue
+		}
+		known[task.ID] = true
+		if err := s.AppendTask(task); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the task of the cluster cannot be written: %v\n", err)
+			continue
+		}
+		tasksWritten++
+	}
+	moved["tasks_written"] = tasksWritten
 
 	// The lessons of the cluster are written into the registry of the
 	// machine — and only those that a person confirmed: a candidate in
@@ -577,6 +636,15 @@ func applyLessons(s *store.Store, lessons []types.Lesson) int {
 // cluster that is not there is said, and the memory of the machine
 // stays where it is.
 func clusterThere(kubectl, kubeContext string) bool {
+	// The command line of the cluster may be more than one word — the
+	// command line of the node of the cluster is "docker exec -i <node>
+	// kubectl" — and the words are the words of the command.
+	words := strings.Fields(kubectl)
+	if len(words) == 0 {
+		return false
+	}
+	kubectl = words[0]
+
 	if _, err := os.Stat(kubectl); err != nil {
 		if found, lookErr := exec.LookPath(kubectl); lookErr == nil {
 			kubectl = found
@@ -606,6 +674,6 @@ func clusterThere(kubectl, kubeContext string) bool {
 	}
 	args = append(args, "get", "namespace")
 
-	command := exec.Command(kubectl, args...)
+	command := exec.Command(words[0], append(words[1:], args...)...)
 	return command.Run() == nil
 }

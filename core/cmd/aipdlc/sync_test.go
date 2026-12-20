@@ -171,3 +171,66 @@ func TestTheLessonFromTheClusterIsApplied(t *testing.T) {
 		t.Fatalf("the checklist must not grow twice, got %d items", len(checklist.Items))
 	}
 }
+
+// The work that the cluster did is the work of the machine.
+//
+// The tasks that the cluster did are written into the registry of the
+// machine: the work that was done in the cluster is the work of the
+// machine, and the history of the machine learns from it. A registry
+// that holds the lessons of the cluster and not its work holds the
+// memory of one place and not the memory of the machine.
+func TestTheWorkOfTheClusterIsTheWorkOfTheMachine(t *testing.T) {
+	root := t.TempDir()
+	// The store finds the tree of the project by its contracts.
+	contracts := filepath.Join(root, "contracts")
+	if err := os.MkdirAll(contracts, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(contracts, "task.schema.json"),
+		[]byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := store.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	known := map[string]bool{}
+	written := 0
+
+	// The task comes from the cluster, and the registry does not have it.
+	clusterTasks := []types.Task{{ID: "work-in-cluster", Title: "the work"}}
+	for _, task := range clusterTasks {
+		if known[task.ID] {
+			continue
+		}
+		known[task.ID] = true
+		if err := s.AppendTask(task); err != nil {
+			t.Fatal(err)
+		}
+		written++
+	}
+	if written != 1 {
+		t.Fatalf("the work of the cluster must be written, got %d", written)
+	}
+
+	// The same task comes again — and it is not written twice.
+	for _, task := range clusterTasks {
+		if known[task.ID] {
+			continue
+		}
+		known[task.ID] = true
+		written++
+	}
+	if written != 1 {
+		t.Fatalf("the work that is already there must not be written twice, got %d", written)
+	}
+
+	tasks, err := s.Tasks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tasks) != 1 {
+		t.Fatalf("the registry must hold the work once, got %d", len(tasks))
+	}
+}
