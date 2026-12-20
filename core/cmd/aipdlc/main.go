@@ -129,8 +129,6 @@ func runPlan(args []string) int {
 		"say why every task is where it is — the order, the walls and the forecast")
 	fromCluster := flags.Bool("from-cluster", false,
 		"read the work out of the cluster — the work of the cluster is not in the file")
-	withDone := flags.Bool("all", false,
-		"show the work that is done as well — the plan is what will be, the whole is what was")
 	flags.Parse(args)
 
 	s := openStore()
@@ -146,6 +144,11 @@ func runPlan(args []string) int {
 	// of the cluster is read from the cluster: a plan that is built from
 	// the file of the machine and is about the cluster is a plan about
 	// a work that is not there.
+	//
+	// The plan is one plan: the work of the machine and the work of the
+	// cluster are in it together, and the plan says which is which. The
+	// person of the machine does not plan one work and then learn of
+	// another one.
 	if *fromCluster {
 		clusterTasks, err := tasksFromCluster()
 		if err != nil {
@@ -153,6 +156,8 @@ func runPlan(args []string) int {
 			return 1
 		}
 		tasks = clusterTasks
+	} else if clusterTasks, err := tasksFromCluster(); err == nil && len(clusterTasks) > 0 {
+		tasks = append(tasks, clusterTasks...)
 	}
 
 	history, err := s.History()
@@ -160,21 +165,20 @@ func runPlan(args []string) int {
 		history = nil
 	}
 	plan := planner.Build(tasks, history)
-	if *withDone {
-		// The whole of the work: the tasks that are done are in it too.
-		//
-		// The plan is what will be, and the person has to see what
-		// was — a machine whose plan does not show the work it has
-		// done cannot be asked what it has done.
-		for _, task := range tasks {
-			if task.Status != "done" && task.Status != "cancelled" {
-				continue
-			}
-			plan.Positions = append(plan.Positions, planner.Position{
-				Task:  task,
-				Known: false,
-			})
+	// The work that is done is in the plan too.
+	//
+	// The plan is what will be, and the person has to see what was: a
+	// machine whose plan shows nothing when everything is done is a
+	// machine that looks as if it never worked. The work that is done is
+	// at the end of the plan, and the plan says so.
+	for _, task := range tasks {
+		if task.Status != "done" && task.Status != "cancelled" {
+			continue
 		}
+		plan.Positions = append(plan.Positions, planner.Position{
+			Task:  task,
+			Known: false,
+		})
 	}
 
 	if *explain {
@@ -750,16 +754,9 @@ func taskFromCluster(id string) (*types.Task, error) {
 // cluster holds them as resources. The translation is the same one that
 // the verification of the task of the cluster needs.
 func tasksFromCluster() ([]types.Task, error) {
-	kubectl := os.Getenv("AIPDLC_KUBECTL")
-	if kubectl == "" {
-		kubectl = "kubectl"
-	}
-	if _, err := os.Stat(kubectl); err != nil {
-		if found, lookErr := exec.LookPath("kubectl"); lookErr == nil {
-			kubectl = found
-		} else {
-			return nil, fmt.Errorf("there is no kubectl on this machine")
-		}
+	words, err := kubectlCommand()
+	if err != nil {
+		return nil, err
 	}
 
 	namespace := os.Getenv("AIPDLC_NAMESPACE")
@@ -768,7 +765,7 @@ func tasksFromCluster() ([]types.Task, error) {
 	}
 
 	args := []string{"get", "tasks", "-n", namespace, "-o", "json"}
-	command := exec.Command(kubectl, args...)
+	command := exec.Command(words[0], append(words[1:], args...)...)
 	output, err := command.Output()
 	if err != nil {
 		return nil, err
