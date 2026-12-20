@@ -122,6 +122,17 @@ else
   no "the panel does not say what the work left behind"
 fi
 
+# The panel shows the work of the cluster.
+#
+# The work is one work, and the cluster holds a part of it. The person
+# of the machine has to see both — otherwise the person does not know
+# that the work they planned is waiting in the cluster.
+if grep -q "aipdlc-cluster-tasks" "$PAGE" && grep -q "loadAipdlcClusterTasks" "$PAGE"; then
+  ok "the panel shows the work of the cluster"
+else
+  no "the panel does not show the work of the cluster"
+fi
+
 # The panel shows the lessons of the cluster.
 #
 # The memory is one memory, and the cluster holds a part of it. A lesson

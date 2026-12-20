@@ -100,6 +100,44 @@ function readAipdlcTasks() {
   return readJsonl(path.join(projectRoot(), 'knowledge', 'tasks.jsonl'));
 }
 
+// The tasks of the cluster.
+//
+// The work is one work, and the cluster holds a part of it. The person
+// of the machine has to see both — otherwise the person does not know
+// that the work they planned is waiting in the cluster.
+function readAipdlcClusterTasks() {
+  const kubectl = process.env.AIPDLC_KUBECTL || 'kubectl';
+  const namespace = process.env.AIPDLC_NAMESPACE || 'aipdlc';
+  const args = [];
+  const context = process.env.AIPDLC_KIND_CONTEXT;
+  if (context) args.push('--context', context);
+  args.push('get', 'tasks', '-n', namespace, '-o', 'json');
+
+  try {
+    const raw = execFileSync(kubectl, args, { encoding: 'utf8', timeout: 10000 });
+    const list = JSON.parse(raw);
+    return (list.items || []).map((item) => {
+      const spec = item.spec || {};
+      const status = item.status || {};
+      return {
+        id: (item.metadata && item.metadata.name) || '',
+        title: spec.title || '',
+        description: spec.description || '',
+        priority: spec.priority || 0,
+        status: status.phase || '',
+        owner: spec.owner || '',
+        depends_on: spec.dependsOn || [],
+        acceptance: spec.acceptance || [],
+        checks: spec.checks || [],
+        artifacts: spec.artifacts || [],
+        in_cluster: true,
+      };
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
 function readAipdlcIncidents() {
   return readJsonl(path.join(projectRoot(), 'knowledge', 'incidents.jsonl'));
 }
@@ -376,7 +414,10 @@ const server = http.createServer((req, res) => {
   // program that builds the plan. The panel is a window on the machine,
   // not a second copy of the truth.
   if (api === '/aipdlc/tasks') {
-    json(res, { tasks: readAipdlcTasks() });
+    json(res, {
+      tasks: readAipdlcTasks(),
+      cluster: readAipdlcClusterTasks(),
+    });
     return;
   }
 
