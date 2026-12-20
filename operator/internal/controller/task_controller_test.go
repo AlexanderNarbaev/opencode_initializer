@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"testing"
+	"time"
 
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -337,5 +338,54 @@ func TestTheWallThatFellIsNoWall(t *testing.T) {
 	walls := wallsOf(task, all)
 	if len(walls) != 1 || walls[0] != "running" {
 		t.Fatalf("only the wall that still stands may be named, got %v", walls)
+	}
+}
+
+// The forecast is the middle of the times of the tasks of the same
+// words.
+//
+// The words of a task are its labels. The forecast of a task with no
+// history is nothing: a number that is made up is worse than no number
+// at all, because the person of the machine plans with it.
+func TestTheForecastIsTheMiddleOfTheTimesOfTheSameWords(t *testing.T) {
+	start := metav1.NewTime(time.Now().Add(-10 * time.Minute))
+	finish := metav1.NewTime(time.Now().Add(-8 * time.Minute))
+
+	all := []v1alpha1.Task{
+		{
+			ObjectMeta: metav1.ObjectMeta{Name: "past-a"},
+			Spec:       v1alpha1.TaskSpec{Labels: []string{"documents"}},
+			Status:     v1alpha1.TaskStatus{StartedAt: &start, FinishedAt: &finish},
+		},
+		{
+			ObjectMeta: metav1.ObjectMeta{Name: "past-b"},
+			Spec:       v1alpha1.TaskSpec{Labels: []string{"documents"}},
+			Status:     v1alpha1.TaskStatus{StartedAt: &start, FinishedAt: &finish},
+		},
+		{
+			ObjectMeta: metav1.ObjectMeta{Name: "other"},
+			Spec:       v1alpha1.TaskSpec{Labels: []string{"other-words"}},
+			Status:     v1alpha1.TaskStatus{StartedAt: &start, FinishedAt: &finish},
+		},
+	}
+
+	task := &v1alpha1.Task{
+		ObjectMeta: metav1.ObjectMeta{Name: "future"},
+		Spec:       v1alpha1.TaskSpec{Labels: []string{"documents"}},
+	}
+
+	if seconds := forecastSeconds(task, all); seconds != 120 {
+		t.Fatalf("the forecast must be the middle of the times, got %d", seconds)
+	}
+}
+
+// The forecast of a task with no history is nothing.
+func TestTheForecastOfATaskWithNoHistoryIsNothing(t *testing.T) {
+	task := &v1alpha1.Task{
+		ObjectMeta: metav1.ObjectMeta{Name: "task"},
+		Spec:       v1alpha1.TaskSpec{},
+	}
+	if seconds := forecastSeconds(task, nil); seconds != 0 {
+		t.Fatalf("the forecast of a task with no history must be nothing, got %d", seconds)
 	}
 }

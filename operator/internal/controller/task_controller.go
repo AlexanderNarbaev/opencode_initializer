@@ -1140,11 +1140,15 @@ func (r *TaskReconciler) placeInOrder(ctx context.Context, task *v1alpha1.Task) 
 	for i := range tasks.Items {
 		other := &tasks.Items[i]
 		otherWalls := wallsOf(other, tasks.Items)
-		if other.Status.Position == i+1 && sameStrings(other.Status.WaitsFor, otherWalls) {
+		otherForecast := forecastSeconds(other, tasks.Items)
+		if other.Status.Position == i+1 &&
+			sameStrings(other.Status.WaitsFor, otherWalls) &&
+			other.Status.ForecastSeconds == otherForecast {
 			continue
 		}
 		other.Status.Position = i + 1
 		other.Status.WaitsFor = otherWalls
+		other.Status.ForecastSeconds = otherForecast
 		if err := r.Status().Update(ctx, other); err != nil {
 			return err
 		}
@@ -1177,6 +1181,54 @@ func wallsOf(task *v1alpha1.Task, all []v1alpha1.Task) []string {
 // sameStrings says whether the two lists hold the same words in the
 // same order.
 func sameStrings(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if left[i] != right[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// forecastSeconds says the middle of the times of the tasks of the same
+// words.
+//
+// The words of a task are its labels. A task with no labels has no
+// history to speak of, and the forecast of it is nothing.
+func forecastSeconds(task *v1alpha1.Task, all []v1alpha1.Task) int {
+	if len(task.Spec.Labels) == 0 {
+		return 0
+	}
+
+	var times []int
+	for i := range all {
+		other := &all[i]
+		if other.Name == task.Name {
+			continue
+		}
+		if !sameWords(other.Spec.Labels, task.Spec.Labels) {
+			continue
+		}
+		if other.Status.StartedAt == nil || other.Status.FinishedAt == nil {
+			continue
+		}
+		seconds := int(other.Status.FinishedAt.Sub(other.Status.StartedAt.Time).Seconds())
+		if seconds > 0 {
+			times = append(times, seconds)
+		}
+	}
+
+	if len(times) == 0 {
+		return 0
+	}
+	sort.Ints(times)
+	return times[len(times)/2]
+}
+
+// sameWords says whether the two lists hold the same words.
+func sameWords(left, right []string) bool {
 	if len(left) != len(right) {
 		return false
 	}
