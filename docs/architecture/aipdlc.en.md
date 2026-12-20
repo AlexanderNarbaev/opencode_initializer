@@ -214,6 +214,21 @@ read, and the shell is not there.
 The harness of the agent runs by default (`dsh headless`) — the same
 thing that does the work on the machine of the person.
 
+## The volume of the work is one volume per task
+
+The agent leaves the files that the task promised, and the checks read
+them: the acceptance of the task is checked by the files of the work,
+and the files of the work are in the volume of the work.
+
+Two volumes that are not the same volume are two places, and the checks
+of one place do not see the work of the other. The operator makes the
+claim of the volume (`<task>-work`) before it makes the job, and both
+pods — the agent and the checks — mount it.
+
+The verdict carries the **artifacts**: the checks see the files, and the
+verdict says which of them are there. The status of the task in the
+cluster says the same.
+
 ## The gates of the system
 
 Every part of the system is checked by a gate, and the gate stands in the
