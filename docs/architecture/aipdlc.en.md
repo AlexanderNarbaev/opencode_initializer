@@ -233,6 +233,23 @@ pod of the checks — even when the image of the agent was built before
 the person confirmed the lesson. The operator reads the rules out of the
 lessons of the cluster and gives them to the checks.
 
+## The work travels both ways
+
+```
+a task on the machine (executor: k8s)  →  sync --direction push  →  the cluster does it
+the work that the cluster did           →  sync --direction pull  →  the registry of the machine
+```
+
+A task written on the machine **reaches the cluster** — otherwise it
+stays a task that nobody does. The work that the cluster did **comes
+back into the registry of the machine** — otherwise the registry
+remembers the lessons of the cluster and not its work, and that is the
+memory of one place and not the memory of the machine.
+
+The task says where the work is done: `executor: local` — on the
+machine, `executor: k8s` — in the cluster. An empty executor means the
+machine.
+
 ## The memory travels between the places
 
 ```bash
