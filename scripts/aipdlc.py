@@ -286,6 +286,16 @@ def ordered_tasks() -> list[dict]:
 
 def task_list(args: argparse.Namespace) -> int:
     rows = ordered_tasks()
+
+    # The tasks of the cluster are the tasks of the machine.
+    #
+    # The work is one work, and the cluster holds a part of it. The
+    # person of the machine has to see both — otherwise the person does
+    # not know that the work they planned is waiting in the cluster.
+    for task in cluster_tasks():
+        task["in_cluster"] = True
+        rows.append(task)
+
     if not rows:
         print("no tasks")
         return 0
@@ -296,9 +306,9 @@ def task_list(args: argparse.Namespace) -> int:
     for row in rows:
         walls = [d for d in row.get("depends_on", []) if d not in {x["id"] for x in rows[:rows.index(row)]}]
         mark = "wait" if walls else "    "
-        print(f"{row['id']:<{width}}  p{row.get('priority', 0):<4} {row.get('status', '?'):<9} "
-              f"{row['title']} {('[' + ', '.join(walls) + ']') if walls else ''}")
-    return 0
+        where = " [cluster]" if row.get("in_cluster") else ""
+        print(f"{row['id']:<{width}}  p{row.get('priority', 0):<4} {row.get('status', '?'):<10} "
+              f"{row.get('title', '')}{where}")
 
 
 def task_show(args: argparse.Namespace) -> int:
@@ -968,6 +978,49 @@ def propose_in_cluster(args: argparse.Namespace) -> int:
 # cluster that is not there is not a failure: the machine says what it
 # holds and says nothing about the cluster.
 # cluster_incidents reads the incidents of the cluster.
+# cluster_tasks reads the tasks of the cluster.
+def cluster_tasks() -> list:
+    kubectl = os.environ.get("AIPDLC_KUBECTL", "kubectl")
+    namespace = os.environ.get("AIPDLC_NAMESPACE", "aipdlc")
+
+    args = kubectl.split()
+    context = os.environ.get("AIPDLC_KIND_CONTEXT", "")
+    if context:
+        args += ["--context", context]
+    args += ["get", "tasks", "-n", namespace, "-o", "json"]
+
+    try:
+        raw = subprocess.run(args, capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        return []
+    if raw.returncode != 0:
+        return []
+
+    try:
+        data = json.loads(raw.stdout)
+    except json.JSONDecodeError:
+        return []
+
+    out = []
+    for item in data.get("items", []) or []:
+        spec = item.get("spec") or {}
+        status = item.get("status") or {}
+        out.append({
+            "id": (item.get("metadata") or {}).get("name", ""),
+            "title": spec.get("title", ""),
+            "description": spec.get("description", ""),
+            "priority": spec.get("priority", 0),
+            "status": status.get("phase", ""),
+            "owner": spec.get("owner", ""),
+            "depends_on": spec.get("dependsOn") or [],
+            "acceptance": spec.get("acceptance") or [],
+            "checks": spec.get("checks") or [],
+            "artifacts": spec.get("artifacts") or [],
+        })
+    return out
+
+
+
 def cluster_incidents() -> list:
     kubectl = os.environ.get("AIPDLC_KUBECTL", "kubectl")
     namespace = os.environ.get("AIPDLC_NAMESPACE", "aipdlc")
