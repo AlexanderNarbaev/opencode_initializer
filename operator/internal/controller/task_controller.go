@@ -1160,20 +1160,30 @@ func (r *TaskReconciler) placeInOrder(ctx context.Context, task *v1alpha1.Task) 
 //
 // The walls are the tasks that have to be done before it, and only the
 // walls that are still standing: a wall that fell is no wall.
+//
+// The wall that was never written down is not a wall either. The person
+// of the machine writes a task that waits for a task that does not
+// exist, and the machine does not wait for a wall that is not there —
+// and the person does not see a wall that is not there either, because
+// a wall that does not exist is a mistake of the person, and the person
+// has to see it.
 func wallsOf(task *v1alpha1.Task, all []v1alpha1.Task) []string {
 	var walls []string
 	for _, wall := range task.Spec.DependsOn {
+		found := false
 		done := false
 		for i := range all {
 			if all[i].Name != wall {
 				continue
 			}
+			found = true
 			done = all[i].Status.Phase == "done"
 			break
 		}
-		if !done {
-			walls = append(walls, wall)
+		if !found || done {
+			continue
 		}
+		walls = append(walls, wall)
 	}
 	return walls
 }

@@ -389,3 +389,26 @@ func TestTheForecastOfATaskWithNoHistoryIsNothing(t *testing.T) {
 		t.Fatalf("the forecast of a task with no history must be nothing, got %d", seconds)
 	}
 }
+
+// The wall that was never written down is not a wall.
+//
+// The person of the machine writes a task that waits for a task that
+// does not exist. The machine does not wait for a wall that is not
+// there — and the person does not see one either, because a wall that
+// does not exist is a mistake of the person, and the person has to see
+// it.
+func TestTheWallThatWasNeverWrittenDownIsNotAWall(t *testing.T) {
+	all := []v1alpha1.Task{
+		{ObjectMeta: metav1.ObjectMeta{Name: "real"}, Status: v1alpha1.TaskStatus{Phase: "running"}},
+	}
+
+	task := &v1alpha1.Task{
+		ObjectMeta: metav1.ObjectMeta{Name: "task"},
+		Spec:       v1alpha1.TaskSpec{DependsOn: []string{"real", "imaginary"}},
+	}
+
+	walls := wallsOf(task, all)
+	if len(walls) != 1 || walls[0] != "real" {
+		t.Fatalf("only the wall that stands may be named, got %v", walls)
+	}
+}
