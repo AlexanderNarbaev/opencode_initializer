@@ -229,6 +229,12 @@ The verdict carries the **artifacts**: the checks see the files, and the
 verdict says which of them are there. The status of the task in the
 cluster says the same.
 
+The claim of the volume goes with the task. The cluster protects the
+claim while a pod uses the volume, and it waits for the pod to go before
+it lets the claim go — and the pod of the task is gone, and the claim
+would wait for a pod that is not there and will not be. The operator
+takes the protection off: it is the one that knows the pod is gone.
+
 ## The gates of the system
 
 Every part of the system is checked by a gate, and the gate stands in the
