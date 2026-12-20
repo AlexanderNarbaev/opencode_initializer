@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"opencode-initializer/core/types"
@@ -130,6 +131,28 @@ func runStatus(args []string) int {
 		last := history[len(history)-1]
 		fmt.Printf("  the last run   %s, %dm %ds\n",
 			last.When(), last.Seconds/60, last.Seconds%60)
+	}
+
+	// The work is counted by what it left behind.
+	//
+	// The artifacts are the files that the work left, and they are the
+	// proof of the work. The person has to see how many of the promised
+	// files are there — and a task that promised files and left none is
+	// a task whose acceptance was not met.
+	var promised, left int
+	for _, task := range tasks {
+		if len(task.Artifacts) == 0 {
+			continue
+		}
+		promised += len(task.Artifacts)
+		for _, artifact := range task.Artifacts {
+			if _, err := os.Stat(filepath.Join(s.Root, artifact)); err == nil {
+				left++
+			}
+		}
+	}
+	if promised > 0 {
+		fmt.Printf("  the artifacts  %d of %d promised file(s) are there\n", left, promised)
 	}
 
 	// The work is counted by the place it came from.
