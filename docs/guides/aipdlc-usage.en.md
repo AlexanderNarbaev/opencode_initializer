@@ -213,6 +213,13 @@ dev aipdlc lesson propose --from-issue 43 \
 dev aipdlc lesson approve L-001 --by "the person of the machine"
 
 # A lesson written down in the cluster is confirmed there as well:
+# The incident is written in the cluster where it happened, and the
+# lesson comes from it; the name of the lesson is free in the cluster,
+# and a lesson over a confirmed one is not written:
+dev aipdlc incident add "Something went wrong" --severity high --in-cluster
+
+# The lesson written in the cluster is confirmed there — and the
+# confirmation resolves the incident that gave it:
 dev aipdlc lesson approve l-042 --by "the person of the machine" --in-cluster
 
 # 5. The check that grew out of the lesson is now in the checklist of
