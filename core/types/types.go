@@ -50,10 +50,17 @@ type Task struct {
 	// The task of the machine is done by the machine, and the task of
 	// the cluster is done by the cluster. An empty executor means the
 	// machine.
-	Executor  string `json:"executor,omitempty"`
-	Forecast  int    `json:"forecast_seconds,omitempty"`
-	CreatedAt string `json:"created_at,omitempty"`
-	UpdatedAt string `json:"updated_at,omitempty"`
+	Executor string `json:"executor,omitempty"`
+	// Command is what the agent of the task runs.
+	//
+	// The command is the command of the agent of the task, and the
+	// command of the task of the machine is the command of the task of
+	// the cluster: the work is one work, and the thing that does it is
+	// told what to do in both places.
+	Command   []string `json:"command,omitempty"`
+	Forecast  int      `json:"forecast_seconds,omitempty"`
+	CreatedAt string   `json:"created_at,omitempty"`
+	UpdatedAt string   `json:"updated_at,omitempty"`
 
 	// StartedAt and FinishedAt are the times of the work of the task.
 	//

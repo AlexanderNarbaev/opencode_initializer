@@ -87,6 +87,13 @@
       "type": "string",
       "description": "Where the work of the task is done: the machine of the person or the cluster. An empty executor means the machine."
     },
+    "command": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What the agent of the task runs. The command of the task of the machine is the command of the task of the cluster: the work is one work, and the thing that does it is told what to do in both places."
+    },
     "forecast_seconds": {
       "type": "integer",
       "minimum": 0,

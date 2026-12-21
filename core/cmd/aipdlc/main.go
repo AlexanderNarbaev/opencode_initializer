@@ -157,7 +157,7 @@ func runPlan(args []string) int {
 		}
 		tasks = clusterTasks
 	} else if clusterTasks, err := tasksFromCluster(); err == nil && len(clusterTasks) > 0 {
-		tasks = append(tasks, clusterTasks...)
+		tasks = mergeTasks(tasks, clusterTasks)
 	}
 
 	history, err := s.History()
@@ -171,14 +171,27 @@ func runPlan(args []string) int {
 	// machine whose plan shows nothing when everything is done is a
 	// machine that looks as if it never worked. The work that is done is
 	// at the end of the plan, and the plan says so.
+	byLabel := planner.History(history)
 	for _, task := range tasks {
 		if task.Status != "done" && task.Status != "cancelled" {
 			continue
 		}
-		plan.Positions = append(plan.Positions, planner.Position{
+		position := planner.Position{
 			Task:  task,
 			Known: false,
-		})
+		}
+		// The work that is done says what it took: the history of the
+		// machine knows the time of the work that was done, and the
+		// person of the machine sees it.
+		if seconds, ok := byLabel.Of(task); ok {
+			position.Forecast = seconds
+			position.Known = true
+			if low, high, ok := byLabel.Range(task); ok {
+				position.ForecastLow = low
+				position.ForecastHigh = high
+			}
+		}
+		plan.Positions = append(plan.Positions, position)
 	}
 
 	if *explain {
@@ -257,7 +270,7 @@ func runTasks(args []string) int {
 	// does not keep a list of the machine and another list of the
 	// cluster, and a list of one place hides the work of the other.
 	if clusterTasks, err := tasksFromCluster(); err == nil && len(clusterTasks) > 0 {
-		tasks = append(tasks, clusterTasks...)
+		tasks = mergeTasks(tasks, clusterTasks)
 	}
 
 	if *asJSON {
@@ -784,7 +797,8 @@ func tasksFromCluster() ([]types.Task, error) {
 	var list struct {
 		Items []struct {
 			Metadata struct {
-				Name string `json:"name"`
+				Name   string            `json:"name"`
+				Labels map[string]string `json:"labels"`
 			} `json:"metadata"`
 			Spec struct {
 				Title       string   `json:"title"`
@@ -797,6 +811,7 @@ func tasksFromCluster() ([]types.Task, error) {
 				Labels      []string `json:"labels"`
 				Artifacts   []string `json:"artifacts"`
 				DependsOn   []string `json:"dependsOn"`
+				Command     []string `json:"command"`
 			} `json:"spec"`
 			Status struct {
 				Phase      string `json:"phase"`
@@ -812,8 +827,19 @@ func tasksFromCluster() ([]types.Task, error) {
 
 	var tasks []types.Task
 	for _, item := range list.Items {
+		// The name of the task is the name that the machine gave it.
+		//
+		// The name of the resource of the cluster is written in lower
+		// case, and the task of the machine is not: the label of the
+		// task of the cluster carries the name that the machine gave
+		// it, and the task is one task in both places.
+		id := item.Metadata.Name
+		if fromLabel := item.Metadata.Labels["aipdlc/task"]; fromLabel != "" {
+			id = fromLabel
+		}
+
 		tasks = append(tasks, types.Task{
-			ID:          item.Metadata.Name,
+			ID:          id,
 			Title:       item.Spec.Title,
 			Description: item.Spec.Description,
 			Acceptance:  item.Spec.Acceptance,
@@ -828,6 +854,7 @@ func tasksFromCluster() ([]types.Task, error) {
 			Labels:     item.Spec.Labels,
 			Artifacts:  item.Spec.Artifacts,
 			DependsOn:  item.Spec.DependsOn,
+			Command:    item.Spec.Command,
 			Executor:   item.Spec.Executor,
 			Forecast:   item.Status.Forecast,
 			StartedAt:  item.Status.StartedAt,
@@ -864,4 +891,31 @@ func missingArtifacts(root string, artifacts []string) []string {
 		}
 	}
 	return missing
+}
+
+// mergeTasks joins the work of the machine and the work of the cluster.
+//
+// The task of the cluster that the machine already has is the same task:
+// the machine holds what the task is, the cluster holds what came of the
+// work, and the list of the work holds the task once. A task that is
+// counted twice is a task that the plan counts twice.
+func mergeTasks(machine, cluster []types.Task) []types.Task {
+	if len(cluster) == 0 {
+		return machine
+	}
+
+	known := map[string]bool{}
+	for _, task := range machine {
+		known[task.ID] = true
+	}
+
+	out := machine
+	for _, task := range cluster {
+		if known[task.ID] {
+			continue
+		}
+		known[task.ID] = true
+		out = append(out, task)
+	}
+	return out
 }

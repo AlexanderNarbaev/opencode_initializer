@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"opencode-initializer/core/types"
 )
 
 // The command line of the cluster is a program of the machine, and the
@@ -64,7 +66,7 @@ func TestTheTaskOfTheClusterComesWithAllOfItsWords(t *testing.T) {
 	// The command line of the test says one task of the cluster.
 	body := "#!/usr/bin/env bash\n" +
 		"cat <<'JSON'\n" +
-		`{"items":[{"metadata":{"name":"t-001"},` +
+		`{"items":[{"metadata":{"name":"t-001","labels":{"aipdlc/task":"T-001"}},` +
 		`"spec":{"title":"the task","priority":10,"owner":"person",` +
 		`"labels":["documents"],"artifacts":["the-answer.txt"],` +
 		`"dependsOn":["t-000"],"acceptance":["done is done"],` +
@@ -88,6 +90,12 @@ func TestTheTaskOfTheClusterComesWithAllOfItsWords(t *testing.T) {
 	}
 
 	task := tasks[0]
+	// The name of the task is the name that the machine gave it: the
+	// name of the resource of the cluster is written in lower case, and
+	// the task of the machine is not.
+	if task.ID != "T-001" {
+		t.Fatalf("the task must be named as the machine named it, got %q", task.ID)
+	}
 	if len(task.Labels) != 1 || task.Labels[0] != "documents" {
 		t.Fatalf("the words of the task must be kept, got %v", task.Labels)
 	}
@@ -102,5 +110,26 @@ func TestTheTaskOfTheClusterComesWithAllOfItsWords(t *testing.T) {
 	}
 	if task.Executor != "k8s" {
 		t.Fatalf("the place of the work must be kept, got %q", task.Executor)
+	}
+}
+
+// The task of the cluster that the machine already has is the same task.
+//
+// The machine holds what the task is, the cluster holds what came of the
+// work, and the list of the work holds the task once: a task that is
+// counted twice is a task that the plan counts twice.
+func TestTheTaskOfTheClusterAndTheMachineIsOneTask(t *testing.T) {
+	machine := []types.Task{{ID: "T-001", Title: "the work", Status: "done"}}
+	cluster := []types.Task{
+		{ID: "T-001", Title: "the work", Status: "done"},
+		{ID: "T-002", Title: "the other work", Status: "running"},
+	}
+
+	merged := mergeTasks(machine, cluster)
+	if len(merged) != 2 {
+		t.Fatalf("the list of the work must hold the task once, got %d", len(merged))
+	}
+	if merged[0].ID != "T-001" || merged[1].ID != "T-002" {
+		t.Fatalf("the tasks of both places must be in the list, got %v", merged)
 	}
 }

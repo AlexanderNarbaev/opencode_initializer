@@ -118,27 +118,52 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 		"tasks":     len(clusterTasks),
 	}
 
-	// The tasks of the cluster that are already there are not written
-	// twice.
-	known := map[string]bool{}
-	if existing, err := s.Tasks(); err == nil {
-		for _, task := range existing {
-			known[task.ID] = true
-		}
+	// The task of the cluster that is already there is not written twice
+	// — its state is written.
+	//
+	// The machine holds what the task is: its title, its priority, its
+	// acceptance, what the agent runs. The cluster holds what came of the
+	// work: the phase, the times, the verdict. A task of the machine that
+	// is done in the cluster is a task that is done, and the machine has
+	// to say so — otherwise the plan shows the work that is already done
+	// as the work that is still to do.
+	existingTasks, _ := s.Tasks()
+	byID := map[string]int{}
+	for i := range existingTasks {
+		byID[existingTasks[i].ID] = i
 	}
+
 	tasksWritten := 0
+	tasksUpdated := 0
+	changed := false
 	for _, task := range clusterTasks {
-		if known[task.ID] {
+		if idx, ok := byID[task.ID]; ok {
+			other := &existingTasks[idx]
+			if other.Status != task.Status ||
+				other.StartedAt != task.StartedAt ||
+				other.FinishedAt != task.FinishedAt ||
+				other.Forecast != task.Forecast {
+				other.Status = task.Status
+				other.StartedAt = task.StartedAt
+				other.FinishedAt = task.FinishedAt
+				other.Forecast = task.Forecast
+				tasksUpdated++
+				changed = true
+			}
 			continue
 		}
-		known[task.ID] = true
-		if err := s.AppendTask(task); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the task of the cluster cannot be written: %v\n", err)
-			continue
-		}
+		byID[task.ID] = len(existingTasks)
+		existingTasks = append(existingTasks, task)
 		tasksWritten++
+		changed = true
+	}
+	if changed {
+		if err := s.SaveTasks(existingTasks); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the tasks of the cluster cannot be written: %v\n", err)
+		}
 	}
 	moved["tasks_written"] = tasksWritten
+	moved["tasks_updated"] = tasksUpdated
 
 	// The work of the cluster teaches the forecast of the machine.
 	//
@@ -753,6 +778,8 @@ func taskManifest(task types.Task, namespace string) map[string]any {
 		"labels":      task.Labels,
 		"artifacts":   task.Artifacts,
 		"executor":    "k8s",
+		// What the agent of the task runs, and the artifacts it leaves.
+		"command": task.Command,
 	}
 	if task.Owner != "" {
 		spec["owner"] = task.Owner
