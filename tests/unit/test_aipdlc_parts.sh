@@ -131,4 +131,52 @@ else
   echo "  ❌ the task does not say where the work is done: $out"
 fi
 
+# The incident may be written in the cluster.
+#
+# The incidents of the cluster are the incidents of the machine, and the
+# person writes the incident where it went wrong. The name of the
+# resource is written in lower case, and the label of the incident
+# carries the name that the machine gives it.
+fake_dir="$(mktemp -d)"
+cat > "$fake_dir/kubectl" <<'FAKEKUBECTL'
+#!/usr/bin/env bash
+case "$*" in
+  *"-o json"*|*"-o=json"*) echo '{"items":[]}';;
+  *) cat > "$FAKE_KUBECTL_STDIN";;
+esac
+exit 0
+FAKEKUBECTL
+chmod +x "$fake_dir/kubectl"
+
+FAKE_KUBECTL_STDIN="$fake_dir/manifest.json"
+export FAKE_KUBECTL_STDIN
+out="$(cd "$PROJECT_ROOT" && AIPDLC_KUBECTL="$fake_dir/kubectl" python3 scripts/aipdlc.py \
+      incident add "Что-то пошло не так" --severity high --in-cluster 2>&1)"
+
+if grep -q 'INC-001' <<< "$out"; then
+  PASS=$((PASS + 1))
+  echo "  ✅ the incident is written in the cluster"
+else
+  FAIL=$((FAIL + 1))
+  echo "  ❌ the incident is not written in the cluster: $out"
+fi
+
+if python3 -c "
+import json, sys
+manifest = json.load(open(sys.argv[1]))
+label = (manifest['metadata'].get('labels') or {}).get('aipdlc/incident')
+name = manifest['metadata'].get('name')
+assert label == 'INC-001', label
+assert name == 'inc-001', name
+assert manifest['kind'] == 'Incident', manifest['kind']
+" "$fake_dir/manifest.json" 2>/dev/null; then
+  PASS=$((PASS + 1))
+  echo "  ✅ the incident of the cluster keeps the name of the machine"
+else
+  FAIL=$((FAIL + 1))
+  echo "  ❌ the incident of the cluster does not keep the name of the machine"
+fi
+
+rm -rf "$fake_dir"
+
 cleanup_test

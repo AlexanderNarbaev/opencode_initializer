@@ -196,7 +196,13 @@ type Rule struct {
 	Text      string   `json:"text"`
 	LessonRef string   `json:"lesson_ref,omitempty"`
 	AppliesTo []string `json:"applies_to,omitempty"`
-	CreatedAt string   `json:"created_at,omitempty"`
+	// Script is the check of the project that the rule is.
+	//
+	// A rule that names a check is a rule that the machine runs with
+	// every verdict: the rule travels with the check, and a rule that
+	// lost its check is a rule that is not applied.
+	Script    string `json:"script,omitempty"`
+	CreatedAt string `json:"created_at,omitempty"`
 }
 
 // HistoryEntry is what one finished run teaches the forecast.

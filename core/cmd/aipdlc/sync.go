@@ -689,6 +689,7 @@ func applyLessons(s *store.Store, lessons []types.Lesson) int {
 				Text:      text,
 				LessonRef: lesson.ID,
 				AppliesTo: lesson.AppliesTo,
+				Script:    lesson.Script,
 				CreatedAt: types.Now(),
 			}); err != nil {
 				continue

@@ -345,14 +345,13 @@ def task_prioritize(args: argparse.Namespace) -> int:
 
 # ── incidents ────────────────────────────────────────────────────────────────
 
-def incident_add(args: argparse.Namespace) -> int:
-    rows = read_jsonl(INCIDENTS)
-
-    # The incident may come from an issue of the project on GitHub.
-    #
-    # The incident is what went wrong, and the issue is where the
-    # person writes down what went wrong. The incident is made from it —
-    # so the person does not write the same thing twice.
+# incident_fields reads the words of the incident.
+#
+# The incident may come from an issue of the project on GitHub. The
+# incident is what went wrong, and the issue is where the person writes
+# down what went wrong. The incident is made from it — so the person
+# does not write the same thing twice.
+def incident_fields(args: argparse.Namespace) -> dict:
     title = args.title
     symptom = args.symptom
     scenario = args.scenario
@@ -368,6 +367,23 @@ def incident_add(args: argparse.Namespace) -> int:
             scenario = body[:400]
         if not source:
             source = f"github issue {args.from_issue}"
+    return {"title": title, "symptom": symptom, "scenario": scenario, "source": source}
+
+
+def incident_add(args: argparse.Namespace) -> int:
+    # The incident may be written in the cluster.
+    #
+    # The incidents of the cluster are the incidents of the machine, and
+    # the person writes the incident where it went wrong.
+    if getattr(args, "in_cluster", False):
+        return incident_add_in_cluster(args)
+
+    rows = read_jsonl(INCIDENTS)
+    fields = incident_fields(args)
+    title = fields["title"]
+    symptom = fields["symptom"]
+    scenario = fields["scenario"]
+    source = fields["source"]
 
     incident = {
         "id": args.id or next_id(rows, "INC"),
@@ -800,6 +816,8 @@ def build_parser() -> argparse.ArgumentParser:
     iadd.add_argument("--symptom")
     iadd.add_argument("--analysis")
     iadd.add_argument("--scenario", help="the scenario that was not considered before")
+    iadd.add_argument("--in-cluster", action="store_true",
+                      help="the incident is written in the cluster, not in the registry of the machine")
     ilist = incident_sub.add_parser("list", help="the incidents")
     ilist.add_argument("--json", action="store_true")
     ishow = incident_sub.add_parser("show", help="one incident")
@@ -916,17 +934,53 @@ def approve_in_cluster(args: argparse.Namespace) -> int:
     # The command line of the cluster may be a program of the machine,
     # or the command line of the node of the cluster: the command is
     # written with spaces, and the spaces are the words of the command.
-    command = kubectl.split()
+    prefix = kubectl.split()
 
     context = os.environ.get("AIPDLC_KIND_CONTEXT", "")
     if context:
-        command += ["--context", context]
-    command += ["patch", "lesson", name, "-n", namespace,
-                "--subresource=status", "--type=merge", "-p", payload]
+        prefix += ["--context", context]
+    command = prefix + ["patch", "lesson", name, "-n", namespace,
+                        "--subresource=status", "--type=merge", "-p", payload]
 
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         die(f"the lesson {args.id} cannot be confirmed in the cluster: {result.stderr.strip()}")
+
+    # The incident that gave the lesson remembers it.
+    #
+    # The lesson is confirmed, and the incident is resolved: the incident
+    # of the cluster is the incident of the machine, and an incident
+    # that gave a confirmed lesson is not an incident that is open.
+    incident_ref = ""
+    read = subprocess.run(prefix + ["get", "lesson", name, "-n", namespace, "-o", "json"],
+                          capture_output=True, text=True, check=False)
+    if read.returncode == 0:
+        try:
+            incident_ref = ((json.loads(read.stdout).get("spec") or {}).get("incidentRef") or "")
+        except json.JSONDecodeError:
+            incident_ref = ""
+
+    if incident_ref:
+        incident_name = incident_ref.lower().replace("_", "-")
+        refs = []
+        read_incident = subprocess.run(
+            prefix + ["get", "incident", incident_name, "-n", namespace, "-o", "json"],
+            capture_output=True, text=True, check=False)
+        if read_incident.returncode == 0:
+            try:
+                refs = list(((json.loads(read_incident.stdout).get("status") or {}).get("lessonRefs") or []))
+            except json.JSONDecodeError:
+                refs = []
+        if name not in refs:
+            refs.append(name)
+        incident_payload = json.dumps({"status": {"phase": "resolved", "lessonRefs": refs}})
+        patch_incident = subprocess.run(
+            prefix + ["patch", "incident", incident_name, "-n", namespace,
+                            "--subresource=status", "--type=merge", "-p", incident_payload],
+            capture_output=True, text=True, check=False)
+        if patch_incident.returncode != 0:
+            print(f"the incident {incident_ref} is not marked resolved: {patch_incident.stderr.strip()}")
+
     print(f"{args.id} approved in the cluster by {args.by}")
     return 0
 
@@ -942,9 +996,32 @@ def propose_in_cluster(args: argparse.Namespace) -> int:
     kubectl = os.environ.get("AIPDLC_KUBECTL", "kubectl")
     namespace = os.environ.get("AIPDLC_NAMESPACE", "aipdlc")
 
-    name = str(args.id or f"l-{next_id(read_jsonl(CANDIDATES), 'L').split('-')[-1]}").lower()
-    name = name.replace("_", "-")
+    # The name of the lesson is free in the cluster.
+    #
+    # The name that is free on the machine may be taken in the cluster,
+    # and a lesson that is written over a lesson that a person confirmed
+    # is a lesson that was lost.
+    taken = {lesson["id"] for lesson in cluster_lessons()}
+    if args.id:
+        name = str(args.id).lower().replace("_", "-")
+        if name in taken:
+            die(f"the lesson {name} is already in the cluster — a lesson that was confirmed is not written over")
+    else:
+        number = 1
+        while f"l-{number:03d}" in taken:
+            number += 1
+        name = f"l-{number:03d}"
 
+    # A lesson comes from an incident.
+    #
+    # The incident of the cluster is the incident of the machine: the
+    # lesson names it, and a lesson that names an incident that is not
+    # there is a lesson from nowhere.
+    if args.incident:
+        known = {incident["id"] for incident in cluster_incidents()}
+        if args.incident not in known:
+            die(f"no incident {args.incident} in the cluster — a lesson comes from an incident; "
+                f"write it with: aipdlc incident add <title> --in-cluster")
     manifest = {
         "apiVersion": "aipdlc.opencode-initializer.dev/v1alpha1",
         "kind": "Lesson",
@@ -1055,8 +1132,13 @@ def cluster_incidents() -> list:
     for item in data.get("items", []) or []:
         spec = item.get("spec") or {}
         status = item.get("status") or {}
+        meta = item.get("metadata") or {}
+        # The name of the resource is written in lower case, and the
+        # incident of the machine is not: the label of the incident of
+        # the cluster carries the name of the machine.
+        ident = (meta.get("labels") or {}).get("aipdlc/incident") or meta.get("name", "")
         out.append({
-            "id": (item.get("metadata") or {}).get("name", ""),
+            "id": ident,
             "title": spec.get("title", ""),
             "severity": spec.get("severity", "?"),
             "status": status.get("phase", "open"),
@@ -1093,8 +1175,10 @@ def cluster_lessons() -> list:
     for item in data.get("items", []) or []:
         spec = item.get("spec") or {}
         status = item.get("status") or {}
+        meta = item.get("metadata") or {}
+        ident = (meta.get("labels") or {}).get("aipdlc/lesson") or meta.get("name", "")
         out.append({
-            "id": (item.get("metadata") or {}).get("name", ""),
+            "id": ident,
             "title": spec.get("title", ""),
             "lesson": spec.get("lesson", ""),
             "incident_ref": spec.get("incidentRef", ""),
@@ -1105,6 +1189,55 @@ def cluster_lessons() -> list:
         })
     return out
 
+
+
+
+# incident_add_in_cluster writes an incident in the cluster.
+#
+# The incident is what went wrong, and the cluster holds the incidents
+# that went wrong there. The incident of the cluster is the incident of
+# the machine: the label carries the name that the machine gives it.
+def incident_add_in_cluster(args: argparse.Namespace) -> int:
+    kubectl = os.environ.get("AIPDLC_KUBECTL", "kubectl")
+    namespace = os.environ.get("AIPDLC_NAMESPACE", "aipdlc")
+
+    fields = incident_fields(args)
+    if not fields["title"]:
+        die("the incident needs a title")
+
+    ident = args.id or next_id(cluster_incidents(), "INC")
+    name = ident.lower().replace("_", "-")
+
+    manifest = {
+        "apiVersion": "aipdlc.opencode-initializer.dev/v1alpha1",
+        "kind": "Incident",
+        "metadata": {
+            "name": name,
+            "namespace": namespace,
+            "labels": {"aipdlc/incident": ident},
+        },
+        "spec": {
+            "title": fields["title"],
+            "severity": args.severity,
+            "source": fields["source"] or "",
+            "symptom": fields["symptom"] or "",
+            "analysis": args.analysis or "",
+            "scenario": fields["scenario"] or "",
+        },
+    }
+
+    command = kubectl.split()
+    context = os.environ.get("AIPDLC_KIND_CONTEXT", "")
+    if context:
+        command += ["--context", context]
+    command += ["apply", "-f", "-"]
+
+    result = subprocess.run(command, input=json.dumps(manifest),
+                            capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        die(f"the incident cannot be written in the cluster: {result.stderr.strip()}")
+    print(f"{ident} {fields['title']} ({args.severity})")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
