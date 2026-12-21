@@ -250,6 +250,18 @@ The task says where the work is done: `executor: local` — on the
 machine, `executor: k8s` — in the cluster. An empty executor means the
 machine.
 
+The work of the cluster **teaches the forecast of the machine**: the time
+of a task is the time from the start of the run to the end of it, and the
+task of the cluster says both. The history of the machine is what the
+forecast is made of, and the work that was done in the cluster is the
+work of the machine. One run teaches the forecast once: otherwise the
+history would grow on every reading of the cluster.
+
+The words, the artifacts, the walls and the times of the task of the
+cluster are the words, the artifacts, the walls and the times of the task
+of the machine: the plan of the machine reads them, and the forecast of
+the machine learns from them.
+
 ## The memory travels between the places
 
 ```bash
