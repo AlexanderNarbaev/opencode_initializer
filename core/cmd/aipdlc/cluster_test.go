@@ -50,3 +50,57 @@ func TestTheClusterThatIsNotThereIsNotAFailureOfTheCommand(t *testing.T) {
 		t.Fatal("the command of the cluster must be read from the environment")
 	}
 }
+
+// The task of the cluster comes to the machine with all of its words.
+//
+// The words, the artifacts, the walls and the times of the task of the
+// cluster are the words, the artifacts, the walls and the times of the
+// task of the machine: the plan of the machine reads them, and the
+// forecast of the machine learns from them.
+func TestTheTaskOfTheClusterComesWithAllOfItsWords(t *testing.T) {
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "kubectl")
+
+	// The command line of the test says one task of the cluster.
+	body := "#!/usr/bin/env bash\n" +
+		"cat <<'JSON'\n" +
+		`{"items":[{"metadata":{"name":"t-001"},` +
+		`"spec":{"title":"the task","priority":10,"owner":"person",` +
+		`"labels":["documents"],"artifacts":["the-answer.txt"],` +
+		`"dependsOn":["t-000"],"acceptance":["done is done"],` +
+		`"checks":["scripts/check-doc-links.sh"],"executor":"k8s"},` +
+		`"status":{"phase":"done",` +
+		`"startedAt":"2026-12-20T10:00:00Z",` +
+		`"finishedAt":"2026-12-20T10:02:00Z",` +
+		`"forecastSeconds":120}}]}` + "\n" +
+		"JSON\n"
+	if err := os.WriteFile(fake, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AIPDLC_KUBECTL", fake)
+
+	tasks, err := tasksFromCluster()
+	if err != nil {
+		t.Fatalf("the tasks of the cluster must be read: %v", err)
+	}
+	if len(tasks) != 1 {
+		t.Fatalf("one task of the cluster is one task, got %d", len(tasks))
+	}
+
+	task := tasks[0]
+	if len(task.Labels) != 1 || task.Labels[0] != "documents" {
+		t.Fatalf("the words of the task must be kept, got %v", task.Labels)
+	}
+	if len(task.Artifacts) != 1 || task.Artifacts[0] != "the-answer.txt" {
+		t.Fatalf("the artifacts of the task must be kept, got %v", task.Artifacts)
+	}
+	if len(task.DependsOn) != 1 || task.DependsOn[0] != "t-000" {
+		t.Fatalf("the walls of the task must be kept, got %v", task.DependsOn)
+	}
+	if task.StartedAt == "" || task.FinishedAt == "" {
+		t.Fatalf("the times of the work must be kept, got %q %q", task.StartedAt, task.FinishedAt)
+	}
+	if task.Executor != "k8s" {
+		t.Fatalf("the place of the work must be kept, got %q", task.Executor)
+	}
+}
