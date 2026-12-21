@@ -102,8 +102,16 @@ fi
 # The task of the machine is done by the machine, and the task of the
 # cluster is done by the cluster. The task says where — and the memory of
 # the machine carries the task to that place.
+#
+# The test writes into the registry of the machine, and the registry of
+# the machine is not a scratch pad of the test: the test keeps the
+# registry as it was, and the task it adds is gone when the test ends.
+registry="$PROJECT_ROOT/knowledge/tasks.jsonl"
+registry_backup="$(mktemp)"
+cp "$registry" "$registry_backup" 2>/dev/null || : > "$registry_backup"
+
 out="$(cd "$PROJECT_ROOT" && python3 scripts/aipdlc.py task add "Задача для кластера" \
-      --priority 20 --executor k8s >/dev/null 2>&1 && \
+      --priority 20 --executor k8s >/dev/null 2>&1; \
       python3 -c "
 import json
 for line in open('knowledge/tasks.jsonl'):
@@ -112,6 +120,9 @@ for line in open('knowledge/tasks.jsonl'):
         print(row.get('executor', ''))
         break
 ")"
+cp "$registry_backup" "$registry" 2>/dev/null || : > "$registry"
+rm -f "$registry_backup"
+
 if [ "$out" = "k8s" ]; then
   PASS=$((PASS + 1))
   echo "  ✅ the task says where the work is done"
