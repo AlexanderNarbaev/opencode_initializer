@@ -250,6 +250,14 @@ The task says where the work is done: `executor: local` — on the
 machine, `executor: k8s` — in the cluster. An empty executor means the
 machine.
 
+The task of the machine and the task of the cluster are **one task**: the
+name of the task is the name that the machine gave it (the name of a
+resource of the cluster is written in lower case, and the label of the
+task of the cluster carries the name of the machine), the command of the
+agent travels with the task, and the state of the task of the cluster —
+the phase, the times, the forecast — is written into the registry of the
+machine. The plan counts the task once.
+
 The work of the cluster **teaches the forecast of the machine**: the time
 of a task is the time from the start of the run to the end of it, and the
 task of the cluster says both. The history of the machine is what the
