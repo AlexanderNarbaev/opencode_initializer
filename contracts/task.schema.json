@@ -99,6 +99,14 @@
     "updated_at": {
       "type": "string",
       "description": "When the task was touched last."
+    },
+    "started_at": {
+      "type": "string",
+      "description": "When the work of the task began. The time of a task is the time from the start of the run to the end of it, and the forecast of the machine is made of the times of the work of both places."
+    },
+    "finished_at": {
+      "type": "string",
+      "description": "When the work of the task ended."
     }
   }
 }

@@ -794,9 +794,15 @@ func tasksFromCluster() ([]types.Task, error) {
 				Owner       string   `json:"owner"`
 				Priority    int      `json:"priority"`
 				Executor    string   `json:"executor"`
+				Labels      []string `json:"labels"`
+				Artifacts   []string `json:"artifacts"`
+				DependsOn   []string `json:"dependsOn"`
 			} `json:"spec"`
 			Status struct {
-				Phase string `json:"phase"`
+				Phase      string `json:"phase"`
+				StartedAt  string `json:"startedAt"`
+				FinishedAt string `json:"finishedAt"`
+				Forecast   int    `json:"forecastSeconds"`
 			} `json:"status"`
 		} `json:"items"`
 	}
@@ -815,6 +821,17 @@ func tasksFromCluster() ([]types.Task, error) {
 			Owner:       item.Spec.Owner,
 			Priority:    item.Spec.Priority,
 			Status:      item.Status.Phase,
+			// The words, the artifacts and the walls of the task of the
+			// cluster are the words, the artifacts and the walls of the
+			// task of the machine: the plan of the machine reads them,
+			// and the forecast of the machine learns from them.
+			Labels:     item.Spec.Labels,
+			Artifacts:  item.Spec.Artifacts,
+			DependsOn:  item.Spec.DependsOn,
+			Executor:   item.Spec.Executor,
+			Forecast:   item.Status.Forecast,
+			StartedAt:  item.Status.StartedAt,
+			FinishedAt: item.Status.FinishedAt,
 		})
 	}
 	return tasks, nil

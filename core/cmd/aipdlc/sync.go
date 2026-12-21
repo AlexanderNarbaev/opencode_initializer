@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
@@ -138,6 +139,14 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 		tasksWritten++
 	}
 	moved["tasks_written"] = tasksWritten
+
+	// The work of the cluster teaches the forecast of the machine.
+	//
+	// The history of the machine is what the forecast is made of, and
+	// the work that was done in the cluster is the work of the machine:
+	// the time of a task is the time from the start of the run to the
+	// end of it, and the task of the cluster says both.
+	moved["history_written"] = appendClusterHistory(s, clusterTasks)
 
 	// The lessons of the cluster are written into the registry of the
 	// machine — and only those that a person confirmed: a candidate in
@@ -765,4 +774,55 @@ func taskManifest(task types.Task, namespace string) map[string]any {
 		},
 		"spec": spec,
 	}
+}
+
+// appendClusterHistory writes the work of the cluster into the history of
+// the machine.
+//
+// The history of the machine is what the forecast is made of, and the
+// work that was done in the cluster is the work of the machine: the time
+// of a task is the time from the start of the run to the end of it, and
+// the task of the cluster says both.
+//
+// A run that already taught the forecast is not taught to it again — the
+// history of the machine would grow on every reading of the cluster, and
+// the forecast would grow heavier with the work that was counted before.
+func appendClusterHistory(s *store.Store, tasks []types.Task) int {
+	history, _ := s.History()
+	knownRuns := map[string]bool{}
+	for _, entry := range history {
+		knownRuns[entry.TaskRef+"@"+entry.When()] = true
+	}
+
+	written := 0
+	for _, task := range tasks {
+		if task.StartedAt == "" || task.FinishedAt == "" {
+			continue
+		}
+		started, startErr := time.Parse(time.RFC3339, task.StartedAt)
+		finished, finishErr := time.Parse(time.RFC3339, task.FinishedAt)
+		if startErr != nil || finishErr != nil {
+			continue
+		}
+		seconds := int(finished.Sub(started).Seconds())
+		if seconds <= 0 {
+			continue
+		}
+		key := task.ID + "@" + task.FinishedAt
+		if knownRuns[key] {
+			continue
+		}
+		knownRuns[key] = true
+		if err := s.AppendHistory(types.HistoryEntry{
+			TaskRef:    task.ID,
+			Labels:     task.Labels,
+			Seconds:    seconds,
+			ExecutedAt: task.FinishedAt,
+		}); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the history of the cluster cannot be written: %v\n", err)
+			continue
+		}
+		written++
+	}
+	return written
 }

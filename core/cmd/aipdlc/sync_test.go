@@ -234,3 +234,61 @@ func TestTheWorkOfTheClusterIsTheWorkOfTheMachine(t *testing.T) {
 		t.Fatalf("the registry must hold the work once, got %d", len(tasks))
 	}
 }
+
+// The work of the cluster teaches the forecast of the machine.
+//
+// The history of the machine is what the forecast is made of, and the
+// work that was done in the cluster is the work of the machine: the time
+// of a task is the time from the start of the run to the end of it.
+//
+// A run that already taught the forecast is not taught to it again: the
+// history would grow on every reading of the cluster.
+func TestTheWorkOfTheClusterTeachesTheForecastOfTheMachine(t *testing.T) {
+	root := t.TempDir()
+	contracts := filepath.Join(root, "contracts")
+	if err := os.MkdirAll(contracts, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(contracts, "task.schema.json"),
+		[]byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := store.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tasks := []types.Task{
+		{
+			ID:         "work-in-cluster",
+			Title:      "the work",
+			Labels:     []string{"documents"},
+			StartedAt:  "2026-12-20T10:00:00Z",
+			FinishedAt: "2026-12-20T10:02:00Z",
+		},
+		{
+			// The task that has no time is a task that teaches nothing.
+			ID:    "not-started",
+			Title: "the task",
+		},
+	}
+
+	if written := appendClusterHistory(s, tasks); written != 1 {
+		t.Fatalf("the work of the cluster must teach the forecast once, got %d", written)
+	}
+	// The same work is read again — and it does not teach it twice.
+	if written := appendClusterHistory(s, tasks); written != 0 {
+		t.Fatalf("the work that already taught the forecast must not teach it again, got %d", written)
+	}
+
+	history, err := s.History()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != 1 {
+		t.Fatalf("the history must hold the work once, got %d", len(history))
+	}
+	if history[0].Seconds != 120 {
+		t.Fatalf("the time of the work must be kept, got %d", history[0].Seconds)
+	}
+}

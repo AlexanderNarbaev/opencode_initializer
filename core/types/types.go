@@ -54,6 +54,15 @@ type Task struct {
 	Forecast  int    `json:"forecast_seconds,omitempty"`
 	CreatedAt string `json:"created_at,omitempty"`
 	UpdatedAt string `json:"updated_at,omitempty"`
+
+	// StartedAt and FinishedAt are the times of the work of the task.
+	//
+	// The task of the cluster says when its work began and when it
+	// ended, and the history of the machine learns from the work of
+	// both places: the time of a task is the time from the start of the
+	// run to the end of it.
+	StartedAt  string `json:"started_at,omitempty"`
+	FinishedAt string `json:"finished_at,omitempty"`
 }
 
 // Agent is a specialist: it has a name, a craft, the skills it uses and
