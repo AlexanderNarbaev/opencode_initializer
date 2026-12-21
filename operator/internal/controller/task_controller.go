@@ -557,6 +557,15 @@ func (r *TaskReconciler) verdictJobFor(ctx context.Context, task *v1alpha1.Task)
 							{Name: "AIPDLC_TASK_CHECKS", Value: joinLines(task.Spec.Checks)},
 							{Name: "AIPDLC_TASK_ACCEPTANCE", Value: joinLines(task.Spec.Acceptance)},
 							{Name: "AIPDLC_TASK_ARTIFACTS", Value: joinLines(task.Spec.Artifacts)},
+							// The rules of the machine travel with the
+							// checks of the task.
+							//
+							// The rules are the lessons that people
+							// confirmed, and the check of a rule is a
+							// check that the machine runs with every
+							// verdict: the pod of the checks is the pod
+							// that runs the checks.
+							{Name: "AIPDLC_RULES", Value: r.Rules},
 						},
 					}},
 				},

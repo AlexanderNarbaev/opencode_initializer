@@ -103,6 +103,38 @@ func TestTheLinesOfTheTaskTravelTogether(t *testing.T) {
 	}
 }
 
+// The rules of the machine travel with the checks of the task.
+//
+// The rules are the lessons that people confirmed, and the check of a
+// rule is a check that the machine runs with every verdict: the pod of
+// the checks is the pod that runs the checks.
+func TestTheRulesOfTheMachineTravelWithTheChecks(t *testing.T) {
+	reconciler := &TaskReconciler{
+		Namespace: "aipdlc",
+		Image:     "agent:1",
+		Rules:     "the links of the documentation are whole | scripts/check-doc-links.sh",
+	}
+	task := &v1alpha1.Task{
+		ObjectMeta: metav1.ObjectMeta{Name: "t-001", Namespace: "aipdlc", UID: "uid-1"},
+		Spec:       v1alpha1.TaskSpec{Title: "x", Priority: 1},
+	}
+
+	job := reconciler.verdictJobFor(context.Background(), task)
+	if len(job.Spec.Template.Spec.Containers) == 0 {
+		t.Fatal("the job of the checks has a container")
+	}
+
+	found := false
+	for _, env := range job.Spec.Template.Spec.Containers[0].Env {
+		if env.Name == "AIPDLC_RULES" && env.Value == reconciler.Rules {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the rules of the machine must travel with the checks of the task")
+	}
+}
+
 func TestTheVerdictJobIsNamedAfterTheTask(t *testing.T) {
 	reconciler := &TaskReconciler{Namespace: "aipdlc", Image: "agent:1"}
 	task := &v1alpha1.Task{
