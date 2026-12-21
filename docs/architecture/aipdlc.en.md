@@ -229,9 +229,11 @@ status: the cluster holds the state apart from the thing, and the way
 into it is the subresource.
 
 The rule of the lesson **names a check**, and the check travels with the
-pod of the checks — even when the image of the agent was built before
-the person confirmed the lesson. The operator reads the rules out of the
-lessons of the cluster and gives them to the checks.
+pod of the checks: a rule that reached the pod of the agent and did not
+reach the pod of the checks is a rule that the cluster does not apply.
+The operator reads the rules out of the lessons of the cluster and gives
+them to the checks — even when the image of the agent was built before
+the person confirmed the lesson.
 
 ## The work travels both ways
 
