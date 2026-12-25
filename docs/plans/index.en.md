@@ -4,6 +4,7 @@ Dated implementation and design plans for OpenCode Initializer.
 
 | File | Title | Date |
 |------|-------|------|
+| [aipdlc-vision-2027.md](aipdlc-vision-2027.md) | AIPDLC — the plan of the system of software development | 2026-12-25 |
 | [v35.3-production-hardening.md](v35.3-production-hardening.md) | v35.3 Production Hardening — Implementation Plan | 2026-06-19 |
 | [ecosystem-expansion-design.md](ecosystem-expansion-design.md) | Design: Ecosystem Expansion v35.4 | 2026-06-21 |
 | [ecosystem-expansion.md](ecosystem-expansion.md) | Ecosystem Expansion v35.4 — Implementation Plan | 2026-06-21 |

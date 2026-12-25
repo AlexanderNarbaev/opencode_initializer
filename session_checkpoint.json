@@ -1,7 +1,7 @@
 {
-  "version": "16.1.0",
-  "wave": "v16.1.0-opencode-v2-migration-and-machine-recovery",
-  "timestamp": "2026-10-26T17:25:00Z",
+  "version": "17.0.0",
+  "wave": "the system of the machine becomes a system of software development",
+  "timestamp": "2026-12-25T15:00:00Z",
   "branch": "main",
   "opencode": {
     "binary": "2.1.4",
@@ -93,7 +93,11 @@
     "unit": 114,
     "integration": 11,
     "e2e": 6,
-    "benchmark": 1
+    "benchmark": 1,
+    "total": 485,
+    "failed": 0,
+    "skipped": 7,
+    "operator_go": 28
   },
   "gates": {
     "version_consistency": "scripts/check-version-consistency.sh",
@@ -113,13 +117,15 @@
     "recovery_dir": "~/.cache/opencode-recovery/"
   },
   "known_issues": [
-    "64 of 161 src/lib modules are unreachable from any entrypoint (62-119 and the 41-51 second family)",
-    "setup.sh still installs the V1 stack; the V2 path is scripts/install-agentic-stack.sh",
-    "sqlite MCP disabled (upstream incompatibility)",
-    "github/brave-search/notion/sentry MCP disabled pending credentials"
+    "the release, the run and the operate phases of the life cycle are missing — the system does not put what it built anywhere and watches nothing (waves W1, W2)",
+    "the parity is checked by hand, not on every push (wave W4)",
+    "the registry of the project was polluted by the runs of a test: every task had a forecast of 21 seconds that no history supported — fixed 2026-12-25",
+    "the webhook of the operator did not work at all until 2026-12-25: the bundle of the certificate was empty, and then it was DER while the cluster reads PEM",
+    "the tests of the operator did not run in CI until 2026-12-25",
+    "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
-  "status": "v16.1.0 COMPLETE — 97 live modules / 0 dead, v2 stack installable+verifiable, governance plugin and slash commands live",
-  "last_commit": "5a8f21e6",
+  "status": "ACTIVE — W3 (the system develops itself) in progress; the plan of the waves is in docs/plans/aipdlc-vision-2027.md and its tasks are in the registry",
+  "last_commit": "5c1d1677",
   "modules": {
     "live": 97,
     "removed": 64,
@@ -150,5 +156,31 @@
     "env": "~/.config/opencode/secrets.env (600)",
     "session": "~/.config/environment.d/90-opencode-secrets.conf (600)",
     "github_cli": "gh keyring, account AlexanderNarbaev"
+  },
+  "plan": {
+    "document": "docs/plans/aipdlc-vision-2027.md",
+    "registry": "knowledge/tasks.jsonl",
+    "waves": [
+      "W1 release",
+      "W2 watch",
+      "W3 self-development",
+      "W4 parity in CI",
+      "W5 alarms",
+      "W6 peers"
+    ],
+    "criteria_closed": [
+      "C1 one core",
+      "C2 visible order/walls/forecast",
+      "C3 priority re-plans",
+      "C4 lesson becomes a check"
+    ],
+    "criteria_open": [
+      "C5 the system names the release",
+      "C6 the system watches what it released",
+      "C7 the incident names the release",
+      "C8 the system develops itself",
+      "C9 the parity runs on every push",
+      "C10 every part is observed"
+    ]
   }
 }

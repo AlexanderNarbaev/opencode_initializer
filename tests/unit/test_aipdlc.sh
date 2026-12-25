@@ -38,6 +38,13 @@ rm -rf "$WORK/tree/scripts/__pycache__" 2>/dev/null || true
 : > "$WORK/tree/knowledge/incidents.jsonl" 2>/dev/null || true
 : > "$WORK/tree/knowledge/entries.jsonl" 2>/dev/null || true
 : > "$WORK/tree/knowledge/candidates.jsonl" 2>/dev/null || true
+# The history of the forecast is cleared too.
+#
+# The history is what the forecast is read out of, and the history of the
+# project carries the runs of the project. A test that copies the history
+# says a forecast that the machine of the project would not say, and the
+# test of "there is no history yet" stops meaning what it says.
+: > "$WORK/tree/knowledge/history.jsonl" 2>/dev/null || true
 : > "$WORK/tree/knowledge/rules.jsonl" 2>/dev/null || true
 cat > "$WORK/tree/knowledge/rules/default.checklist.json" <<'CLEARCHECK'
 {
