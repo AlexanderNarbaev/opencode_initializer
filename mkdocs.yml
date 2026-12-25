@@ -201,6 +201,8 @@ nav:
       - Parallel: modules/parallel.md
       - Security: modules/security.md
   - Working Documents:
+      - The Requirements of the Machine: requirements/aipdlc-requirements.md
+      - The Plan of the Machine: plans/aipdlc-vision-2027.md
       - Plans Index: plans/index.md
       - Research Index: research/index.md
       - Superpowers Docs: superpowers/index.md
@@ -214,6 +216,9 @@ not_in_nav: |
   plans/*.md
   !plans/index.en.md
   !plans/index.ru.md
+  !plans/aipdlc-vision-2027.md
+  specs/*.md
+  !requirements/aipdlc-requirements.md
   research/*.md
   !research/index.en.md
   !research/index.ru.md

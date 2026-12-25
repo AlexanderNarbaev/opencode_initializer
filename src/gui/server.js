@@ -234,7 +234,7 @@ function readAipdlcChecklist() {
 // is closed when its task is done, and a task is done when it is done.
 function readAipdlcWhereabouts() {
   const root = projectRoot();
-  const spec = path.join(root, 'docs', 'specs', 'aipdlc-requirements.md');
+  const spec = path.join(root, 'docs', 'requirements', 'aipdlc-requirements.md');
   const criteria = [];
   let text = '';
   try {

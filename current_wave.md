@@ -11,7 +11,7 @@
   that *lives* — release, run, operate — and the project itself has to be
   developed by the system
 - **Plan:** [docs/plans/aipdlc-vision-2027.md](docs/plans/aipdlc-vision-2027.md)
-- **Requirements:** [docs/specs/aipdlc-requirements.md](docs/specs/aipdlc-requirements.md)
+- **Requirements:** [docs/requirements/aipdlc-requirements.md](docs/requirements/aipdlc-requirements.md)
   — twelve requirements, fourteen criteria, eight scenarios
 - **The plan lives in the registry:** `knowledge/tasks.jsonl` holds the tasks
   of the waves, and `aipdlc plan` prints them in the order they are taken
