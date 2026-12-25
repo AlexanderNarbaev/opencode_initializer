@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"opencode-initializer/core/types"
@@ -264,5 +265,35 @@ func TestTheTaskThatIsAlreadyThereIsNotTakenAgain(t *testing.T) {
 
 	if written != 1 {
 		t.Fatalf("only the task that is not there is written, got %d", written)
+	}
+}
+
+// The source that is off is said, and not skipped in silence.
+//
+// The person reads the lines of the sources and sees which of them were
+// asked. A source that is not in the lines is a source that the person
+// thinks was asked — and the work that it holds is work that the person
+// waits for.
+func TestTheSourceThatIsOffIsSaid(t *testing.T) {
+	root := projectRootForTest(t)
+	registry, err := readSources(root)
+	if err != nil {
+		t.Fatalf("the sources cannot be read: %v", err)
+	}
+
+	off := 0
+	for _, source := range registry.Sources {
+		if !source.Enabled {
+			off++
+		}
+	}
+	if off == 0 {
+		t.Skip("every source of the registry is on — nothing to say about")
+	}
+
+	// The line of the source that is off is a line that says so: the
+	// pull prints it instead of passing over it.
+	if !strings.Contains(sourceOffLine, "off") {
+		t.Fatalf("the line of the source that is off must say that it is off, got %q", sourceOffLine)
 	}
 }

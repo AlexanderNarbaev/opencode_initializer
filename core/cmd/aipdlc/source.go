@@ -60,6 +60,12 @@ func readSources(root string) (sourceRegistry, error) {
 	return registry, nil
 }
 
+// sourceOffLine is what the pull says about a source that is off.
+//
+// The source that is off is said, and not skipped in silence: the person
+// reads the lines of the sources and sees which of them were asked.
+const sourceOffLine = "off — it is not asked"
+
 // runSource shows the sources of the work and pulls the tasks from them.
 //
 // The sources are asked in their order: the smaller the number of the
@@ -118,6 +124,13 @@ func runSource(args []string) int {
 	pulled := 0
 	for _, source := range ordered {
 		if !source.Enabled {
+			// The source that is off is said, and not skipped in silence.
+			//
+			// The person reads the lines of the sources and sees which
+			// of them were asked. A source that is not in the lines is a
+			// source that the person thinks was asked — and the work
+			// that it holds is work that the person waits for.
+			fmt.Printf("%-12s %s\n", source.ID, sourceOffLine)
 			continue
 		}
 		tasks, err := pullFromSource(source, s.Root)
