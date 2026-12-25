@@ -138,6 +138,7 @@ func TestTheLessonFromTheClusterIsApplied(t *testing.T) {
 		ApprovedBy: "the person of the machine",
 		Checklist:  []string{"the item of the lesson"},
 		Rules:      []string{"the rule of the lesson"},
+		Script:     "scripts/check-doc-links.sh",
 	}}
 
 	applied := applyLessons(s, lessons)
@@ -159,6 +160,11 @@ func TestTheLessonFromTheClusterIsApplied(t *testing.T) {
 	}
 	if len(rules) != 1 {
 		t.Fatalf("the rule must be written, got %d", len(rules))
+	}
+	// The rule carries the check that it names: a rule without the
+	// check is a rule that does not run on the machine.
+	if rules[0].Script != "scripts/check-doc-links.sh" {
+		t.Fatalf("the rule must carry the check it names, got %q", rules[0].Script)
 	}
 
 	// The lesson that is applied twice is applied once.
