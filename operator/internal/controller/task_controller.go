@@ -934,6 +934,11 @@ func (r *TaskReconciler) setupWebhook(mgr ctrl.Manager) error {
 // agent has the right to try again, and the pod that was killed with
 // its node is tried again by the job itself.
 func (r *TaskReconciler) handleRestart(ctx context.Context, request admission.Request) admission.Response {
+	// The webhook is called for every pod of the jobs of the operator,
+	// and the operator says so in its log: a webhook that is registered
+	// and never called is a webhook that the person thinks is working.
+	log.FromContext(ctx).Info("the cluster asked about a pod of the agent",
+		"pod", request.Name, "namespace", request.Namespace)
 	return admission.Allowed("the job of the agent tries again")
 }
 

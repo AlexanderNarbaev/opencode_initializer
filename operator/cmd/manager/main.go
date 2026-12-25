@@ -163,6 +163,28 @@ func main() {
 		os.Exit(1)
 	}
 
+	// The cluster is told that it may trust the certificate of the
+	// operator.
+	//
+	// The operator made a certificate of itself, and the cluster does
+	// not trust a certificate that it did not make. Without this the
+	// webhook is written down and does not work: the cluster tries to
+	// reach the webhook, the certificate is not trusted, the connection
+	// fails — and because the failure policy is Ignore, the cluster
+	// carries on and the person sees nothing but a line in the log.
+	//
+	// The bundle is written before the manager starts: the client of
+	// the cluster is a plain client and does not wait for the cache.
+	if err := publishCABundle(context.Background(), clientset,
+		"aipdlc-operator-webhook", webhookCertDir); err != nil {
+		// The webhook that is not trusted is not a reason to stop: the
+		// operator does everything else, and the person reads the log.
+		setupLog.Error(err, "the cluster was not told to trust the certificate of the operator")
+	} else {
+		setupLog.Info("the cluster trusts the certificate of the operator",
+			"webhook", "aipdlc-operator-webhook")
+	}
+
 	reconciler := &controller.TaskReconciler{
 		Client:    mgr.GetClient(),
 		Clientset: clientset,

@@ -122,6 +122,23 @@ webhooks:
         name: aipdlc-operator-webhook
         namespace: aipdlc
         path: /restart-agent-pod
+    # The webhook is told which pods to watch: the pods of the jobs of
+    # the operator, and the pods of no one else.
+    #
+    # A webhook that watches every pod of the cluster is a webhook that
+    # wakes the operator for every pod of the cluster — the pods of the
+    # control plane of the cluster included. An operator that wakes for
+    # everything is an operator that does nothing well, and a webhook
+    # that is asked about the pods of other people is a webhook that
+    # could stop them.
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: aipdlc
+    objectSelector:
+      matchExpressions:
+        - key: app.kubernetes.io/managed-by
+          operator: In
+          values: ["aipdlc-operator"]
     rules:
       - apiGroups: [""]
         apiVersions: ["v1"]
