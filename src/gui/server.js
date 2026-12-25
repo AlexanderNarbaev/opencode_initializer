@@ -223,6 +223,73 @@ function readAipdlcChecklist() {
   }
 }
 
+// Where the machine is: the criteria of readiness and their state.
+//
+// The person of the machine asks "where are we now" more than once a
+// week, and the answer must not be in the head of the person and in the
+// prose of the documentation, where the two drift apart.
+//
+// The criteria live in one place — the specification of the system — and
+// the state of each is read out of the work of the machine: a criterion
+// is closed when its task is done, and a task is done when it is done.
+function readAipdlcWhereabouts() {
+  const root = projectRoot();
+  const spec = path.join(root, 'docs', 'specs', 'aipdlc-requirements.md');
+  const criteria = [];
+  let text = '';
+  try {
+    text = fs.readFileSync(spec, 'utf8');
+  } catch (e) {
+    return { criteria: [], tasks: {}, total: 0, done: 0 };
+  }
+
+  // The table of the criteria is the row that starts with "| C".
+  //
+  // The row says the criterion, the requirement that carries it, the
+  // check that proves it, and whether it holds. The state is read out
+  // of the row, and the row is the only place that is written twice —
+  // a state that is written in two places is a state that drifts.
+  const lines = text.split('\n');
+  for (const line of lines) {
+    if (!/^\|\s*C\d+\s\|/.test(line)) continue;
+    const cells = line.split('|').map((c) => c.trim()).filter((c) => c.length);
+    if (cells.length < 5) continue;
+    const id = cells[0].replace('**', '').trim();
+    criteria.push({
+      id,
+      title: cells[1].replace(/\*\*/g, '').trim(),
+      requirement: cells[2].replace(/\*\*/g, '').trim(),
+      check: cells[3].replace(/\*\*/g, '').trim(),
+      holds: /holds/i.test(cells[4]),
+    });
+  }
+
+  // The tasks of the machine: which criterion each task serves.
+  const tasks = {};
+  try {
+    const file = path.join(root, 'knowledge', 'tasks.jsonl');
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      let task;
+      try { task = JSON.parse(line); } catch (e) { continue; }
+      if (!task || !task.id) continue;
+      const wave = (task.id.match(/^T-W(\d+)/) || [])[1];
+      if (!wave) continue;
+      tasks[task.id] = {
+        wave: `W${wave}`,
+        status: task.status || 'proposed',
+        title: task.title || '',
+      };
+    }
+  } catch (e) {
+    // The registry is not there — the machine has no tasks yet.
+  }
+
+  const done = criteria.filter((c) => c.holds).length;
+  return { criteria, tasks, total: criteria.length, done };
+}
+
 // The order of the work.
 //
 // The panel does not build the order itself: the core of the system
@@ -458,6 +525,16 @@ const server = http.createServer((req, res) => {
 
   if (api === '/aipdlc/checklist') {
     json(res, { checklist: readAipdlcChecklist() });
+    return;
+  }
+
+  // Where the machine is.
+  //
+  // The criteria of readiness and the state of each, read out of the
+  // specification of the system and the registry of the work. The panel
+  // does not count what is done — the criteria say what is done.
+  if (api === '/aipdlc/whereabouts') {
+    json(res, readAipdlcWhereabouts());
     return;
   }
 

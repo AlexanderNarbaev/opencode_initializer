@@ -179,6 +179,10 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <h3>The Work of the Cluster</h3>
     <div id="aipdlc-cluster-tasks">Loading...</div>
   </div>
+  <div class="card">
+    <h3>Where the Machine Is</h3>
+    <div id="aipdlc-whereabouts">Loading...</div>
+  </div>
 </div>
 
 <div class="section" id="model-manager">
@@ -402,7 +406,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -718,6 +722,49 @@ async function loadAipdlcClusterLessons(){
   }catch(e){
     document.getElementById('aipdlc-cluster-lessons').innerHTML=
       '<div class="small">The lessons of the cluster could not be read.</div>';
+  }
+}
+
+// Where the machine is.
+//
+// The person of the machine asks "where are we now" more than once a
+// week, and the answer must not live in the head of the person and in
+// the prose of the documentation, where the two drift apart.
+//
+// The criteria and their state come from the specification of the system,
+// and the work comes from the registry of the machine.
+async function loadAipdlcWhereabouts(){
+  try{
+    const d=await fetch(API+'/aipdlc/whereabouts').then(r=>r.json());
+    const criteria=d.criteria||[];
+    if(!criteria.length){
+      document.getElementById('aipdlc-whereabouts').innerHTML=
+        '<div class="small">The criteria of the system are not written yet.</div>';
+      return;
+    }
+    const rows=criteria.map(c=>{
+      const state=c.holds
+        ?'<span class="badge badge-ok">holds</span>'
+        :'<span class="badge badge-warn">open</span>';
+      return `<tr><td>${state}</td><td><span class="small">${esc(c.id)}</span></td>`+
+        `<td>${esc(c.title||'')}</td>`+
+        `<td><span class="small">${esc(c.requirement||'')}</span></td></tr>`;
+    }).join('');
+    const waves={};
+    for(const t of Object.values(d.tasks||{})){
+      waves[t.wave]=waves[t.wave]||{total:0,done:0};
+      waves[t.wave].total++;
+      if(t.status==='done') waves[t.wave].done++;
+    }
+    const waveLine=Object.keys(waves).sort().map(w=>
+      `<span class="small">${esc(w)}: ${waves[w].done}/${waves[w].total}</span>`).join(' · ');
+    document.getElementById('aipdlc-whereabouts').innerHTML=
+      `<div class="small">${d.done} of ${d.total} criteria hold. ${waveLine}</div>`+
+      '<table><thead><tr><th>State</th><th>#</th><th>Criterion</th><th>Requirement</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-whereabouts').innerHTML=
+      '<div class="small">The state of the machine could not be read.</div>';
   }
 }
 
@@ -1094,7 +1141,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();
 setInterval(loadOverview,15000);
 </script>
 </body>

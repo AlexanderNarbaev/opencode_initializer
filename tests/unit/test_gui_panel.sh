@@ -102,6 +102,29 @@ for id in aipdlc-plan aipdlc-tasks aipdlc-lessons aipdlc-incidents aipdlc-checkl
   fi
 done
 
+# Where the machine is.
+#
+# The person of the machine asks "where are we now" more than once a
+# week, and the answer must not live in the head of the person and in the
+# prose of the documentation, where the two drift apart.
+if grep -q "id=\"aipdlc-whereabouts\"" "$PAGE"; then
+  ok "the panel has the card of the state of the machine"
+else
+  no "the panel does not have the card of the state of the machine"
+fi
+
+if grep -q "loadAipdlcWhereabouts();" "$PAGE"; then
+  ok "the panel calls the loader of the state of the machine"
+else
+  no "the panel does not call the loader of the state of the machine"
+fi
+
+if grep -q "aipdlc/whereabouts" "$SERVER"; then
+  ok "the panel reads the state of the machine from the core"
+else
+  no "the panel does not read the state of the machine from the core"
+fi
+
 # The cards are filled when the page opens.
 for loader in loadAipdlcPlan loadAipdlcTasks loadAipdlcLessons loadAipdlcIncidents loadAipdlcChecklist; do
   if grep -q "$loader();" "$PAGE"; then

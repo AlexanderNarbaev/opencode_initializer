@@ -48,6 +48,12 @@ docs/waves/PR_DESCRIPTION.md
 
 # Directory prefixes (relative to docs/) whose entire subtree may hold bare .md
 # working documents (dated plans, research notes, ADRs, superpowers specs).
+#
+# `specs/` holds the specifications of the system of the machine: the
+# requirements of the system and the state of each one. They are working
+# documents of the people who build the system, not pages of the guide
+# of the user, and the panel of the machine reads one of them by its
+# path — two files of the same thing would be two truths that drift.
 ALLOWLIST_DIRS="
 adr/
 architecture/
@@ -60,6 +66,7 @@ runbook/
 waves/
 plans/
 research/
+specs/
 superpowers/
 "
 
