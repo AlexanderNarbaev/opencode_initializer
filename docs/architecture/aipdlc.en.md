@@ -322,6 +322,24 @@ check that fails for a reason that nobody can fix.
 Checked live: a broken link in the documentation made the rule of the
 lesson red, and the rule was green again when the link was fixed.
 
+## The webhook: the cluster trusts the certificate of the operator
+
+The operator makes a certificate of itself when the person who installs
+it did not make one. The cluster does **not** trust such a certificate
+until it is told to: the `caBundle` in the configuration of the webhook
+has to hold the certificate of the operator **in PEM**.
+
+An empty `caBundle`, or DER instead of PEM, and the cluster does not
+call the webhook at all ("unable to parse bytes as PEM block") — and
+`failurePolicy: Ignore` makes it silent: the cluster carries on, and the
+person sees nothing but a line in the log of the operator.
+
+The webhook watches **only the pods of the jobs of the operator**: the
+namespace is the namespace of the operator, and the pod is managed by
+the operator. A webhook that watches every pod of the cluster wakes the
+operator for every pod of the control plane — and it is asked about the
+pods of other people, which it could stop.
+
 ## The volume of the work is one volume per task
 
 The agent leaves the files that the task promised, and the checks read
