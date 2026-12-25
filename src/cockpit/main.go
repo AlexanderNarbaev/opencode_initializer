@@ -1436,6 +1436,7 @@ func (m model) syncMemory() string {
 
 	command := exec.Command(binary, "sync", "--direction", "push")
 	command.Dir = projectRoot()
+	command.Env = coreEnv()
 	output, err := command.CombinedOutput()
 	if err != nil {
 		return "the memory did not reach the cluster: " + strings.TrimSpace(string(output))
@@ -1486,6 +1487,32 @@ func fetchLessons() []table.Row {
 	return rows
 }
 
+// coreEnv is the environment of the core of the system.
+//
+// The environment of the machine says where the cluster is, and the core
+// reads it: the panel of the terminal does not know the cluster better
+// than the panel of the web, and the plan of both places holds the work
+// of both places.
+func coreEnv() []string {
+	env := os.Environ()
+	set := func(name, value string) {
+		for i, entry := range env {
+			if strings.HasPrefix(entry, name+"=") {
+				env[i] = name + "=" + value
+				return
+			}
+		}
+		env = append(env, name+"="+value)
+	}
+	if os.Getenv("AIPDLC_KUBECTL") == "" {
+		set("AIPDLC_KUBECTL", "kubectl")
+	}
+	if os.Getenv("AIPDLC_NAMESPACE") == "" {
+		set("AIPDLC_NAMESPACE", "aipdlc")
+	}
+	return env
+}
+
 // fetchPlan reads the plan of the work from the core of the system.
 //
 // The core is the one program that builds the plan: the panel of the
@@ -1506,6 +1533,7 @@ func fetchPlan() []table.Row {
 
 	command := exec.Command(binary, "plan", "--json")
 	command.Dir = projectRoot()
+	command.Env = coreEnv()
 	output, err := command.Output()
 	if err != nil {
 		return []table.Row{table.Row{"—", "", "", "the plan cannot be read"}}
