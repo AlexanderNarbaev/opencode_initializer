@@ -120,12 +120,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.25'
+          # The dependencies of the operator (golang.org/x/net v0.65.0
+          # and its neighbours) declare go 1.26.0, so a runner with an
+          # older toolchain cannot build the operator at all — the tests
+          # of the operator would fail on the version and not on the
+          # code.
+          go-version: '1.26'
 
       - name: gofmt
         run: |
           set -euo pipefail
-          unformatted="$(gofmt -l src/cockpit/*.go core/*.go core/*/*.go core/*/*/*.go 2>/dev/null || true)"
+          # The operator is a module of its own, and the files of it are
+          # in the paths of the operator. A file that is not checked by
+          # the format gate is a file whose format drifts.
+          unformatted="$(gofmt -l src/cockpit/*.go core/*.go core/*/*.go core/*/*/*.go operator/*.go operator/*/*.go operator/*/*/*.go operator/*/*/*/*.go 2>/dev/null || true)"
           if [ -n "$unformatted" ]; then
             echo "Unformatted Go files:"
             echo "$unformatted"
@@ -137,11 +145,23 @@ jobs:
           set -euo pipefail
           (cd src/cockpit && go vet ./...)
           (cd core && go vet ./...)
+          (cd operator && go vet ./...)
 
       - name: go test — the core of the system
         run: |
           set -euo pipefail
           cd core
+          go test ./...
+
+      # The operator is the executor of the cluster, and its tests were
+      # never run here: the image of the operator was built, and that
+      # says only that the program compiles. A test that is not run is a
+      # test that does not exist, and the operator is the part that
+      # runs the work in the cluster.
+      - name: go test — the operator of the cluster
+        run: |
+          set -euo pipefail
+          cd operator
           go test ./...
 
       # go test is intentionally absent for src/cockpit: it has no _test.go
