@@ -179,4 +179,37 @@ fi
 
 rm -rf "$fake_dir"
 
+# The lesson that is confirmed in the cluster resolves its incident.
+#
+# The lesson is confirmed, and the incident is resolved: the incident of
+# the cluster is the incident of the machine, and an incident that gave
+# a confirmed lesson is not an incident that is open.
+fake_dir="$(mktemp -d)"
+cat > "$fake_dir/kubectl" <<'FAKEKUBECTL2'
+#!/usr/bin/env bash
+case "$*" in
+  *"get"*"lesson"*"-o json"*) echo '{"spec":{"incidentRef":"INC-001"}}';;
+  *"get"*"incident"*"-o json"*) echo '{"status":{"lessonRefs":[]}}';;
+  *"patch"*"incident"*) echo "$*" >> "$FAKE_KUBECTL_LOG"; exit 0;;
+  *) exit 0;;
+esac
+FAKEKUBECTL2
+chmod +x "$fake_dir/kubectl"
+
+FAKE_KUBECTL_LOG="$fake_dir/patches.log"
+export FAKE_KUBECTL_LOG
+out="$(cd "$PROJECT_ROOT" && AIPDLC_KUBECTL="$fake_dir/kubectl" python3 scripts/aipdlc.py \
+      lesson approve l-001 --by "человек машины" --in-cluster 2>&1)"
+
+if grep -q 'resolved' "$FAKE_KUBECTL_LOG" 2>/dev/null && grep -q 'l-001' "$FAKE_KUBECTL_LOG" 2>/dev/null; then
+  PASS=$((PASS + 1))
+  echo "  ✅ the lesson that is confirmed in the cluster resolves its incident"
+else
+  FAIL=$((FAIL + 1))
+  echo "  ❌ the lesson that is confirmed in the cluster does not resolve its incident: $out"
+fi
+
+rm -rf "$fake_dir"
+unset FAKE_KUBECTL_LOG
+
 cleanup_test
