@@ -11,8 +11,12 @@
   that *lives* — release, run, operate — and the project itself has to be
   developed by the system
 - **Plan:** [docs/plans/aipdlc-vision-2027.md](docs/plans/aipdlc-vision-2027.md)
+- **Requirements:** [docs/specs/aipdlc-requirements.md](docs/specs/aipdlc-requirements.md)
+  — twelve requirements, fourteen criteria, eight scenarios
 - **The plan lives in the registry:** `knowledge/tasks.jsonl` holds the tasks
   of the waves, and `aipdlc plan` prints them in the order they are taken
+- **The panel says where we are:** the card "Where the Machine Is" reads the
+  criteria out of the specification and the work out of the registry
 
 ## What was closed before this wave
 
@@ -48,7 +52,8 @@ is a code generator with a test suite.
 | W3 — the system develops itself | C8 | **in progress** — the tasks of the waves are in the registry |
 | W4 — the parity on every push | C9 | not started |
 | W5 — the alarms | C10 | not started |
-| W6 — the peers (MCP, trackers) | — | not started |
+| W6 — the peers and the models | C13, C14 | not started |
+| W7 — the context and the measure | C11, C12 | not started |
 
 ## Fixed in this wave so far
 

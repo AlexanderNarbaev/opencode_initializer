@@ -117,15 +117,16 @@
     "recovery_dir": "~/.cache/opencode-recovery/"
   },
   "known_issues": [
-    "the release, the run and the operate phases of the life cycle are missing — the system does not put what it built anywhere and watches nothing (waves W1, W2)",
+    "the release, the run and the operate phases are missing — the system does not put what it built anywhere and watches nothing (waves W1, W2)",
     "the parity is checked by hand, not on every push (wave W4)",
-    "the registry of the project was polluted by the runs of a test: every task had a forecast of 21 seconds that no history supported — fixed 2026-12-25",
+    "the core of the system does not use the modules of the context that the project has, and measures nothing: the run carries no tokens, no cost and no quality (wave W7)",
+    "the measuring of the quality exists (scripts/eval-runner.sh) but is called only from the tests",
     "the webhook of the operator did not work at all until 2026-12-25: the bundle of the certificate was empty, and then it was DER while the cluster reads PEM",
     "the tests of the operator did not run in CI until 2026-12-25",
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
   "status": "ACTIVE — W3 (the system develops itself) in progress; the plan of the waves is in docs/plans/aipdlc-vision-2027.md and its tasks are in the registry",
-  "last_commit": "5c1d1677",
+  "last_commit": "68c4b1bd",
   "modules": {
     "live": 97,
     "removed": 64,
@@ -158,7 +159,8 @@
     "github_cli": "gh keyring, account AlexanderNarbaev"
   },
   "plan": {
-    "document": "docs/plans/aipdlc-vision-2027.md",
+    "plan_document": "docs/plans/aipdlc-vision-2027.md",
+    "requirements_document": "docs/specs/aipdlc-requirements.md",
     "registry": "knowledge/tasks.jsonl",
     "waves": [
       "W1 release",
@@ -166,8 +168,10 @@
       "W3 self-development",
       "W4 parity in CI",
       "W5 alarms",
-      "W6 peers"
+      "W6 peers and models",
+      "W7 context and measure"
     ],
+    "requirements": 12,
     "criteria_closed": [
       "C1 one core",
       "C2 visible order/walls/forecast",
@@ -180,7 +184,12 @@
       "C7 the incident names the release",
       "C8 the system develops itself",
       "C9 the parity runs on every push",
-      "C10 every part is observed"
-    ]
+      "C10 every part is observed",
+      "C11 the context stays clean and the rules survive it",
+      "C12 the system knows its cost and knows whether it got better",
+      "C13 the system is ready for the models of tomorrow",
+      "C14 the system works with the products around it"
+    ],
+    "whereabouts_api": "/api/aipdlc/whereabouts"
   }
 }

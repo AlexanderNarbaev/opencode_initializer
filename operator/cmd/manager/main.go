@@ -65,7 +65,12 @@ func main() {
 		"The address the probe endpoint of the operator binds to.")
 	flag.StringVar(&namespace, "namespace", "",
 		"The namespace the pods of the agent are made in. The namespace of the operator when it is empty.")
-	flag.StringVar(&image, "agent-image", "ghcr.io/anthropics-ai/claude-code:latest",
+	// The image of the agent is the image of the agent of this project.
+	//
+	// The default is not the image of another project: an operator that
+	// is installed without the manifest of the project pulls the image of
+	// somebody else, and the work of the machine runs in it.
+	flag.StringVar(&image, "agent-image", "ghcr.io/alexandernarbaev/opencode_initializer-agent:latest",
 		"The image of the agent that does the tasks.")
 
 	opts := zap.Options{Development: true}
