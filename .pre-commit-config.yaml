@@ -88,6 +88,18 @@ repos:
         pass_filenames: false
         always_run: true
 
+      # The requirements, the plan of the waves and the registry of the
+      # work are three views of one thing. Three views of one thing that
+      # are written by hand drift apart: a requirement named a wave that
+      # the plan did not have, and the tasks of the registry were in a
+      # wave that no document mentioned.
+      - id: plan-consistency
+        name: The requirements, the plan and the registry agree
+        entry: bash scripts/check-plan-consistency.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
       # A tag is a name that can be moved. A commit is not, and the
       # workflows run with the permissions of the repository.
       - id: action-pinning

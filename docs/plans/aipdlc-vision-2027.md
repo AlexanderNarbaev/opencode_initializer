@@ -234,7 +234,7 @@ The system knows what is wrong before the person asks.
 **Done when:** a failure that lasts longer than the bound is a task that
 the person sees in the plan.
 
-### W6 — The peers
+### W6 — The peers and the models (C13, C14)
 
 The system is a product, and a product has to work with the products
 around it: the trackers of the work, the systems of the build, the
@@ -250,6 +250,27 @@ repositories, the chat, the systems of the enterprise.
 
 **Done when:** an agent of another system asks the system a question and
 gets an answer that is the same answer the panel gives.
+
+### W7 — The context and the measure (C11, C12)
+
+The system reads only what is relevant, and it knows what it cost.
+
+- the run carries its measurement: the time, the tokens of every step, the
+  money — comparable between the machine and the cluster;
+- the context of every step carries only the relevant part, and the rules
+  of the machine — the checklist, the confirmed lessons, the checks of the
+  task — are re-injected at every step: a compaction that drops a rule
+  forgets a lesson;
+- the compaction is faithful: it drops and truncates, and does not
+  rewrite in its own words; every removal is recoverable from the history
+  of the run;
+- two ways of doing the same work are compared: which one was better, at
+  what cost, and with what quality. A saving that costs quality is not a
+  saving.
+
+The modules of the context exist in the project and are reachable, but the
+core does not use them: the run of a task sends the context as it is and
+measures nothing.
 
 ## What is deliberately not in the plan
 

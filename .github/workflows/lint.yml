@@ -46,6 +46,9 @@ jobs:
       - name: The memory of the machine contradicts nothing
         run: bash scripts/check-knowledge-consistency.sh
 
+      - name: The requirements, the plan and the registry say the same thing
+        run: bash scripts/check-plan-consistency.sh
+
       - name: The pins of the images are current
         run: bash scripts/check-image-pins.sh
 

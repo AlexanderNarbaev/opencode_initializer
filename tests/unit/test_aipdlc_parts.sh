@@ -77,7 +77,7 @@ for part in tasks.jsonl incidents.jsonl candidates.jsonl entries.jsonl rules.jso
 done
 
 # The gates of the system.
-for gate in check-knowledge-consistency check-image-pins check-security-rules; do
+for gate in check-knowledge-consistency check-image-pins check-security-rules check-plan-consistency; do
   path="$PROJECT_ROOT/scripts/${gate}.sh"
   if [ -x "$path" ]; then
     PASS=$((PASS + 1))
@@ -87,6 +87,27 @@ for gate in check-knowledge-consistency check-image-pins check-security-rules; d
     echo "  ❌ the gate $gate is not there"
   fi
 done
+
+# The requirements, the plan and the registry say the same thing.
+#
+# The three are three views of one thing, and the views drift apart when
+# they are written by hand. The gate says so — and the gate must be able
+# to fail, or it is a decoration.
+if bash scripts/check-plan-consistency.sh >/dev/null 2>&1; then
+  PASS=$((PASS + 1))
+  echo "  ✅ the requirements, the plan and the registry agree"
+else
+  FAIL=$((FAIL + 1))
+  echo "  ❌ the requirements, the plan and the registry do not agree"
+fi
+
+if grep -q 'check-plan-consistency' "$PROJECT_ROOT/.github/workflows/lint.yml"; then
+  PASS=$((PASS + 1))
+  echo "  ✅ the gate of the agreement is in the pipeline"
+else
+  FAIL=$((FAIL + 1))
+  echo "  ❌ the gate of the agreement is not in the pipeline"
+fi
 
 # The runner of the evaluation.
 if [ -x "$PROJECT_ROOT/scripts/eval-runner.sh" ]; then

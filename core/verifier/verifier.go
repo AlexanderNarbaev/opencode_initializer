@@ -95,8 +95,8 @@ func Verify(request Request) types.Verdict {
 		if _, err := os.Stat(path); err != nil {
 			verdict.Checks = append(verdict.Checks, types.CheckResult{
 				Name:   check.Name,
-				Status: "skip",
-				Detail: "the check is not in this tree",
+				Status: statusOfSkip(check),
+				Detail: detailOfSkip(check, "the check is not in this tree"),
 			})
 			continue
 		}
@@ -104,16 +104,14 @@ func Verify(request Request) types.Verdict {
 			if _, err := exec.LookPath(check.Needs); err != nil {
 				verdict.Checks = append(verdict.Checks, types.CheckResult{
 					Name:   check.Name,
-					Status: "skip",
-					Detail: fmt.Sprintf("the check needs %s, and the machine has no %s", check.Needs, check.Needs),
+					Status: statusOfSkip(check),
+					Detail: detailOfSkip(check, fmt.Sprintf(
+						"the check needs %s, and the machine has no %s", check.Needs, check.Needs)),
 				})
 				continue
 			}
 		}
 		result := runCheck(request.Root, check, timeout)
-		if check.Needed && result.Status == "fail" {
-			result.Status = "fail"
-		}
 		verdict.Checks = append(verdict.Checks, result)
 	}
 
@@ -246,11 +244,43 @@ func PrintJSONMarked(verdict types.Verdict) {
 // verdict that the person of the machine learns to ignore.
 func decide(checks []types.CheckResult) string {
 	for _, check := range checks {
-		if check.Status == "fail" {
+		switch check.Status {
+		case "fail", "error", "timeout":
 			return "fail"
+		case "unverified":
+			// The absence of a proof is not a proof of absence.
+			//
+			// A check that was needed and did not run cannot confirm
+			// anything, and a verdict that says "pass" about work that
+			// nobody checked is a verdict that says nothing. The work
+			// is not proved, and the verdict says so.
+			return "unverified"
 		}
 	}
 	return "pass"
+}
+
+// statusOfSkip says what a check that did not run means.
+//
+// A check of the house of the project is needed: without it the work is
+// not proved, and the verdict says "unverified" — not "pass". A check
+// that the machine may not have is skipped and says so.
+//
+// The difference between the two is the whole difference between a
+// verdict that means something and a verdict that is a formality.
+func statusOfSkip(check gate) string {
+	if check.Needed {
+		return "unverified"
+	}
+	return "skip"
+}
+
+// detailOfSkip says why the check did not run, and whether that matters.
+func detailOfSkip(check gate, reason string) string {
+	if check.Needed {
+		return reason + " — the check is needed, so the work is not proved"
+	}
+	return reason
 }
 
 // taskChecks returns the checks that the task names.

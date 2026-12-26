@@ -24,8 +24,10 @@
       "enum": [
         "pass",
         "fail",
+        "unverified",
         "waived"
-      ]
+      ],
+      "description": "What the verdict says about the work.\n\"pass\" is the work that the checks proved. \"fail\" is the work that a check refused.\n\"unverified\" is the work that nobody could prove: a check that was needed did not run,\nand the absence of a proof is not a proof of absence. \"waived\" is the work that a person\nlet go of on purpose, with the reason written down."
     },
     "checks": {
       "type": "array",
@@ -46,8 +48,12 @@
               "pass",
               "fail",
               "skip",
+              "unverified",
+              "error",
+              "timeout",
               "waived"
-            ]
+            ],
+            "description": "What the check said.\n\"pass\" is a check that ran and was green. \"fail\" is a check that ran and was red.\n\"skip\" is a check that was allowed not to run. \"unverified\" is a check that was needed\nand did not run — the work is not proved. \"error\" and \"timeout\" are checks that could\nnot answer. \"waived\" is a check that a person let go of on purpose."
           },
           "detail": {
             "type": "string"

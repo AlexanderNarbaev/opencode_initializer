@@ -393,6 +393,32 @@ func runVerify(args []string) int {
 	return 0
 }
 
+// statusAfter says where the task is after the work and the verdict.
+//
+// The status of the task is the answer of the question "is the work
+// done", and the work is done when the checks said so. The agent of the
+// task says what it believes it did, and the checks say what is true.
+//
+// The status is one of three, and there is no fourth: the work that the
+// checks proved is done, and everything else is failed. A task that is
+// neither done nor failed is a task whose state nobody can read.
+func statusAfter(task types.Task, runStatus, verdictStatus string) string {
+	if runStatus == "succeeded" && verdictStatus == "pass" {
+		return "done"
+	}
+	return "failed"
+}
+
+// historyIsWritten says whether the run belongs in the history.
+//
+// The history is what the forecast of the machine is built out of, and
+// the forecast must say what the work of the machine really cost. A
+// history that carries the failed attempts is a forecast that says
+// every task takes as long as the slowest thing that ever went wrong.
+func historyIsWritten(runStatus, verdictStatus string) bool {
+	return runStatus == "succeeded" && verdictStatus == "pass"
+}
+
 // runTask does a task and says what came of it.
 //
 // The task is given to the harness of the machine — the one that knows
@@ -453,28 +479,6 @@ func runTask(args []string) int {
 		fmt.Fprintf(os.Stderr, "aipdlc: the run failed: %v\n", err)
 	}
 
-	// The task is written down as done, and the run is written into the
-	// history: the forecast of the machine is built out of the history.
-	for i := range tasks {
-		if tasks[i].ID == task.ID {
-			if result.Run.Status == "succeeded" {
-				tasks[i].Status = "done"
-			} else {
-				tasks[i].Status = "failed"
-			}
-			tasks[i].UpdatedAt = types.Now()
-		}
-	}
-	if err := s.SaveTasks(tasks); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be written: %v\n", err)
-	}
-	_ = s.AppendHistory(types.HistoryEntry{
-		TaskRef:    task.ID,
-		Labels:     task.Labels,
-		Seconds:    int(result.Duration.Seconds()),
-		ExecutedAt: types.Now(),
-	})
-
 	// The run says what it left behind.
 	//
 	// The artifacts of the task are the files that it promised, and the
@@ -496,6 +500,62 @@ func runTask(args []string) int {
 		fmt.Fprintf(os.Stderr,
 			"aipdlc: the acceptance of the task is not met — %d of %d artifact(s) are not there: %v\n",
 			len(missing), len(task.Artifacts), missing)
+	}
+
+	// The checks of the project decide whether the work is good.
+	//
+	// The agent of the task says what it believes it did, and the checks
+	// say what is true. The local path of the machine and the path of
+	// the cluster run the same verifier, and the verdict of the work of
+	// the machine is made by the same gates as the verdict of the work
+	// of the cluster — otherwise the local mode is a mode that says
+	// "done" about work that was never checked.
+	verdict := verifier.Verify(verifier.Request{
+		Task:   *task,
+		RunRef: result.Run.ID,
+		Root:   s.Root,
+	})
+	if verdict.Status != "pass" {
+		result.Run.Status = "rejected"
+		fmt.Fprintf(os.Stderr,
+			"aipdlc: the checks of the project did not pass — the verdict is %s\n",
+			verdict.Status)
+		for _, check := range verdict.Checks {
+			if check.Status == "fail" {
+				fmt.Fprintf(os.Stderr, "  %s: %s\n", check.Name, check.Detail)
+			}
+		}
+	}
+
+	// The task is written down when the work is proved, and not before.
+	//
+	// The status of the task is the answer of the question "is the work
+	// done", and the work is done when the checks said so. A task that
+	// is written down as done before the verdict is a task that says
+	// "done" about work that nobody checked — and the person of the
+	// machine sees a plan that lies.
+	//
+	// The history is written at the same time, and for the same reason:
+	// the forecast of the machine is built out of the history of the
+	// work that was really done. A history that carries the failed
+	// attempts is a forecast that says every task takes as long as the
+	// slowest thing that ever went wrong.
+	for i := range tasks {
+		if tasks[i].ID == task.ID {
+			tasks[i].Status = statusAfter(*task, result.Run.Status, verdict.Status)
+			tasks[i].UpdatedAt = types.Now()
+		}
+	}
+	if err := s.SaveTasks(tasks); err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be written: %v\n", err)
+	}
+	if historyIsWritten(result.Run.Status, verdict.Status) {
+		_ = s.AppendHistory(types.HistoryEntry{
+			TaskRef:    task.ID,
+			Labels:     task.Labels,
+			Seconds:    int(result.Duration.Seconds()),
+			ExecutedAt: types.Now(),
+		})
 	}
 
 	if *asJSON {

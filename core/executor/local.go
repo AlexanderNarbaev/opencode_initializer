@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"opencode-initializer/core/types"
@@ -149,12 +150,32 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 	// The mode of the permissions is the mode of the work in the tree:
 	// the agent may read everything and may write in the tree, and it
 	// may not touch the rest of the machine.
-	command := exec.CommandContext(context.Background(), binary,
+	// The context of the run reaches the harness and the whole tree of
+	// its processes.
+	//
+	// The context of the run is the context of the request: when the
+	// person of the machine stops the run, the harness stops too. A
+	// context that is made up of nothing — context.Background() — is a
+	// run that cannot be stopped, and the process of the agent goes on
+	// writing in the tree of the project after the run was called off.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	command := exec.CommandContext(ctx, binary,
 		"--profile", e.Profile,
 		"--permission-mode", e.PermissionMode,
 		"--approval-policy", "never",
 		prompt)
 	command.Dir = root
+
+	// The agent is the head of its own group of processes.
+	//
+	// The agent starts processes of its own — the compiler, the test, the
+	// tool of the language. Killing the head of the run and leaving the
+	// children alive is a run that keeps writing in the tree of the
+	// project after it was called off, and the next run of the machine
+	// meets the work of the previous one.
+	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	command.Env = append(os.Environ(),
 		"OPENCODE_NO_UPDATE=1",
 	)
@@ -165,7 +186,10 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 	// agent of a task runs by one route. Giving the agent every key
 	// gives the agent every key, and the key of a provider that the
 	// route does not use is a key that the agent must not have.
-	credentials := loadCredentialsForRoute(e.Route)
+	credentials, err := loadCredentialsForRoute(e.Route)
+	if err != nil {
+		return "", 126, err
+	}
 	command.Env = append(command.Env, credentials...)
 	command.Env = append(command.Env, e.aliasCredentials(credentials)...)
 
@@ -191,11 +215,25 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 		}
 		return buffer.String(), code, nil
 	case <-time.After(timeout):
-		if command.Process != nil {
-			_ = command.Process.Kill()
-		}
+		killTree(command)
 		<-done
 		return buffer.String(), 124, fmt.Errorf("the run did not finish in %s", timeout)
+	}
+}
+
+// killTree stops the harness of the machine and everything it started.
+//
+// The agent is the head of a group of processes, and the group is killed
+// as a whole: the compiler that outlives the run keeps the files of the
+// project open, and the test that outlives the run keeps the port.
+func killTree(command *exec.Cmd) {
+	if command == nil || command.Process == nil {
+		return
+	}
+	// The negative pid is the group: the head and every process it
+	// started.
+	if err := syscall.Kill(-command.Process.Pid, syscall.SIGKILL); err != nil {
+		_ = command.Process.Kill()
 	}
 }
 
@@ -215,15 +253,30 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 // the environment that holds its key. The keys of the providers of the
 // chain of the fallback go with them: a route that falls back needs the
 // key of the one it falls back to.
-func loadCredentialsForRoute(route string) []string {
+func loadCredentialsForRoute(route string) ([]string, error) {
 	all := loadCredentials()
+
+	// The route that is not named is the route of the registry.
+	//
+	// The default of the project is written down in the registry of the
+	// routing, and the default is the route that the person of the
+	// machine chose. It is not the route that has every key of the
+	// machine: the least privilege is the default, and a run that
+	// needs another key says which one.
 	if route == "" {
-		return all
+		route = defaultRoute()
 	}
 
 	wanted := routeKeyNames(route)
 	if len(wanted) == 0 {
-		return all
+		// The route that names nothing names no key, and a run that has
+		// no key of the provider cannot call the provider.
+		//
+		// The old way of this was to give the agent every key of the
+		// machine when the route was not known: a mistake in one letter
+		// of the route handed the agent the whole estate of the person.
+		// A route that is not known is refused.
+		return nil, fmt.Errorf("the route %q is not known: it names no key of any provider", route)
 	}
 
 	var out []string
@@ -233,7 +286,21 @@ func loadCredentialsForRoute(route string) []string {
 			out = append(out, entry)
 		}
 	}
-	return out
+	return out, nil
+}
+
+// defaultRoute reads the default of the routing of the project.
+//
+// The default is written down in one place — the registry of the routing
+// — and the executor does not make a second one.
+func defaultRoute() string {
+	routing := readRouting()
+	defaults, ok := routing["defaults"].(map[string]any)
+	if !ok {
+		return ""
+	}
+	name, _ := defaults["default_provider"].(string)
+	return name
 }
 
 // routeKeyNames says the names of the variables that hold the keys of
@@ -246,18 +313,6 @@ func routeKeyNames(route string) map[string]bool {
 	wanted := map[string]bool{}
 
 	providers := readProviders()
-	routing := readRouting()
-
-	names := []string{route}
-	if defaults, ok := routing["defaults"].(map[string]any); ok {
-		if chain, ok := defaults["fallback_chain"].([]any); ok {
-			for _, item := range chain {
-				if name, ok := item.(string); ok {
-					names = append(names, name)
-				}
-			}
-		}
-	}
 
 	// The key of the route and the key of the one it falls back to.
 	//
@@ -266,6 +321,27 @@ func routeKeyNames(route string) map[string]bool {
 	// machine, and the agent of a task gets the key of every provider
 	// of the machine. The chain that the route carries is the chain of
 	// the route, and it is short.
+	//
+	// The chain of the default is not added to every route: the route
+	// that is not known gets the keys of the default, and the route
+	// that is not known is a route that nobody chose. A mistake in one
+	// letter of the route must not hand the agent the estate of the
+	// person.
+	names := []string{route}
+	provider, ok := providers[route].(map[string]any)
+	if !ok {
+		// The route that is not in the registry of the providers names
+		// no key at all, and the run is refused.
+		return wanted
+	}
+	if chain, ok := provider["fallback"].([]any); ok {
+		for _, item := range chain {
+			if name, ok := item.(string); ok {
+				names = append(names, name)
+			}
+		}
+	}
+
 	for _, name := range names {
 		provider, ok := providers[name].(map[string]any)
 		if !ok {
@@ -280,6 +356,13 @@ func routeKeyNames(route string) map[string]bool {
 }
 
 // readProviders reads the registry of the providers of the project.
+// readProviders reads the registry of the providers of the project.
+//
+// The registry has two parts: the providers and the token plans. A route
+// names one or the other — "minimax-coding-plan" is a plan and not a
+// provider — and the key of the route is in the part it names. A reader
+// that knows only the providers does not find the plan, and a route
+// that is not found is a route that is refused.
 func readProviders() map[string]any {
 	raw, err := os.ReadFile(filepath.Join(repoRoot(), "src", "data", "providers.json"))
 	if err != nil {
@@ -289,8 +372,19 @@ func readProviders() map[string]any {
 	if err := json.Unmarshal([]byte(stripJSONComments(string(raw))), &out); err != nil {
 		return map[string]any{}
 	}
-	if providers, ok := out["providers"].(map[string]any); ok {
-		return providers
+
+	all := map[string]any{}
+	for _, part := range []string{"providers", "token_plans"} {
+		entries, ok := out[part].(map[string]any)
+		if !ok {
+			continue
+		}
+		for name, entry := range entries {
+			all[name] = entry
+		}
+	}
+	if len(all) > 0 {
+		return all
 	}
 	return out
 }

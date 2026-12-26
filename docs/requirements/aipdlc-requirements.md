@@ -85,7 +85,7 @@ item of the checklist, a new rule, a new check that runs.**
   the same check, the same verdict.
 - Checks: the cycle of the lesson ends with a check that runs; the
   parity of the two places holds for the cycle.
-- Wave: **W1** (closed — proven live in a cluster).
+- Wave: **closed** — proven live in a cluster.
 - Criterion: **C4**.
 
 ### FR-004 — The person controls the work at any moment
@@ -103,7 +103,7 @@ the forecast of every task.**
   and a wall that does not exist MUST NOT be a wall.
 - Checks: the test of the planner; the plan of the machine and the plan of
   the panel are the same plan.
-- Wave: **W1** (closed).
+- Wave: **closed**.
 - Criteria: **C2, C3**.
 
 ### FR-005 — One product, two executors
@@ -269,7 +269,7 @@ one registry of knowledge.**
   shapes.
 - Checks: the parity of the two places; the gate of the contracts; the
   task of the machine and the task of the cluster are one task.
-- Wave: **W4** (closed in the hand; the machine check is **W4**).
+- Wave: **closed** in the hand; the machine check of it is **W4**.
 - Criterion: **C1**.
 
 ---
@@ -392,6 +392,10 @@ Four are closed. Ten are open, and they are in seven waves.
 | **W5** — the alarms | C10 | a failure that lasts is a task the person sees |
 | **W6** — the peers and the models | C13, C14 | MCP to other agents, trackers, the boundary before the model |
 | **W7** — the context and the measure | C11, C12 | the context stays clean, the rules survive, the cost and the quality are known |
+
+The waves above are the whole of the waves: **W1 through W7**. A wave that
+is not in this table is not a wave, and a requirement that names a wave
+that is not in this table is a requirement that names nothing.
 
 **W7 is new** and was written because of the requirement of the context.
 The modules of the context (`52-context-selector`, `55-context-bundle`,

@@ -138,3 +138,76 @@ func TestTheRuleWithoutACheckIsNotRun(t *testing.T) {
 		t.Fatalf("the rule without a check must not be run, got %d", len(rules))
 	}
 }
+
+// The check that is needed and did not run is not a pass.
+//
+// The old way of this was to let a check that did not run be a "skip",
+// and to let a verdict with a skip be a "pass". The result was a verdict
+// that said the work is good when nobody checked it: the check of the
+// house of the project was not in the tree, and the verdict said "pass".
+//
+// The absence of a proof is not a proof of absence. A work that is not
+// checked is not a work that is proved, and the verdict says so.
+func TestTheCheckThatDidNotRunIsNotAPass(t *testing.T) {
+	root := t.TempDir()
+
+	// The check of the house of the project is needed, and it is not
+	// there: the tree of the test has no gates.
+	verdict := Verify(Request{
+		Task: types.Task{ID: "T-100", Title: "the task"},
+		Root: root,
+	})
+
+	for _, check := range verdict.Checks {
+		if check.Name == "version" {
+			if check.Status != "unverified" {
+				t.Fatalf("the check that is needed and did not run must be unverified, got %s", check.Status)
+			}
+		}
+	}
+
+	if verdict.Status == "pass" {
+		t.Fatalf("the verdict of a work that nobody checked must not be pass: %+v", verdict.Checks)
+	}
+}
+
+// The check that may be absent is skipped, and it does not spoil the
+// verdict.
+//
+// A machine that has no mirror has not failed anything: the check of
+// the tools of the language is not needed, and its absence is said and
+// not punished.
+func TestTheCheckThatMayBeAbsentDoesNotSpoilTheVerdict(t *testing.T) {
+	checks := []types.CheckResult{
+		{Name: "version", Status: "pass"},
+		{Name: "action-pinning", Status: "skip"},
+	}
+	if got := decide(checks); got != "pass" {
+		t.Fatalf("the verdict must be pass, got %s", got)
+	}
+}
+
+// The check that was skipped and was needed says so.
+//
+// The verdict of a work that nobody checked is not a pass, and the
+// difference between "skip" and "unverified" is the difference between a
+// check that was allowed not to run and a check that was required.
+func TestTheCheckThatWasNeededAndWasSkippedIsUnverified(t *testing.T) {
+	checks := []types.CheckResult{
+		{Name: "version", Status: "unverified"},
+	}
+	if got := decide(checks); got != "unverified" {
+		t.Fatalf("the verdict must be unverified, got %s", got)
+	}
+}
+
+// The check that failed is a failed verdict.
+func TestTheCheckThatFailedIsAFailedVerdict(t *testing.T) {
+	checks := []types.CheckResult{
+		{Name: "version", Status: "pass"},
+		{Name: "doc-links", Status: "fail"},
+	}
+	if got := decide(checks); got != "fail" {
+		t.Fatalf("the verdict must be fail, got %s", got)
+	}
+}

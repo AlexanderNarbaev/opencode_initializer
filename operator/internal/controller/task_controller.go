@@ -616,6 +616,16 @@ func (r *TaskReconciler) finishTask(ctx context.Context, task *v1alpha1.Task) er
 		if verdict.Status == "pass" {
 			return r.mark(ctx, task, "done", "the work is done and the checks are green")
 		}
+		// The work that nobody could prove is not the work that failed.
+		//
+		// The checks that were needed did not run, and the absence of a
+		// proof is not a proof of absence. The two say different things
+		// to the person of the machine, and the machine keeps them
+		// apart.
+		if verdict.Status == "unverified" {
+			return r.mark(ctx, task, "failed",
+				"the work is not verified — a check that was needed did not run")
+		}
 		return r.mark(ctx, task, "failed", "the checks did not pass")
 	}
 

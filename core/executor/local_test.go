@@ -145,14 +145,35 @@ func TestOnlyTheKeyOfTheRouteGoesToTheAgent(t *testing.T) {
 	}
 }
 
-// The route without a name gets every key.
+// The route that is not known is refused.
 //
-// The machine that does not know its route must not lose the keys that
-// the agent needs to work.
-func TestTheRouteWithoutANameGetsEveryKey(t *testing.T) {
-	executor := &LocalExecutor{}
-	if executor.Route != "" {
-		t.Fatal("the executor must not have a route by itself")
+// The old way of this was to give the agent every key of the machine
+// when the route was not known: a mistake in one letter of the route
+// handed the agent the whole estate of the person. A route that names
+// no provider names no key, and a run that has no key of the provider
+// cannot call the provider.
+func TestTheRouteThatIsNotKnownIsRefused(t *testing.T) {
+	credentials, err := loadCredentialsForRoute("no-such-provider")
+	if err == nil {
+		t.Fatalf("the route that is not known must be refused, got %d key(s)", len(credentials))
+	}
+	if len(credentials) != 0 {
+		t.Fatalf("the refused route must give no key, got %d", len(credentials))
+	}
+}
+
+// The route without a name takes the default of the registry.
+//
+// The default of the routing is written down in one place, and the
+// executor does not make a second one. The least privilege is the
+// default: the run that needs another key says which one.
+func TestTheRouteWithoutANameTakesTheDefaultOfTheRegistry(t *testing.T) {
+	want := defaultRoute()
+	if want == "" {
+		t.Skip("the registry of the routing has no default provider")
+	}
+	if _, err := loadCredentialsForRoute(""); err != nil {
+		t.Fatalf("the default of the registry must be a known route: %v", err)
 	}
 }
 
