@@ -112,11 +112,17 @@ else
   fail "dev state --strict exited $rc_strict (expected 0 or 1)"
 fi
 # Port/docker sections only exist on a host with Docker; CI containers may not.
+#
+# The section of the ports is checked, and not the value of the port: a
+# port that is free is FREE and a port that is taken is BOUND, and both
+# are the section saying what it says. The test of "BOUND" alone failed
+# on a runner where the canonical ports were free — the machine was
+# right and the test was not.
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-  if grep -q "BOUND" <<< "$out_strict"; then
+  if grep -qE "^[[:space:]]+(BOUND|FREE)[[:space:]]" <<< "$out_strict"; then
     pass "dev state shows port bindings"
   else
-    fail "dev state output missing BOUND entries"
+    fail "dev state output missing the port bindings section"
   fi
   if grep -qE "RUNNING|STOPPED|ABSENT" <<< "$out_strict"; then
     pass "dev state shows docker service status"
