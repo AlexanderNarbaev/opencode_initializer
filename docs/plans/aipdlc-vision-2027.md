@@ -160,6 +160,32 @@ Each wave is a set of tasks of the system itself, in the registry, with
 the checks that say the wave is done. The waves are ordered by what they
 make possible, not by how hard they are.
 
+### W0 — Integrity and architecture (C15, C16, C17, C18)
+
+The system does not lose its state, and it does not hand out unproved
+results as good ones.
+
+- the model of the data is one: the task, the run, the verdict, the
+  evidence and the operation are separate things, and the run is not the
+  task;
+- the verdict has one strict meaning: the work that the checks proved is
+  done, and everything else is failed or unverified;
+- the state of the machine survives a crash and does not lose an update
+  of a concurrent writer;
+- the acceptance of a task is checked by something that can be run, and
+  not by the presence of a file;
+- the operation of the machine is recorded: what ran, with which model,
+  in which environment, and at what cost.
+
+The audience of the system is settled here too: one person first, and the
+team afterwards, with the same core and the same contracts. The individual
+mode is not a reduced version of the team mode — it is the first one to
+be finished completely, and it must not need a server, a database or a
+cluster.
+
+**Done when:** the system does not lose the state of the work, and every
+verdict is backed by a check that ran.
+
 ### W1 — The release (C5)
 
 The system puts what it built somewhere and knows what it put.

@@ -83,7 +83,7 @@ for criterion in $criteria; do
   if ! printf '%s\n' "$plan_criteria" | grep -qx "$criterion"; then
     # A criterion that holds is a criterion that was closed before the
     # waves were written down, and the plan does not have to name it.
-    if ! grep -E "^\|[[:space:]]*$criterion[[:space:]]*\|" "$REQUIREMENTS" | grep -q 'holds'; then
+    if ! grep -E "^\|[[:space:]]*${criterion}[[:space:]]*\|" "$REQUIREMENTS" | grep -q 'holds'; then
       say_fail "the criterion $criterion is open, and the plan of the waves does not name it"
     fi
   fi

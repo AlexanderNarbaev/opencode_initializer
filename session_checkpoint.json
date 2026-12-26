@@ -121,12 +121,15 @@
     "the parity is checked by hand, not on every push (wave W4)",
     "the core of the system does not use the modules of the context that the project has, and measures nothing: the run carries no tokens, no cost and no quality (wave W7)",
     "the measuring of the quality exists (scripts/eval-runner.sh) but is called only from the tests",
+    "the operational state of the machine is a JSONL that two writers rewrite — a lost update and a damaged record that is skipped in silence (wave W0, FR-013)",
+    "the acceptance of a task is proved by the presence of a file and not by a check that runs (wave W0, FR-014)",
+    "the python implementation of the console (scripts/aipdlc.py) always works in the root of the repository and does not know AIPDLC_ROOT — the two implementations read different roots",
     "the webhook of the operator did not work at all until 2026-12-25: the bundle of the certificate was empty, and then it was DER while the cluster reads PEM",
     "the tests of the operator did not run in CI until 2026-12-25",
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
   "status": "ACTIVE — W3 (the system develops itself) in progress; the plan of the waves is in docs/plans/aipdlc-vision-2027.md and its tasks are in the registry",
-  "last_commit": "68c4b1bd",
+  "last_commit": "099dac02",
   "modules": {
     "live": 97,
     "removed": 64,
@@ -163,6 +166,7 @@
     "requirements_document": "docs/specs/aipdlc-requirements.md",
     "registry": "knowledge/tasks.jsonl",
     "waves": [
+      "W0 integrity and architecture",
       "W1 release",
       "W2 watch",
       "W3 self-development",
@@ -171,7 +175,7 @@
       "W6 peers and models",
       "W7 context and measure"
     ],
-    "requirements": 12,
+    "requirements": 15,
     "criteria_closed": [
       "C1 one core",
       "C2 visible order/walls/forecast",
@@ -188,8 +192,13 @@
       "C11 the context stays clean and the rules survive it",
       "C12 the system knows its cost and knows whether it got better",
       "C13 the system is ready for the models of tomorrow",
-      "C14 the system works with the products around it"
+      "C14 the system works with the products around it",
+      "C15 one person can use the system with no server and no cluster",
+      "C16 the team mode is the same product, not a second one",
+      "C17 the state of the machine survives a crash and a concurrent writer",
+      "C18 every acceptance criterion is bound to a check that runs"
     ],
-    "whereabouts_api": "/api/aipdlc/whereabouts"
+    "whereabouts_api": "/api/aipdlc/whereabouts",
+    "audience": "C: both — the individual developer first and completely, the team afterwards, one core and one set of contracts in both"
   }
 }

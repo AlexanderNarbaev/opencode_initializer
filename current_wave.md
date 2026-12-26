@@ -47,6 +47,7 @@ is a code generator with a test suite.
 
 | Wave | Criterion | State |
 |---|---|---|
+| **W0** — integrity and architecture | C15, C16, C17, C18 | **in progress** — the verdict, the keys and the pipeline of the local path are fixed |
 | W1 — the release | C5 | not started |
 | W2 — the watch | C6, C7 | not started |
 | W3 — the system develops itself | C8 | **in progress** — the tasks of the waves are in the registry |
@@ -70,3 +71,15 @@ is a code generator with a test suite.
       says "no history" again.
 - [x] The plan of the waves exists, and its tasks are in the registry of the
       machine — the project begins to live by its own contracts.
+- [x] **The integrity of the system (W0), first part:** the local path
+      verifies the work like the path of the cluster does; a check that
+      was needed and did not run is "unverified" and not "pass"; the
+      status of the task follows the verdict; the history carries only
+      the work that was proved; the keys of the machine are not given to a
+      route that is not known; the whole tree of processes of the agent is
+      stopped when the run is called off.
+- [x] The gate of the agreement: the requirements, the plan of the waves
+      and the registry are one thing in three views, and the gate says
+      when they drift apart.
+- [x] The audience of the system is settled: one person first, the team
+      afterwards, one core and one set of contracts in both.

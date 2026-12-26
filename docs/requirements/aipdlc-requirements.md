@@ -256,7 +256,89 @@ agent about its state, and to share its memory with the team.**
   the core; the source that is off is said in the lines of the pull.
 - Wave: **W6**.
 
-### FR-012 — The system is one product in any environment
+### FR-012 — The system serves one person first, and a team afterwards
+
+**The system MUST work for one person on one machine with no server and
+no cluster, and it MUST be able to grow into a system of a team with a
+shared registry and a shared control plane — without the first mode
+becoming a degraded version of the second.**
+
+The decision of the person of the machine (2026-12-26): the audience is
+both, and the first one to be finished completely is the individual
+developer. The enterprise mode is not a condition of use.
+
+- The local mode MUST NOT require a server, a database or a cluster: the
+  person of the machine installs the machine and works.
+- The team mode MUST NOT be a second product: the same core, the same
+  contracts, the same registry — with the registry shared instead of
+  local, and the executors distributed instead of local.
+- The system MUST NOT bind the life cycle of the development to
+  Kubernetes: the cluster is an executor and a placement, and a person
+  without a cluster is not a person without the system.
+- What the individual mode cannot do MUST be named and not hidden: the
+  registry is local, the executors are local, and the history of the work
+  belongs to the person.
+
+**Checks:** the local mode runs with no server and no cluster; the same
+task of the same contract runs in both modes; the mode is named by the
+system, and the system does not pretend that the local mode is the team
+mode.
+
+- Wave: **W0** (the integrity of the system comes before the growth of
+  it).
+- Criteria: **C15, C16**.
+
+### FR-013 — The state of the machine is durable, and it is not lost
+
+**The state of the work MUST survive the end of the machine, and a
+concurrent writer MUST NOT lose its update. The memory of the machine
+MUST NOT be a file that two writers rewrite.**
+
+- The operational state of the machine MUST be written in a way that a
+  crash does not lose: a write that was half-done must not be read as
+  the truth.
+- A record that cannot be read MUST be said, and not skipped in silence:
+  a memory that quietly lost a record shows an incomplete state as a
+  complete one.
+- The format of the exchange MUST remain: the memory of the machine is
+  still exportable, still a bundle that can be carried, still a log
+  that can be read — the machine reads it from a place that can be
+  trusted, and writes the format of the exchange beside it.
+
+**Checks:** the state of the machine survives the end of the process in
+the middle of a write; two writers of the same registry do not lose an
+update; a damaged record is said.
+
+- Wave: **W0**.
+- Criterion: **C17**.
+
+### FR-014 — The acceptance of a task is checked by something that runs
+
+**The acceptance of a task MUST be checked by a check that can be run and
+that has an expected result. The presence of a file is NOT the proof of
+the acceptance.**
+
+The acceptance says what "done" means, and the meaning must be provable:
+"the authorisation works when the token expires" cannot be proved by the
+existence of the file `auth.go`.
+
+- Every acceptance criterion MUST be bound to a check: a script, a
+  test, a query, or an evaluation.
+- The check MUST have an expected result, and the verdict MUST say which
+  criterion the check proved.
+- An acceptance criterion that has no check MUST NOT be met, and the
+  verdict MUST say that it was not proved.
+- The human wording of the criterion MAY stay in the language of the
+  person: the description is for the person, and the proof is a thing of
+  its own.
+
+**Checks:** the verdict names the criterion that each check proved; an
+acceptance criterion without a check is not met.
+
+- Wave: **W0**.
+- Criterion: **C18**.
+
+### FR-015 — The system is one product in any environment
 
 **The system MUST work the same on a machine of a person, in a cloud, in a
 corporate network and in a cluster, with one core, one set of contracts and
@@ -335,7 +417,7 @@ system of this repository, and the gate of the registry can prove it.
 > same. The cluster is a different executor, not a different system.
 
 **Acceptance:** the parity test runs on every push and compares both
-places. *(FR-005, FR-012)*
+places. *(FR-005, FR-015)*
 
 ### S7 — The long task does not drown in its own context
 
@@ -362,7 +444,7 @@ bound that is written down; the tokens are fewer. *(FR-007, FR-008)*
 
 | # | Criterion | Requirement | Check | State |
 |---|---|---|---|---|
-| C1 | One core, one set of contracts, one registry | FR-012 | parity, gate of the contracts | holds |
+| C1 | One core, one set of contracts, one registry | FR-015 | parity, gate of the contracts | holds |
 | C2 | The order, the walls and the forecast are visible | FR-004 | the plan, the card of the panel | holds |
 | C3 | A change of the priority re-plans at once | FR-004 | the test of the planner | holds |
 | C4 | An incident becomes a confirmed lesson, and the lesson becomes a check that runs | FR-003 | the test of the cycle | holds |
@@ -376,8 +458,12 @@ bound that is written down; the tokens are fewer. *(FR-007, FR-008)*
 | C12 | The system knows its cost and knows whether it got better | FR-008 | the comparison of two ways | **open** |
 | C13 | The system is ready for the models of tomorrow | FR-009 | two models, one core | **open** |
 | C14 | The system works with the products around it | FR-011 | the answer of the MCP | **open** |
+| C15 | One person can use the system with no server and no cluster | FR-012 | the local mode runs alone | **open** |
+| C16 | The team mode is the same product, not a second one | FR-012 | the same contract in both modes | **open** |
+| C17 | The state of the machine survives a crash and a concurrent writer | FR-013 | the registry under a crash | **open** |
+| C18 | Every acceptance criterion is bound to a check that runs | FR-014 | the verdict names the criterion | **open** |
 
-Four are closed. Ten are open, and they are in seven waves.
+Four are closed. Fourteen are open, and they are in eight waves.
 
 ---
 
