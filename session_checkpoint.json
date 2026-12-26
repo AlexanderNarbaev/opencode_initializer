@@ -129,7 +129,7 @@
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
   "status": "ACTIVE — W3 (the system develops itself) in progress; the plan of the waves is in docs/plans/aipdlc-vision-2027.md and its tasks are in the registry",
-  "last_commit": "099dac02",
+  "last_commit": "936ac47e",
   "modules": {
     "live": 97,
     "removed": 64,
@@ -167,15 +167,15 @@
     "registry": "knowledge/tasks.jsonl",
     "waves": [
       "W0 integrity and architecture",
-      "W1 release",
-      "W2 watch",
-      "W3 self-development",
-      "W4 parity in CI",
-      "W5 alarms",
-      "W6 peers and models",
-      "W7 context and measure"
+      "W1 the complete local loop",
+      "W2 reliable execution and governance",
+      "W3 evidence, evaluation and economics",
+      "W4 release and deployment",
+      "W5 production operations and learning",
+      "W6 distributed and team engineering",
+      "W7 intelligence and optimization"
     ],
-    "requirements": 15,
+    "requirements": 20,
     "criteria_closed": [
       "C1 one core",
       "C2 visible order/walls/forecast",
@@ -196,9 +196,27 @@
       "C15 one person can use the system with no server and no cluster",
       "C16 the team mode is the same product, not a second one",
       "C17 the state of the machine survives a crash and a concurrent writer",
-      "C18 every acceptance criterion is bound to a check that runs"
+      "C18 every acceptance criterion is bound to a check that runs",
+      "C19 one engineering cycle runs completely without a paid service",
+      "C20 the autonomy is a matrix, and the risk decides the row",
+      "C21 the execution is isolated, and it can be called off",
+      "C22 the system stands on the work of others and works without them",
+      "C23 the state of the readiness names the checks that are missing",
+      "C24 the system measures the result, and not the amount of the work"
     ],
     "whereabouts_api": "/api/aipdlc/whereabouts",
-    "audience": "C: both — the individual developer first and completely, the team afterwards, one core and one set of contracts in both"
+    "audience": "C: both — the individual developer first and completely, the team afterwards, one core and one set of contracts in both",
+    "formulation": "AIPDLC — Adaptive AI-native Engineering Lifecycle Platform",
+    "principles": [
+      "integration over replacement",
+      "standalone-first",
+      "local-first team-ready",
+      "modular by design",
+      "progressive complexity",
+      "evidence-driven engineering",
+      "adaptive autonomy",
+      "measurable outcomes",
+      "human development"
+    ]
   }
 }

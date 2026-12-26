@@ -48,13 +48,17 @@ is a code generator with a test suite.
 | Wave | Criterion | State |
 |---|---|---|
 | **W0** — integrity and architecture | C15, C16, C17, C18 | **in progress** — the verdict, the keys and the pipeline of the local path are fixed |
-| W1 — the release | C5 | not started |
-| W2 — the watch | C6, C7 | not started |
-| W3 — the system develops itself | C8 | **in progress** — the tasks of the waves are in the registry |
-| W4 — the parity on every push | C9 | not started |
-| W5 — the alarms | C10 | not started |
-| W6 — the peers and the models | C13, C14 | not started |
-| W7 — the context and the measure | C11, C12 | not started |
+| **W1** — the complete local loop | C8, C19 | not started — the tasks of the waves are already in the registry |
+| **W2** — reliable execution and governance | C20, C21 | not started |
+| **W3** — evidence, evaluation and economics | C11, C12, C24 | not started |
+| **W4** — release and deployment | C5 | not started |
+| **W5** — production operations and learning | C6, C7, C10 | not started |
+| **W6** — distributed and team engineering | C8, C9, C13, C14, C22 | not started |
+| **W7** — intelligence and optimization | C13, C23, C24 | not started |
+
+The order is not a list of features: it is the order in which a **working
+engineering system** is obtained. Before the system is scaled to several
+executors and several people, it must do **one** thing properly.
 
 ## Fixed in this wave so far
 
@@ -83,3 +87,16 @@ is a code generator with a test suite.
       when they drift apart.
 - [x] The audience of the system is settled: one person first, the team
       afterwards, one core and one set of contracts in both.
+- [x] The formulation of the project: **Adaptive AI-native Engineering
+      Lifecycle Platform** — the purpose is not to maximize the use of AI
+      and not to produce more code, but to improve the ability of the
+      organization to deliver valuable, reliable and maintainable
+      software, and to evolve that ability over time.
+- [x] The nine architectural principles are written down, and each of them
+      says what the system does NOT do: integration over replacement,
+      standalone-first, local-first and team-ready, modular by design,
+      progressive complexity, evidence-driven engineering, adaptive
+      autonomy, measurable outcomes, human development.
+- [x] The boundary is written down: what the system answers for and what
+      belongs to Git, the tracker, the CI, the IDE, the models, the
+      observation and the deployment.

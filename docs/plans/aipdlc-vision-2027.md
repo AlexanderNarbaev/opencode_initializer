@@ -1,8 +1,33 @@
-# AIPDLC — the plan of the system of the machine
+# AIPDLC — Adaptive AI-native Engineering Lifecycle Platform
 
-> **Date:** 2026-12-25
+> **Date:** 2026-12-27
 > **Status:** the plan of the waves; the waves themselves are the tasks of the system
 > **Supersedes:** the plans of 2026-09 (`vision-2027.md`, `development-plan-2027.md`) — those described a product of skills; this one describes a system of software development
+
+## The formulation
+
+> **AIPDLC — Adaptive AI-native Engineering Lifecycle Platform.**
+>
+> A platform for building, operating, and continuously improving software
+> products and the organizations behind them.
+>
+> It coordinates people, AI agents, models, tools, engineering processes,
+> and infrastructure into an adaptive, evidence-driven system.
+>
+> It continuously evaluates capabilities, constraints, risks, quality,
+> economics, and outcomes. It adapts autonomy and execution strategies to
+> the actual strengths of people and AI systems, supports professional
+> development, identifies organizational bottlenecks, and turns verified
+> experience into reusable knowledge.
+>
+> Its purpose is not to maximize AI usage or code production. Its purpose
+> is to improve the organization's ability to deliver valuable, reliable,
+> maintainable software and evolve that ability over time.
+
+The word **Adaptive** is not decoration. Adaptivity is one of the main
+architectural requirements of the system: there is no single right way to
+develop software, and a system that says there is one is wrong about most
+of the organizations it meets.
 
 ## What this project is
 
@@ -20,6 +45,20 @@ Both are inputs to the work. A system of software development that ignores
 them is a code generator with a test suite. The system of the machine has
 to close the loop from what happened in production back into the work, and
 that loop is the point.
+
+And the deeper problem is not that the tools write too little code. It is
+that **software development as a production process has not yet adapted to
+the arrival of powerful models**. The models do many engineering
+operations well, and none of the following comes with them: the
+understanding of why the product exists, the agreement between research
+and working software, the preservation of the architectural intent, the
+proof that the solution works, the control of quality and cost, the
+exploitation of the product, the analysis of incidents, and the
+accumulation of engineering knowledge that does not vanish with the
+context of one model or one person.
+
+A very good answer from a strong model is not yet the right solution, safe
+to develop for years. Closing that gap is the job of this project.
 
 ## The whole cycle, and where we are in it
 
@@ -156,9 +195,16 @@ C1–C4 are closed. C5–C10 are the waves below.
 
 ## The waves
 
-Each wave is a set of tasks of the system itself, in the registry, with
-the checks that say the wave is done. The waves are ordered by what they
-make possible, not by how hard they are.
+The waves are not a list of features. They are the order in which a
+**working engineering system** is obtained: each wave ends with something
+that works, and the next wave makes the thing that works bigger, safer or
+more capable.
+
+The order matters more than it looks. Before the system is scaled to
+several executors, several models and several people, it must be able to
+do **one** thing properly. A system that does ten things badly is not a
+platform, and a platform that cannot do one thing well is not a platform
+either.
 
 ### W0 — Integrity and architecture (C15, C16, C17, C18)
 
@@ -170,133 +216,287 @@ results as good ones.
   task;
 - the verdict has one strict meaning: the work that the checks proved is
   done, and everything else is failed or unverified;
-- the state of the machine survives a crash and does not lose an update
-  of a concurrent writer;
+- the state of the machine survives the end of the process, and a
+  concurrent writer does not lose its update;
 - the acceptance of a task is checked by something that can be run, and
   not by the presence of a file;
 - the operation of the machine is recorded: what ran, with which model,
   in which environment, and at what cost.
 
-The audience of the system is settled here too: one person first, and the
-team afterwards, with the same core and the same contracts. The individual
-mode is not a reduced version of the team mode — it is the first one to
-be finished completely, and it must not need a server, a database or a
-cluster.
-
 **Done when:** the system does not lose the state of the work, and every
 verdict is backed by a check that ran.
 
-### W1 — The release (C5)
+### W1 — The complete local loop (C8, C19)
 
-The system puts what it built somewhere and knows what it put.
+One engineering cycle, on one machine, without any paid service.
 
-- the contract of the release: the artifact, the version, the digest, the
-  task that produced it, the target, the time;
-- the release of a task in the cluster is a Deployment; on the machine it
-  is a command that the person of the machine ran;
-- the record of the release goes into the registry and is read by the
-  panel: what is running now, from which task, since when.
+The development of the system itself is the first user of the system:
+the tasks of this repository are the tasks of the machine, its incidents
+are its incidents, and its lessons are its lessons.
 
-**Done when:** a task that is verified becomes a release in the registry,
-and `aipdlc release list` names it.
+The requirement becomes a task, the task becomes a plan, the plan is
+executed by an agent, the result is verified, the evidence is written
+down, and a person approves it.
 
-### W2 — The watch (C6, C7)
+**Done when:** the whole loop runs on a machine with no cluster and no
+paid service, and the evidence says what was done and how it was checked.
 
-The system watches what it released and opens the incident when it
-degrades.
+### W2 — Reliable execution and governance (C20, C21)
 
-- the contract of the watch: what is watched, how it is watched, what
-  says that it is well;
-- the first watcher is the verdict of the running system: the check of
-  the project, run against the running artifact, not against the tree;
-- a failed watch is an incident of the machine, with the release in its
-  references;
-- the incident is proposed by the machine and confirmed by a person, like
-  every other lesson.
+The execution is safe, and the autonomy is a policy and not a switch.
 
-**Done when:** a degraded release opens an incident that names the
-release.
+- every task gets a workspace of its own, with limits of the filesystem,
+  the network, the resources, the time and the tools;
+- the keys are short-lived and belong to that execution only;
+- the run is stopped completely, including the processes the agent
+  started, and it can be taken up again;
+- the rights are a matrix: every capability has its own policy, and the
+  policy of the operation is decided by its ambiguity, its potential
+  harm, how easily it can be undone, how well the assumptions are
+  checked, the competence of the executor, and whether an independent
+  way to verify exists;
+- the merge of a critical change, the change of the security policy and
+  the release into production are approvals, and the approval is a
+  decision that is written down.
 
-### W3 — The system develops itself (C8)
+**Done when:** the system can work on its own inside the limits it was
+given, and stops when it is told to.
 
-The project lives by the contracts of the system.
+### W3 — Evidence, evaluation and economics (C11, C12)
 
-- the tasks of this repository are tasks of the system: they are in the
-  registry, they are planned, they are verified by the verdict of the
-  checks of the project;
-- the incidents of the development of this repository are incidents of
-  the machine;
-- the lessons of this repository are lessons of the machine, and the
-  check of the lesson runs as a check of the verdict of the task;
-- the wave of the project is read from the registry, not from a file that
-  nobody reads.
+The quality of the work can be proved, and the cost of it can be counted.
 
-**Done when:** the gate of the registry can prove that the work of this
-repository was planned and verified by the system, and the plan of the
-project is the plan of the system.
-
-### W4 — The parity on every push (C9)
-
-The one promise of the system is that it is one product in two places.
-That promise is checked by hand today.
-
-- the cluster is raised in CI: kind, the CRDs, the operator, the image;
-- the scenario of the parity runs in both places on every push;
-- the parity is a gate of the merge, not a check of a person.
-
-**Done when:** a push that breaks the parity does not go green.
-
-### W5 — The alarms (C10)
-
-The system knows what is wrong before the person asks.
-
-- the metrics of the operator are read by the rules of the alarms;
-- the alarms that matter: a task failed and nobody looked; the verdict
-  says fail; the operator does not answer; the pull of the cluster does
-  not answer; the lesson was proposed and nobody confirmed it for a week;
-- the alarm is a task of the system: it is in the registry, it is
-  prioritized with the rest.
-
-**Done when:** a failure that lasts longer than the bound is a task that
-the person sees in the plan.
-
-### W6 — The peers and the models (C13, C14)
-
-The system is a product, and a product has to work with the products
-around it: the trackers of the work, the systems of the build, the
-repositories, the chat, the systems of the enterprise.
-
-- the sources of the work are pluggable, and a source that is on is asked
-  on every turn: the tracker of the work, the issues, the queue of the
-  builds, the alarms of the watch;
-- the system answers by MCP: another agent asks the system what it is
-  doing, what it learned, what it plans, and hands it a task;
-- the registry is shared: the lessons of the system are the lessons of
-  the team.
-
-**Done when:** an agent of another system asks the system a question and
-gets an answer that is the same answer the panel gives.
-
-### W7 — The context and the measure (C11, C12)
-
-The system reads only what is relevant, and it knows what it cost.
-
-- the run carries its measurement: the time, the tokens of every step, the
-  money — comparable between the machine and the cluster;
-- the context of every step carries only the relevant part, and the rules
-  of the machine — the checklist, the confirmed lessons, the checks of the
-  task — are re-injected at every step: a compaction that drops a rule
-  forgets a lesson;
+- the run carries its measurement: the time, the tokens of every step,
+  the money — comparable between the machine and the cluster;
+- the context of every step carries only the relevant part, and the
+  rules of the machine — the checklist, the confirmed lessons, the checks
+  of the task — are re-injected at every step: a compaction that drops a
+  rule forgets a lesson;
 - the compaction is faithful: it drops and truncates, and does not
   rewrite in its own words; every removal is recoverable from the history
   of the run;
+- the manifest of the context names what was chosen, why, and what was
+  dropped;
 - two ways of doing the same work are compared: which one was better, at
   what cost, and with what quality. A saving that costs quality is not a
-  saving.
+  saving;
+- the usage of AI is a hypothesis about the improvement of the process:
+  every change of the process has a baseline, an expected effect, and a
+  way to check it.
 
-The modules of the context exist in the project and are reachable, but the
-core does not use them: the run of a task sends the context as it is and
-measures nothing.
+**Done when:** the system can say what it cost, what quality it gave, and
+which way of working was better — and it can say that the use of AI did
+not pay.
+
+### W4 — Release and deployment (C5)
+
+The system puts what it built somewhere, and it can take it back.
+
+- the release names what it is: the artifact, the version, the digest,
+  the task that produced it, the target, the time;
+- the release carries its attestation: the digest, the list of what is
+  inside, the provenance, the version of the sources;
+- the release of a task in the cluster is a Deployment; on the machine it
+  is the command that the person of the machine ran;
+- the system knows the releases that are known good, and it can return
+  to one of them;
+- the panel says what is running now, from which task, since when.
+
+**Done when:** a task that is verified becomes a release that is named,
+and the release can be taken back.
+
+### W5 — Production operations and learning (C6, C7, C10)
+
+The system watches what it released, and it learns from what it saw.
+
+- the watch states what is watched, how, and the condition that says it
+  is well;
+- the first watch is the check of the project, run against the
+  **running** artifact and not against the tree;
+- a failed watch becomes an incident that names the release it came
+  from, proposed by the machine and confirmed by a person;
+- the incident goes through the whole cycle: detection, evidence, cause,
+  fix, independent check, protective test, knowledge;
+- a confirmed lesson does not become a global rule by itself: it needs a
+  reproducible check, a scope of application, and no conflict with the
+  rules that are already there;
+- a failure that lasts longer than its bound becomes a task of the
+  system, and the person sees it in the plan.
+
+**Done when:** a degradation of a release opens an incident, and the
+lesson of it becomes a check that runs.
+
+### W6 — Distributed and team engineering (C8, C9, C13, C14, C22)
+
+The same product for a team, and for a cluster.
+
+- the parity of the two places is checked by a machine, on every push;
+- the answers of the system to another agent come from the core, and the
+  tools have their contracts;
+- every extension has a versioned contract: the capabilities, the
+  permissions, the rules of failure, the idempotency of a repeated
+  operation, the audit of its actions, and the compatibility with the
+  versions of the core;
+- the system works when the integrations are absent: without a CI it uses
+  the local executor, without a tracker it uses its own, without a cloud
+  model it uses a local one, and without that it leaves the manual
+  process available;
+- the registry of the knowledge is shared, and a lesson confirmed by one
+  is applicable by the other.
+
+**Done when:** the same contract runs in the two places, and the system
+works with no integration at all.
+
+### W7 — Intelligence and optimization (C23, C24)
+
+The system gets better at the work it was built to do.
+
+- the executor is chosen by the result and not by the name of the model:
+  the model, the harness, the profile, the prompt, the tools and the
+  context policy are compared as one configuration;
+- a strong model does not get unlimited rights by itself, and a strong
+  specialist does not have to pass the same approval twice;
+- the competence of the people and of the agents is a dynamic profile
+  that depends on the domain, the complexity, the environment and the
+  results that were actually got — and it is not a rating of a person;
+- the system finds the bottleneck that moved: the time of the feature
+  fell and the time of the release did not, and the reason is found and
+  named;
+- the development of the people is a part of the system, and it is not a
+  system of surveillance: what is counted is the result, and the
+  specialist sees what is counted.
+
+**Done when:** the system explains why it chose the executor, why it
+limited the autonomy, and where the work is actually stuck.
+
+## The principles of the architecture
+
+They are not slogans: each one says what the system does **not** do, and
+that is what makes it checkable.
+
+| Principle | What it means |
+|---|---|
+| **Integration over Replacement** | the system strengthens the infrastructure of the organization and does not duplicate it |
+| **Standalone-first** | the base product is useful without paid and external dependencies |
+| **Local-first, Team-ready** | the local mode is complete; the team mode grows on the same architecture |
+| **Modular by Design** | the integrations and the extensions have stable contracts |
+| **Progressive Complexity** | the adoption starts simple and grows with the need, and the step from one level to the next is a configuration and not a rewrite |
+| **Evidence-driven Engineering** | the system manages the evidence of the result and not only the tasks |
+| **Adaptive Autonomy** | the rights and the independence depend on the context, the risk and the abilities of the executor |
+| **Measurable Outcomes** | the result of the work is measured, and not the number of the AI calls |
+| **Human Development** | the development of the specialists is a future part of the platform, and it is not replaced by opaque ratings |
+
+### Who answers for what
+
+The system is not a replacement for the engineering infrastructure of the
+organization. It is the layer that **connects** it into one managed,
+observable and adaptive process.
+
+| Area | Who answers for it |
+|---|---|
+| The life cycle of the development | AIPDLC |
+| The coordination of the people and the agents | AIPDLC |
+| The policies, the autonomy and the approvals | AIPDLC |
+| The engineering decisions and their history | AIPDLC |
+| The evidence of the quality and the provenance | AIPDLC |
+| The source code | Git, GitHub, GitLab and others |
+| The management of the tasks | Jira, Linear, YouTrack or the built-in module of AIPDLC |
+| CI/CD | GitHub Actions, GitLab CI, Jenkins and others |
+| The development and the analysis of the code | IDE, LSP, compilers, static analyzers |
+| The AI models | the cloud providers or the local inference services |
+| The observation | OpenTelemetry, Prometheus, Grafana and others |
+| The deployment | Kubernetes, Docker, the platforms of the cloud and others |
+
+### What the system does not build itself
+
+The list is a boundary, and the boundary keeps the project inside the
+limits it can actually deliver:
+
+- its own answer to Jira or to a universal system of project management;
+- its own answer to GitHub or to GitLab;
+- its own IDE;
+- its own universal CI/CD;
+- its own full system of monitoring and logging;
+- its own cloud storage;
+- its own universal agent runtime;
+- its own HRM or ERP;
+- its own set of language servers;
+- its own infrastructure of training and hosting of the large models.
+
+The exception is the minimum built-in functionality that the platform
+needs to stand alone. This does not forbid any of them later: it says
+that a built-in answer appears only when the key value of AIPDLC cannot
+be delivered without it.
+
+### The modes of the system
+
+There is no single switch of autonomy, and no single way to develop
+software. The four combinations below are examples, not modes:
+
+| The specialists | The models | The rational regime |
+|---|---|---|
+| strong | weak | the person designs and decides, the AI helps with the routine |
+| weak | strong | the AI gives more of the engineering support, and the decisions pass a stronger independent check |
+| strong | strong | the difficult work is divided between the people and the agents, and the autonomy is higher |
+| weak | weak | limited tasks, learning, research, the help of the experts, and the least risk |
+
+A specialist is strong in one domain and weak in another, and a model is
+good at one thing and bad at another. There is no single rating of a
+person or of a model: the competence is a **dynamic profile** that
+depends on the domain, the complexity of the task, the environment and
+the results that were actually got.
+
+### The autonomy of the operation is decided by its risk
+
+The risk of an operation is: the ambiguity of the task, the potential
+harm, how easily the action can be undone, how well the assumptions are
+checked, the confirmed competence of the executor, the reliability of the
+configuration of the model, the tools and the environment, and whether an
+independent way to verify the result exists.
+
+Autonomy is the **permitted degree of the delegation of a particular work
+in particular conditions** — and it is not a property of a person or of
+a model.
+
+### The evidence of the readiness
+
+The system tells what is proved and what is only claimed, and it names
+the checks that are missing:
+
+| State | What is actually proved |
+|---|---|
+| a conception | the idea is written down |
+| a demonstrable prototype | the supposed interaction can be shown |
+| a checked hypothesis | there are the results of a research with the users |
+| an engineering implementation | the main technical requirements are implemented |
+| a checked product | the functional, the integration and the security checks are passed |
+| production-ready | the requirements of the operation, of the resilience, of the security and of the support are met |
+| production-proven | the solution showed its stability in the real operation |
+
+The states are configurable by the kind of the product and by its risks:
+an internal prototype and a financial system do not carry the same
+requirements. And the system must be able to say:
+
+> The prototype is ready for a demonstration. The integration with the
+> existing systems is not checked, the security is not assessed, the
+> load is not tested, and the model of the operation is not designed. No
+> conclusion about the readiness of the product for a launch can be made
+> yet.
+
+### The measures of the outcome
+
+The measures are of the result, and not of the amount of the work: the
+time from the idea to the result, the time of the work itself, the time
+the work waits, the rework, the defects that reach the user, the rate of
+the changes that cause trouble, the latency of the review, the cost of
+one accepted result, and the business result itself.
+
+They are not read apart: the time of the feature falling is not a success
+when the quality and the cost of the support have become much worse.
+And the use of AI is a **hypothesis about the improvement of the
+process**: every significant change has a baseline, an expected effect and
+a way to check it. The system must be able to say that the use of AI did
+not pay, and to recommend not using it.
 
 ## What is deliberately not in the plan
 

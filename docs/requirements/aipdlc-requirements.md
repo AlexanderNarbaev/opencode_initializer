@@ -53,7 +53,7 @@ system names that placement.**
 - Checks: `aipdlc release list` names the release and its task; the record
   of the release is in the registry and fits the contract; the panel shows
   the card of the releases.
-- Wave: **W1**. Criterion: **C5**.
+- Wave: **W4**. Criterion: **C5**.
 
 ### FR-002 — The system watches what it released, and the watch opens the incident
 
@@ -70,7 +70,7 @@ become an incident of the machine that names the release it came from.**
 - The incident MUST carry the release in its references.
 - Checks: a degraded release opens an incident that names the release; the
   incident is proposed before it is confirmed.
-- Wave: **W2**. Criteria: **C6, C7**.
+- Wave: **W5**. Criteria: **C6, C7**.
 
 ### FR-003 — The system learns from what happened, and only from what a person confirmed
 
@@ -119,7 +119,7 @@ not two systems.**
 - The parity MUST be checked by a machine, on every push.
 - Checks: the scenario of the parity runs in both places; a push that
   breaks the parity does not go green.
-- Wave: **W4**. Criterion: **C9**.
+- Wave: **W6**. Criterion: **C9**.
 
 ### FR-006 — The system develops itself
 
@@ -136,7 +136,7 @@ lessons MUST be its lessons, and its checks MUST be its verdict.**
 - Checks: the gate of the registry proves that the work of the repository
   was planned and verified by the system; `aipdlc plan` prints the plan of
   the waves.
-- Wave: **W3**. Criterion: **C8**.
+- Wave: **W1**. Criterion: **C8**.
 
 ### FR-007 — The system reads only what is relevant, and the context stays clean
 
@@ -180,7 +180,7 @@ Therefore:
   compaction of a run is restored without a loss; the quality of the
   result with compaction is not worse than without it by a bound that is
   written down.
-- Wave: **W7** (new — see below).
+- Wave: **W3**.
 
 ### FR-008 — The system knows what it costs, and it knows whether it got better
 
@@ -201,7 +201,7 @@ numbers and not by the feeling of the person.**
 - Checks: the run carries its measurement; the forecast comes from the
   history of the real runs; a comparison of two ways of doing a task is
   reproducible.
-- Wave: **W7** (new).
+- Wave: **W3**.
 
 ### FR-009 — The system is ready for the models of tomorrow
 
@@ -221,7 +221,7 @@ system.**
 - Checks: the core of the system does not name a model; a task runs with
   two different models without a change of the code of the system; the
   verdict of the two is comparable.
-- Wave: **W6** (with the peers).
+- Wave: **W7**.
 
 ### FR-010 — The system is observed, and the observation is a work item
 
@@ -337,6 +337,144 @@ acceptance criterion without a check is not met.
 
 - Wave: **W0**.
 - Criterion: **C18**.
+
+### FR-016 — The system does one engineering cycle completely before it does many
+
+**The system MUST be able to carry one requirement from its wording to
+the evidence of its doing — plan, execution, verification, evidence,
+approval — on one machine, with no paid service and no cluster.**
+
+The first result of the system is not a set of capabilities. It is one
+thing that works.
+
+- The whole cycle MUST run without a paid service: no tracker, no
+  cloud model, no commercial CI is needed for it.
+- The system MUST work without an AI model as well: the project, the
+  requirements, the process, the checks and the audit are the system,
+  and the model extends it.
+- The result of the cycle MUST be evidence: what was done, how it was
+  checked, and by whom it was approved.
+
+**Checks:** the cycle runs on a machine with no cluster and no paid
+service; the result of the cycle carries its evidence; the absence of a
+model leaves the manual process available.
+
+- Wave: **W1**.
+- Criterion: **C19**.
+
+### FR-017 — The autonomy of the system is a matrix, and the risk decides the row
+
+**The system MUST NOT have a single switch of autonomy. Every capability
+MUST have its own policy, and the policy of an operation MUST be decided
+by the risk of that operation.**
+
+The risk of an operation is the ambiguity of the task, the potential
+harm, how easily the action can be undone, how well the assumptions are
+checked, the confirmed competence of the executor, the reliability of the
+configuration of model, tools and environment, and whether an independent
+way to verify the result exists.
+
+- The change of a critical file, the merge of a change, the change of
+  the security policy and the release into production MUST be approvals
+  of a person, and the approval MUST be a decision that is written down.
+- A strong model MUST NOT get unlimited rights by itself, and a strong
+  specialist MUST NOT have to pass the same approval twice.
+- The system MUST say why it chose the executor, why it limited the
+  autonomy, and why it did not recommend a change.
+
+**Checks:** every capability has its own policy; the policy of an
+operation is a function of the risk of the operation; the explanation of
+the choice is written down.
+
+- Wave: **W2**.
+- Criteria: **C20, C21**.
+
+### FR-018 — The system stands on the work of others, and does not replace it
+
+**The system MUST NOT build its own answer to the infrastructure of an
+organization. It MUST connect what is there, and it MUST work without
+any of it.**
+
+The boundaries: the source code belongs to Git and its hosts; the tasks
+to the tracker or to the built-in module of the system; the pipeline to
+the CI of the organization; the code to the IDE, the language servers
+and the analyzers; the models to their providers; the observation to
+OpenTelemetry, Prometheus and Grafana; the deployment to Kubernetes,
+Docker and the platforms of the cloud.
+
+- The base installation MUST be useful without any paid dependency: the
+  projects, the requirements, the tasks, the process, the execution, the
+  checks, the evidence, the policies, the storage and the panel.
+- The system MUST work when the integrations are absent, and it MUST say
+  which one is absent.
+- Every extension MUST have a versioned contract: the capabilities, the
+  permissions, the rules of failure, the idempotency, the audit, and the
+  compatibility with the versions of the core.
+- The complexity MUST grow with the need: one machine, then a team, then
+  the integrated engineering environment, then the organizational
+  platform — and the step from one to the next MUST NOT require a
+  different product.
+
+**Checks:** the system works with no integration at all; the absent
+integration is said; every extension has a versioned contract; the
+migration from one level to the next is a configuration and not a
+rewrite.
+
+- Wave: **W6**.
+- Criterion: **C22**.
+
+### FR-019 — The state of the readiness of a product is told, with what is proved and what is not
+
+**The system MUST distinguish what is proved from what is merely claimed,
+and it MUST say which checks are missing.**
+
+A prototype that can be clicked is not a product that is ready. The
+system MUST be able to tell a person that the prototype is ready for a
+demonstration and that the integration is not checked, the security is
+not assessed, the load is not tested and the model of the operation is
+not designed — and the statement MUST be bound to the evidence and to
+the checks that are absent.
+
+- The states of the readiness MUST be configurable by the kind of the
+  product and its risks: an internal prototype and a financial system
+  do not carry the same requirements.
+- The system MUST NOT let a claim of readiness stand without the checks
+  that prove it.
+- The system MUST be able to say which checks are missing, and not only
+  which ones passed.
+
+**Checks:** the state of the readiness names the checks that are
+missing; a state of the readiness without the checks is not accepted.
+
+- Wave: **W7**.
+- Criterion: **C23**.
+
+### FR-020 — The system measures the result, and not the amount of the work
+
+**The system MUST measure the outcome of the engineering, and it MUST
+NOT measure the amount of the AI work as the success of the
+engineering.**
+
+The measures of the outcome: the time from the idea to the result, the
+time of the work itself, the time the work waits, the rework, the
+defects that reach the user, the rate of the changes that cause trouble,
+the latency of the review, the cost of one accepted result, and the
+business result itself.
+
+- The measures MUST NOT be read apart: the time of the feature falling
+  is not a success when the quality and the cost of the support have
+  become much worse.
+- Every significant change of the process MUST have a baseline, an
+  expected effect and a way to check it.
+- The system MUST be able to say that the use of AI did not pay, and it
+  MUST be able to recommend not using it.
+
+**Checks:** the measures of the outcome are in the system; the comparison
+of two ways of working is reproducible; the system can say that the use
+of AI did not pay.
+
+- Wave: **W3**.
+- Criterion: **C24**.
 
 ### FR-015 — The system is one product in any environment
 
@@ -462,8 +600,14 @@ bound that is written down; the tokens are fewer. *(FR-007, FR-008)*
 | C16 | The team mode is the same product, not a second one | FR-012 | the same contract in both modes | **open** |
 | C17 | The state of the machine survives a crash and a concurrent writer | FR-013 | the registry under a crash | **open** |
 | C18 | Every acceptance criterion is bound to a check that runs | FR-014 | the verdict names the criterion | **open** |
+| C19 | One engineering cycle runs completely without a paid service | FR-016 | the cycle runs alone | **open** |
+| C20 | The autonomy is a matrix, and the risk decides the row | FR-017 | the policy of an operation | **open** |
+| C21 | The execution is isolated, and it can be called off | FR-017 | the whole tree of processes stops | **open** |
+| C22 | The system stands on the work of others and works without them | FR-018 | the system works with no integration | **open** |
+| C23 | The state of the readiness names the checks that are missing | FR-019 | the missing checks are named | **open** |
+| C24 | The system measures the result, and not the amount of the work | FR-020 | the measures of the outcome | **open** |
 
-Four are closed. Fourteen are open, and they are in eight waves.
+Four are closed. Twenty are open, and they are in eight waves.
 
 ---
 
