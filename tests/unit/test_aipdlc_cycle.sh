@@ -78,6 +78,32 @@ export AIPDLC_ROOT="$TREE"
 export AIPDLC_HARNESS="$TREE/harness.sh"
 CORE="$PROJECT_ROOT/core/bin/aipdlc"
 
+# The core is built if it is not there.
+#
+# The test of the cycle is a test of the core, and a test that needs a
+# binary that somebody else built is a test that fails on a machine that
+# has not been prepared. The build is quick and the test builds it.
+if [ ! -x "$CORE" ]; then
+  if ! command -v go >/dev/null 2>&1; then
+    # The machine has no toolchain of Go.
+    #
+    # The test of the cycle is a test of the core of the system, and the
+    # core of the system is Go. A machine with no Go cannot run it —
+    # and the tests of the core run in their own job, where the
+    # toolchain is there. The skip is said, and it is not a pass.
+    echo "  ⚠ the toolchain of Go is not here — the test of the cycle is skipped"
+    echo ""
+    echo "Results: 0 passed, 0 failed, 1 skipped"
+    echo "⚠️ The test of the cycle is skipped"
+    exit 0
+  fi
+  echo "  … the core of the system is being built"
+  if ! (cd "$PROJECT_ROOT/core" && go build -o bin/aipdlc ./cmd/aipdlc); then
+    echo "  ❌ the core of the system does not build"
+    exit 1
+  fi
+fi
+
 if [ ! -x "$CORE" ]; then
   echo "  ❌ the core of the system is not built: $CORE"
   exit 1

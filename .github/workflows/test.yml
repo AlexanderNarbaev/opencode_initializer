@@ -28,13 +28,49 @@ jobs:
           command -v jq >/dev/null 2>&1 || (sudo -n apt-get update -qq && sudo -n apt-get install -y -qq jq) || echo "jq not installable; tests will report if they need it"
           node --version || true
 
+      # The core of the system is Go, and the test of the cycle is a test
+      # of the core: the core is built here, and the test of the cycle
+      # runs it.
+      #
+      # GitHub-only: actions/setup-go downloads the toolchain from
+      # go.dev, and the act-based GitVerse runner has no route to that
+      # host. GitHub is the authoritative gate.
+      - name: The core of the system
+        if: github.server_url == 'https://github.com'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: "1.26"
+
       # Run through the master runner: privilege sandbox (PATH shims) plus a
       # per-test timeout, exactly like a local `bash tests/run_tests.sh`.
       - name: Run unit tests
         env:
           TEST_TIMEOUT: "600"
         run: bash tests/run_tests.sh --section unit
-  
+
+  # The tests of the core of the system.
+  #
+  # The core is Go, and its tests were never run by the pipeline: the
+  # unit job ran the shell tests, and the Go tests of the core stayed
+  # on the machine of the person. A test that nobody runs is a promise
+  # and not a check.
+  core-tests:
+    # GitHub-only: the toolchain of Go comes from go.dev, and the
+    # act-based GitVerse runner has no route to that host.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: "1.26"
+      - name: The tests of the core
+        run: |
+          cd core
+          go vet ./...
+          go test ./... -count=1
+
   integration-tests:
     runs-on: ubuntu-latest
     needs: unit-tests
