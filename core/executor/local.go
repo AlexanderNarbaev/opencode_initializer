@@ -87,6 +87,13 @@ type LocalExecutor struct {
 	// knows, and the agent of a task runs by one route.
 	Route string
 
+	// Events says that the harness is asked for the events of the run.
+	//
+	// The events carry the usage of the model when the model says it,
+	// and the usage is the honest number: the machine counts the
+	// characters only when the harness says nothing.
+	Events bool
+
 	// OnStart is called when the attempt begins, with the place the work
 	// happens in.
 	//
@@ -209,6 +216,27 @@ func (e *LocalExecutor) Run(request Request) (Result, error) {
 	if code != 0 {
 		run.Status = "failed"
 	}
+
+	// The volume of the work is written down with the attempt.
+	//
+	// The cost of the work is read out of the volume, and a work whose
+	// volume is not known cannot be compared with another work. The
+	// number says where it came from: the harness of the machine said
+	// it, or the machine counted it.
+	usage := UsageOf(prompt, output, e.Events)
+	run.TokensIn = usage.TokensIn
+	run.TokensOut = usage.TokensOut
+	run.UsageMeasured = usage.Measured
+
+	// The price of the model is written down with the attempt.
+	//
+	// The price of a model changes, and the cost of a work of last
+	// month is the price of that month: the price is written down with
+	// the work, and not read out of the registry at the moment of the
+	// report.
+	price, currency := priceOf(run.Model, e.Route)
+	run.CostPer1k = price
+	run.Currency = currency
 
 	result := Result{
 		Run:      run,

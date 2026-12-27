@@ -361,3 +361,129 @@ type Forges struct {
 	Version string  `json:"version"`
 	Forges  []Forge `json:"forges"`
 }
+
+// Release is a task.
+//
+// Not a button and not a ritual: the release is the same work of the
+// machine as everything else — a requirement, criteria that say what
+// "done" means, an attempt, evidence, and a person who accepted it.
+//
+// What is different is that the release carries what goes out into the
+// world, and that what goes out can be taken back.
+type Release struct {
+	ID string `json:"id"`
+
+	// Title is what goes out, in one line.
+	Title string `json:"title"`
+
+	// Description is the whole of it.
+	Description string `json:"description,omitempty"`
+
+	// Version is the version of the thing that goes out.
+	Version string `json:"version,omitempty"`
+
+	// Status is where the release is.
+	Status string `json:"status"`
+
+	// Artifacts are the things that go out.
+	//
+	// The digest of each of them says what it is, and the attestation
+	// of the release says that these are the ones that were checked.
+	Artifacts []ReleaseArtifact `json:"artifacts"`
+
+	// TaskRefs are the tasks the release carries.
+	TaskRefs []string `json:"task_refs,omitempty"`
+
+	// RequirementRef is the requirement the release carries.
+	RequirementRef string `json:"requirement_ref,omitempty"`
+
+	// RunRef is the attempt the release came from.
+	RunRef string `json:"run_ref,omitempty"`
+
+	// ApprovalRef is the decision of the person about the release.
+	//
+	// Nothing goes out without it.
+	ApprovalRef string `json:"approval_ref,omitempty"`
+
+	// Attestation is the statement that what goes out is what was
+	// checked.
+	Attestation *Attestation `json:"attestation,omitempty"`
+
+	// Rollback is how the release is taken back.
+	Rollback *Rollback `json:"rollback,omitempty"`
+
+	CreatedAt  string `json:"created_at,omitempty"`
+	ReleasedAt string `json:"released_at,omitempty"`
+}
+
+// ReleaseArtifact is one thing that goes out.
+type ReleaseArtifact struct {
+	// Name is the name of the thing.
+	Name string `json:"name"`
+
+	// Digest is the digest of the thing.
+	//
+	// The digest says what it is, and the attestation of the release
+	// says that the things that were checked are the things that go
+	// out.
+	Digest string `json:"digest"`
+
+	// Bytes is the size of the thing.
+	Bytes int64 `json:"bytes,omitempty"`
+
+	// Kind is what kind of thing it is: image, archive, package, report.
+	Kind string `json:"kind,omitempty"`
+
+	// Signature is the signature of the thing, when it is signed.
+	Signature string `json:"signature,omitempty"`
+}
+
+// Attestation is the statement that what goes out is what was checked.
+//
+// The attestation is the answer to the question "how do we know that
+// this is the thing we checked": the digest of the whole set, the checks
+// that verified it, and the evidence behind it.
+type Attestation struct {
+	// SubjectDigest is the digest of the whole set of things that go
+	// out.
+	SubjectDigest string `json:"subject_digest,omitempty"`
+
+	// VerifiedBy are the checks that verified the things that go out.
+	VerifiedBy []string `json:"verified_by,omitempty"`
+
+	// EvidenceRefs are the evidence of the release.
+	EvidenceRefs []string `json:"evidence_refs,omitempty"`
+
+	// MadeAt is when the attestation was made.
+	MadeAt string `json:"made_at,omitempty"`
+
+	// By is who made the attestation.
+	By string `json:"by,omitempty"`
+}
+
+// Rollback is how the release is taken back.
+//
+// The release that nobody could take back is the release that nobody
+// should have made.
+type Rollback struct {
+	// Method is how it is taken back: the previous version, the previous
+	// digest, a revert.
+	Method string `json:"method,omitempty"`
+
+	// Ref is what it is taken back to.
+	Ref string `json:"ref,omitempty"`
+
+	// Command is the command that takes it back, when the taking back
+	// is a command.
+	Command string `json:"command,omitempty"`
+}
+
+// The states of a release.
+const (
+	ReleasePlanned         = "planned"
+	ReleasePreparing       = "preparing"
+	ReleaseAwaitingApprove = "awaiting_approval"
+	ReleaseReleased        = "released"
+	ReleaseRolledBack      = "rolled_back"
+	ReleaseFailed          = "failed"
+)

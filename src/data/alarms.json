@@ -1,0 +1,61 @@
+{
+  "version": "1.0.0",
+  "description": "The rules of the alarms of the machine. A signal is watched, its answer is compared with what is expected, and a degradation opens an incident that names the release — and a task that is in the plan with the other work.",
+  "alarms": [
+    {
+      "id": "AL-AVAILABILITY",
+      "name": "The thing that went out is not there",
+      "kind": "availability",
+      "signal": "http_availability",
+      "expected": "99.9%",
+      "threshold": "99.9%",
+      "severity": "critical",
+      "release_required": true,
+      "enabled": true
+    },
+    {
+      "id": "AL-ERROR-RATE",
+      "name": "The thing that went out fails too often",
+      "kind": "error-rate",
+      "signal": "http_error_rate",
+      "expected": "under 1%",
+      "threshold": "1%",
+      "severity": "high",
+      "release_required": true,
+      "enabled": true
+    },
+    {
+      "id": "AL-LATENCY",
+      "name": "The thing that went out is slow",
+      "kind": "latency",
+      "signal": "http_latency_p99",
+      "expected": "200ms",
+      "threshold": "200ms",
+      "severity": "medium",
+      "release_required": true,
+      "enabled": true
+    },
+    {
+      "id": "AL-SATURATION",
+      "name": "The thing that went out has no room left",
+      "kind": "saturation",
+      "signal": "container_cpu_saturation",
+      "expected": "under 70%",
+      "threshold": "70%",
+      "severity": "medium",
+      "release_required": false,
+      "enabled": true
+    },
+    {
+      "id": "AL-CORRECTNESS",
+      "name": "The thing that went out is wrong",
+      "kind": "correctness",
+      "signal": "contract_violation",
+      "expected": "none",
+      "threshold": "any",
+      "severity": "critical",
+      "release_required": true,
+      "enabled": true
+    }
+  ]
+}

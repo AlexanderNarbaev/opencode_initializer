@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/release.schema.json",
+  "title": "A release of the work",
+  "description": "A release is a task.\n\nNot a button and not a ritual: the release is the same work of the machine as everything else — a requirement, criteria that say what \"done\" means, an attempt, evidence, and a person who accepted it. What is different is that the release carries what goes out into the world, and that what goes out can be taken back.\n\nThe contract of a release says what goes out, who accepted it, and how it is taken back. The release that nobody took back is the release that nobody could.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "status", "artifacts"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^REL-[0-9A-Za-z._-]+$",
+      "description": "The identity of the release."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What goes out, in one line."
+    },
+    "description": {
+      "type": "string",
+      "description": "The whole of it."
+    },
+    "version": {
+      "type": "string",
+      "description": "The version of the thing that goes out."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["planned", "preparing", "awaiting_approval", "released", "rolled_back", "failed"],
+      "description": "Where the release is. \"awaiting_approval\" is the state of the release that is proved and waits for a person: it is not \"released\", and the forecast of the machine does not count it."
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "digest"],
+        "properties": {
+          "name": { "type": "string", "description": "The name of the thing that goes out." },
+          "digest": { "type": "string", "description": "The digest of the thing that goes out." },
+          "bytes": { "type": "integer", "description": "The size of the thing." },
+          "kind": { "type": "string", "description": "What kind of thing it is: image, archive, package, report." },
+          "signature": { "type": "string", "description": "The signature of the thing, when it is signed." }
+        }
+      },
+      "description": "The things that go out. The digest of each of them says what it is, and the attestation of the release says that these are the ones that were checked."
+    },
+    "task_refs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The tasks the release carries."
+    },
+    "requirement_ref": {
+      "type": "string",
+      "description": "The requirement the release carries."
+    },
+    "run_ref": {
+      "type": "string",
+      "description": "The attempt the release came from."
+    },
+    "approval_ref": {
+      "type": "string",
+      "description": "The decision of the person about the release. Nothing goes out without it."
+    },
+    "attestation": {
+      "type": "object",
+      "description": "The attestation of the release — the statement that what goes out is what was checked.",
+      "additionalProperties": false,
+      "properties": {
+        "subject_digest": {
+          "type": "string",
+          "description": "The digest of the whole set of things that go out."
+        },
+        "verified_by": {
+          "type": "string",
+          "description": "The checks that verified the things that go out."
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The evidence of the release."
+        },
+        "made_at": { "type": "string", "description": "When the attestation was made." },
+        "by": { "type": "string", "description": "Who made the attestation." }
+      }
+    },
+    "rollback": {
+      "type": "object",
+      "description": "How the release is taken back.",
+      "additionalProperties": false,
+      "properties": {
+        "method": { "type": "string", "description": "How it is taken back: the previous version, the previous digest, a revert." },
+        "ref": { "type": "string", "description": "What it is taken back to." },
+        "command": { "type": "string", "description": "The command that takes it back, when the taking back is a command." }
+      }
+    },
+    "created_at": { "type": "string", "description": "When the release was written down." },
+    "released_at": { "type": "string", "description": "When the release went out." }
+  }
+}

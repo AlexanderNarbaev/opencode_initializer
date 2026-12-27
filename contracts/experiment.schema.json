@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/experiment.schema.json",
+  "title": "An experiment of the ways of working",
+  "description": "An experiment compares two ways of working.\n\nThe comparison is not a feeling and not an anecdote: it is the same work, done two ways, measured the same way, with the difference written down. The verdict says which way won and by how much — and it says when the difference is inside the noise, because a difference that is inside the noise is not a difference.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "variants", "cases", "runs"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^EXP-[0-9A-Za-z._-]+$",
+      "description": "The identity of the experiment."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of the experiment, as the person wrote it."
+    },
+    "variants": {
+      "type": "array",
+      "description": "The ways the work is done.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string", "description": "The identity of the way." },
+          "name": { "type": "string", "description": "The name of the way, as the person wrote it." },
+          "model": { "type": "string", "description": "The model that thinks." },
+          "executor": { "type": "string", "description": "The place the work is done: local or k8s." },
+          "harness": { "type": "string", "description": "The program that does the work." },
+          "profile": { "type": "string", "description": "The profile of the harness." }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "description": "The work itself. The same work for every way.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": { "type": "string", "description": "The identity of the case." },
+          "title": { "type": "string", "description": "What the work is." },
+          "description": { "type": "string", "description": "The whole of it." },
+          "acceptance": { "type": "array", "items": { "type": "string" }, "description": "What \"done\" means." },
+          "checks": { "type": "array", "items": { "type": "string" }, "description": "The verifications that guard the work." }
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "description": "What came of every case in every way.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["case_ref", "variant_ref", "outcome"],
+        "properties": {
+          "case_ref": { "type": "string", "description": "The case the run is of." },
+          "variant_ref": { "type": "string", "description": "The way the run is of." },
+          "outcome": {
+            "type": "object",
+            "description": "What came of the work: was it accepted, how long it took and what it cost.",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "description": "When the experiment was written down."
+    }
+  }
+}

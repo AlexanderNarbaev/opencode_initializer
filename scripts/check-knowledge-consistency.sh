@@ -90,6 +90,8 @@ requirements = read_jsonl(knowledge / "requirements.jsonl")
 evidence = read_jsonl(knowledge / "evidence.jsonl")
 approvals = read_jsonl(knowledge / "approvals.jsonl")
 pull_requests = read_jsonl(knowledge / "pull-requests.jsonl")
+experiments = read_jsonl(knowledge / "experiments.jsonl")
+releases = read_jsonl(knowledge / "releases.jsonl")
 
 # The identities do not repeat.
 for name, rows in (("task", tasks), ("incident", incidents),
@@ -216,6 +218,50 @@ for row in pull_requests:
     if row.get("status") in ("ready", "merged") and not ref:
         problems.append(f"the pull request {pid} is {row.get('status')} and nobody accepted it")
 
+# The experiments compare ways that exist.
+#
+# The run of an experiment names the way and the case, and both must be
+# there: a run of a way that is not in the experiment is a number that
+# belongs to nothing.
+for row in experiments:
+    eid = row.get("id", "?")
+    if not row.get("name"):
+        problems.append(f"the experiment {eid} has no name")
+    variants = {v.get("id") for v in row.get("variants", [])}
+    cases = {c.get("id") for c in row.get("cases", [])}
+    if not variants:
+        problems.append(f"the experiment {eid} has no ways of working")
+    for run in row.get("runs", []):
+        if run.get("variant_ref") not in variants:
+            problems.append(
+                f"the experiment {eid} has a run of the way {run.get('variant_ref')}, which is not there")
+        if run.get("case_ref") not in cases and cases:
+            problems.append(
+                f"the experiment {eid} has a run of the case {run.get('case_ref')}, which is not there")
+
+# The releases that went out were approved by a person.
+#
+# Nothing goes out without a person, and the release says who accepted
+# it: a release that went out and carries no approval is a release that
+# went out on its own.
+for row in releases:
+    rid = row.get("id", "?")
+    if not row.get("title"):
+        problems.append(f"the release {rid} has no title")
+    if not row.get("artifacts"):
+        problems.append(f"the release {rid} carries nothing that goes out")
+    for artifact in row.get("artifacts", []):
+        if not artifact.get("name"):
+            problems.append(f"the release {rid} carries a thing without a name")
+        if not artifact.get("digest"):
+            problems.append(f"the thing of the release {rid} has no digest")
+    if row.get("status") in ("released", "rolled_back") and not row.get("approval_ref"):
+        problems.append(f"the release {rid} is {row.get('status')} and nobody accepted it")
+    if row.get("status") == "released" and not row.get("rollback"):
+        problems.append(f"the release {rid} went out and has no way back written down")
+    if row.get("status") == "rolled_back" and not row.get("rollback"):
+        problems.append(f"the release {rid} was taken back and the way back is not written down")
+
 # The checklists are valid files.
 rules_dir = knowledge / "rules"
 if rules_dir.is_dir():
@@ -237,7 +283,8 @@ for problem in problems:
 print(f"  ok   {len(tasks)} task(s), {len(incidents)} incident(s), "
       f"{len(candidates)} candidate(s), {len(entries)} lesson(s), {len(rules)} rule(s), "
       f"{len(requirements)} requirement(s), {len(evidence)} evidence(s), "
-      f"{len(approvals)} approval(s), {len(pull_requests)} pull request(s)")
+      f"{len(approvals)} approval(s), {len(pull_requests)} pull request(s), "
+      f"{len(experiments)} experiment(s), {len(releases)} release(s)")
 raise SystemExit(1 if problems else 0)
 PYCHECK
 py_status=$?

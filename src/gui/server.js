@@ -134,6 +134,15 @@ function readAipdlcPullRequests() {
   return readJsonl(path.join(projectRoot(), 'knowledge', 'pull-requests.jsonl'));
 }
 
+// The releases of the machine.
+//
+// A release is a task: the same work of the machine as everything else.
+// What is different is that it carries what goes out into the world, and
+// that what goes out can be taken back.
+function readAipdlcReleases() {
+  return readJsonl(path.join(projectRoot(), 'knowledge', 'releases.jsonl'));
+}
+
 // The work that is running now.
 //
 // The person of the machine must be able to stop the work at any moment:
@@ -618,6 +627,7 @@ const server = http.createServer((req, res) => {
       approvals: readAipdlcApprovals(),
       pullRequests: readAipdlcPullRequests(),
       running: readAipdlcRunning(),
+      releases: readAipdlcReleases(),
     });
     return;
   }

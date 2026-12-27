@@ -120,6 +120,21 @@
       },
       "description": "The conditions that say the work is done, each bound to a check that can be run. The verdict names the criterion that each check proved."
     },
+    "incident_ref": {
+      "type": "string",
+      "description": "The incident the work came from.\n\nThe alarm of the watch becomes a task, and the task names the incident it came\nfrom: the work of the fix is tied to the thing that broke."
+    },
+    "release_ref": {
+      "type": "string",
+      "description": "The release the work is about."
+    },
+    "acceptance_notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "What the work of the task is about, in words. The notes are for the person who reads the task: they say why the task is there, and what the machine thought about it."
+    },
     "approval_ref": {
       "type": "string",
       "description": "The decision of the person about the work. The task is not done until the person has accepted it: a task that waits for a person is not done, and the forecast of the machine does not count it."

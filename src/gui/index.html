@@ -203,6 +203,10 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <h3>Did the Machine Pay</h3>
     <div id="aipdlc-measure">Loading...</div>
   </div>
+  <div class="card">
+    <h3>What Goes Out Into the World</h3>
+    <div id="aipdlc-releases">Loading...</div>
+  </div>
 </div>
 
 <div class="section" id="model-manager">
@@ -426,7 +430,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();loadAipdlcMeasure();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();loadAipdlcMeasure();loadAipdlcReleases();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -972,6 +976,44 @@ function secondsOf(seconds){
   return Math.floor(seconds/86400)+' day(s)';
 }
 
+// What goes out into the world.
+//
+// A release is a task: the same work of the machine as everything else.
+// The person of the machine sees here what went out, whether it was
+// proved, who accepted it, and whether it can be taken back — the
+// release that nobody could take back is the release that nobody should
+// have made.
+async function loadAipdlcReleases(){
+  try{
+    const d=await fetch(API+'/aipdlc/cycle').then(r=>r.json());
+    const list=d.releases||[];
+    if(!list.length){
+      document.getElementById('aipdlc-releases').innerHTML=
+        '<div class="small">Nothing has gone out into the world yet.</div>';
+      return;
+    }
+    const rows=list.slice(-20).map(r=>{
+      const state=r.status==='released'
+        ?'<span class="badge badge-ok">released</span>'
+        :'<span class="badge badge-warn">'+esc(r.status||'planned')+'</span>';
+      const artifacts=(r.artifacts||[]).length;
+      const back=r.rollback?'the way back is written down':'THE WAY BACK IS NOT WRITTEN DOWN';
+      const who=r.approval_ref?'accepted':'waits for a person';
+      return `<tr><td>${state}</td><td><span class="small">${esc(r.id||'')}</span></td>`+
+        `<td>${esc(r.title||'')}</td>`+
+        `<td><span class="small">${artifacts} thing(s)</span></td>`+
+        `<td><span class="small">${who}</span></td>`+
+        `<td><span class="small">${esc(back)}</span></td></tr>`;
+    }).join('');
+    document.getElementById('aipdlc-releases').innerHTML=
+      '<table><thead><tr><th>State</th><th>#</th><th>What went out</th><th>Things</th><th>Who accepted</th><th>The way back</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-releases').innerHTML=
+      '<div class="small">The releases could not be read.</div>';
+  }
+}
+
 async function loadAipdlcChecklist(){
   try{
     const d=await fetch(API+'/aipdlc/checklist').then(r=>r.json());
@@ -1345,7 +1387,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();loadAipdlcMeasure();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();loadAipdlcMeasure();loadAipdlcReleases();
 setInterval(loadOverview,15000);
 </script>
 </body>

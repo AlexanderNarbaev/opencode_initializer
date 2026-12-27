@@ -122,6 +122,20 @@ func costsOf(s *store.Store) map[string]measure.Cost {
 		}
 		cost := out[run.TaskRef]
 		cost.Seconds += secondsBetween(run.StartedAt, run.FinishedAt)
+		cost.TokensIn += run.TokensIn
+		cost.TokensOut += run.TokensOut
+
+		// The money is the volume of the work times the price of the
+		// model.
+		//
+		// The price is written down with the attempt: the price of a
+		// model changes, and the cost of a work of last month is the
+		// price of that month.
+		if run.CostPer1k > 0 {
+			tokens := float64(run.TokensIn+run.TokensOut) / 1000.0
+			cost.Money += tokens * run.CostPer1k
+			cost.Currency = run.Currency
+		}
 		out[run.TaskRef] = cost
 	}
 	return out

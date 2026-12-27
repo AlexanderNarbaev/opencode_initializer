@@ -258,6 +258,43 @@ of the organization. A machine with **no** forge at all is still a
 machine that makes the work — it prints what the person of the machine
 must do by hand.
 
+## The release
+
+**A release is a task.** Not a button and not a ritual: the same work of
+the machine as everything else — a requirement, criteria that say what
+"done" means, an attempt, evidence, and a person who accepted it.
+
+What is different is that the release carries **what goes out into the
+world**, and that what goes out can be **taken back**.
+
+```bash
+aipdlc release prepare --title "The release of the week" \
+  --version 1.2.3 --artifacts "dist/the-image.tar.gz,dist/the-sbom.json" \
+  --rollback-method previous-version --rollback-ref 1.2.2
+```
+
+The release carries three things:
+
+| What | What it says |
+|---|---|
+| the artifact | what goes out, with the digest that says what it is |
+| the attestation | the statement that what goes out is what was checked: the digest of the whole set, the checks that verified it, the evidence behind it |
+| the rollback | how it is taken back — and the release that has none says so |
+
+The attestation is checked against the **file**, and not against the
+record: a thing that changed after the attestation was not checked, and
+the release says so.
+
+```bash
+aipdlc release verify                     # are the things the ones that were checked?
+aipdlc release approve --by "the person"  # nothing goes out without a person
+aipdlc release rollback --by "the person" # and it can be taken back
+```
+
+**The release that nobody could take back is the release that nobody
+should have made**, and the machine says it *before* the release goes
+out — not after the incident.
+
 ## Did the machine pay
 
 ```bash

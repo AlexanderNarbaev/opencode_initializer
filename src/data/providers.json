@@ -13,7 +13,8 @@
         "opencode",
         "xai",
         "minimax"
-      ]
+      ],
+      "cost_per_1k": 0.00014
     },
     "opencode": {
       "model": "opencode-go",
@@ -27,7 +28,8 @@
         "zai",
         "minimax"
       ],
-      "retired": true
+      "retired": true,
+      "cost_per_1k": 0.0
     },
     "zai": {
       "model": "glm-5.2",
@@ -41,7 +43,8 @@
       "fallback": [
         "deepseek",
         "opencode"
-      ]
+      ],
+      "cost_per_1k": 0.0006
     },
     "openrouter": {
       "model": "auto",
@@ -53,7 +56,8 @@
       "fallback": [
         "deepseek",
         "zai"
-      ]
+      ],
+      "cost_per_1k": 0.0
     },
     "xai": {
       "model": "grok-4.3",
@@ -65,7 +69,8 @@
       "fallback": [
         "deepseek",
         "zai"
-      ]
+      ],
+      "cost_per_1k": 0.0002
     },
     "mimo": {
       "model": "mimo-v2.5",
@@ -78,7 +83,8 @@
         "deepseek",
         "zai"
       ],
-      "retired": true
+      "retired": true,
+      "cost_per_1k": 0.0
     },
     "minimax": {
       "model": "MiniMax-M3",
@@ -91,7 +97,8 @@
       "fallback": [
         "deepseek",
         "zai"
-      ]
+      ],
+      "cost_per_1k": 0.0
     },
     "openai": {
       "model": "gpt-5.5",
@@ -104,7 +111,8 @@
       "fallback": [
         "deepseek",
         "zai"
-      ]
+      ],
+      "cost_per_1k": 0.00025
     },
     "anthropic": {
       "model": "claude-opus-4.8",
@@ -289,7 +297,8 @@
       ],
       "api_key_env": "MINIMAX_API_KEY",
       "prepaid": true,
-      "description": "MiniMax coding token plan (prepaid subscription)"
+      "description": "MiniMax coding token plan (prepaid subscription)",
+      "cost_per_1k": 0.0
     },
     "xiaomi-token-plan-sgp": {
       "models": [
@@ -299,7 +308,8 @@
       "api_key_env": "XIAOMI_TOKEN_PLAN_SGP_API_KEY",
       "prepaid": true,
       "configured": false,
-      "description": "Xiaomi MiMo token plan, Singapore region"
+      "description": "Xiaomi MiMo token plan, Singapore region",
+      "cost_per_1k": 0.0
     }
   }
 }

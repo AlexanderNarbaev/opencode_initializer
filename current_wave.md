@@ -50,7 +50,9 @@ is a code generator with a test suite.
 | **W0** — integrity and architecture | C15, C16, C17, C18 | **in progress** — the verdict, the keys and the pipeline of the local path are fixed |
 | **W1** — the complete local loop | C8, C19 | **in progress** — the cycle runs end to end and the work leaves the machine as a pull request; the same protocol in the other environments is not yet proven |
 | **W2** — reliable execution and governance | C20, C21 | **in progress** — the rights of the machine are a configuration and the work can be stopped; the limits of the network and the resources are not yet the limits of a container |
-| **W3** — evidence, evaluation and economics | C11, C12, C24 | **in progress** — the outcome of the work is measured and the machine can say that it did not pay; the comparison of two ways of working is not yet reproducible |
+| **W3** — evidence, evaluation and economics | C11, C12, C24 | **in progress** — the outcome is measured, the machine can say that it did not pay, and the comparison of two ways of working says who won and whether the difference is real; the cost in money of a prepaid plan is still zero |
+| **W4** — release and deployment | C5 | **in progress** — the release is a task with the attestation and the way back; the release does not yet go out by itself |
+| **W5** — production operations and learning | C6, C7, C10 | **in progress** — the watch opens an incident that names the release and an alarm that becomes a task; the observation of a running release is not yet automatic |
 | **W4** — release and deployment | C5 | not started |
 | **W5** — production operations and learning | C6, C7, C10 | not started |
 | **W6** — distributed and team engineering | C8, C9, C13, C14, C22 | not started |
@@ -130,6 +132,22 @@ executors and several people, it must do **one** thing properly.
 - [x] **The forge opens the pull request (W2):** the system does not
       build a forge; the forge of the organization opens the pull request
       that the system made. A machine with no forge still makes the work.
+- [x] **The release is a task (W4):** the same work of the machine as
+      everything else, and what is different is that it carries what
+      goes out into the world — the artifact with its digest, the
+      attestation that says what was checked, and the way back. The
+      attestation is checked against the file, and not against the
+      record. The release that nobody could take back is refused before
+      it goes out.
+- [x] **The watch of what went out (W5):** a signal is watched, the
+      answer is compared with what was expected, and a degradation opens
+      an incident that names the release — and an alarm that becomes a
+      task in the plan with the other work. The rules of the alarms are
+      in the registry of the machine.
+- [x] **The ways of working are compared (W3):** the same work, done
+      two ways, measured the same way, with the difference written down.
+      The comparison says who won and whether the difference is real: a
+      difference inside the noise is not a difference.
 - [x] **The outcome is measured (W3):** the lead time, the cycle time,
       the review latency, the rework, the defect escape and the cost of
       an outcome — and the machine must be able to say that it did not pay.

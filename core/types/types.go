@@ -77,6 +77,22 @@ type Task struct {
 	// carries, and the verdict says which criterion the check proved.
 	Criteria []AcceptanceCriterion `json:"criteria,omitempty"`
 
+	// IncidentRef is the incident the work came from.
+	//
+	// The alarm of the watch becomes a task, and the task names the
+	// incident it came from: the work of the fix is tied to the thing
+	// that broke.
+	IncidentRef string `json:"incident_ref,omitempty"`
+
+	// ReleaseRef is the release the work is about.
+	ReleaseRef string `json:"release_ref,omitempty"`
+
+	// AcceptanceNotes say what the work of the task is about, in words.
+	//
+	// The notes are for the person who reads the task: they say why the
+	// task is there, and what the machine thought about it.
+	AcceptanceNotes []string `json:"acceptance_notes,omitempty"`
+
 	// ApprovalRef is the decision of the person about the work.
 	//
 	// The task is not done until the person has accepted it: a task
@@ -162,6 +178,36 @@ type Run struct {
 
 	// DiffDigest is the digest of the change the work made.
 	DiffDigest string `json:"diff_digest,omitempty"`
+
+	// TokensIn are the tokens the model read, and TokensOut are the
+	// tokens the model wrote.
+	//
+	// The volume of the work is written down with the attempt: the
+	// cost of the work is read out of it, and a work whose cost is not
+	// known cannot be compared with another work.
+	TokensIn int `json:"tokens_in,omitempty"`
+
+	// TokensOut are the tokens the model wrote.
+	TokensOut int `json:"tokens_out,omitempty"`
+
+	// UsageMeasured says where the number of tokens came from.
+	//
+	// "harness" — the harness of the machine said it; "estimated" —
+	// the machine counted the characters and divided by four, and it
+	// says so.
+	UsageMeasured string `json:"usage_measured,omitempty"`
+
+	// CostPer1k is what the model of the attempt cost for a thousand
+	// tokens, in the money of the organization.
+	//
+	// The price is written down with the attempt, and not read out of
+	// the registry at the moment of the report: the price of a model
+	// changes, and the cost of a work of last month is the price of
+	// that month.
+	CostPer1k float64 `json:"cost_per_1k,omitempty"`
+
+	// Currency is the money the cost is in.
+	Currency string `json:"currency,omitempty"`
 }
 
 // Artifact is what a run leaves behind: a diff, a report, a log.
@@ -217,6 +263,50 @@ type Incident struct {
 	ResolvedAt string   `json:"resolved_at,omitempty"`
 	TaskRefs   []string `json:"task_refs,omitempty"`
 	LessonRefs []string `json:"lesson_refs,omitempty"`
+
+	// ReleaseRef is the release the incident is about.
+	//
+	// The observation of a release that degraded opens an incident that
+	// names the release: the incident of a thing that went wrong is the
+	// incident of that thing, and not of the machine in general.
+	ReleaseRef string `json:"release_ref,omitempty"`
+
+	// Observation is what was watched and what was seen.
+	Observation *Observation `json:"observation,omitempty"`
+
+	// Degradation is how the release degraded.
+	//
+	// The degradation is the thing that is worse now than it was
+	// before: the symptom is what the person noticed, and the
+	// degradation is what is actually wrong.
+	Degradation string `json:"degradation,omitempty"`
+}
+
+// Observation is what was watched, and what was seen.
+//
+// The observation is what opened the incident: the signal that was
+// watched, the answer of it, and the threshold that was crossed. An
+// incident that says nothing about what was watched is a story, and a
+// story does not become a lesson.
+type Observation struct {
+	// Kind is the kind of the observation: availability, latency,
+	// error-rate, saturation, correctness.
+	Kind string `json:"kind,omitempty"`
+
+	// Signal is the name of the signal that was watched.
+	Signal string `json:"signal,omitempty"`
+
+	// Observed is what was seen.
+	Observed string `json:"observed,omitempty"`
+
+	// Expected is what was expected.
+	Expected string `json:"expected,omitempty"`
+
+	// Threshold is the threshold that was crossed.
+	Threshold string `json:"threshold,omitempty"`
+
+	// WatchedAt is when the signal was watched.
+	WatchedAt string `json:"watched_at,omitempty"`
 }
 
 // Lesson is what the machine learned. It is proposed after an incident

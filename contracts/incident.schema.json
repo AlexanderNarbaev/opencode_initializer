@@ -42,6 +42,45 @@
       "type": "string",
       "description": "Where it was found: production, staging, local, audit."
     },
+    "release_ref": {
+      "type": "string",
+      "description": "The release the incident is about.\n\nThe observation of a release that degraded opens an incident that names the\nrelease: the incident of a thing that went wrong is the incident of that\nthing, and not of the machine in general."
+    },
+    "observation": {
+      "type": "object",
+      "description": "The observation that opened the incident: what was watched, what was seen, and what was expected.",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "The kind of the observation: availability, latency, error-rate, saturation, correctness."
+        },
+        "signal": {
+          "type": "string",
+          "description": "The name of the signal that was watched."
+        },
+        "observed": {
+          "type": "string",
+          "description": "What was seen."
+        },
+        "expected": {
+          "type": "string",
+          "description": "What was expected."
+        },
+        "threshold": {
+          "type": "string",
+          "description": "The threshold that was crossed."
+        },
+        "watched_at": {
+          "type": "string",
+          "description": "When the signal was watched."
+        }
+      }
+    },
+    "degradation": {
+      "type": "string",
+      "description": "How the release degraded: the thing that is worse now than it was before."
+    },
     "symptom": {
       "type": "string",
       "description": "What was seen."

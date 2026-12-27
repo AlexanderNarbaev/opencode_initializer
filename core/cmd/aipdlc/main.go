@@ -77,6 +77,12 @@ func main() {
 		os.Exit(runRights(args))
 	case "measure":
 		os.Exit(runMeasure(args))
+	case "experiment":
+		os.Exit(runExperiment(args))
+	case "release":
+		os.Exit(runRelease(args))
+	case "watch":
+		os.Exit(runWatch(args))
 	case "sync":
 		os.Exit(runSync(args))
 	case "source":

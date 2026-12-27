@@ -53,6 +53,25 @@ system names that placement.**
 - Checks: `aipdlc release list` names the release and its task; the record
   of the release is in the registry and fits the contract; the panel shows
   the card of the releases.
+
+**What is done (2026-12-27):** the release is a task. It is the same work
+of the machine as everything else — a requirement, criteria that say what
+"done" means, an attempt, evidence, and a person who accepted it. What is
+different is that it carries what goes out into the world: the artifact
+with the digest that says what it is, the attestation that says what was
+checked, and the way back.
+
+The attestation is checked against the **file**, and not against the
+record: a thing that changed after the attestation was not checked, and
+the release says so. Nothing goes out without a person, and the release
+that has no way back written down is refused **before** it goes out — the
+release that nobody could take back is the release that nobody should
+have made.
+
+**What is not done:** the release does not yet go out by itself — the
+place that receives it is named by the person, and the command that
+sends it there is written down with it.
+
 - Wave: **W4**. Criterion: **C5**.
 
 ### FR-002 — The system watches what it released, and the watch opens the incident
@@ -238,6 +257,24 @@ person sees in the plan.**
   alarm in the plan of the system.
 - Checks: a failure that lasts longer than the bound is a task in the
   plan; the rules of the alarms are in the registry.
+
+**What is done (2026-12-27):** the watch of what went out is the same
+work of the machine as everything else. A signal is watched, the answer
+of it is compared with what was expected, and a degradation opens an
+**incident that names the release** — the incident of a thing that went
+wrong is the incident of that thing, and not of the machine in general.
+The incident carries the observation that opened it: what was watched,
+what was seen, and what was expected. An incident that says nothing about
+what was watched is a story, and a story does not become a lesson.
+
+And the alarm **becomes a task**: the work of the fix is in the plan with
+the other work, with an order and a wall, and it names the incident it
+came from and the release that degraded.
+
+**What is not done:** the rules of the alarms are not yet in the registry
+of the machine — the thresholds are given on the command line, and they
+belong in a file that the person of the machine writes.
+
 - Wave: **W5**. Criterion: **C10**.
 
 ### FR-011 — The system works with the products around it

@@ -19,10 +19,12 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 CONTRACTS="$PROJECT_DIR/contracts"
 TYPES="$PROJECT_DIR/core/types/types.go"
-# The types of the core are not in one file: the entities of the
-# engineering cycle live in their own file, and a gate that reads one
-# file does not know about them.
-TYPES_DIR="$PROJECT_DIR/core/types"
+# The types of the core are not in one file and not in one package: the
+# entities of the engineering cycle live in their own file, and the
+# comparison of the ways of working lives in its own package. A gate
+# that reads one file does not know about them.
+TYPES_DIR="$PROJECT_DIR/core"
+CORE_DIR="$PROJECT_DIR/core"
 
 if [ ! -d "$CONTRACTS" ] || [ ! -f "$TYPES" ]; then
   echo "check-contracts: the contracts or the types of the core are not there" >&2
@@ -42,7 +44,7 @@ types_dir = pathlib.Path(sys.argv[3])
 # The whole package of the types is read: the shape of a thing is one,
 # and the shape is written in the file where the thing lives.
 text = types_path.read_text(encoding="utf-8")
-for extra in sorted(types_dir.glob("*.go")):
+for extra in sorted(types_dir.rglob("*.go")):
     if extra.name == types_path.name or extra.name.endswith("_test.go"):
         continue
     text += "\n" + extra.read_text(encoding="utf-8")
@@ -66,6 +68,8 @@ PAIRS = [
     ("pullrequest", "PullRequest"),
     ("rights", "Rights"),
     ("forge", "Forge"),
+    ("experiment", "Experiment"),
+    ("release", "Release"),
 ]
 
 
@@ -81,7 +85,9 @@ def go_fields(struct_name):
     match = re.search(rf"type {struct_name} struct \{{(.*?)\n\}}", text, re.S)
     if not match:
         return None
-    return set(re.findall(r'json:"([a-z_]+)', match.group(1)))
+    # The name of a field may carry a digit: "cost_per_1k" is a name,
+    # and a gate that cuts it at the digit compares two different things.
+    return set(re.findall(r'json:"([a-z0-9_]+)', match.group(1)))
 
 
 problems = []

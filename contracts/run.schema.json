@@ -98,6 +98,26 @@
     "diff_digest": {
       "type": "string",
       "description": "The digest of the change the work of the attempt made."
+    },
+    "tokens_in": {
+      "type": "integer",
+      "description": "The tokens the model read. The volume of the work is written down with the attempt: the cost of the work is read out of it, and a work whose cost is not known cannot be compared with another work."
+    },
+    "tokens_out": {
+      "type": "integer",
+      "description": "The tokens the model wrote."
+    },
+    "usage_measured": {
+      "type": "string",
+      "description": "Where the number of tokens came from: \"harness\" — the harness of the machine said it; \"estimated\" — the machine counted the characters and divided by four, and it says so."
+    },
+    "cost_per_1k": {
+      "type": "number",
+      "description": "What the model of the attempt cost for a thousand tokens, in the money of the organization. The price is written down with the attempt and not read out of the registry at the moment of the report: the price of a model changes, and the cost of a work of last month is the price of that month."
+    },
+    "currency": {
+      "type": "string",
+      "description": "The money the cost is in."
     }
   }
 }
