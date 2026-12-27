@@ -299,6 +299,57 @@ for name in ["tasks", "runs", "verdicts", "incidents", "lessons", "requirements"
                 f"the record {row.get('id', '?')} of {name} says no version of the contract")
             break
 
+# The records of one thing point at records that are there.
+#
+# The model of the data is one: the task, the run, the verdict, the
+# evidence and the approval are separate things, and each of them says
+# what it came from. A record that points at nothing is a record that
+# lies about its origin.
+runs = read_jsonl(knowledge / "runs.jsonl")
+verdicts = read_jsonl(knowledge / "verdicts.jsonl")
+run_ids = {row.get("id") for row in runs}
+verdict_ids = {row.get("id") for row in verdicts}
+task_ids = {row.get("id") for row in read_jsonl(knowledge / "tasks.jsonl")}
+requirement_ids = {row.get("id") for row in requirements}
+criterion_ids = set()
+for row in requirements + read_jsonl(knowledge / "tasks.jsonl"):
+    for criterion in row.get("criteria", []):
+        if criterion.get("id"):
+            criterion_ids.add(criterion["id"])
+
+for row in verdicts:
+    vid = row.get("id", "?")
+    if row.get("run_ref") and row["run_ref"] not in run_ids:
+        problems.append(f"the verdict {vid} names the attempt {row['run_ref']}, which is not there")
+    for check in row.get("checks", []):
+        if check.get("criterion_ref") and check["criterion_ref"] not in criterion_ids:
+            problems.append(
+                f"the verdict {vid} checks the criterion {check['criterion_ref']}, which is not there")
+
+for row in evidence:
+    eid = row.get("id", "?")
+    if row.get("run_ref") and row["run_ref"] not in run_ids:
+        problems.append(f"the evidence {eid} names the attempt {row['run_ref']}, which is not there")
+    if row.get("criterion_ref") and row["criterion_ref"] not in criterion_ids:
+        problems.append(
+            f"the evidence {eid} names the criterion {row['criterion_ref']}, which is not there")
+
+for row in tasks:
+    tid = row.get("id", "?")
+    if row.get("requirement_ref") and row["requirement_ref"] not in requirement_ids:
+        problems.append(f"the task {tid} names the requirement {row['requirement_ref']}, which is not there")
+    if row.get("approval_ref") and row["approval_ref"] not in {r.get("id") for r in approvals}:
+        problems.append(f"the task {tid} names the decision {row['approval_ref']}, which is not there")
+
+for row in approvals:
+    aid = row.get("id", "?")
+    if not row.get("subject_ref"):
+        problems.append(f"the decision {aid} names nothing it is about")
+    if not row.get("subject_kind"):
+        problems.append(f"the decision {aid} does not say what kind of thing it is about")
+    if not row.get("by"):
+        problems.append(f"the decision {aid} has nobody who decided it")
+
 # The manifest of the context says what it took and what it left.
 #
 # A compaction that does not say what it dropped cannot be checked, and a

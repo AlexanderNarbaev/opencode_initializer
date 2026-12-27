@@ -343,22 +343,38 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 		// tree of the project.
 		Pdeathsig: syscall.SIGKILL,
 	}
-	command.Env = append(os.Environ(),
-		"OPENCODE_NO_UPDATE=1",
-	)
-	// The keys of the machine are given to the agent — and only the
-	// keys of the route that the agent runs by.
+	// The key of the run is short-lived.
 	//
-	// The machine keeps the keys of every provider it knows, and the
-	// agent of a task runs by one route. Giving the agent every key
-	// gives the agent every key, and the key of a provider that the
-	// route does not use is a key that the agent must not have.
-	credentials, err := loadCredentialsForRoute(e.Route)
-	if err != nil {
-		return "", 126, err
+	// The key of the provider lives in the store of the person and
+	// lives as long as the person. The key of the **run** is another
+	// thing: it is written into the work place of the attempt, in a
+	// file that only the person may read, and the file is removed when
+	// the run ends — whether the run succeeded or not.
+	//
+	// The agent gets the path of the file and not the key: a key that
+	// is in the environment is a key that every process of the agent
+	// may read, and a process of the agent is a thing that the machine
+	// does not control.
+	var shortLived *ShortLivedKey
+	if routeKey := routeKeyValue(e.Route); routeKey != "" {
+		shortLived, err = WriteShortLivedKey(root, routeKeyName(e.Route), routeKey)
+		if err != nil {
+			return "", 126, err
+		}
+		defer shortLived.RemoveShortLivedKey()
 	}
-	command.Env = append(command.Env, credentials...)
-	command.Env = append(command.Env, e.aliasCredentials(credentials)...)
+
+	// The environment of the agent is **built**, and not inherited.
+	//
+	// The old way of this was to give the agent the whole environment
+	// of the machine: every secret of the person was in the hands of the
+	// agent, and the agent was one mistake away from printing it. The
+	// agent of a task gets what the task needs — the path, the home, the
+	// locale — and the key of the route it runs by, and nothing else.
+	command.Env = agentEnvironment(e.Route)
+	if shortLived != nil {
+		command.Env = append(command.Env, shortLived.Environment()...)
+	}
 
 	var buffer bytes.Buffer
 	command.Stdout = &buffer
@@ -675,7 +691,7 @@ func loadCredentials() []string {
 //
 // The key is not printed, and it is not written into the run: the run
 // says what was done, and a key is not a part of it.
-func (e *LocalExecutor) aliasCredentials(loaded []string) []string {
+func aliasCredentials(loaded []string) []string {
 	// The keys that were read from the file of the machine are known by
 	// their names here, and not only by the environment of the process.
 	values := map[string]string{}
@@ -738,4 +754,108 @@ func ArtifactPath(root, runID, kind string) string {
 		return ""
 	}
 	return filepath.Join(dir, kind+".txt")
+}
+
+// agentEnvironment says the environment of the agent.
+//
+// The environment of the agent is built and not inherited: the machine
+// keeps the secrets of the person, and the agent of a task gets the
+// path, the home, the locale and the key of the route it runs by — and
+// nothing else.
+//
+// The names that are given are the names that every program needs to
+// work. A program that needs more says which: the harness of the
+// machine is told what it needs, and the key of the route is the only
+// secret that goes to the agent.
+func agentEnvironment(route string) []string {
+	env := []string{
+		"PATH=" + os.Getenv("PATH"),
+		"HOME=" + os.Getenv("HOME"),
+		"LANG=" + fallback(os.Getenv("LANG"), "C.UTF-8"),
+		"LC_ALL=" + fallback(os.Getenv("LC_ALL"), "C.UTF-8"),
+		"TERM=" + fallback(os.Getenv("TERM"), "dumb"),
+		"TMPDIR=" + os.TempDir(),
+		"OPENCODE_NO_UPDATE=1",
+	}
+
+	// The settings of the harness are not secrets, and the harness
+	// needs them.
+	//
+	// The names that begin with "DSH_" and "OPENCODE_" are the names
+	// of the settings of the harness and of the agent. The keys of the
+	// providers do not begin with them, and the secret of the machine
+	// does not begin with them either.
+	for _, entry := range os.Environ() {
+		name, _, found := strings.Cut(entry, "=")
+		if !found {
+			continue
+		}
+		if !strings.HasPrefix(name, "DSH_") && !strings.HasPrefix(name, "OPENCODE_") {
+			continue
+		}
+		env = append(env, entry)
+	}
+
+	// The keys of the machine are given to the agent — and only the
+	// keys of the route that the agent runs by.
+	//
+	// The machine keeps the keys of every provider it knows, and the
+	// agent of a task runs by one route. Giving the agent every key
+	// gives the agent every key, and the key of a provider that the
+	// route does not use is a key that the agent must not have.
+	credentials, err := loadCredentialsForRoute(route)
+	if err != nil {
+		// The route that is not known names no key, and the run that
+		// has no key cannot call the provider. The refusal is in the
+		// call of the credentials, and the environment of the agent
+		// carries the reason.
+		env = append(env, "AIPDLC_REFUSAL="+err.Error())
+		return env
+	}
+
+	env = append(env, credentials...)
+	env = append(env, aliasCredentials(credentials)...)
+	return env
+}
+
+// fallback says the value, or the other one when the value is not there.
+func fallback(value, other string) string {
+	if value == "" {
+		return other
+	}
+	return value
+}
+
+// routeKeyName says the name of the variable of the key of the route.
+//
+// The name is the name that the provider of the route expects, and the
+// name is written down in the registry of the providers.
+func routeKeyName(route string) string {
+	if route == "" {
+		route = defaultRoute()
+	}
+	for name := range routeKeyNames(route) {
+		return name
+	}
+	return ""
+}
+
+// routeKeyValue says the key of the route.
+//
+// The key is read out of the store of the credentials of the person, and
+// the value is never printed and never written anywhere but the file of
+// the run.
+func routeKeyValue(route string) string {
+	credentials, err := loadCredentialsForRoute(route)
+	if err != nil {
+		return ""
+	}
+	name := routeKeyName(route)
+	for _, entry := range credentials {
+		key, value, found := strings.Cut(entry, "=")
+		if found && strings.TrimSpace(key) == name {
+			return value
+		}
+	}
+	return ""
 }

@@ -253,3 +253,46 @@ func taskOf(t *testing.T, id string) types.Task {
 	t.Helper()
 	return types.Task{ID: id, Title: "the task of the delivery"}
 }
+
+// The key of the run does not go out with the work.
+//
+// The key of the run is short-lived: it lives in the work place and it
+// is removed when the run ends. The work that goes out must not carry
+// it — the work goes to the forge of the organization, and the key stays
+// with the person.
+func TestTheKeyOfTheRunDoesNotGoOutWithTheWork(t *testing.T) {
+	root := t.TempDir()
+	workspace := t.TempDir()
+
+	// The work of the run.
+	if err := os.WriteFile(filepath.Join(workspace, "the-work.txt"),
+		[]byte("the work of the run"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// The key of the run, in its place.
+	key, err := WriteShortLivedKey(workspace, "THE_PROVIDER_API_KEY", "the-key-of-the-run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer key.RemoveShortLivedKey()
+
+	// The work goes out.
+	delivery, err := Deliver(workspace, root, true)
+	if err != nil {
+		t.Fatalf("the work cannot go out: %v", err)
+	}
+
+	for _, file := range delivery.Files {
+		if strings.Contains(file.Path, "the-key-of-the-run") {
+			t.Fatalf("the key of the run must not go out, got %q", file.Path)
+		}
+		if strings.Contains(file.Path, ".aipdlc") {
+			t.Fatalf("the place of the key must not go out, got %q", file.Path)
+		}
+	}
+
+	if _, err := os.Stat(filepath.Join(root, ".aipdlc", "key")); !os.IsNotExist(err) {
+		t.Fatalf("the key of the run must not be in the tree of the project, got %v", err)
+	}
+}

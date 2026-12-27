@@ -175,6 +175,14 @@ func skip(relative string) bool {
 	for _, part := range []string{
 		".cache", "node_modules", "vendor", "__pycache__",
 		"knowledge", ".git",
+		// The place of the key of the run and the identity of the
+		// process of the run.
+		//
+		// The key of the run is short-lived: it lives in the work
+		// place and it is removed when the run ends. The work that
+		// goes out must not carry it — the work goes to the forge of
+		// the organization, and the key stays with the person.
+		".aipdlc",
 	} {
 		if relative == part || strings.HasPrefix(relative, part+string(filepath.Separator)) {
 			return true

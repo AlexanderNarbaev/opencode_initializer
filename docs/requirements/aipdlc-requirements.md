@@ -544,10 +544,37 @@ the tree of the project.
 The work place that is already too big is refused **before** the work
 begins: the work is not started in a place that cannot hold it.
 
+**What is done (2026-12-27, fifth part):** the environment of the agent is
+**built**, and not inherited. The old way of this was to give the agent
+the whole environment of the machine: every secret of the person was in
+the hands of the agent, and the agent was one mistake away from printing
+it. Now the agent of a task gets what a program needs to work — the path,
+the home, the locale — and the key of the route it runs by, and nothing
+else. The settings of the harness (`DSH_*`, `OPENCODE_*`) go to the agent
+too: they are not secrets, and the harness needs them.
+
+The route that is not known names no key, and the run says so to the
+agent: a run that has no key of the provider cannot call the provider,
+and the agent must know that the run was refused and why.
+
+**What is done (2026-12-27, sixth part):** the key of the run is
+**short-lived**. The key of the provider lives in the store of the
+person and lives as long as the person. The key of the **run** is another
+thing: it is written into the work place of the attempt, in a file that
+only the person may read, and the file is removed when the run ends —
+whether the run succeeded or not, because a run that failed may have
+left a trace of the key.
+
+The agent gets the **path** of the file and not the key: a key that is
+in the environment is a key that every process of the agent may read,
+and a process of the agent is a thing that the machine does not control.
+And the place of the key does not go out with the work: the work goes to
+the forge of the organization, and the key stays with the person.
+
 **What is not done:** the approvals of the policy are not yet the same
 objects as the approvals of the result, the rights are not yet writable
-from the panel, and the **network** of the work is not yet bounded —
-the agent may reach anything the machine may reach.
+from the panel, and the **network** of the work is not yet bounded: the
+agent may reach anything the machine may reach.
 
 - Wave: **W2**.
 - Criteria: **C20, C21**.
@@ -680,6 +707,22 @@ one registry of knowledge.**
   shapes.
 - Checks: the parity of the two places; the gate of the contracts; the
   task of the machine and the task of the cluster are one task.
+
+**What is done (2026-12-27):** the parity is not a promise and not a
+document — it is a **test that runs against a live cluster**. The same
+scenario is done in both places and the two are compared: the task is the
+same task, the acceptance is the same acceptance, the checks are green in
+both, and the work **waits for a person** in both. The run of the cluster
+names the checks that decided it.
+
+The environment is a property of the **run**, and not of the program: the
+core is one, the contracts are one, the registry of the knowledge is one,
+and the executor differs.
+
+**What is not done:** the cloud and the corporate contour run the same
+core, but the way the machine is **installed** there is not yet a test —
+the parity is checked against the cluster and the local machine.
+
 - Wave: **closed** in the hand; the machine check of it is **W4**.
 - Criterion: **C1**.
 

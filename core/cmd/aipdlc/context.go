@@ -132,6 +132,42 @@ func partsOfMemory(s *store.Store) []context.Part {
 		}
 	}
 
+	// The rules of the machine — the checklist and the confirmed
+	// lessons.
+	//
+	// These parts are **required**: they are never dropped, whatever
+	// the budget says. A rule that is dropped is a lesson that is
+	// forgotten, and the measured configurations lose the constraints
+	// of the task in most of the compactions.
+	if checklist, err := s.Checklist("default"); err == nil {
+		weight := len(checklist.Name)
+		for _, item := range checklist.Items {
+			weight += len(item)
+		}
+		parts = append(parts, context.Part{
+			ID:       "CHECKLIST-default",
+			Kind:     "checklist",
+			Title:    checklist.Name,
+			Weight:   weight,
+			Ref:      "default",
+			Required: true,
+		})
+	}
+
+	if lessons, err := s.Lessons(); err == nil {
+		for _, lesson := range lessons {
+			parts = append(parts, context.Part{
+				ID:       lesson.ID,
+				Kind:     "lesson",
+				Title:    lesson.Title,
+				Weight:   len(lesson.Title) + len(lesson.Lesson) + len(lesson.Checklist)*20,
+				Ref:      lesson.ID,
+				Tags:     lesson.AppliesTo,
+				Required: true,
+			})
+		}
+	}
+
 	return parts
 }
 

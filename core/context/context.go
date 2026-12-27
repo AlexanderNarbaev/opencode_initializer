@@ -115,8 +115,23 @@ func Build(request Request, parts []Part) Manifest {
 	// The budget is the bound of the context.
 	//
 	// The step takes the parts that fit into it, and the rest is left.
+	//
+	// The **required** parts are always taken, whatever the budget
+	// says: the rules of the machine — the checklist, the confirmed
+	// lessons, the checks of the task — are never dropped. A rule that
+	// is dropped is a lesson that is forgotten, and the measured
+	// configurations lose the constraints of the task in most of the
+	// compactions. The budget is the bound of the noise, and the rules
+	// are not noise.
 	taken := 0
 	for _, item := range scored {
+		if item.part.Required {
+			manifest.Taken = append(manifest.Taken, item.part)
+			manifest.Rules = append(manifest.Rules,
+				item.part.ID+":the rule of the machine is never dropped")
+			taken += item.part.Weight
+			continue
+		}
 		if request.Budget > 0 && taken+item.part.Weight > request.Budget {
 			manifest.Left = append(manifest.Left, item.part)
 			manifest.Rules = append(manifest.Rules,

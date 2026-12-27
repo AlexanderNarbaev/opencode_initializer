@@ -582,6 +582,15 @@ type Part struct {
 
 	// Tags are the words that say when the part is relevant.
 	Tags []string `json:"tags,omitempty"`
+
+	// Required says that the part is never dropped.
+	//
+	// The rules of the machine — the checklist, the confirmed lessons,
+	// the checks of the task — are such parts: a rule that is dropped
+	// is a lesson that is forgotten, and the measured configurations
+	// lose the constraints in most of the compactions. A required part
+	// is always taken, whatever the budget says.
+	Required bool `json:"required,omitempty"`
 }
 
 // ReasonOf says why the part was taken or left.

@@ -195,3 +195,57 @@ func TestTheReportSaysWhatWasTakenAndWhatWasLeft(t *testing.T) {
 		}
 	}
 }
+
+// The rules of the machine are never dropped.
+//
+// The rules of the machine — the checklist, the confirmed lessons, the
+// checks of the task — are always taken, whatever the budget says. A
+// rule that is dropped is a lesson that is forgotten, and the measured
+// configurations lose the constraints of the task in most of the
+// compactions.
+func TestTheRulesOfTheMachineAreNeverDropped(t *testing.T) {
+	parts := []Part{
+		{ID: "RULE-001", Kind: "rule", Title: "the rule of the machine", Weight: 500, Required: true},
+		{ID: "NOISE-001", Kind: "note", Title: "the noise", Weight: 500},
+	}
+
+	manifest := Build(Request{
+		Step:   "the work",
+		Budget: 10, // the budget is tiny — the rule still comes
+	}, parts)
+
+	taken := map[string]bool{}
+	for _, part := range manifest.Taken {
+		taken[part.ID] = true
+	}
+	if !taken["RULE-001"] {
+		t.Fatal("the rule of the machine must be taken whatever the budget says")
+	}
+	if taken["NOISE-001"] {
+		t.Fatal("the noise must not be taken when there is no room for it")
+	}
+	if !strings.Contains(types.ReasonOf(manifest, parts[0]), "never dropped") {
+		t.Fatalf("the reason must say that the rule is never dropped, got %q",
+			types.ReasonOf(manifest, parts[0]))
+	}
+}
+
+// The compaction drops and does not rewrite.
+//
+// The text of the part is not touched: the manifest holds the parts
+// themselves, and not a summary of them. A rewritten summary may say
+// something the original never said.
+func TestTheCompactionDropsAndDoesNotRewrite(t *testing.T) {
+	parts := []Part{
+		{ID: "T-001", Kind: "task", Title: "the exact words of the task", Weight: 10},
+	}
+
+	manifest := Build(Request{Step: "the work", Budget: 1000}, parts)
+
+	if len(manifest.Taken) != 1 {
+		t.Fatalf("the part must be taken as it is, got %d", len(manifest.Taken))
+	}
+	if manifest.Taken[0].Title != "the exact words of the task" {
+		t.Fatalf("the words of the part must not change, got %q", manifest.Taken[0].Title)
+	}
+}

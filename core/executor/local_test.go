@@ -80,7 +80,7 @@ func TestTheKeyOfTheTokenPlanGetsTheNameTheProfileWaitsFor(t *testing.T) {
 	t.Setenv("OPENCODE_SECRETS_FILE", secret)
 
 	loaded := loadCredentials()
-	aliases := NewLocalExecutor().aliasCredentials(loaded)
+	aliases := aliasCredentials(loaded)
 	joined := strings.Join(aliases, "|")
 	if !strings.Contains(joined, "MINIMAX_TOKEN_PLAN_KEY=the-key") {
 		t.Fatalf("the key must get the name the profile waits for, got %v", aliases)
@@ -265,5 +265,56 @@ func TestTheHarnessThatFailsIsARunThatFailed(t *testing.T) {
 	}
 	if result.Run.Status == "succeeded" {
 		t.Fatalf("the run that failed must not say that it succeeded, got %q", result.Run.Status)
+	}
+}
+
+// The environment of the agent is built and not inherited.
+//
+// The machine keeps the secrets of the person, and the agent of a task
+// gets the key of the route it runs by — and nothing else. A secret
+// that is in the environment of the machine is a secret that the agent
+// can print.
+func TestTheEnvironmentOfTheAgentIsBuiltAndNotInherited(t *testing.T) {
+	t.Setenv("AIPDLC_SECRET_THAT_MUST_NOT_LEAK", "the secret of the person")
+
+	env := agentEnvironment("the-route-that-is-not-known")
+
+	joined := strings.Join(env, "\n")
+	if strings.Contains(joined, "AIPDLC_SECRET_THAT_MUST_NOT_LEAK") {
+		t.Fatalf("the secret of the machine must not go to the agent:\n%s", joined)
+	}
+	if strings.Contains(joined, "the secret of the person") {
+		t.Fatalf("the value of the secret must not go to the agent:\n%s", joined)
+	}
+}
+
+// The agent gets what it needs to work.
+//
+// The path, the home and the locale are not secrets, and a program
+// without them does not work.
+func TestTheAgentGetsWhatItNeedsToWork(t *testing.T) {
+	env := agentEnvironment("the-route-that-is-not-known")
+	joined := strings.Join(env, "\n")
+
+	for _, needle := range []string{"PATH=", "HOME=", "LANG="} {
+		if !strings.Contains(joined, needle) {
+			t.Fatalf("the agent must get %s:\n%s", needle, joined)
+		}
+	}
+}
+
+// The refusal of the route is said to the agent.
+//
+// A run that has no key of the provider cannot call the provider, and
+// the agent must know that the run was refused and why.
+func TestTheRefusalOfTheRouteIsSaidToTheAgent(t *testing.T) {
+	env := agentEnvironment("the-route-that-is-not-known")
+	joined := strings.Join(env, "\n")
+
+	if !strings.Contains(joined, "AIPDLC_REFUSAL=") {
+		t.Fatalf("the refusal must be said:\n%s", joined)
+	}
+	if !strings.Contains(joined, "not known") {
+		t.Fatalf("the reason must say that the route is not known:\n%s", joined)
 	}
 }
