@@ -199,14 +199,16 @@ for _ in $(seq 1 40); do
     -o jsonpath='{.status.phase}' 2>/dev/null)"
   verdict="$($KUBECTL ${KIND_CONTEXT:+--context "$KIND_CONTEXT"} get task "$SCENARIO_TASK" -n aipdlc \
     -o jsonpath='{.status.verdict}' 2>/dev/null)"
-  if [ "$phase" = "done" ] || [ "$phase" = "failed" ]; then
+  # The work that is proved waits for a person, and the cluster says so
+  # as the core does: the same protocol, the other executor.
+  if [ "$phase" = "awaiting_approval" ] || [ "$phase" = "done" ] || [ "$phase" = "failed" ]; then
     break
   fi
   sleep 3
 done
 
-if [ "$phase" = "done" ] && [ "$verdict" = "pass" ]; then
-  pass "the cluster did the work and the checks are green"
+if [ "$phase" = "awaiting_approval" ] && [ "$verdict" = "pass" ]; then
+  pass "the cluster did the work, the checks are green and it waits for a person"
 else
   fail "the cluster did not finish the work (phase=$phase verdict=$verdict)"
 fi
