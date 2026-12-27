@@ -367,9 +367,19 @@ its trustworthiness, the decision of a person, and the state of the
 task. The reference test walks the whole path on a tree of its own with
 a harness of its own: no model, no cluster, no paid service.
 
-**What is not done:** the work of the cycle does not yet leave the
-workspace into the tree of the project, and the cycle does not yet write
-a pull request — the delivery of the result is the work of W4.
+**What is done (2026-12-27, second part):** the work of the attempt
+comes back into the tree of the project when the checks say that it is
+good, and the change is written down with the attempt as the evidence of
+the work. The work leaves the machine as a pull request: the system makes
+the branch, the commit and the body, and the body says what was done, how
+it was checked, what the evidence is, who accepted it — and what was not
+done. The forge of the organization opens the pull request; the system
+does not build a second GitHub.
+
+**What is not done:** the pull request is not opened by the system itself,
+and the work of the attempt does not yet leave the machine in the cloud,
+the corporate contour and the cluster — the same protocol, the other
+executors.
 
 - Wave: **W1**.
 - Criterion: **C19**.

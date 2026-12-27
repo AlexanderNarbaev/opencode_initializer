@@ -150,6 +150,18 @@ type Run struct {
 
 	// ExitCode is what the harness of the agent answered.
 	ExitCode int `json:"exit_code,omitempty"`
+
+	// ChangedFiles are the files the work touched.
+	//
+	// The change of the work is written down with the attempt: the
+	// delivery of the work is made once, and the second look at the
+	// tree sees nothing new — and the person of the machine must see
+	// the change of the work, not the difference between the work and
+	// the tree that the work is already in.
+	ChangedFiles []string `json:"changed_files,omitempty"`
+
+	// DiffDigest is the digest of the change the work made.
+	DiffDigest string `json:"diff_digest,omitempty"`
 }
 
 // Artifact is what a run leaves behind: a diff, a report, a log.

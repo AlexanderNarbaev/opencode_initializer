@@ -65,6 +65,10 @@ func main() {
 		os.Exit(runRequirement(args))
 	case "approve":
 		os.Exit(runApprove(args))
+	case "deliver":
+		os.Exit(runDeliver(args))
+	case "pr":
+		os.Exit(runPullRequest(args))
 	case "sync":
 		os.Exit(runSync(args))
 	case "source":

@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"opencode-initializer/core/executor"
 	"opencode-initializer/core/policy"
 	"opencode-initializer/core/types"
 )
@@ -51,6 +52,13 @@ type Request struct {
 
 	// Timeout is the bound of one check.
 	Timeout time.Duration
+
+	// Delivery is what the work brought into the tree of the project.
+	//
+	// The delivery is made before the cycle is judged: the change is
+	// written down, and the files come back into the tree only when the
+	// checks say that the work is good.
+	Delivery *executor.Delivery
 
 	// Verifier runs the checks of the project.
 	//
@@ -361,6 +369,26 @@ func collectEvidence(request Request, verdict types.Verdict, criteria criteriaOu
 			Trust:        trust,
 			Detail:       check.Status + ": " + check.Detail,
 			CreatedAt:    types.Now(),
+		})
+	}
+
+	// The change the work made.
+	//
+	// The change is the evidence of the work: the diff says what the
+	// attempt did, and the digest of the diff says that the change the
+	// person reads is the change that happened.
+	if request.Delivery != nil && request.Delivery.Diff != "" {
+		out = append(out, types.Evidence{
+			ID:        next("diff"),
+			Kind:      "diff",
+			Source:    "the work of the attempt",
+			RunRef:    request.Run.ID,
+			Method:    "system",
+			Trust:     types.TrustVerified,
+			Digest:    request.Delivery.DiffDigest,
+			Path:      request.Delivery.Workspace,
+			Detail:    fmt.Sprintf("%d file(s) changed", len(request.Delivery.Files)),
+			CreatedAt: types.Now(),
 		})
 	}
 

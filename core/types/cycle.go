@@ -209,3 +209,59 @@ const (
 const (
 	TaskAwaitingApproval = "awaiting_approval"
 )
+
+// PullRequest is what the work leaves the machine with.
+//
+// The pull request carries the change, the reason of the change, the
+// evidence of the work and who accepted it.
+//
+// The system does not open the pull request: the forge of the
+// organization opens it. The system makes the branch, the commit and the
+// body — and the body is the part that a machine cannot write well.
+type PullRequest struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Body  string `json:"body"`
+
+	// Branch is the branch the work is on, and Base is the branch the
+	// work goes into.
+	Branch string `json:"branch"`
+	Base   string `json:"base"`
+
+	// Status is where the pull request is.
+	Status string `json:"status"`
+
+	// TaskRef is the task whose work the pull request carries.
+	TaskRef string `json:"task_ref,omitempty"`
+
+	// RequirementRef is the requirement the work carries.
+	RequirementRef string `json:"requirement_ref,omitempty"`
+
+	// RunRef is the attempt the work came from.
+	RunRef string `json:"run_ref,omitempty"`
+
+	// ApprovalRef is the decision of the person about the work.
+	ApprovalRef string `json:"approval_ref,omitempty"`
+
+	// Commit is the commit of the work.
+	Commit string `json:"commit,omitempty"`
+
+	// Files are the files of the change.
+	Files []PullRequestFile `json:"files,omitempty"`
+
+	// EvidenceRefs are the evidence of the work.
+	EvidenceRefs []string `json:"evidence_refs,omitempty"`
+
+	// URL is where the pull request is, when the forge says.
+	URL string `json:"url,omitempty"`
+
+	CreatedAt string `json:"created_at,omitempty"`
+}
+
+// PullRequestFile is one file of the change of the pull request.
+type PullRequestFile struct {
+	Path    string `json:"path"`
+	Changed string `json:"changed,omitempty"`
+	Digest  string `json:"digest,omitempty"`
+	Bytes   int64  `json:"bytes,omitempty"`
+}

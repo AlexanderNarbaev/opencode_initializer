@@ -191,6 +191,10 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <h3>The Evidence of the Work</h3>
     <div id="aipdlc-evidence">Loading...</div>
   </div>
+  <div class="card">
+    <h3>What the Work Leaves the Machine With</h3>
+    <div id="aipdlc-pull-requests">Loading...</div>
+  </div>
 </div>
 
 <div class="section" id="model-manager">
@@ -414,7 +418,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -853,6 +857,40 @@ async function loadAipdlcEvidence(){
   }
 }
 
+// The pull requests of the work.
+//
+// The pull request is what the work leaves the machine with: the branch,
+// the commit and the body that a person reads. The person of the machine
+// sees here that the work is ready to be seen — or that it is not.
+async function loadAipdlcPullRequests(){
+  try{
+    const d=await fetch(API+'/aipdlc/cycle').then(r=>r.json());
+    const list=d.pullRequests||[];
+    if(!list.length){
+      document.getElementById('aipdlc-pull-requests').innerHTML=
+        '<div class="small">The work has left no pull request yet.</div>';
+      return;
+    }
+    const rows=list.slice(-20).map(pr=>{
+      const state=pr.status==='merged'
+        ?'<span class="badge badge-ok">merged</span>'
+        :'<span class="badge badge-warn">'+esc(pr.status||'ready')+'</span>';
+      const files=(pr.files||[]).length;
+      const evidence=(pr.evidence_refs||[]).length;
+      return `<tr><td>${state}</td><td><span class="small">${esc(pr.id||'')}</span></td>`+
+        `<td>${esc(pr.title||'')}</td>`+
+        `<td><span class="small">${esc(pr.branch||'')} → ${esc(pr.base||'')}</span></td>`+
+        `<td><span class="small">${files} file(s), ${evidence} evidence</span></td></tr>`;
+    }).join('');
+    document.getElementById('aipdlc-pull-requests').innerHTML=
+      '<table><thead><tr><th>State</th><th>#</th><th>What was done</th><th>Branch</th><th>What it carries</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-pull-requests').innerHTML=
+      '<div class="small">The pull requests could not be read.</div>';
+  }
+}
+
 async function loadAipdlcChecklist(){
   try{
     const d=await fetch(API+'/aipdlc/checklist').then(r=>r.json());
@@ -1226,7 +1264,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();
 setInterval(loadOverview,15000);
 </script>
 </body>

@@ -200,6 +200,43 @@ becomes evidence with a digest, a method and a trustworthiness:
 The person of the machine reads them in the panel, in the card **The
 Evidence of the Work**.
 
+### 6. The work leaves the machine as a pull request.
+
+```bash
+aipdlc pr --task T-001
+```
+
+The body of the pull request is written for the person who reads it:
+
+- **What was asked for** — the requirement and the task.
+- **What was done** — the files the work changed.
+- **How it was checked** — every check of the project and its answer.
+- **The criteria of the requirement** — each criterion and whether it was proved.
+- **The evidence of the work** — every evidence, what it proves and how much it is worth.
+- **Who accepted it** — the person and the moment.
+- **What was not done** — the criteria that name no check, the places the work touches, the artifacts that were not left.
+
+The last part is the one a machine usually leaves out, and it is the one
+a person wants: the skipping is exactly what the reader wants to know
+about.
+
+The system does not open the pull request — the forge of the organization
+opens it. The system makes the branch, the commit and the body:
+
+```
+PR-T-001: The report of the week
+  the branch: aipdlc/T-001 → main
+  the commit: 3c3cfdd
+  the body: knowledge/pull-requests/PR-T-001.md
+  the files: 3
+  the evidence: 12
+  the forge of the organization opens the pull request:
+    gh pr create --base main --title "The report of the week" --body-file ...
+```
+
+This is the principle of the integration over the replacement: AIPDLC does
+not build a second GitHub.
+
 ## The rights of the machine
 
 There is no single switch of autonomy. Every capability has its own

@@ -63,6 +63,7 @@ PAIRS = [
     ("requirement", "Requirement"),
     ("evidence", "Evidence"),
     ("approval", "Approval"),
+    ("pullrequest", "PullRequest"),
 ]
 
 

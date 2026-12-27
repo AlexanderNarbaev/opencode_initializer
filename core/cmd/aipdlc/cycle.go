@@ -121,6 +121,22 @@ func runCycle(args []string) int {
 		fmt.Fprintf(os.Stderr, "aipdlc: the run failed: %v\n", err)
 	}
 
+	// The change the work made is said before the checks run.
+	//
+	// The change is the evidence of the work, and the files come back
+	// into the tree of the project only when the checks say that the
+	// work is good. The diff is written down now, and the copy happens
+	// after the verdict.
+	var delivery *executor.Delivery
+	if result.Run.Workspace != "" {
+		found, err := executor.Deliver(result.Run.Workspace, s.Root, false)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the change cannot be said: %v\n", err)
+		} else {
+			delivery = &found
+		}
+	}
+
 	// The cycle runs the checks and collects the evidence.
 	outcome, err := cycle.Run(cycle.Request{
 		Task:        *task,
@@ -129,6 +145,7 @@ func runCycle(args []string) int {
 		Run:         result.Run,
 		Output:      result.Output,
 		ExitCode:    result.ExitCode,
+		Delivery:    delivery,
 		Timeout:     10 * time.Minute,
 		Verifier: func(request cycle.VerifierRequest) types.Verdict {
 			return verifier.Verify(verifier.Request{
@@ -158,6 +175,41 @@ func runCycle(args []string) int {
 	// The verdict is written down.
 	if err := writeVerdict(s, outcome.Verdict); err != nil {
 		fmt.Fprintf(os.Stderr, "aipdlc: the verdict cannot be written: %v\n", err)
+	}
+
+	// The change the work made is written down with the attempt.
+	//
+	// The delivery of the work is made once, and the second look at the
+	// tree sees nothing new: the change of the work belongs to the
+	// attempt, and the attempt is the thing that is written down.
+	if delivery != nil {
+		result.Run.DiffDigest = delivery.DiffDigest
+		for _, file := range delivery.Files {
+			result.Run.ChangedFiles = append(result.Run.ChangedFiles, file.Path)
+		}
+	}
+
+	// The run of the attempt is written down.
+	//
+	// The attempt is a thing of its own, and the place it worked in is
+	// written down with it: the delivery looks for the place of the
+	// attempt, and the place of the attempt is in the record of it.
+	if err := writeRun(s, result.Run); err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the run cannot be written: %v\n", err)
+	}
+
+	// The files of the work come back into the tree of the project.
+	//
+	// Only when the work is proved: the files of a work that nobody
+	// checked would land in the tree of the person as the work of the
+	// person.
+	if outcome.Verdict.Status == "pass" && delivery != nil && len(delivery.Files) > 0 {
+		if _, err := executor.Deliver(result.Run.Workspace, s.Root, true); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the delivery cannot be made: %v\n", err)
+		} else {
+			fmt.Printf("  the work brought %d file(s) into the tree of the project\n",
+				len(delivery.Files))
+		}
 	}
 
 	// The task waits for a person.
@@ -504,4 +556,16 @@ func secondsBetween(from, to string) int {
 		return 0
 	}
 	return seconds
+}
+
+// writeRun writes the run of the attempt into the registry.
+//
+// The attempt is a thing of its own, and the record of it says which
+// attempt it was, where it worked and what it left behind.
+func writeRun(s *store.Store, run types.Run) error {
+	row, err := types.ToMap(run)
+	if err != nil {
+		return err
+	}
+	return types.AppendJSONL(types.KnowledgePath(s.Root, "runs.jsonl"), row)
 }

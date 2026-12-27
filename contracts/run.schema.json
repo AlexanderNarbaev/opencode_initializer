@@ -87,6 +87,17 @@
     "exit_code": {
       "type": "integer",
       "description": "What the harness of the agent answered."
+    },
+    "changed_files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The files the work of the attempt touched.\n\nThe change of the work is written down with the attempt: the delivery of the work\nis made once, and the second look at the tree sees nothing new - and the\nperson of the machine must see the change of the work, not the difference\nbetween the work and the tree that the work is already in."
+    },
+    "diff_digest": {
+      "type": "string",
+      "description": "The digest of the change the work of the attempt made."
     }
   }
 }

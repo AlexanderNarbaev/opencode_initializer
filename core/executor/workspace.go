@@ -161,8 +161,21 @@ func copyTree(from, to string) error {
 }
 
 // skip says whether the place is not copied into the workspace.
+//
+// The memory of the machine and the history of the tree are not the
+// work of the attempt.
+//
+// The memory of the machine is written while the attempt works — the
+// evidence of the attempt, its run and its verdict are written down
+// while it runs — and a copy of the tree that was made before the work
+// does not have them. A delivery that took the difference for a
+// removal would erase the memory of the machine, and the evidence of the
+// work with it.
 func skip(relative string) bool {
-	for _, part := range []string{".cache", "node_modules", "vendor", "__pycache__"} {
+	for _, part := range []string{
+		".cache", "node_modules", "vendor", "__pycache__",
+		"knowledge", ".git",
+	} {
 		if relative == part || strings.HasPrefix(relative, part+string(filepath.Separator)) {
 			return true
 		}

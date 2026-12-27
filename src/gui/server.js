@@ -126,6 +126,14 @@ function readAipdlcApprovals() {
   return readJsonl(path.join(projectRoot(), 'knowledge', 'approvals.jsonl'));
 }
 
+// The pull requests of the work.
+//
+// The pull request is what the work leaves the machine with: the branch,
+// the commit and the body that a person reads.
+function readAipdlcPullRequests() {
+  return readJsonl(path.join(projectRoot(), 'knowledge', 'pull-requests.jsonl'));
+}
+
 // The tasks of the cluster.
 //
 // The work is one work, and the cluster holds a part of it. The person
@@ -571,6 +579,7 @@ const server = http.createServer((req, res) => {
       requirements: readAipdlcRequirements(),
       evidence: readAipdlcEvidence(),
       approvals: readAipdlcApprovals(),
+      pullRequests: readAipdlcPullRequests(),
     });
     return;
   }

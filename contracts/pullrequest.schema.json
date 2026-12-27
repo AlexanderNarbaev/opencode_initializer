@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/pullrequest.schema.json",
+  "title": "A pull request of the work",
+  "description": "A pull request is what the work leaves the machine with.\n\nIt carries the change, the reason of the change, the evidence of the work\nand who accepted it. The body of the pull request is written for the\nperson who reads it: it says what was done, how it was checked, and what\nwas not done.\n\nThe system does not open the pull request itself: the forge of the\norganization opens it. The system makes the branch, the commit and the\nbody — and the body is the part that a machine cannot write well.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "body", "branch", "base", "status"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^PR-[0-9A-Za-z._-]+$",
+      "description": "The identity of the pull request."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the change is, in one line."
+    },
+    "body": {
+      "type": "string",
+      "description": "The body of the pull request: what was done, how it was checked, and who accepted it."
+    },
+    "branch": {
+      "type": "string",
+      "description": "The branch the work is on."
+    },
+    "base": {
+      "type": "string",
+      "description": "The branch the work goes into."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "ready", "merged", "closed"],
+      "description": "Where the pull request is."
+    },
+    "task_ref": {
+      "type": "string",
+      "description": "The task whose work the pull request carries."
+    },
+    "requirement_ref": {
+      "type": "string",
+      "description": "The requirement the work carries."
+    },
+    "run_ref": {
+      "type": "string",
+      "description": "The attempt the work came from."
+    },
+    "approval_ref": {
+      "type": "string",
+      "description": "The decision of the person about the work."
+    },
+    "commit": {
+      "type": "string",
+      "description": "The commit of the work."
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string", "description": "The file of the change." },
+          "changed": { "type": "string", "description": "What happened to the file: added, changed or removed." },
+          "digest": { "type": "string", "description": "The digest of the content of the file." },
+          "bytes": { "type": "integer", "description": "The size of the file." }
+        }
+      },
+      "description": "The files of the change."
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "The evidence of the work."
+    },
+    "url": {
+      "type": "string",
+      "description": "Where the pull request is, when the forge says."
+    },
+    "created_at": {
+      "type": "string",
+      "description": "When the pull request was made."
+    }
+  }
+}

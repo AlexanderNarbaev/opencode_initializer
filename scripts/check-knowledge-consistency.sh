@@ -89,6 +89,7 @@ rules = read_jsonl(knowledge / "rules.jsonl")
 requirements = read_jsonl(knowledge / "requirements.jsonl")
 evidence = read_jsonl(knowledge / "evidence.jsonl")
 approvals = read_jsonl(knowledge / "approvals.jsonl")
+pull_requests = read_jsonl(knowledge / "pull-requests.jsonl")
 
 # The identities do not repeat.
 for name, rows in (("task", tasks), ("incident", incidents),
@@ -198,6 +199,23 @@ for row in approvals:
     if not row.get("by"):
         problems.append(f"the approval {aid} has nobody who decided")
 
+# The pull requests carry the work, and the work they carry was accepted
+# by a person.
+approval_ids = {row.get("id") for row in approvals}
+for row in pull_requests:
+    pid = row.get("id", "?")
+    if not row.get("title"):
+        problems.append(f"the pull request {pid} has no title")
+    if not row.get("body"):
+        problems.append(f"the pull request {pid} has no body")
+    if not row.get("branch"):
+        problems.append(f"the pull request {pid} has no branch")
+    ref = row.get("approval_ref")
+    if ref and ref not in approval_ids:
+        problems.append(f"the pull request {pid} carries the approval {ref}, which is not there")
+    if row.get("status") in ("ready", "merged") and not ref:
+        problems.append(f"the pull request {pid} is {row.get('status')} and nobody accepted it")
+
 # The checklists are valid files.
 rules_dir = knowledge / "rules"
 if rules_dir.is_dir():
@@ -218,7 +236,8 @@ for problem in problems:
     print(f"  FAIL: {problem}")
 print(f"  ok   {len(tasks)} task(s), {len(incidents)} incident(s), "
       f"{len(candidates)} candidate(s), {len(entries)} lesson(s), {len(rules)} rule(s), "
-      f"{len(requirements)} requirement(s), {len(evidence)} evidence(s), {len(approvals)} approval(s)")
+      f"{len(requirements)} requirement(s), {len(evidence)} evidence(s), "
+      f"{len(approvals)} approval(s), {len(pull_requests)} pull request(s)")
 raise SystemExit(1 if problems else 0)
 PYCHECK
 py_status=$?

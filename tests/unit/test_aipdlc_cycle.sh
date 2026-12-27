@@ -252,6 +252,109 @@ else
   fail "the requirement is not done with the work: $out"
 fi
 
+# ── The delivery: the work comes back into the tree of the project ─────────
+#
+# The work happens in an isolated place, and the files come back into the
+# tree of the project when the checks say that the work is good.
+if [ -f "$TREE/the-answer.txt" ]; then
+  pass "the work of the attempt came back into the tree of the project"
+else
+  fail "the work of the attempt did not come back into the tree of the project"
+fi
+
+# The memory of the machine is not the work of the attempt.
+#
+# The evidence of the attempt is written down while it works, and a
+# delivery that took the difference for a removal would erase the memory
+# of the machine.
+if [ -s "$TREE/knowledge/evidence.jsonl" ]; then
+  pass "the memory of the machine survived the delivery"
+else
+  fail "the memory of the machine did not survive the delivery"
+fi
+
+if grep -q '"kind":"diff"' "$TREE/knowledge/evidence.jsonl" 2>/dev/null; then
+  pass "the change of the work is an evidence"
+else
+  fail "the change of the work is not an evidence"
+fi
+
+# The run of the attempt is written down, with the place it worked in.
+if [ -s "$TREE/knowledge/runs.jsonl" ]; then
+  pass "the attempt is written down with the place it worked in"
+else
+  fail "the attempt is not written down"
+fi
+
+# ── The pull request ───────────────────────────────────────────────────────
+#
+# The work leaves the machine as a pull request: a body that says what
+# was done, how it was checked, what the evidence is, and who accepted
+# it.
+out="$("$CORE" pr --task T-CYC-001 2>&1)"
+
+if grep -q 'PR-T-CYC-001' <<< "$out"; then
+  pass "the pull request of the work is made"
+else
+  fail "the pull request of the work is not made: $out"
+fi
+
+if [ -s "$TREE/knowledge/pull-requests/PR-T-CYC-001.md" ]; then
+  pass "the body of the pull request is written down"
+else
+  fail "the body of the pull request is not written down"
+fi
+
+BODY="$TREE/knowledge/pull-requests/PR-T-CYC-001.md"
+
+for needle in 'What was done' 'How it was checked' 'The evidence of the work' \
+              'Who accepted it' 'What was not done'; do
+  if grep -q "$needle" "$BODY" 2>/dev/null; then
+    pass "the body says: $needle"
+  else
+    fail "the body does not say: $needle"
+  fi
+done
+
+if grep -q 'человек машины' "$BODY" 2>/dev/null; then
+  pass "the body says who accepted the work"
+else
+  fail "the body does not say who accepted the work"
+fi
+
+if grep -q 'the-answer.txt' "$BODY" 2>/dev/null; then
+  pass "the body says what was done"
+else
+  fail "the body does not say what was done"
+fi
+
+# The work that nobody accepted does not leave the machine.
+#
+# The pull request is the work of the person of the organization now —
+# it is seen by others, and it merges. The work that nobody accepted is
+# not ready to be seen.
+python3 - "$TREE" <<'PYTASK'
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+task = {
+    "id": "T-CYC-006", "title": "Работа без согласования",
+    "priority": 60, "status": "proposed",
+    "artifacts": [], "labels": [],
+}
+with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(task, ensure_ascii=False) + "\n")
+PYTASK
+
+out="$("$CORE" pr --task T-CYC-006 2>&1)"
+if grep -q 'accepted by nobody' <<< "$out"; then
+  pass "the work that nobody accepted does not leave the machine"
+else
+  fail "the work that nobody accepted leaves the machine: $out"
+fi
+
 # ── The work that nobody proved cannot be approved ──────────────────────────
 #
 # A person cannot approve what nobody proved.

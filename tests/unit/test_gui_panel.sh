@@ -142,7 +142,13 @@ else
   no "the panel does not have the card of the evidence"
 fi
 
-for loader in loadAipdlcRequirements loadAipdlcEvidence; do
+if grep -q "id=\"aipdlc-pull-requests\"" "$PAGE"; then
+  ok "the panel has the card of the pull requests"
+else
+  no "the panel does not have the card of the pull requests"
+fi
+
+for loader in loadAipdlcRequirements loadAipdlcEvidence loadAipdlcPullRequests; do
   if grep -q "$loader();" "$PAGE"; then
     ok "the panel calls $loader"
   else

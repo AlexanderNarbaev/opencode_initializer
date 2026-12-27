@@ -48,7 +48,7 @@ is a code generator with a test suite.
 | Wave | Criterion | State |
 |---|---|---|
 | **W0** — integrity and architecture | C15, C16, C17, C18 | **in progress** — the verdict, the keys and the pipeline of the local path are fixed |
-| **W1** — the complete local loop | C8, C19 | **in progress** — the cycle runs end to end; the result does not yet leave the workspace |
+| **W1** — the complete local loop | C8, C19 | **in progress** — the cycle runs end to end and the work leaves the machine as a pull request; the same protocol in the other environments is not yet proven |
 | **W2** — reliable execution and governance | C20, C21 | **in progress** — the matrix of the rights is in the core; it is not yet a configuration |
 | **W3** — evidence, evaluation and economics | C11, C12, C24 | not started |
 | **W4** — release and deployment | C5 | not started |
@@ -116,3 +116,13 @@ executors and several people, it must do **one** thing properly.
       is half of the old one and half of the new one.
 - [x] The attempt has its own identity: the second attempt of a task is
       not the first attempt again, and the evidence of each belongs to it.
+- [x] **The delivery (W1):** the work of the attempt comes back into the
+      tree of the project when the checks say that it is good, and the
+      change is written down with the attempt as the evidence of the work.
+      The memory of the machine is not the work of the attempt, and the
+      delivery does not take it for a removal.
+- [x] **The pull request (W1):** the system makes the branch, the commit
+      and the body — and the body says what was done, how it was checked,
+      what the evidence is, who accepted it, and what was not done. The
+      forge of the organization opens the pull request; the system does
+      not build a second GitHub.
