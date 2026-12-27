@@ -129,7 +129,7 @@
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
   "status": "ACTIVE — W3 (the system develops itself) in progress; the plan of the waves is in docs/plans/aipdlc-vision-2027.md and its tasks are in the registry",
-  "last_commit": "b3e955ad",
+  "last_commit": "a6166658",
   "modules": {
     "live": 97,
     "removed": 64,
@@ -220,8 +220,9 @@
       "human development"
     ],
     "criteria_in_progress": [
-      "C19 the whole cycle runs (the cycle runs; the result does not yet leave the workspace)",
+      "C19 the whole cycle runs (the cycle runs end to end; the result does not yet leave the workspace)",
       "C21 the execution is isolated (the workspace is; the cancellation of the whole tree is proven)"
     ]
-  }
+  },
+  "notes": "The engineering cycle runs end to end: requirement with criteria, task, plan, execution in an isolated workspace, the checks of the project, the check of every criterion by its own check, the evidence with its digest and its trustworthiness, the decision of a person, and the state of the task. The reference test walks the whole path with no model, no cluster and no paid service. The Go tests of the core run in the pipeline for the first time."
 }
