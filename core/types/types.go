@@ -458,13 +458,24 @@ func LoadJSONL(path string) ([]map[string]any, error) {
 		return nil, err
 	}
 	var out []map[string]any
-	for _, line := range strings.Split(string(raw), "\n") {
+	for number, line := range strings.Split(string(raw), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
 		var row map[string]any
 		if err := json.Unmarshal([]byte(line), &row); err != nil {
+			// The damaged record is **said**, and not skipped in
+			// silence.
+			//
+			// A registry of the machine with a hole in it is a
+			// registry that lies about what it knows: the machine
+			// reads it, and it is short one record, and nobody
+			// knows. The name of the file and the number of the
+			// line are said, so that a person can look.
+			fmt.Fprintf(os.Stderr,
+				"aipdlc: the record %d of %s is damaged and is not read: %v\n",
+				number+1, path, err)
 			continue
 		}
 		out = append(out, row)

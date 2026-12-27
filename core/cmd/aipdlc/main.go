@@ -87,6 +87,8 @@ func main() {
 		os.Exit(runMCPServer(args))
 	case "choose":
 		os.Exit(runChoose(args))
+	case "context":
+		os.Exit(runContext(args))
 	case "sync":
 		os.Exit(runSync(args))
 	case "source":

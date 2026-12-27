@@ -1,0 +1,150 @@
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"opencode-initializer/core/context"
+	"opencode-initializer/core/store"
+	"opencode-initializer/core/types"
+)
+
+// runContext says what the context of a step is made of.
+//
+// The context of a step is the part of the memory that matters for that
+// step and nothing else. The manifest says what was taken, why it was
+// taken, and what was left behind — a compaction that does not say what
+// it dropped cannot be checked.
+func runContext(args []string) int {
+	flags := flag.NewFlagSet("context", flag.ExitOnError)
+	action := flags.String("action", "show", "what to do: show")
+	step := flags.String("step", "the work", "what the step is")
+	refs := flags.String("refs", "", "the things the step is about, separated by commas")
+	tags := flags.String("tags", "", "the words that matter for the step, separated by commas")
+	kind := flags.String("kind", "", "the kind of the work")
+	budget := flags.Int("budget", 4000, "the most weight the step may carry")
+	asJSON := flags.Bool("json", false, "print as JSON")
+	flags.Parse(args)
+
+	words, flagsOf := splitWordsAndFlags(args)
+	flags.Parse(flagsOf)
+	if len(words) > 0 {
+		switch words[0] {
+		case "show":
+			*action = words[0]
+		}
+	}
+
+	if *action != "show" {
+		fmt.Fprintln(os.Stderr, "aipdlc: what to do with the context? show")
+		return 2
+	}
+
+	s := openStore()
+	parts := partsOfMemory(s)
+
+	manifest := context.Build(context.Request{
+		Step:   *step,
+		Kind:   *kind,
+		Tags:   splitList(*tags),
+		Refs:   splitList(*refs),
+		Budget: *budget,
+		Now:    types.Now(),
+	}, parts)
+
+	// The manifest is written down.
+	//
+	// The manifest of a step is the record of the choice, and a record
+	// that is not written down is a record that nobody can check.
+	if err := writeManifest(s.Root, manifest); err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the manifest cannot be written: %v\n", err)
+		return 1
+	}
+
+	if *asJSON {
+		encoded, err := json.MarshalIndent(manifest, "", "  ")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
+			return 1
+		}
+		fmt.Println(string(encoded))
+		return 0
+	}
+
+	fmt.Print(context.Say(manifest))
+	return 0
+}
+
+// partsOfMemory reads the parts of the memory of the machine.
+//
+// The weight of a part is measured, and not guessed: the length of the
+// text of the part is what it costs to carry it.
+func partsOfMemory(s *store.Store) []context.Part {
+	var parts []context.Part
+
+	// The tasks of the machine.
+	if tasks, err := s.Tasks(); err == nil {
+		for _, task := range tasks {
+			weight := len(task.Title) + len(task.Description) +
+				len(task.Acceptance)*20
+			parts = append(parts, context.Part{
+				ID:     task.ID,
+				Kind:   "task",
+				Title:  task.Title,
+				Weight: weight,
+				Ref:    task.ID,
+				Tags:   task.Labels,
+			})
+		}
+	}
+
+	// The requirements of the machine.
+	if requirements, err := s.Requirements(); err == nil {
+		for _, requirement := range requirements {
+			weight := len(requirement.Title) + len(requirement.Description) +
+				len(requirement.Criteria)*20
+			parts = append(parts, context.Part{
+				ID:     requirement.ID,
+				Kind:   "requirement",
+				Title:  requirement.Title,
+				Weight: weight,
+				Ref:    requirement.ID,
+			})
+		}
+	}
+
+	// The incidents of the machine.
+	if incidents, err := s.Incidents(); err == nil {
+		for _, incident := range incidents {
+			weight := len(incident.Title) + len(incident.Symptom) +
+				len(incident.Analysis) + len(incident.Scenario)
+			parts = append(parts, context.Part{
+				ID:     incident.ID,
+				Kind:   "incident",
+				Title:  incident.Title,
+				Weight: weight,
+				Ref:    incident.ID,
+				Tags:   []string{incident.Severity, incident.Source},
+			})
+		}
+	}
+
+	return parts
+}
+
+// manifestsPath says where the manifests of the machine are.
+func manifestsPath(root string) string {
+	return filepath.Join(root, "knowledge", "manifests.jsonl")
+}
+
+// writeManifest writes the manifest into the registry.
+func writeManifest(root string, manifest context.Manifest) error {
+	row, err := types.ToMap(manifest)
+	if err != nil {
+		return err
+	}
+	return types.AppendJSONL(manifestsPath(root), row)
+}

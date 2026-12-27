@@ -199,6 +199,25 @@ Therefore:
   compaction of a run is restored without a loss; the quality of the
   result with compaction is not worse than without it by a bound that is
   written down.
+
+**What is done (2026-12-27):** the **manifest of the context**. Every step
+says what it got and what it did not: the parts that the step is about,
+the parts that carry a word that matters, and the parts that were left
+behind — with the rule that chose each of them. The weight of a part is
+**measured**, and not guessed: it is the cost of carrying it.
+
+The manifest is what makes the compaction **faithful**: a compaction that
+does not say what it dropped cannot be checked, and a compaction that
+cannot be checked is a guess. And the compaction is **recoverable**: the
+parts that were left keep their digests, so that a step that finds it
+needs something can ask for it back.
+
+**What is not done:** the manifest is written down per step, and the
+**rules of the machine are not yet re-injected verbatim** at every step —
+the confirmed lessons and the checklist are still chosen by the same
+rules as everything else, and a rule that is dropped is a lesson that is
+forgotten.
+
 - Wave: **W3**.
 
 ### FR-008 — The system knows what it costs, and it knows whether it got better

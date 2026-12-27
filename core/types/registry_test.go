@@ -1,6 +1,7 @@
 package types
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,13 +91,55 @@ func TestTheRecordThatCannotBeReadIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	loaded, err := LoadJSONL(path)
+	// The damage is said, and not skipped in silence.
+	//
+	// A registry with a hole in it is a registry that lies about what
+	// it knows: the machine reads it, and it is short one record, and
+	// nobody knows. The name of the file and the number of the line are
+	// said, so that a person can look.
+	stderr := captureStderr(t, func() {
+		loaded, err := LoadJSONL(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(loaded) != 2 {
+			t.Fatalf("the two whole records must be read, got %d", len(loaded))
+		}
+	})
+
+	if !strings.Contains(stderr, "damaged") {
+		t.Fatalf("the damage must be said, got %q", stderr)
+	}
+	if !strings.Contains(stderr, "2") {
+		t.Fatalf("the number of the line must be said, got %q", stderr)
+	}
+}
+
+// captureStderr says what the work wrote into the error stream.
+func captureStderr(t *testing.T, work func()) string {
+	t.Helper()
+
+	reader, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded) != 2 {
-		t.Fatalf("the two whole records must be read, got %d", len(loaded))
-	}
+	previous := os.Stderr
+	os.Stderr = writer
+
+	done := make(chan string, 1)
+	go func() {
+		var b strings.Builder
+		_, _ = io.Copy(&b, reader)
+		done <- b.String()
+	}()
+
+	work()
+
+	os.Stderr = previous
+	_ = writer.Close()
+	out := <-done
+	_ = reader.Close()
+	return out
 }
 
 // The record that is added is added whole.

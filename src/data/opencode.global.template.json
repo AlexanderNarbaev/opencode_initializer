@@ -453,6 +453,11 @@
     },
     {
       "action": "mcp.use",
+      "resource": "aipdlc",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
       "resource": "brave-search",
       "effect": "allow"
     },

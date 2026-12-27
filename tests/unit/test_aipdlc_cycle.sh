@@ -903,6 +903,30 @@ else
   fail "the record says no version of the contract"
 fi
 
+# ── The context of the step ────────────────────────────────────────────────
+#
+# The context of a step is the part of the memory that matters for that
+# step and nothing else, and the manifest says what was taken and what
+# was left.
+out="$("$CORE" context show --step "the work of the test" --refs T-CYC-001 --budget 2000 2>&1)"
+if grep -q 'the step is about this part' <<< "$out"; then
+  pass "the manifest says why the part was taken"
+else
+  fail "the manifest does not say why the part was taken: $out"
+fi
+
+if grep -q 'taken:' <<< "$out"; then
+  pass "the manifest says what was taken and what was left"
+else
+  fail "the manifest does not say what was taken: $out"
+fi
+
+if grep -q 'T-CYC-001' <<< "$out"; then
+  pass "the part that the step is about is in the manifest"
+else
+  fail "the part that the step is about is not in the manifest: $out"
+fi
+
 # ── The rights of the machine ──────────────────────────────────────────────
 #
 # The matrix of the core is the default of the machine, and the rights

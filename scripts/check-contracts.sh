@@ -70,6 +70,7 @@ PAIRS = [
     ("forge", "Forge"),
     ("experiment", "Experiment"),
     ("release", "Release"),
+    ("manifest", "Manifest"),
 ]
 
 

@@ -517,3 +517,82 @@ const (
 	ReleaseRolledBack      = "rolled_back"
 	ReleaseFailed          = "failed"
 )
+
+// Manifest is what the context of a step was made of.
+//
+// The manifest says what was taken, why it was taken, and what was left
+// behind. A compaction that does not say what it dropped cannot be
+// checked, and a compaction that cannot be checked is a guess.
+type Manifest struct {
+	// Version is the version of the contract of this record.
+	Version string `json:"version,omitempty"`
+
+	// Step is what the step was.
+	Step string `json:"step"`
+
+	// Taken are the parts of the memory that the step got.
+	Taken []Part `json:"taken"`
+
+	// Left are the parts that were not taken.
+	//
+	// They keep their digests: the compaction is recoverable, and a
+	// step that needs one of them can ask for it back.
+	Left []Part `json:"left"`
+
+	// TakenWeight is how much was taken.
+	TakenWeight int `json:"taken_weight,omitempty"`
+
+	// DroppedWeight is how much was left behind.
+	DroppedWeight int `json:"dropped_weight,omitempty"`
+
+	// Rules are the rules that chose, named for each part.
+	Rules []string `json:"rules,omitempty"`
+
+	// MadeAt is when the manifest was made.
+	MadeAt string `json:"made_at,omitempty"`
+}
+
+// Part is one piece of the memory of the machine.
+//
+// The part is not a text: it is a thing with its identity, its weight
+// and its digest, so that the machine can say what it took and what it
+// left.
+type Part struct {
+	// ID is the identity of the part.
+	ID string `json:"id"`
+
+	// Kind is what kind of thing it is: task, requirement, incident,
+	// lesson, file, note.
+	Kind string `json:"kind"`
+
+	// Title is what it is, in one line.
+	Title string `json:"title,omitempty"`
+
+	// Weight is how much it weighs.
+	//
+	// The weight is the cost of carrying it, and the machine measures
+	// it rather than guessing.
+	Weight int `json:"weight"`
+
+	// Digest is the digest of the part.
+	Digest string `json:"digest,omitempty"`
+
+	// Ref is where the part is: the task, the file, the record.
+	Ref string `json:"ref,omitempty"`
+
+	// Tags are the words that say when the part is relevant.
+	Tags []string `json:"tags,omitempty"`
+}
+
+// ReasonOf says why the part was taken or left.
+//
+// The reason is the name of the rule, and the name is what a person
+// changes.
+func ReasonOf(manifest Manifest, part Part) string {
+	for _, rule := range manifest.Rules {
+		if prefix := part.ID + ":"; len(rule) > len(prefix) && rule[:len(prefix)] == prefix {
+			return rule[len(prefix):]
+		}
+	}
+	return ""
+}

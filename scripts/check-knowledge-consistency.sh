@@ -92,6 +92,7 @@ approvals = read_jsonl(knowledge / "approvals.jsonl")
 pull_requests = read_jsonl(knowledge / "pull-requests.jsonl")
 experiments = read_jsonl(knowledge / "experiments.jsonl")
 releases = read_jsonl(knowledge / "releases.jsonl")
+manifests = read_jsonl(knowledge / "manifests.jsonl")
 
 # The identities do not repeat.
 for name, rows in (("task", tasks), ("incident", incidents),
@@ -279,6 +280,24 @@ for name in ["tasks", "runs", "verdicts", "incidents", "lessons", "requirements"
                 f"the record {row.get('id', '?')} of {name} says no version of the contract")
             break
 
+# The manifest of the context says what it took and what it left.
+#
+# A compaction that does not say what it dropped cannot be checked, and a
+# compaction that cannot be checked is a guess.
+for row in manifests:
+    step = row.get("step", "?")
+    if not row.get("step"):
+        problems.append(f"the manifest of {step} says no step")
+    if row.get("taken") is None:
+        problems.append(f"the manifest of {step} says nothing about what it took")
+    if row.get("left") is None:
+        problems.append(f"the manifest of {step} says nothing about what it left")
+    for part in row.get("left", []):
+        if not part.get("id"):
+            problems.append(f"the manifest of {step} left a part without an identity")
+        if not part.get("weight"):
+            problems.append(f"the manifest of {step} left a part without a weight")
+
 # The checklists are valid files.
 rules_dir = knowledge / "rules"
 if rules_dir.is_dir():
@@ -301,7 +320,8 @@ print(f"  ok   {len(tasks)} task(s), {len(incidents)} incident(s), "
       f"{len(candidates)} candidate(s), {len(entries)} lesson(s), {len(rules)} rule(s), "
       f"{len(requirements)} requirement(s), {len(evidence)} evidence(s), "
       f"{len(approvals)} approval(s), {len(pull_requests)} pull request(s), "
-      f"{len(experiments)} experiment(s), {len(releases)} release(s)")
+      f"{len(experiments)} experiment(s), {len(releases)} release(s), "
+      f"{len(manifests)} manifest(s)")
 raise SystemExit(1 if problems else 0)
 PYCHECK
 py_status=$?
