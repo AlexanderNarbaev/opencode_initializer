@@ -237,6 +237,104 @@ PR-T-001: The report of the week
 This is the principle of the integration over the replacement: AIPDLC does
 not build a second GitHub.
 
+**The forge of the organization opens it.**
+
+The registry of the forges is `src/data/forges.json`, and every forge
+says how the pull request is opened — a command of the organization, or a
+tool of an MCP server:
+
+```json
+{
+  "id": "FG-GITHUB",
+  "name": "GitHub",
+  "protocol": "command",
+  "command": "gh pr create --base {base} --head {branch} --title {title} --body-file {body}",
+  "enabled": true
+}
+```
+
+A forge that is disabled is not a problem of the machine: it is a choice
+of the organization. A machine with **no** forge at all is still a
+machine that makes the work — it prints what the person of the machine
+must do by hand.
+
+## Did the machine pay
+
+```bash
+aipdlc measure
+```
+
+The system that makes the work must say whether the work was worth
+making. The measures are not the volume of the work — the number of
+tasks, the number of lines, the number of tokens — but the outcome:
+
+| Measure | What it says |
+|---|---|
+| the lead time | how long the work waited from the moment it was wanted to the moment it was accepted |
+| the cycle time | how long the work itself took |
+| the review latency | how long the work waited for a person |
+| the rework | how much of the work had to be done again |
+| the defect escape | how much of the work came back as a defect |
+| the cost of an outcome | what the work cost, in tokens, in seconds and in money |
+| the business outcome | what the work brought to the organization |
+
+The times are the **medians**, and not the averages: the work that took
+a day does not decide what the work of the week costs, and a forecast
+built on the average is a forecast that nobody believes.
+
+**The system must be able to say that the machine did not pay.** That is
+the point of measuring at all — a system that can only report success is
+a system that reports nothing. The report says "no" when:
+
+- less than half of the outcomes were accepted;
+- the cost of the work is not written down (the machine does not know
+  the price of the model of the person, and a number that nobody wrote
+  down is not a number);
+- more than half of the outcomes had to be done again — the machine paid
+  for the work twice.
+
+The report of a machine that did not pay is not a failure of the
+machine: it is the reason to change what the machine does.
+
+## The rights of the machine
+
+There is no single switch of autonomy. Every capability has its own
+policy, and the policy of an operation is decided by the risk of that
+operation: how ambiguous the task is, how much harm it may do, how
+easily it can be undone, how well the assumptions are checked, how good
+the confirmed competence of the executor is, and whether there is an
+independent way to verify the result.
+
+The work that touches the production of the product, the security of it
+or its secrets is not done by the machine alone — it waits for a person,
+and the machine says why.
+
+**The rights are what your organization writes over that default.**
+
+```bash
+aipdlc rights show                       # what the machine runs by
+aipdlc rights ask --capability deploy \
+  --reason "the release goes through a person"
+aipdlc rights allow --capability research
+aipdlc rights refuse --capability network \
+  --reason "the network of this organization is closed"
+```
+
+The rules are written in `src/data/rights.json`, and every rule carries
+its reason: a rule that a person cannot explain to himself is a rule he
+will not keep.
+
+A rule may name the labels of the task it is about:
+
+```bash
+aipdlc rights ask --capability code --labels production \
+  --reason "the code that touches the production is read by a person"
+```
+
+The rule of the organization outranks the matrix of the core — the matrix
+is the default of the machine, and the rights are the rule of the people
+who own it.
+
 ### 7. The work can be stopped at any moment.
 
 ```bash

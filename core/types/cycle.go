@@ -265,3 +265,99 @@ type PullRequestFile struct {
 	Digest  string `json:"digest,omitempty"`
 	Bytes   int64  `json:"bytes,omitempty"`
 }
+
+// Rights is the configuration of the rights of the machine.
+//
+// The machine has a default matrix: every capability has its own policy,
+// and the policy of an operation is decided by the risk of that
+// operation. The rights are what the person of the machine writes when
+// the default is not the right one for their organization.
+//
+// Every rule carries its reason. A rule that a person cannot explain to
+// himself is a rule he will not keep.
+type Rights struct {
+	// Version is the version of the configuration.
+	Version int `json:"version"`
+
+	// Default is what happens to the capability that no rule names: the
+	// matrix of the core decides it, or a person is asked, or the
+	// machine refuses.
+	Default string `json:"default,omitempty"`
+
+	// Rules are the rules of the organization, one by one.
+	Rules []Right `json:"rules"`
+}
+
+// Right is one rule of the rights of the machine.
+type Right struct {
+	// Capability is the capability the rule is about.
+	Capability string `json:"capability"`
+
+	// Decision is what the machine may do with the capability on its
+	// own: allow, ask or refuse.
+	Decision string `json:"decision"`
+
+	// Reason says why the rule is there.
+	Reason string `json:"reason,omitempty"`
+
+	// RiskFloor is the risk that the operation has whatever else says
+	// about it.
+	RiskFloor int `json:"risk_floor,omitempty"`
+
+	// Labels are the labels of the task the rule is about. An empty list
+	// means every task.
+	Labels []string `json:"labels,omitempty"`
+}
+
+// The decisions of the rights.
+const (
+	RightAllow  = "allow"
+	RightAsk    = "ask"
+	RightRefuse = "refuse"
+)
+
+// Forge is where the work of the machine becomes visible to the
+// organization.
+//
+// The system does not build a forge. The system asks one to open the
+// pull request that the system made — the branch, the commit and the
+// body — and the forge does the rest.
+//
+// This is the principle of the integration over the replacement: AIPDLC
+// makes the work, and the organization keeps the place where the work is
+// seen.
+type Forge struct {
+	// ID is the identity of the forge.
+	ID string `json:"id"`
+
+	// Name is the name of the forge, as the organization knows it.
+	Name string `json:"name"`
+
+	// Protocol is how the pull request is opened: a command of the
+	// organization, or a tool of an MCP server.
+	Protocol string `json:"protocol"`
+
+	// Command is the command that opens the pull request, with the
+	// placeholders {title}, {body}, {base} and {branch} in it.
+	Command string `json:"command,omitempty"`
+
+	// Server and Tool are the MCP server and the tool of it that open
+	// the pull request.
+	Server string `json:"server,omitempty"`
+	Tool   string `json:"tool,omitempty"`
+
+	// Enabled says whether the forge is used.
+	//
+	// A forge that is disabled is not a problem of the machine: it is a
+	// choice of the organization.
+	Enabled bool `json:"enabled"`
+
+	// Arguments are the arguments of the tool, when the protocol is MCP.
+	Arguments map[string]any `json:"arguments,omitempty"`
+}
+
+// Forges is the registry of the forges of the organization.
+type Forges struct {
+	Version string  `json:"version"`
+	Forges  []Forge `json:"forges"`
+}

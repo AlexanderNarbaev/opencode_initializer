@@ -16,6 +16,18 @@ WORKFLOW_DIR="$PROJECT_DIR/.github/workflows"
 fail_count=0
 checked=0
 
+# The mirror of the project is asked once.
+#
+# The gate checks that every action is pinned to a commit, and it checks
+# that the commit is there by asking the mirror of the project. The
+# mirror is asked once, and the answer decides whether the rest is asked
+# at all: a network that is not there must not turn the gate into a
+# hang, and the form of the reference is checked without it.
+ONLINE="no"
+if timeout 15 gh api rate_limit --jq '.rate.limit' >/dev/null 2>&1; then
+  ONLINE="yes"
+fi
+
 if [ ! -d "$WORKFLOW_DIR" ]; then
   echo "action-pinning: OK (no workflows to check)"
   exit 0
@@ -85,7 +97,12 @@ for workflow in "$WORKFLOW_DIR"/*.yml "$WORKFLOW_DIR"/*.yaml; do
     else
       owner_repo="$_action_path"
     fi
-    answer="$(gh api "repos/${owner_repo}/commits/${sha}" --jq '.sha' 2>/dev/null || true)"
+    # The answer of the network has a bound.
+    #
+    # The mirror of the project asks GitHub about the commit of every
+    # action, and a network that is not there must not hang the gate:
+    # a gate that hangs is a gate that says nothing.
+    answer="$(timeout 20 gh api "repos/${owner_repo}/commits/${sha}" --jq '.sha' 2>/dev/null || true)"
 
     if [ -z "$answer" ]; then
       # The mirror of the project cannot be asked (no network, no

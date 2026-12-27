@@ -424,10 +424,16 @@ stopped, and the person of the machine stopped it. The attempt that is
 made again is a new attempt with its own identity, and the evidence of
 the first attempt stays where it is.
 
-**What is not done:** the rights of the machine are not yet a
-configuration that the person of the machine writes, and the approvals
-of the policy are not yet the same objects as the approvals of the
-result.
+**What is done (2026-12-27, third part):** the rights of the machine
+are a configuration that the person of the machine writes. The rules are
+in `src/data/rights.json`, every rule carries its reason, a rule may
+name the labels of the task it is about, and the rule of the organization
+outranks the matrix of the core — the matrix is the default of the
+machine, and the rights are the rule of the people who own it.
+
+**What is not done:** the approvals of the policy are not yet the same
+objects as the approvals of the result, and the rights are not yet
+writable from the panel.
 
 - Wave: **W2**.
 - Criteria: **C20, C21**.
@@ -523,6 +529,26 @@ business result itself.
 **Checks:** the measures of the outcome are in the system; the comparison
 of two ways of working is reproducible; the system can say that the use
 of AI did not pay.
+
+**What is done (2026-12-27):** the outcome of the work is measured. The
+measures are the lead time, the cycle time, the review latency, the
+rework, the defect escape, the cost of an outcome and the business
+outcome — and not the volume of the work. The times are the medians, and
+not the averages: the work that took a day does not decide what the work
+of the week costs, and a forecast built on the average is a forecast
+that nobody believes.
+
+**The system must be able to say that the machine did not pay**, and it
+says it when less than half of the outcomes were accepted, when the cost
+of the work is not written down, or when more than half of the outcomes
+had to be done again. A system that can only report success is a system
+that reports nothing, and the report of a machine that did not pay is
+not a failure of the machine — it is the reason to change what the
+machine does.
+
+**What is not done:** the cost in money is not yet written down by the
+machine — the machine does not know the price of the model of the person
+— and the business outcome is a field that a person fills in by hand.
 
 - Wave: **W3**.
 - Criterion: **C24**.

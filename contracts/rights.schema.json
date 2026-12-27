@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/rights.schema.json",
+  "title": "The rights of the machine",
+  "description": "The rights of the machine are a configuration that a person writes.\n\nThe machine has a default matrix — every capability has its own policy, and\nthe policy of an operation is decided by the risk of that operation. This\nfile is what the person of the machine writes when the default is not the\nright one for their organization.\n\nEvery rule carries its reason: a rule that a person cannot explain to\nhimself is a rule he will not keep.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "rules"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The version of the configuration. The version is written down so that the history of the rights is readable."
+    },
+    "default": {
+      "type": "string",
+      "enum": ["matrix", "ask", "refuse"],
+      "description": "What happens to the capability that no rule names: the matrix of the core decides it, or a person is asked, or the machine refuses."
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capability", "decision"],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "description": "The capability the rule is about: research, specify, architect, plan, code, test, dependencies, network, branch, pull-request, merge, deploy, secrets."
+          },
+          "decision": {
+            "type": "string",
+            "enum": ["allow", "ask", "refuse"],
+            "description": "What the machine may do with the capability on its own."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the rule is there. A rule that a person cannot explain to himself is a rule he will not keep."
+          },
+          "risk_floor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The risk that the operation has whatever else says about it. The work that touches the production of the product has a floor, and the floor is set here."
+          },
+          "labels": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The labels of the task the rule is about. An empty list means every task."
+          }
+        }
+      },
+      "description": "The rules of the organization, one by one."
+    }
+  }
+}

@@ -161,10 +161,21 @@ func runCycle(args []string) int {
 		}
 	}
 
+	// The rights of the machine.
+	//
+	// The rights are what the person of the machine wrote, and they
+	// outrank the matrix of the core: the matrix is the default of the
+	// machine, and the rights are the rule of the people who own it.
+	rights, err := readRights(s.Root)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the rights cannot be read: %v\n", err)
+	}
+
 	// The cycle runs the checks and collects the evidence.
 	outcome, err := cycle.Run(cycle.Request{
 		Task:        *task,
 		Requirement: requirement,
+		Rights:      rights,
 		Root:        s.Root,
 		Run:         result.Run,
 		Output:      result.Output,

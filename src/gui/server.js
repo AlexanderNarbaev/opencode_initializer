@@ -597,6 +597,20 @@ const server = http.createServer((req, res) => {
   // the machine is about. The requirement says what was wanted, the
   // evidence says what was found, and the approval says who accepted
   // it.
+  // The measure of the work.
+  //
+  // The system that makes the work must say whether the work was worth
+  // making. The panel says it, and it says it when the answer is "the
+  // machine did not pay" — a panel that only reports success reports
+  // nothing.
+  if (api === '/aipdlc/measure') {
+    const out = execFileSync(process.execPath, [
+      path.join(projectRoot(), 'core', 'bin', 'aipdlc'), 'measure', '--json',
+    ], { encoding: 'utf8', timeout: 15000, cwd: projectRoot() });
+    json(res, JSON.parse(out));
+    return;
+  }
+
   if (api === '/aipdlc/cycle') {
     json(res, {
       requirements: readAipdlcRequirements(),

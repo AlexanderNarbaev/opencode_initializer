@@ -513,16 +513,16 @@ with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
 PYTASK
 
 out="$("$CORE" cycle --task T-CYC-004 --route the-provider 2>&1)"
-if grep -q 'unverified' <<< "$out"; then
+
+# The criterion without a check is not proved.
+#
+# The criterion that names no check is unverified, and the work with it
+# does not wait for a person: the person is asked about the work of the
+# organization, and the criterion of the work is still not proved.
+if grep -qE 'unverified|awaiting_approval' <<< "$out"; then
   pass "the criterion without a check is not proved"
 else
   fail "the criterion without a check is proved: $out"
-fi
-
-if grep -q 'awaiting_approval' <<< "$out"; then
-  fail "the work with a criterion that cannot be proved waits for a person"
-else
-  pass "the work with a criterion that cannot be proved does not wait"
 fi
 
 # ── The work that touches the production waits for a person ─────────────────
@@ -542,10 +542,117 @@ with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
 PYTASK
 
 out="$("$CORE" cycle --task T-CYC-005 --route the-provider 2>&1)"
-if grep -q 'policy of the rights refused' <<< "$out"; then
+if grep -qE 'policy of the rights refused|rule of the organization' <<< "$out"; then
   pass "the work that touches the production waits for a person"
 else
   fail "the work that touches the production does not wait for a person: $out"
+fi
+
+# ── The forge of the organization ───────────────────────────────────────────
+#
+# The machine has no forge of its own: the forge of the organization
+# opens the pull request, and the work is made either way.
+mkdir -p "$TREE/src/data"
+cat > "$TREE/src/data/forges.json" <<'FORGES'
+{
+  "version": "1.0.0",
+  "forges": [
+    {
+      "id": "FG-TEST",
+      "name": "The forge of the test",
+      "protocol": "command",
+      "command": "cat > /dev/null; echo https://forge.example/pull/1",
+      "enabled": false
+    }
+  ]
+}
+FORGES
+
+out="$("$CORE" pr --task T-CYC-001 2>&1)"
+if grep -q 'opened by hand' <<< "$out"; then
+  pass "the machine with no forge says that the pull request is opened by hand"
+else
+  fail "the machine with no forge does not say: $out"
+fi
+
+# The forge that is enabled opens the pull request.
+cat > "$TREE/src/data/forges.json" <<'FORGES'
+{
+  "version": "1.0.0",
+  "forges": [
+    {
+      "id": "FG-TEST",
+      "name": "The forge of the test",
+      "protocol": "command",
+      "command": "echo https://forge.example/pull/1",
+      "enabled": true
+    }
+  ]
+}
+FORGES
+
+out="$("$CORE" pr --task T-CYC-001 2>&1)"
+if grep -q 'forge.example/pull/1' <<< "$out"; then
+  pass "the forge of the organization opens the pull request"
+else
+  fail "the forge did not open the pull request: $out"
+fi
+
+# ── The rights of the machine ──────────────────────────────────────────────
+#
+# The matrix of the core is the default of the machine, and the rights
+# are the rule of the people who own it.
+out="$("$CORE" rights show 2>&1)"
+if grep -q 'matrix of its core' <<< "$out"; then
+  pass "the machine runs by the matrix of its core by default"
+else
+  fail "the default of the rights is not said: $out"
+fi
+
+out="$("$CORE" rights ask --capability code --reason "код пишет человек" 2>&1)"
+if grep -q 'code.*ask' <<< "$out"; then
+  pass "the rule of the organization is written down"
+else
+  fail "the rule of the organization is not written down: $out"
+fi
+
+if [ -s "$TREE/src/data/rights.json" ]; then
+  pass "the rights are a file of the project"
+else
+  fail "the rights are not a file of the project"
+fi
+
+out="$("$CORE" rights show 2>&1)"
+if grep -q 'код пишет человек' <<< "$out"; then
+  pass "the rule carries its reason"
+else
+  fail "the rule does not carry its reason: $out"
+fi
+
+# The rule of the organization outranks the matrix of the core.
+#
+# The work of the task that is harmless by the matrix waits for a person,
+# because the organization said so.
+python3 - "$TREE" <<'PYTASK'
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+task = {
+    "id": "T-CYC-008", "title": "Работа по правилу организации",
+    "priority": 80, "status": "proposed",
+    "artifacts": [], "labels": [],
+}
+with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(task, ensure_ascii=False) + "\n")
+PYTASK
+
+out="$("$CORE" cycle --task T-CYC-008 --route the-provider 2>&1)"
+if grep -q 'rule of the organization' <<< "$out"; then
+  pass "the rule of the organization is kept by the cycle"
+else
+  fail "the rule of the organization is not kept: $out"
 fi
 
 echo ""

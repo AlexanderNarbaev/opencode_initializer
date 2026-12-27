@@ -49,8 +49,8 @@ is a code generator with a test suite.
 |---|---|---|
 | **W0** — integrity and architecture | C15, C16, C17, C18 | **in progress** — the verdict, the keys and the pipeline of the local path are fixed |
 | **W1** — the complete local loop | C8, C19 | **in progress** — the cycle runs end to end and the work leaves the machine as a pull request; the same protocol in the other environments is not yet proven |
-| **W2** — reliable execution and governance | C20, C21 | **in progress** — the matrix of the rights is in the core; it is not yet a configuration |
-| **W3** — evidence, evaluation and economics | C11, C12, C24 | not started |
+| **W2** — reliable execution and governance | C20, C21 | **in progress** — the rights of the machine are a configuration and the work can be stopped; the limits of the network and the resources are not yet the limits of a container |
+| **W3** — evidence, evaluation and economics | C11, C12, C24 | **in progress** — the outcome of the work is measured and the machine can say that it did not pay; the comparison of two ways of working is not yet reproducible |
 | **W4** — release and deployment | C5 | not started |
 | **W5** — production operations and learning | C6, C7, C10 | not started |
 | **W6** — distributed and team engineering | C8, C9, C13, C14, C22 | not started |
@@ -121,6 +121,20 @@ executors and several people, it must do **one** thing properly.
       change is written down with the attempt as the evidence of the work.
       The memory of the machine is not the work of the attempt, and the
       delivery does not take it for a removal.
+- [x] **The rights are a configuration (W2):** the person of the machine
+      writes the rules of the organization, every rule carries its reason,
+      and the rule of the organization outranks the matrix of the core.
+- [x] **The work can be stopped (W2):** the work is a group of processes
+      of its own, and the cancellation kills the group — not only the
+      agent. The work that was stopped is stopped, and not failed.
+- [x] **The forge opens the pull request (W2):** the system does not
+      build a forge; the forge of the organization opens the pull request
+      that the system made. A machine with no forge still makes the work.
+- [x] **The outcome is measured (W3):** the lead time, the cycle time,
+      the review latency, the rework, the defect escape and the cost of
+      an outcome — and the machine must be able to say that it did not pay.
+      A system that can only report success is a system that reports
+      nothing.
 - [x] **The pull request (W1):** the system makes the branch, the commit
       and the body — and the body says what was done, how it was checked,
       what the evidence is, who accepted it, and what was not done. The

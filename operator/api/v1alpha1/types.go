@@ -72,12 +72,78 @@ type TaskSpec struct {
 
 	// TimeoutSeconds is the bound of the run.
 	TimeoutSeconds int `json:"timeoutSeconds,omitempty"`
+
+	// RequirementRef is the requirement the task carries.
+	//
+	// The task says how the work is done, and the requirement says why.
+	// The same pair is in the core, and the operator speaks the same
+	// protocol: one core, one set of contracts, one registry.
+	RequirementRef string `json:"requirementRef,omitempty"`
+
+	// Criteria are the conditions that say the work is done, each bound
+	// to a check that can be run.
+	//
+	// The presence of a file is not the proof of a criterion, and a
+	// criterion without a check is not met.
+	Criteria []AcceptanceCriterion `json:"criteria,omitempty"`
+
+	// Attempt is which attempt of the task this is.
+	//
+	// The second attempt of a task is not the first attempt again, and
+	// the attempts of a task are told apart by this number.
+	Attempt int `json:"attempt,omitempty"`
+
+	// ApprovalRef is the decision of the person about the work.
+	//
+	// The task is not done until the person has accepted it, and the
+	// operator does not decide it for them.
+	ApprovalRef string `json:"approvalRef,omitempty"`
+
+	// ChangedFiles are the files the work touched.
+	//
+	// The change of the work is written down with the attempt, and the
+	// change is the evidence of the work.
+	ChangedFiles []string `json:"changedFiles,omitempty"`
+
+	// DiffDigest is the digest of the change the work made.
+	DiffDigest string `json:"diffDigest,omitempty"`
+}
+
+// AcceptanceCriterion is one condition of the success of a task.
+//
+// The condition is bound to a check that can be run, and the check is
+// what proves it: the presence of a file is not the proof of a criterion.
+type AcceptanceCriterion struct {
+	// ID is the identity of the criterion.
+	ID string `json:"id,omitempty"`
+
+	// Text is the condition, in the words of the person.
+	Text string `json:"text,omitempty"`
+
+	// Check is what proves the criterion: a script, a test, a query or
+	// an evaluation.
+	Check string `json:"check,omitempty"`
+
+	// Expected is what the check must say for the criterion to be met.
+	Expected string `json:"expected,omitempty"`
+
+	// Required says whether the criterion must be met for the verdict of
+	// the work to pass.
+	Required bool `json:"required,omitempty"`
+
+	// Status is the answer of the criterion.
+	Status string `json:"status,omitempty"`
 }
 
 // TaskStatus is what happened to the task.
 type TaskStatus struct {
-	// Phase is where the task is: pending, running, verifying, done,
-	// failed.
+	// Phase is where the task is: pending, running, verifying,
+	// awaiting_approval, done, failed, cancelled.
+	//
+	// "awaiting_approval" is the state of the work that is proved and
+	// waits for a person: the verdict is green, the evidence is written
+	// down, and nobody has accepted it yet. It is not "done", and the
+	// forecast of the machine does not count it.
 	Phase string `json:"phase,omitempty"`
 
 	// RunRef is the run that does the task.

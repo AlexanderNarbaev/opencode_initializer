@@ -19,6 +19,15 @@ cd "$SCRIPT_DIR"
 
 MANIFEST="src/data/platform-manifest.json"
 
+# The forges of the organization.
+#
+# The forges are the places where the work of the machine becomes visible
+# to the people, and the count of them is a contract for the tooling.
+FORGES=0
+if [ -f src/data/forges.json ]; then
+  FORGES=$(jq -r '.forges | length // 0' src/data/forges.json 2>/dev/null || echo 0)
+fi
+
 [ -f "$MANIFEST" ] || { echo "missing $MANIFEST" >&2; exit 1; }
 
 # ── Ground truth from the code ───────────────────────────────────────────
@@ -62,6 +71,7 @@ jq --arg version "$VERSION" \
    --argjson lsp "$LSP" \
    --argjson plugins "$PLUGINS" \
    --argjson orch "$ORCH" \
+   --argjson forges "$FORGES" \
    '.version = $version
     | .modules.count = $modules
     | .tests.test_files = ($tests | tostring)
@@ -73,7 +83,8 @@ jq --arg version "$VERSION" \
     | .mcp_servers_active = $mcp_active
     | .lsp_servers = $lsp
     | .plugins = $plugins
-    | .orchestrator_lines = $orch' \
+    | .orchestrator_lines = $orch
+    | .forges.total = $forges' \
    "$MANIFEST" > "$TMP"
 
 if [ "${1:-}" = "--check" ]; then

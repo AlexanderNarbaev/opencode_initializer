@@ -424,6 +424,14 @@ if [ -f src/data/platform-manifest.json ]; then
   MAN_LSP=$(jq -r '.lsp_servers // empty' src/data/platform-manifest.json)
   MAN_PLUGINS=$(jq -r '.plugins // empty' src/data/platform-manifest.json)
   MAN_ORCH=$(jq -r '.orchestrator_lines // empty' src/data/platform-manifest.json)
+  MAN_FORGES=$(jq -r '.forges.total // empty' src/data/platform-manifest.json)
+
+  FORGES=0
+  if [ -f src/data/forges.json ]; then
+    FORGES=$(jq -r '.forges | length // 0' src/data/forges.json 2>/dev/null || echo 0)
+  fi
+  [ -z "$MAN_FORGES" ] || [ "$MAN_FORGES" = "$FORGES" ] || violation "platform-manifest forges.total
+    '$MAN_FORGES' != '$FORGES' — the manifest is a contract: regenerate it from the code"
 
   [ -z "$MAN_MODULES" ] || [ "$MAN_MODULES" = "$MODULES" ] || violation "platform-manifest modules '$MAN_MODULES' != '$MODULES'" \
     "the manifest is a contract: regenerate it from the code"

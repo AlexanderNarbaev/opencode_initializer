@@ -209,7 +209,7 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 		metricRuns.WithLabelValues("k8s").Inc()
 		return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "running", "the agent is working")
 	case job.Status.Succeeded > 0:
-		if task.Status.Phase == "done" {
+		if task.Status.Phase == "done" || task.Status.Phase == "awaiting_approval" {
 			return ctrl.Result{}, nil
 		}
 		if task.Status.Phase == "verifying" {
@@ -263,7 +263,13 @@ func (r *TaskReconciler) unmetWalls(ctx context.Context, task *v1alpha1.Task) []
 		if err := r.Get(ctx, types.NamespacedName{Name: name, Namespace: task.Namespace}, wall); err != nil {
 			continue
 		}
-		if wall.Status.Phase != "done" {
+		// The wall is met when the work of the wall was accepted.
+		//
+		// The work that is proved and waits for a person is not the
+		// work that is done: a task that waits for a person is not a
+		// wall that is met, and the work that comes after it must wait
+		// too — the same protocol and the same states are in the core.
+		if wall.Status.Phase != "done" && wall.Status.Phase != "awaiting_approval" {
 			unmet = append(unmet, name)
 		}
 	}
@@ -614,7 +620,14 @@ func (r *TaskReconciler) finishTask(ctx context.Context, task *v1alpha1.Task) er
 		// them from there.
 		task.Status.Artifacts = verdict.Artifacts
 		if verdict.Status == "pass" {
-			return r.mark(ctx, task, "done", "the work is done and the checks are green")
+			// The work that is proved waits for a person.
+			//
+			// The verdict is green and the evidence is written down,
+			// and nobody has accepted the work yet. The same protocol
+			// and the same states are in the core: the operator does
+			// not decide for the person of the machine.
+			return r.mark(ctx, task, "awaiting_approval",
+				"the work is proved and waits for a person")
 		}
 		// The work that nobody could prove is not the work that failed.
 		//

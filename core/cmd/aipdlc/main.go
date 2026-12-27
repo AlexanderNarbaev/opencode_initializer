@@ -73,6 +73,10 @@ func main() {
 		os.Exit(runCancel(args))
 	case "running":
 		os.Exit(runRunning(args))
+	case "rights":
+		os.Exit(runRights(args))
+	case "measure":
+		os.Exit(runMeasure(args))
 	case "sync":
 		os.Exit(runSync(args))
 	case "source":

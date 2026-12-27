@@ -199,6 +199,10 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <h3>What the Machine Is Doing Now</h3>
     <div id="aipdlc-running">Loading...</div>
   </div>
+  <div class="card">
+    <h3>Did the Machine Pay</h3>
+    <div id="aipdlc-measure">Loading...</div>
+  </div>
 </div>
 
 <div class="section" id="model-manager">
@@ -422,7 +426,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();loadAipdlcMeasure();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -925,6 +929,49 @@ async function loadAipdlcRunning(){
   }
 }
 
+// Did the machine pay.
+//
+// The system that makes the work must say whether the work was worth
+// making. The panel says it — and it says it when the answer is "the
+// machine did not pay", because a panel that only reports success
+// reports nothing.
+async function loadAipdlcMeasure(){
+  try{
+    const m=await fetch(API+'/aipdlc/measure').then(r=>r.json());
+    const verdict=m.paid
+      ?'<span class="badge badge-ok">the machine paid</span>'
+      :'<span class="badge badge-warn">the machine did not pay</span>';
+    const rows=[
+      ['the outcomes', m.count],
+      ['the accepted', m.accepted],
+      ['the lead time', secondsOf(m.lead_seconds)],
+      ['the cycle time', secondsOf(m.cycle_seconds)],
+      ['the review', secondsOf(m.review_seconds)],
+      ['the rework', m.reworked],
+      ['the defects', m.defects],
+      ['the tokens', ((m.cost&&m.cost.tokens_in)||0)+' in, '+((m.cost&&m.cost.tokens_out)||0)+' out'],
+    ].map(([name,value])=>
+      '<tr><td><span class="small">'+esc(name)+'</span></td>'+
+      '<td><span class="small">'+esc(String(value))+'</span></td></tr>').join('');
+    document.getElementById('aipdlc-measure').innerHTML=
+      '<div>'+verdict+'</div>'+
+      '<table><tbody>'+rows+'</tbody></table>'+
+      '<div class="small">'+esc(m.reason||'')+'</div>';
+  }catch(e){
+    document.getElementById('aipdlc-measure').innerHTML=
+      '<div class="small">The outcome of the work could not be read.</div>';
+  }
+}
+
+// The time as a person reads it.
+function secondsOf(seconds){
+  if(!seconds) return 'no history';
+  if(seconds<60) return seconds+' second(s)';
+  if(seconds<3600) return Math.floor(seconds/60)+' minute(s)';
+  if(seconds<86400) return Math.floor(seconds/3600)+' hour(s)';
+  return Math.floor(seconds/86400)+' day(s)';
+}
+
 async function loadAipdlcChecklist(){
   try{
     const d=await fetch(API+'/aipdlc/checklist').then(r=>r.json());
@@ -1298,7 +1345,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();loadAipdlcMeasure();
 setInterval(loadOverview,15000);
 </script>
 </body>

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/forge.schema.json",
+  "title": "A forge of the organization",
+  "description": "A forge is where the work of the machine becomes visible to the organization: a place where the pull requests are opened, the changes are reviewed and the releases are made.\n\nThe system does not build a forge. The system asks one to open the pull request that the system made — the branch, the commit and the body — and the forge does the rest.\n\nThis is the principle of the integration over the replacement: AIPDLC makes the work, and the organization keeps the place where the work is seen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "protocol"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^FG-[0-9A-Za-z._-]+$",
+      "description": "The identity of the forge."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of the forge, as the organization knows it."
+    },
+    "protocol": {
+      "type": "string",
+      "enum": ["command", "mcp"],
+      "description": "How the pull request is opened: a command of the organization, or a tool of an MCP server."
+    },
+    "command": {
+      "type": "string",
+      "description": "The command that opens the pull request, with the placeholders {title}, {body}, {base} and {branch} in it."
+    },
+    "server": {
+      "type": "string",
+      "description": "The MCP server that opens the pull request."
+    },
+    "tool": {
+      "type": "string",
+      "description": "The tool of the server that opens the pull request."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether the forge is used. A forge that is disabled is not a problem of the machine: it is a choice of the organization."
+    },
+    "arguments": {
+      "type": "object",
+      "description": "The arguments of the tool, when the protocol is MCP."
+    }
+  }
+}

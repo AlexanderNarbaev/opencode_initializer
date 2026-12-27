@@ -7,9 +7,11 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"opencode-initializer/core/delivery"
 	"opencode-initializer/core/executor"
+	"opencode-initializer/core/forge"
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
 )
@@ -28,6 +30,7 @@ func runPullRequest(args []string) int {
 	taskID := flags.String("task", "", "the task whose work the pull request carries")
 	base := flags.String("base", "", "the branch the work goes into")
 	commit := flags.Bool("commit", true, "the work is committed on its branch")
+	open := flags.Bool("open", true, "the forge of the organization opens the pull request")
 	dryRun := flags.Bool("dry-run", false, "say what would be made, and make nothing")
 	asJSON := flags.Bool("json", false, "print the pull request as JSON")
 	flags.Parse(args)
@@ -185,6 +188,50 @@ func runPullRequest(args []string) int {
 	}
 	fmt.Printf("  the files: %d\n", len(pr.Files))
 	fmt.Printf("  the evidence: %d\n", len(pr.EvidenceRefs))
+
+	// The forge of the organization opens the pull request.
+	//
+	// The system does not build a forge: the forge of the organization
+	// opens the pull request that the system made. A machine with no
+	// forge is still a machine that makes the work — and it says what
+	// the person of the machine must do by hand.
+	if *open {
+		registry, err := forge.Read(s.Root)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the registry of the forges cannot be read: %v\n", err)
+			return 1
+		}
+		forgeOf, found := forge.Enabled(registry)
+		if !found {
+			fmt.Println("  the machine has no forge — the pull request is made, and it is opened by hand:")
+			fmt.Printf("    gh pr create --base %s --title %q --body-file %s\n",
+				pr.Base, pr.Title, pr.URL)
+			return 0
+		}
+
+		result := forge.Open(forge.Request{
+			Forge:       forgeOf,
+			PullRequest: pr,
+			BodyPath:    pr.URL,
+			Root:        s.Root,
+			Timeout:     2 * time.Minute,
+		})
+		if result.Error != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", result.Error)
+			fmt.Println("  the pull request is made, and it is opened by hand:")
+			fmt.Printf("    gh pr create --base %s --title %q --body-file %s\n",
+				pr.Base, pr.Title, pr.URL)
+			return 1
+		}
+		pr.URL = result.URL
+		if err := writePullRequest(s, pr); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the pull request cannot be written: %v\n", err)
+			return 1
+		}
+		fmt.Printf("  the forge %s opened it: %s\n", forgeOf.Name, result.URL)
+		return 0
+	}
+
 	fmt.Println("  the forge of the organization opens the pull request:")
 	fmt.Printf("    gh pr create --base %s --title %q --body-file %s\n",
 		pr.Base, pr.Title, pr.URL)

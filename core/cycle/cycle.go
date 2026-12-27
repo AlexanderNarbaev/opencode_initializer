@@ -60,6 +60,13 @@ type Request struct {
 	// checks say that the work is good.
 	Delivery *executor.Delivery
 
+	// Rights is the configuration of the rights of the machine.
+	//
+	// The rights are the decision of the organization, and they outrank
+	// the matrix of the core: the matrix is the default of the machine,
+	// and the rights are the rule of the people who own it.
+	Rights *types.Rights
+
 	// Verifier runs the checks of the project.
 	//
 	// The cycle does not know how the checks are run: it asks somebody
@@ -109,6 +116,8 @@ func Run(request Request) (Result, error) {
 	// why the system chose that amount of autonomy.
 	decision := policy.Decide(policy.Request{
 		Capability: types.CapabilityCode,
+		Rights:     request.Rights,
+		Labels:     request.Task.Labels,
 		Floor:      riskFloorOf(request),
 		Ambiguity:  ambiguityOf(request),
 		Harm:       harmOf(request),

@@ -52,5 +52,8 @@
   "mcp_servers_active": 10,
   "lsp_servers": 10,
   "plugins": 7,
-  "orchestrator_lines": 1694
+  "orchestrator_lines": 1694,
+  "forges": {
+    "total": 3
+  }
 }

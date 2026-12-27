@@ -1,0 +1,27 @@
+{
+  "version": "1.0.0",
+  "forges": [
+    {
+      "id": "FG-GITHUB",
+      "name": "GitHub",
+      "protocol": "command",
+      "command": "gh pr create --base {base} --head {branch} --title {title} --body-file {body}",
+      "enabled": false
+    },
+    {
+      "id": "FG-GITLAB",
+      "name": "GitLab",
+      "protocol": "command",
+      "command": "glab mr create --target-branch {base} --source-branch {branch} --title {title} --description \"$(cat {body})\"",
+      "enabled": false
+    },
+    {
+      "id": "FG-MCP",
+      "name": "The server of the organization",
+      "protocol": "mcp",
+      "server": "github",
+      "tool": "create_pull_request",
+      "enabled": false
+    }
+  ]
+}

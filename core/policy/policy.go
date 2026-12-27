@@ -66,6 +66,17 @@ type Request struct {
 	// watched by a person, and the checks of the project — green as they
 	// are — say nothing about the harm of the change.
 	Floor int
+
+	// Rights is the configuration the organization wrote.
+	//
+	// The rights are the decision of the organization, and the decision
+	// of the organization outranks the matrix of the core: the matrix is
+	// the default of the machine, and the rights are the rule of the
+	// people who own it.
+	Rights *types.Rights
+
+	// Labels are the labels of the task the operation is about.
+	Labels []string
 }
 
 // Decision is the answer of the policy.
@@ -152,6 +163,15 @@ func Decide(request Request) Decision {
 		}
 	}
 
+	// The rule of the organization outranks the matrix of the core.
+	//
+	// The matrix is the default of the machine, and the rights are the
+	// rule of the people who own it: the person of the machine writes
+	// the rights, and the machine keeps them.
+	if decision, found := byRights(request); found {
+		return decision
+	}
+
 	// The capability that is never refused.
 	if alwaysAllowed[capability] {
 		return Decision{
@@ -198,6 +218,99 @@ func Decide(request Request) Decision {
 			Reason:  "the risk of the operation is " + itoa(risk) + " and the machine may do it: " + reason,
 		}
 	}
+}
+
+// byRights reads the decision of the organization.
+//
+// The rule that names the capability and the labels of the task is the
+// rule that counts. The rule that names the capability alone is the rule
+// for every task.
+//
+// The decision carries the reason of the rule: a person who reads why
+// the machine did not do what it could have done understands the machine
+// a little better, and a person who does not read it keeps the rule
+// because he was told so.
+func byRights(request Request) (Decision, bool) {
+	if request.Rights == nil {
+		return Decision{}, false
+	}
+
+	for _, right := range request.Rights.Rules {
+		if right.Capability != request.Capability {
+			continue
+		}
+		if !matchesLabels(right.Labels, request.Labels) {
+			continue
+		}
+
+		reason := right.Reason
+		if reason == "" {
+			reason = "the rule of the organization says so"
+		} else {
+			reason = "the rule of the organization says so: " + reason
+		}
+
+		switch right.Decision {
+		case types.RightAllow:
+			return Decision{
+				Allowed: true,
+				Risk:    right.RiskFloor,
+				Reason:  reason,
+			}, true
+		case types.RightAsk:
+			return Decision{
+				Allowed:        false,
+				ApprovalNeeded: true,
+				Risk:           right.RiskFloor,
+				Reason:         reason,
+			}, true
+		case types.RightRefuse:
+			return Decision{
+				Allowed: false,
+				Risk:    right.RiskFloor,
+				Reason:  reason,
+			}, true
+		}
+	}
+
+	// The default of the organization, when the rule names nothing.
+	switch request.Rights.Default {
+	case types.RightAsk:
+		return Decision{
+			Allowed:        false,
+			ApprovalNeeded: true,
+			Reason:         "the organization asks a person about the capabilities that no rule names",
+		}, true
+	case types.RightRefuse:
+		return Decision{
+			Allowed: false,
+			Reason:  "the organization refuses the capabilities that no rule names",
+		}, true
+	}
+	return Decision{}, false
+}
+
+// matchesLabels says whether the rule is about the task.
+//
+// The rule with no labels is about every task, and the rule with labels
+// is about the task that carries them.
+func matchesLabels(rule, task []string) bool {
+	if len(rule) == 0 {
+		return true
+	}
+	for _, want := range rule {
+		found := false
+		for _, have := range task {
+			if want == have {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
 }
 
 // riskOf scores the risk of the operation.

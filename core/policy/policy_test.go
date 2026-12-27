@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"strings"
 	"testing"
 
 	"opencode-initializer/core/types"
@@ -231,5 +232,105 @@ func TestTheDecisionAlwaysCarriesAReason(t *testing.T) {
 		if decision.Reason == "" {
 			t.Fatalf("the decision about %s must carry a reason", request.Capability)
 		}
+	}
+}
+
+// The rule of the organization outranks the matrix of the core.
+//
+// The matrix is the default of the machine, and the rights are the rule
+// of the people who own it: the person of the machine writes the rights,
+// and the machine keeps them.
+func TestTheRuleOfTheOrganizationOutranksTheMatrix(t *testing.T) {
+	rights := &types.Rights{
+		Version: 2,
+		Rules: []types.Right{
+			{Capability: types.CapabilityCode, Decision: types.RightAsk,
+				Reason: "the code of this organization is written by a person"},
+		},
+	}
+
+	decision := Decide(Request{
+		Capability: types.CapabilityCode,
+		Rights:     rights,
+		Ambiguity:  1,
+		Harm:       1,
+		Reversible: 9,
+		Checked:    8,
+		Competence: 8,
+		Verifiable: 8,
+	})
+	if decision.Allowed {
+		t.Fatal("the rule of the organization must be kept")
+	}
+	if !decision.ApprovalNeeded {
+		t.Fatal("the rule of the organization must ask for a person")
+	}
+	if !strings.Contains(decision.Reason, "written by a person") {
+		t.Fatalf("the reason of the rule must be carried, got %q", decision.Reason)
+	}
+}
+
+// The rule that refuses is a refusal.
+//
+// A rule that says "no" is a rule, and the machine keeps it like every
+// other rule.
+func TestTheRuleThatRefusesIsARefusal(t *testing.T) {
+	rights := &types.Rights{
+		Version: 1,
+		Rules: []types.Right{
+			{Capability: types.CapabilityNetwork, Decision: types.RightRefuse,
+				Reason: "the network of this organization is closed"},
+		},
+	}
+
+	decision := Decide(Request{Capability: types.CapabilityNetwork, Rights: rights})
+	if decision.Allowed {
+		t.Fatal("the rule that refuses must be kept")
+	}
+	if decision.ApprovalNeeded {
+		t.Fatal("the rule that refuses must not be sent to a person: it must not happen at all")
+	}
+}
+
+// The rule with labels is about the task that carries them.
+//
+// The organization says one thing about the work that touches the
+// production and another about the work that does not.
+func TestTheRuleWithLabelsIsAboutTheTaskThatCarriesThem(t *testing.T) {
+	rights := &types.Rights{
+		Version: 1,
+		Rules: []types.Right{
+			{Capability: types.CapabilityCode, Decision: types.RightAsk,
+				Labels: []string{"production"}},
+		},
+	}
+
+	asked := Decide(Request{Capability: types.CapabilityCode, Rights: rights,
+		Labels: []string{"production"}})
+	if !asked.ApprovalNeeded {
+		t.Fatal("the rule about the production must ask for a person")
+	}
+
+	other := Decide(Request{Capability: types.CapabilityCode, Rights: rights,
+		Labels: []string{"docs"}})
+	if other.ApprovalNeeded {
+		t.Fatal("the rule about the production must not touch the other work")
+	}
+}
+
+// The default of the organization is kept when no rule names the
+// capability.
+//
+// The organization may say that every capability it did not write about
+// is a question for a person.
+func TestTheDefaultOfTheOrganizationIsKept(t *testing.T) {
+	rights := &types.Rights{Version: 1, Default: types.RightAsk}
+
+	decision := Decide(Request{Capability: types.CapabilityCode, Rights: rights})
+	if !decision.ApprovalNeeded {
+		t.Fatal("the default of the organization must be kept")
+	}
+	if !strings.Contains(decision.Reason, "asks a person") {
+		t.Fatalf("the reason of the default must be carried, got %q", decision.Reason)
 	}
 }

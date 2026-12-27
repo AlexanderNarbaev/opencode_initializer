@@ -154,7 +154,13 @@ else
   no "the panel does not have the card of what the machine is doing now"
 fi
 
-for loader in loadAipdlcRequirements loadAipdlcEvidence loadAipdlcPullRequests loadAipdlcRunning; do
+if grep -q "id=\"aipdlc-measure\"" "$PAGE"; then
+  ok "the panel has the card of whether the machine paid"
+else
+  no "the panel does not have the card of whether the machine paid"
+fi
+
+for loader in loadAipdlcRequirements loadAipdlcEvidence loadAipdlcPullRequests loadAipdlcRunning loadAipdlcMeasure; do
   if grep -q "$loader();" "$PAGE"; then
     ok "the panel calls $loader"
   else
