@@ -16,7 +16,7 @@ import (
 // attempt of a task wrote over the first. The evidence of the first
 // attempt was then the evidence of the second, and the history of the
 // forecast could not tell the two apart.
-func attemptID(taskID string, attempt int) string {
+func AttemptID(taskID string, attempt int) string {
 	if attempt <= 1 {
 		return "R-" + taskID
 	}

@@ -15,9 +15,9 @@ import (
 // identity carries the attempt, and the evidence of each attempt
 // belongs to it.
 func TestTheAttemptHasItsOwnIdentity(t *testing.T) {
-	first := attemptID("T-001", 1)
-	second := attemptID("T-001", 2)
-	third := attemptID("T-001", 3)
+	first := AttemptID("T-001", 1)
+	second := AttemptID("T-001", 2)
+	third := AttemptID("T-001", 3)
 
 	if first != "R-T-001" {
 		t.Fatalf("the first attempt must be the identity of the task, got %s", first)

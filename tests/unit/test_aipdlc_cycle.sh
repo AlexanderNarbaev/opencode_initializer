@@ -286,6 +286,74 @@ else
   fail "the attempt is not written down"
 fi
 
+# ── The work can be stopped ─────────────────────────────────────────────────
+#
+# The person of the machine must be able to stop the work at any moment:
+# a work that runs for an hour and is not the work the person wants is a
+# work that costs an hour.
+cat > "$TREE/harness-long.sh" <<'HARNESS'
+#!/usr/bin/env bash
+sleep 300 &
+echo $! > "$PWD/child.pid"
+sleep 300
+HARNESS
+chmod +x "$TREE/harness-long.sh"
+
+python3 - "$TREE" <<'PYTASK'
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+task = {
+    "id": "T-CYC-007", "title": "Долгая работа",
+    "priority": 70, "status": "proposed",
+    "artifacts": [], "labels": [],
+}
+with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(task, ensure_ascii=False) + "\n")
+PYTASK
+
+AIPDLC_HARNESS="$TREE/harness-long.sh" "$CORE" cycle --task T-CYC-007 \
+  --route the-provider --timeout 600 >/dev/null 2>&1 &
+cycle_pid=$!
+sleep 3
+
+out="$("$CORE" running --task T-CYC-007 2>&1)"
+if grep -q 'is running' <<< "$out"; then
+  pass "the machine says what it is doing now"
+else
+  fail "the machine does not say what it is doing: $out"
+fi
+
+out="$("$CORE" cancel --task T-CYC-007 2>&1)"
+if grep -q 'is stopped' <<< "$out"; then
+  pass "the work is stopped at the wish of the person"
+else
+  fail "the work is not stopped: $out"
+fi
+
+wait "$cycle_pid" 2>/dev/null
+
+out="$("$CORE" tasks 2>&1)"
+if grep -qE 'T-CYC-007.*cancelled' <<< "$out"; then
+  pass "the stopped work is cancelled, and not failed"
+else
+  fail "the stopped work is not cancelled: $out"
+fi
+
+# The child of the agent is not running any more.
+#
+# The cancellation kills the group of processes of the attempt, and not
+# only the agent: the compiler that outlives the run keeps the files of
+# the project open.
+child="$(cat "$TREE"/knowledge/../*/child.pid 2>/dev/null | head -1)"
+if [ -n "$child" ] && kill -0 "$child" 2>/dev/null; then
+  fail "the child of the agent is still running — the cancellation did not kill the tree"
+else
+  pass "the cancellation killed the whole tree of processes"
+fi
+
 # ── The pull request ───────────────────────────────────────────────────────
 #
 # The work leaves the machine as a pull request: a body that says what

@@ -69,6 +69,10 @@ func main() {
 		os.Exit(runDeliver(args))
 	case "pr":
 		os.Exit(runPullRequest(args))
+	case "cancel":
+		os.Exit(runCancel(args))
+	case "running":
+		os.Exit(runRunning(args))
 	case "sync":
 		os.Exit(runSync(args))
 	case "source":

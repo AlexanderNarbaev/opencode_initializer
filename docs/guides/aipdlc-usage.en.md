@@ -237,6 +237,23 @@ PR-T-001: The report of the week
 This is the principle of the integration over the replacement: AIPDLC does
 not build a second GitHub.
 
+### 7. The work can be stopped at any moment.
+
+```bash
+aipdlc running --task T-001    # what is running now
+aipdlc cancel --task T-001     # stop it
+```
+
+The work of an attempt is a group of processes of its own — the agent and
+everything it started. The cancellation kills the group, not just the
+agent: the compiler that outlives the run keeps the files of the project
+open, and the test that outlives the run keeps the port.
+
+The work that was stopped is not done and not failed — it was **stopped**,
+and the person of the machine stopped it. The attempt that is made again
+is a new attempt with its own identity, and the evidence of the first
+attempt stays where it is.
+
 ## The rights of the machine
 
 There is no single switch of autonomy. Every capability has its own

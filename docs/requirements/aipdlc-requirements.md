@@ -414,6 +414,16 @@ and the decision carries its reason. The work that touches the
 production, the security or the secrets of the product waits for a
 person, and the machine says why.
 
+**What is done (2026-12-27, second part):** the work of an attempt can
+be stopped at any moment. The work is a group of processes of its own —
+the agent and everything it started — and the cancellation kills the
+group, not only the agent: the compiler that outlives the run keeps the
+files of the project open, and the test that outlives the run keeps the
+port. The work that was stopped is not done and not failed — it was
+stopped, and the person of the machine stopped it. The attempt that is
+made again is a new attempt with its own identity, and the evidence of
+the first attempt stays where it is.
+
 **What is not done:** the rights of the machine are not yet a
 configuration that the person of the machine writes, and the approvals
 of the policy are not yet the same objects as the approvals of the

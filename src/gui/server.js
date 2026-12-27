@@ -134,6 +134,29 @@ function readAipdlcPullRequests() {
   return readJsonl(path.join(projectRoot(), 'knowledge', 'pull-requests.jsonl'));
 }
 
+// The work that is running now.
+//
+// The person of the machine must be able to stop the work at any moment:
+// a work that runs for an hour and is not the work the person wants is a
+// work that costs an hour. The panel says what is running.
+function readAipdlcRunning() {
+  const runs = readJsonl(path.join(projectRoot(), 'knowledge', 'runs.jsonl'));
+  const out = [];
+  for (const run of runs) {
+    if (!run.workspace) continue;
+    const pidFile = path.join(run.workspace, '.aipdlc-run.pid');
+    if (!fs.existsSync(pidFile)) continue;
+    out.push({
+      task_ref: run.task_ref,
+      run_ref: run.id,
+      attempt: run.attempt,
+      started_at: run.started_at,
+      workspace: run.workspace,
+    });
+  }
+  return out;
+}
+
 // The tasks of the cluster.
 //
 // The work is one work, and the cluster holds a part of it. The person
@@ -580,6 +603,7 @@ const server = http.createServer((req, res) => {
       evidence: readAipdlcEvidence(),
       approvals: readAipdlcApprovals(),
       pullRequests: readAipdlcPullRequests(),
+      running: readAipdlcRunning(),
     });
     return;
   }

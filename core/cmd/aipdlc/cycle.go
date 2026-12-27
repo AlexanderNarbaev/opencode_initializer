@@ -109,6 +109,30 @@ func runCycle(args []string) int {
 	local := executor.NewLocalExecutor()
 	local.Route = *route
 
+	// The run of the attempt is written down before the work begins.
+	//
+	// The machine that was stopped in the middle of a task must say that
+	// the work was started and never finished — and not that it was
+	// never started at all. The place of the attempt is written down
+	// with it, so that the person of the machine can stop the work and
+	// find it afterwards.
+	attemptRun := types.Run{
+		ID:          executor.AttemptID(task.ID, attempt),
+		TaskRef:     task.ID,
+		Attempt:     attempt,
+		Executor:    "local",
+		Agent:       task.Owner,
+		Status:      "running",
+		StartedAt:   types.Now(),
+		Environment: *environment,
+	}
+	local.OnStart = func(workspace string) {
+		attemptRun.Workspace = workspace
+		if err := writeRun(s, attemptRun); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the run cannot be written: %v\n", err)
+		}
+	}
+
 	result, err := local.Run(executor.Request{
 		Task:        *task,
 		Root:        s.Root,
@@ -189,11 +213,12 @@ func runCycle(args []string) int {
 		}
 	}
 
-	// The run of the attempt is written down.
+	// The run of the attempt is written down again, with what came of it.
 	//
-	// The attempt is a thing of its own, and the place it worked in is
-	// written down with it: the delivery looks for the place of the
-	// attempt, and the place of the attempt is in the record of it.
+	// The run was written down before the work began — the machine that
+	// was stopped in the middle of a task must say that the work was
+	// started and never finished — and it is written down again with the
+	// change the work made.
 	if err := writeRun(s, result.Run); err != nil {
 		fmt.Fprintf(os.Stderr, "aipdlc: the run cannot be written: %v\n", err)
 	}
@@ -218,13 +243,33 @@ func runCycle(args []string) int {
 	// accepted it: the task is "awaiting_approval", the forecast of the
 	// machine does not count it, and the history of the machine does not
 	// learn its time.
+	// The tasks are read again before they are written.
+	//
+	// The work took time, and the person of the machine did things
+	// while it took: the work was stopped, a task was added, the
+	// priority of a task was changed. The state of the machine is read
+	// at the moment of the write, and not at the moment the work began.
+	fresh, err := s.Tasks()
+	if err == nil {
+		tasks = fresh
+	}
 	for i := range tasks {
-		if tasks[i].ID == task.ID {
-			tasks[i].Status = outcome.Status
-			tasks[i].UpdatedAt = types.Now()
-			if outcome.Status == types.TaskAwaitingApproval {
-				tasks[i].FinishedAt = types.Now()
-			}
+		if tasks[i].ID != task.ID {
+			continue
+		}
+		// The work that was stopped stays stopped.
+		//
+		// The person of the machine stopped the work, and the cycle that
+		// comes back from it does not have the right to say that the
+		// work failed or that it waits for a person: the work was
+		// stopped, and that is what happened.
+		if tasks[i].Status == "cancelled" {
+			continue
+		}
+		tasks[i].Status = outcome.Status
+		tasks[i].UpdatedAt = types.Now()
+		if outcome.Status == types.TaskAwaitingApproval {
+			tasks[i].FinishedAt = types.Now()
 		}
 	}
 	if err := s.SaveTasks(tasks); err != nil {

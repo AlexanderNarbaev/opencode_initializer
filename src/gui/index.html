@@ -195,6 +195,10 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <h3>What the Work Leaves the Machine With</h3>
     <div id="aipdlc-pull-requests">Loading...</div>
   </div>
+  <div class="card">
+    <h3>What the Machine Is Doing Now</h3>
+    <div id="aipdlc-running">Loading...</div>
+  </div>
 </div>
 
 <div class="section" id="model-manager">
@@ -418,7 +422,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -891,6 +895,36 @@ async function loadAipdlcPullRequests(){
   }
 }
 
+// What the machine is doing now.
+//
+// The person of the machine must be able to stop the work at any moment:
+// a work that runs for an hour and is not the work the person wants is a
+// work that costs an hour.
+async function loadAipdlcRunning(){
+  try{
+    const d=await fetch(API+'/aipdlc/cycle').then(r=>r.json());
+    const list=d.running||[];
+    if(!list.length){
+      document.getElementById('aipdlc-running').innerHTML=
+        '<div class="small">The machine is doing nothing now.</div>';
+      return;
+    }
+    const rows=list.map(r=>{
+      return `<tr><td><span class="badge badge-warn">running</span></td>`+
+        `<td><span class="small">${esc(r.task_ref||'')}</span></td>`+
+        `<td><span class="small">${esc(r.run_ref||'')}</span></td>`+
+        `<td><span class="small">${esc(r.started_at||'')}</span></td>`+
+        `<td><span class="small">aipdlc cancel --task ${esc(r.task_ref||'')}</span></td></tr>`;
+    }).join('');
+    document.getElementById('aipdlc-running').innerHTML=
+      '<table><thead><tr><th>State</th><th>Task</th><th>Attempt</th><th>Since</th><th>How to stop it</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-running').innerHTML=
+      '<div class="small">What the machine is doing could not be read.</div>';
+  }
+}
+
 async function loadAipdlcChecklist(){
   try{
     const d=await fetch(API+'/aipdlc/checklist').then(r=>r.json());
@@ -1264,7 +1298,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadAipdlcPullRequests();loadAipdlcRunning();
 setInterval(loadOverview,15000);
 </script>
 </body>

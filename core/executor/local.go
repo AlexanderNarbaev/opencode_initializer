@@ -86,6 +86,15 @@ type LocalExecutor struct {
 	// to the agent: the machine keeps the keys of every provider it
 	// knows, and the agent of a task runs by one route.
 	Route string
+
+	// OnStart is called when the attempt begins, with the place the work
+	// happens in.
+	//
+	// The machine that was stopped in the middle of a task must say that
+	// the work was started and never finished — and not that it was
+	// never started at all. The record of the attempt is written before
+	// the work begins, and the place of the work is in the record.
+	OnStart func(workspace string)
 }
 
 // NewLocalExecutor returns the executor of the machine.
@@ -145,7 +154,7 @@ func (e *LocalExecutor) Run(request Request) (Result, error) {
 	}
 
 	run := types.Run{
-		ID:          attemptID(request.Task.ID, attempt),
+		ID:          AttemptID(request.Task.ID, attempt),
 		TaskRef:     request.Task.ID,
 		Attempt:     attempt,
 		Executor:    "local",
@@ -171,6 +180,15 @@ func (e *LocalExecutor) Run(request Request) (Result, error) {
 	if workspace != "" {
 		run.Workspace = workspace
 		defer cleanup()
+	}
+
+	// The attempt is announced before the work begins.
+	//
+	// The record of the attempt is written down now, with the place the
+	// work happens in: a machine that was stopped in the middle of a
+	// task must say that the work was started.
+	if e.OnStart != nil {
+		e.OnStart(run.Workspace)
 	}
 
 	// The work happens in the workspace, when there is one.
@@ -269,6 +287,14 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 	}
 	go func() { done <- command.Wait() }()
 
+	// The identity of the run is written down.
+	//
+	// The person of the machine must be able to stop the work at any
+	// moment, and stopping it needs to know who it is: the run writes
+	// down the identity of its process group into the place of the
+	// attempt, and the cancellation reads it.
+	_ = WritePID(root, command.Process.Pid)
+
 	select {
 	case err := <-done:
 		code := 0
@@ -280,6 +306,11 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 			}
 		}
 		return buffer.String(), code, nil
+	case <-ctx.Done():
+		// The person of the machine stopped the work.
+		killTree(command)
+		<-done
+		return buffer.String(), 130, fmt.Errorf("the run was stopped")
 	case <-time.After(timeout):
 		killTree(command)
 		<-done
