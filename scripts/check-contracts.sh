@@ -19,13 +19,17 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 CONTRACTS="$PROJECT_DIR/contracts"
 TYPES="$PROJECT_DIR/core/types/types.go"
+# The types of the core are not in one file: the entities of the
+# engineering cycle live in their own file, and a gate that reads one
+# file does not know about them.
+TYPES_DIR="$PROJECT_DIR/core/types"
 
 if [ ! -d "$CONTRACTS" ] || [ ! -f "$TYPES" ]; then
   echo "check-contracts: the contracts or the types of the core are not there" >&2
   exit 1
 fi
 
-python3 - "$CONTRACTS" "$TYPES" <<'PYCHECK'
+python3 - "$CONTRACTS" "$TYPES" "$TYPES_DIR" <<'PYCHECK'
 import json
 import pathlib
 import re
@@ -33,7 +37,15 @@ import sys
 
 contracts_dir = pathlib.Path(sys.argv[1])
 types_path = pathlib.Path(sys.argv[2])
+types_dir = pathlib.Path(sys.argv[3])
+
+# The whole package of the types is read: the shape of a thing is one,
+# and the shape is written in the file where the thing lives.
 text = types_path.read_text(encoding="utf-8")
+for extra in sorted(types_dir.glob("*.go")):
+    if extra.name == types_path.name or extra.name.endswith("_test.go"):
+        continue
+    text += "\n" + extra.read_text(encoding="utf-8")
 
 # The pairs of the contract and the type of the core.
 #
@@ -48,6 +60,9 @@ PAIRS = [
     ("verdict", "Verdict"),
     ("incident", "Incident"),
     ("lesson", "Lesson"),
+    ("requirement", "Requirement"),
+    ("evidence", "Evidence"),
+    ("approval", "Approval"),
 ]
 
 

@@ -100,6 +100,32 @@ function readAipdlcTasks() {
   return readJsonl(path.join(projectRoot(), 'knowledge', 'tasks.jsonl'));
 }
 
+// The requirements of the machine.
+//
+// The requirement is the intent of the work, in the words of the person,
+// and it carries the criteria that say what "done" means. The person of
+// the machine reads the requirement and sees what was asked for.
+function readAipdlcRequirements() {
+  return readJsonl(path.join(projectRoot(), 'knowledge', 'requirements.jsonl'));
+}
+
+// The evidence of the work.
+//
+// The evidence is what was collected and how much it is worth: the
+// answer of a check that ran is verified, the word of a person is
+// claimed, and a check that was needed and did not run is unverified.
+function readAipdlcEvidence() {
+  return readJsonl(path.join(projectRoot(), 'knowledge', 'evidence.jsonl'));
+}
+
+// The decisions of the people of the machine.
+//
+// The approval is the last step of the cycle and the only one that a
+// person alone can do.
+function readAipdlcApprovals() {
+  return readJsonl(path.join(projectRoot(), 'knowledge', 'approvals.jsonl'));
+}
+
 // The tasks of the cluster.
 //
 // The work is one work, and the cluster holds a part of it. The person
@@ -533,6 +559,22 @@ const server = http.createServer((req, res) => {
   // The criteria of readiness and the state of each, read out of the
   // specification of the system and the registry of the work. The panel
   // does not count what is done — the criteria say what is done.
+  // The cycle of the work: the requirement, the evidence and the
+  // decisions of the people.
+  //
+  // The panel is a window on the machine, and the cycle is the thing
+  // the machine is about. The requirement says what was wanted, the
+  // evidence says what was found, and the approval says who accepted
+  // it.
+  if (api === '/aipdlc/cycle') {
+    json(res, {
+      requirements: readAipdlcRequirements(),
+      evidence: readAipdlcEvidence(),
+      approvals: readAipdlcApprovals(),
+    });
+    return;
+  }
+
   if (api === '/aipdlc/whereabouts') {
     json(res, readAipdlcWhereabouts());
     return;

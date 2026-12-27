@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/approval.schema.json",
+  "title": "The decision of a person about a result",
+  "description": "The approval is the last step of the engineering cycle and the only one\nthat a person alone can do. Until the approval exists, the result is not\nthe result of the requirement.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "subject_ref",
+    "decision"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^AP-[0-9A-Za-z._-]+$",
+      "description": "The identity of the approval."
+    },
+    "subject_ref": {
+      "type": "string",
+      "description": "What is approved: the task, the requirement or the run."
+    },
+    "subject_kind": {
+      "type": "string",
+      "enum": [
+        "task",
+        "requirement",
+        "run"
+      ],
+      "description": "What kind of thing is approved."
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "rejected"
+      ],
+      "description": "The decision of the person."
+    },
+    "by": {
+      "type": "string",
+      "description": "Who decided."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why, when the decision was a refusal."
+    },
+    "decided_at": {
+      "type": "string",
+      "description": "When the decision was made."
+    }
+  }
+}

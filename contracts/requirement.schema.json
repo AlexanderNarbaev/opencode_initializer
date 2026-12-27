@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/requirement.schema.json",
+  "title": "A requirement of the work",
+  "description": "A requirement is the intent of the work, in the words of the person.\nIt carries the criteria that say what \"done\" means, and it is approved by\na person before it is executed: the machine does not decide what the\norganization wants.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^REQ-[0-9A-Za-z._-]+$",
+      "description": "The identity of the requirement."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What is wanted, in one line."
+    },
+    "description": {
+      "type": "string",
+      "description": "The whole of it, in the words of the person."
+    },
+    "priority": {
+      "type": "integer",
+      "description": "The order of the requirements among themselves."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "approved",
+        "in_progress",
+        "done",
+        "rejected"
+      ],
+      "description": "Where the requirement is."
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^AC-[0-9A-Za-z._-]+$",
+            "description": "The identity of the criterion."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The condition, in the words of the person."
+          },
+          "check": {
+            "type": "string",
+            "description": "What proves the criterion: a script, a test, a query or an evaluation, relative to the tree of the project. The presence of a file is not the proof of a criterion."
+          },
+          "expected": {
+            "type": "string",
+            "description": "What the check must say for the criterion to be met."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether the criterion must be met for the verdict of the work to pass."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "pass",
+              "fail",
+              "unverified"
+            ],
+            "description": "The answer of the criterion."
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The evidence that proves the criterion."
+          }
+        }
+      },
+      "description": "The conditions that say the work is done, each bound to a check that can be run."
+    },
+    "task_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The tasks that carry this requirement."
+    },
+    "approved_by": {
+      "type": "string",
+      "description": "Who wrote it."
+    },
+    "approved_at": {
+      "type": "string",
+      "description": "When it was accepted for the work."
+    },
+    "created_at": {
+      "type": "string",
+      "description": "When the requirement was written down."
+    },
+    "updated_at": {
+      "type": "string",
+      "description": "When the requirement was touched last."
+    }
+  }
+}

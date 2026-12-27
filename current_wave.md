@@ -48,8 +48,8 @@ is a code generator with a test suite.
 | Wave | Criterion | State |
 |---|---|---|
 | **W0** — integrity and architecture | C15, C16, C17, C18 | **in progress** — the verdict, the keys and the pipeline of the local path are fixed |
-| **W1** — the complete local loop | C8, C19 | not started — the tasks of the waves are already in the registry |
-| **W2** — reliable execution and governance | C20, C21 | not started |
+| **W1** — the complete local loop | C8, C19 | **in progress** — the cycle runs end to end; the result does not yet leave the workspace |
+| **W2** — reliable execution and governance | C20, C21 | **in progress** — the matrix of the rights is in the core; it is not yet a configuration |
 | **W3** — evidence, evaluation and economics | C11, C12, C24 | not started |
 | **W4** — release and deployment | C5 | not started |
 | **W5** — production operations and learning | C6, C7, C10 | not started |
@@ -100,3 +100,19 @@ executors and several people, it must do **one** thing properly.
 - [x] The boundary is written down: what the system answers for and what
       belongs to Git, the tracker, the CI, the IDE, the models, the
       observation and the deployment.
+- [x] **The engineering cycle (W1, first part):** the requirement with
+      its criteria, the task that carries it, the plan, the execution in
+      an isolated workspace, the checks of the project, the check of every
+      criterion by its own check, the evidence with its digest and its
+      trustworthiness, the decision of a person, and the state of the task.
+      The reference test walks the whole path with no model, no cluster and
+      no paid service.
+- [x] **The rights of the machine (W2, first part):** the matrix of the
+      rights is in the core, the risk of an operation is a function of six
+      measures, and the decision carries its reason. The work that touches
+      the production, the security or the secrets waits for a person.
+- [x] The registry of the machine is written in one step: a machine that
+      was stopped in the middle of the write does not leave a registry that
+      is half of the old one and half of the new one.
+- [x] The attempt has its own identity: the second attempt of a task is
+      not the first attempt again, and the evidence of each belongs to it.

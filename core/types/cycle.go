@@ -1,0 +1,211 @@
+package types
+
+// This file holds the entities of the engineering cycle: the requirement
+// and its criteria, the attempt, the evidence and the approval.
+//
+// The pieces of the cycle were already there — the task, the run, the
+// verdict — but they were pieces and not a cycle. What was missing is
+// the path from a requirement to a result that a person accepted, and
+// the evidence that says what happened on the way.
+//
+// The rule of this file: **a thing that is written down has an identity
+// of its own.** The attempt of a task is not the task, the evidence of
+// a check is not the check, and the approval of a result is not the
+// result.
+
+// Requirement is the intent of the work, in the words of the person.
+//
+// The requirement carries the criteria that say what "done" means, and
+// it is approved by a person before it is executed: the machine does not
+// decide what the organization wants.
+type Requirement struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+	Priority    int    `json:"priority"`
+	Status      string `json:"status"`
+
+	// Criteria are the conditions that say the work is done.
+	//
+	// Each criterion names a check that can be run. A criterion without
+	// a check is not met, and the verdict of the work says that it was
+	// not proved — the presence of a file is not the proof of a
+	// criterion.
+	Criteria []AcceptanceCriterion `json:"criteria,omitempty"`
+
+	// TaskRefs are the tasks that carry this requirement.
+	TaskRefs []string `json:"task_refs,omitempty"`
+
+	ApprovedBy string `json:"approved_by,omitempty"`
+	ApprovedAt string `json:"approved_at,omitempty"`
+	CreatedAt  string `json:"created_at,omitempty"`
+	UpdatedAt  string `json:"updated_at,omitempty"`
+}
+
+// AcceptanceCriterion is one condition of the success of a requirement.
+//
+// The text of the criterion is for the person, and the proof of it is a
+// thing of its own: the check that runs and the expected answer of that
+// check.
+type AcceptanceCriterion struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+
+	// Check is what proves the criterion: a script, a test, a query or
+	// an evaluation, relative to the tree of the project.
+	Check string `json:"check,omitempty"`
+
+	// Expected is what the check must say for the criterion to be met.
+	//
+	// An empty expected means that the check must pass. The expected
+	// answer is there for the checks that answer with a value and not
+	// with a verdict.
+	Expected string `json:"expected,omitempty"`
+
+	// Required says whether the criterion must be met for the verdict of
+	// the work to pass.
+	Required bool `json:"required,omitempty"`
+
+	// Status is the answer of the criterion: pending, pass, fail or
+	// unverified.
+	Status string `json:"status,omitempty"`
+
+	// EvidenceRefs are the evidence that proves the criterion.
+	EvidenceRefs []string `json:"evidence_refs,omitempty"`
+}
+
+// Evidence is what was collected, and how much it is worth.
+//
+// The evidence is a thing of its own: it has an identity, a kind, a
+// source, a time, a digest, a link to the attempt and to the criterion
+// it proves, the method that produced it, and its trustworthiness.
+//
+// The trust is what the method gives it: the answer of a check that ran
+// is "verified"; the word of a person is "claimed" until a check says
+// otherwise; a check that was needed and did not run leaves "unverified".
+type Evidence struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+
+	// Source is what produced the evidence.
+	Source string `json:"source,omitempty"`
+
+	// RunRef is the attempt the evidence came from.
+	RunRef string `json:"run_ref,omitempty"`
+
+	// CriterionRef is the criterion the evidence proves.
+	CriterionRef string `json:"criterion_ref,omitempty"`
+
+	// Method is how the evidence was obtained: check, command, human,
+	// system.
+	Method string `json:"method,omitempty"`
+
+	// Digest is the digest of the content of the evidence.
+	Digest string `json:"digest,omitempty"`
+
+	// Path is where the content is, when the evidence is a file.
+	Path string `json:"path,omitempty"`
+
+	// Detail is what the evidence says.
+	Detail string `json:"detail,omitempty"`
+
+	// Trust is how much the evidence is worth: verified, unverified or
+	// claimed.
+	Trust string `json:"trust,omitempty"`
+
+	CreatedAt string `json:"created_at,omitempty"`
+}
+
+// Approval is the decision of a person about a result.
+//
+// The approval is the last step of the cycle and the only one that a
+// person alone can do. Until the approval exists, the result is not the
+// result of the requirement.
+type Approval struct {
+	ID string `json:"id"`
+
+	// SubjectRef is what is approved: the task, the requirement or the
+	// run.
+	SubjectRef  string `json:"subject_ref"`
+	SubjectKind string `json:"subject_kind,omitempty"`
+
+	// Decision is approved or rejected.
+	Decision string `json:"decision"`
+
+	// By is who decided.
+	By string `json:"by,omitempty"`
+
+	// Reason is why, when the decision was a refusal.
+	Reason string `json:"reason,omitempty"`
+
+	DecidedAt string `json:"decided_at,omitempty"`
+}
+
+// PolicyDecision is the answer of the policy of the rights.
+//
+// The system does not have a single switch of autonomy: every capability
+// has its own policy, and the policy of an operation is decided by the
+// risk of that operation. The decision carries the reason with it — the
+// person of the machine reads why the system chose that amount of
+// autonomy.
+type PolicyDecision struct {
+	// Capability is what the operation wanted to do.
+	Capability string `json:"capability"`
+
+	// Allowed says whether the operation may go on.
+	Allowed bool `json:"allowed"`
+
+	// Reason says why the system decided that way.
+	Reason string `json:"reason,omitempty"`
+
+	// Risk is the risk of the operation: how ambiguous the task is, how
+	// much harm it may do, how easily it can be undone, how well the
+	// assumptions are checked, how good the competence of the executor
+	// is, and whether there is an independent way to verify.
+	Risk int `json:"risk,omitempty"`
+
+	// ApprovalNeeded says whether a person must approve the operation.
+	ApprovalNeeded bool `json:"approval_needed,omitempty"`
+}
+
+// The capabilities of the system.
+//
+// The list is the whole of what the system may do on its own. Every
+// capability has a policy, and the policy of the operation is decided by
+// the risk of the operation.
+const (
+	CapabilityResearch     = "research"
+	CapabilitySpecify      = "specify"
+	CapabilityArchitect    = "architect"
+	CapabilityPlan         = "plan"
+	CapabilityCode         = "code"
+	CapabilityTest         = "test"
+	CapabilityDependencies = "dependencies"
+	CapabilityNetwork      = "network"
+	CapabilityBranch       = "branch"
+	CapabilityPullRequest  = "pull-request"
+	CapabilityMerge        = "merge"
+	CapabilityDeploy       = "deploy"
+	CapabilitySecrets      = "secrets"
+)
+
+// The trust of the evidence.
+//
+// The trust is what the method gives it: the answer of a check that ran
+// is verified, the word of a person is claimed, and a check that was
+// needed and did not run leaves the evidence unverified.
+const (
+	TrustVerified   = "verified"
+	TrustUnverified = "unverified"
+	TrustClaimed    = "claimed"
+)
+
+// The states of the cycle.
+//
+// The states of a task of the machine: a task that waits for a person is
+// not done. The forecast of the machine does not count it as done, and
+// the history of the machine does not learn its time until the person
+// has accepted it.
+const (
+	TaskAwaitingApproval = "awaiting_approval"
+)

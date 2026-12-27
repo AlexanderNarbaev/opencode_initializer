@@ -125,6 +125,37 @@ else
   no "the panel does not read the state of the machine from the core"
 fi
 
+# The cycle of the work.
+#
+# The requirement says what was wanted, the evidence says what was
+# found, and the approval says who accepted it. The person of the
+# machine reads all three from the panel.
+if grep -q "id=\"aipdlc-requirements\"" "$PAGE"; then
+  ok "the panel has the card of the requirements"
+else
+  no "the panel does not have the card of the requirements"
+fi
+
+if grep -q "id=\"aipdlc-evidence\"" "$PAGE"; then
+  ok "the panel has the card of the evidence"
+else
+  no "the panel does not have the card of the evidence"
+fi
+
+for loader in loadAipdlcRequirements loadAipdlcEvidence; do
+  if grep -q "$loader();" "$PAGE"; then
+    ok "the panel calls $loader"
+  else
+    no "the panel does not call $loader"
+  fi
+done
+
+if grep -q "aipdlc/cycle" "$SERVER"; then
+  ok "the panel reads the cycle of the work from the core"
+else
+  no "the panel does not read the cycle of the work from the core"
+fi
+
 # The cards are filled when the page opens.
 for loader in loadAipdlcPlan loadAipdlcTasks loadAipdlcLessons loadAipdlcIncidents loadAipdlcChecklist; do
   if grep -q "$loader();" "$PAGE"; then

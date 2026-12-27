@@ -128,6 +128,91 @@ V-T-001 R-T-001: pass
   pass   bash-3.2                     the shell of a machine of Apple reads every file
 ```
 
+## The story: the whole engineering cycle
+
+The cycle is the path from a requirement to a result that a person
+accepted. It runs on one machine, without a paid service and without a
+cluster.
+
+### 1. The requirement is written down.
+
+```bash
+aipdlc requirement add "The report of the week, not of the day" \
+  --description "The client asked for the week" \
+  --by "the person of the machine" \
+  --criterion "the report has the week" \
+  --check "scripts/check-report-week.sh"
+```
+
+The requirement carries the criterion that says what "done" means, and
+the criterion names **a check that can be run**. The presence of a file
+is not the proof of a criterion: "the authorisation works when the token
+expires" cannot be proved by the existence of `auth.go`.
+
+### 2. The task carries the requirement.
+
+The task says how the work is done, and the requirement says why. The
+criteria of the requirement are proved by the work of the task.
+
+### 3. The cycle runs the work and checks it.
+
+```bash
+aipdlc cycle --task T-001
+```
+
+The cycle runs the agent, runs the checks of the project, checks every
+criterion by its own check, collects the evidence, and leaves the task
+**waiting for a person**.
+
+The work that the checks proved is not done yet:
+
+```
+V-T-001: pass
+  pass   version         version-consistency: OK (17.0.0)
+  pass   knowledge       knowledge-consistency: OK
+  pass   AC-001          the check is green
+  the task T-001 is awaiting_approval
+  a person must approve it: aipdlc approve --task T-001 --by <person>
+```
+
+### 4. A person approves.
+
+```bash
+aipdlc approve --task T-001 --by "the person of the machine"
+```
+
+Now the task is `done`, the requirement is `done`, and the history of the
+machine learns the time of the work — and only then. A forecast that
+counts the work that nobody accepted is a forecast of the work that was
+thrown away.
+
+### 5. The evidence says what was found.
+
+Every artifact, every answer of a check and every answer of a criterion
+becomes evidence with a digest, a method and a trustworthiness:
+
+| Trust | What it means |
+|---|---|
+| `verified` | the answer of a check that ran |
+| `unverified` | a check that was needed and did not run |
+| `claimed` | the word of a person or of the agent |
+
+The person of the machine reads them in the panel, in the card **The
+Evidence of the Work**.
+
+## The rights of the machine
+
+There is no single switch of autonomy. Every capability has its own
+policy, and the policy of an operation is decided by the risk of that
+operation: how ambiguous the task is, how much harm it may do, how
+easily it can be undone, how well the assumptions are checked, how good
+the competence of the executor is, and whether there is an independent
+way to verify the result.
+
+The work that touches the production of the product, the security of it
+or its secrets is not done by the machine alone — it waits for a person,
+and the machine says why.
+
 ## The same work in the cluster
 
 The tasks are the same tasks, and they are the same protocol. A task

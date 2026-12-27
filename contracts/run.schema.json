@@ -14,7 +14,13 @@
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^R-[0-9A-Za-z._-]+$"
+      "pattern": "^R-[0-9A-Za-z._-]+$",
+      "description": "The identity of the attempt. The identity carries the attempt: \"R-T-001-2\" is\nthe second attempt of the task T-001, and it is not the run of the first."
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Which attempt of the task this run is. The first attempt of the task is the first: one task has several attempts, several models and several executors, and every attempt has its own identity."
     },
     "task_ref": {
       "type": "string",
@@ -62,6 +68,25 @@
     "environment": {
       "type": "string",
       "description": "The environment of the run: local, cloud, corporate, cluster."
+    },
+    "model": {
+      "type": "string",
+      "description": "The model the agent of the attempt thinks with. The model is written down with the attempt: the cost and the quality of the work are read out of it, and a system that cannot say which model did the work cannot compare two ways of doing it."
+    },
+    "workspace": {
+      "type": "string",
+      "description": "The isolated place the work happened in. Every attempt happens in a place of its own, with the limits it was given."
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The evidence that was collected for this attempt. The evidence is a thing of its own: it has an identity, a digest, a method and a trustworthiness."
+    },
+    "exit_code": {
+      "type": "integer",
+      "description": "What the harness of the agent answered."
     }
   }
 }

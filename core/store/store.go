@@ -319,3 +319,105 @@ func NextIdentity(rows []map[string]any, prefix string) string {
 func TimeNow() string {
 	return time.Now().UTC().Format("2006-01-02T15:04:05Z")
 }
+
+// ── The entities of the engineering cycle ──────────────────────────────────
+//
+// The requirement, the evidence and the approval are the things that the
+// cycle of the work is made of. Each of them has a registry of its own,
+// and each of them is read and written the way the tasks are read and
+// written.
+
+// Requirements reads the requirements of the machine.
+func (s *Store) Requirements() ([]types.Requirement, error) {
+	rows, err := types.LoadJSONL(types.KnowledgePath(s.Root, "requirements.jsonl"))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]types.Requirement, 0, len(rows))
+	for _, row := range rows {
+		requirement, err := types.FromMap[types.Requirement](row)
+		if err != nil {
+			continue
+		}
+		out = append(out, requirement)
+	}
+	return out, nil
+}
+
+// SaveRequirements writes the requirements of the machine.
+func (s *Store) SaveRequirements(requirements []types.Requirement) error {
+	rows := make([]map[string]any, 0, len(requirements))
+	for _, requirement := range requirements {
+		row, err := types.ToMap(requirement)
+		if err != nil {
+			return err
+		}
+		rows = append(rows, row)
+	}
+	return types.SaveJSONL(types.KnowledgePath(s.Root, "requirements.jsonl"), rows)
+}
+
+// AppendRequirement writes one requirement into the registry.
+func (s *Store) AppendRequirement(requirement types.Requirement) error {
+	row, err := types.ToMap(requirement)
+	if err != nil {
+		return err
+	}
+	return types.AppendJSONL(types.KnowledgePath(s.Root, "requirements.jsonl"), row)
+}
+
+// Evidence reads the evidence of the machine.
+//
+// The evidence is the record of what was collected and how much it is
+// worth. It is read in the order it was collected, and the order is the
+// order of the work.
+func (s *Store) Evidence() ([]types.Evidence, error) {
+	rows, err := types.LoadJSONL(types.KnowledgePath(s.Root, "evidence.jsonl"))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]types.Evidence, 0, len(rows))
+	for _, row := range rows {
+		evidence, err := types.FromMap[types.Evidence](row)
+		if err != nil {
+			continue
+		}
+		out = append(out, evidence)
+	}
+	return out, nil
+}
+
+// AppendEvidence writes one evidence into the registry.
+func (s *Store) AppendEvidence(evidence types.Evidence) error {
+	row, err := types.ToMap(evidence)
+	if err != nil {
+		return err
+	}
+	return types.AppendJSONL(types.KnowledgePath(s.Root, "evidence.jsonl"), row)
+}
+
+// Approvals reads the decisions of the people of the machine.
+func (s *Store) Approvals() ([]types.Approval, error) {
+	rows, err := types.LoadJSONL(types.KnowledgePath(s.Root, "approvals.jsonl"))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]types.Approval, 0, len(rows))
+	for _, row := range rows {
+		approval, err := types.FromMap[types.Approval](row)
+		if err != nil {
+			continue
+		}
+		out = append(out, approval)
+	}
+	return out, nil
+}
+
+// AppendApproval writes one decision into the registry.
+func (s *Store) AppendApproval(approval types.Approval) error {
+	row, err := types.ToMap(approval)
+	if err != nil {
+		return err
+	}
+	return types.AppendJSONL(types.KnowledgePath(s.Root, "approvals.jsonl"), row)
+}

@@ -46,6 +46,22 @@ type Request struct {
 	// corporate, cluster. It is written into the run, so that the person
 	// of the machine knows where the work was done.
 	Environment string
+
+	// Attempt is which attempt of the task this is. The first attempt of
+	// the task is the first.
+	Attempt int
+
+	// Model is the model the agent thinks with. It is written down with
+	// the attempt.
+	Model string
+
+	// Isolated says that the work happens in a workspace of its own.
+	//
+	// The workspace is a copy of the tree of the project, and the work
+	// happens there: the tree of the project is not touched by the
+	// attempt, and the attempt cannot touch anything else of the
+	// machine.
+	Isolated bool
 }
 
 // LocalExecutor runs the task on the machine of the person.
@@ -81,11 +97,21 @@ type LocalExecutor struct {
 // the executor of a task is a part of the machine and not a visitor of
 // it.
 func NewLocalExecutor() *LocalExecutor {
-	return &LocalExecutor{
+	executor := &LocalExecutor{
 		Harness:        "dsh",
 		Profile:        "headless",
 		PermissionMode: "workspace-write",
 	}
+	// The harness of the machine may be told in the environment.
+	//
+	// The machine of the person runs the harness of the machine, and a
+	// machine that is tested runs the harness of the test: the name of
+	// the harness is a property of the machine, and the environment says
+	// it.
+	if harness := os.Getenv("AIPDLC_HARNESS"); harness != "" {
+		executor.Harness = harness
+	}
+	return executor
 }
 
 // Run does the task and says what came of it.
@@ -105,21 +131,61 @@ func (e *LocalExecutor) Run(request Request) (Result, error) {
 		prompt = buildPrompt(request.Task)
 	}
 
+	// The attempt has its own identity.
+	//
+	// The run of the second attempt of a task is not the run of the
+	// first: the identity says which attempt it is, and the attempts of
+	// a task are told apart by it. The old way of this was one identity
+	// for the task, and the second attempt of a task overwrote the first
+	// — and the evidence of the first attempt was the evidence of the
+	// second.
+	attempt := request.Attempt
+	if attempt <= 0 {
+		attempt = 1
+	}
+
 	run := types.Run{
-		ID:          "R-" + request.Task.ID,
+		ID:          attemptID(request.Task.ID, attempt),
 		TaskRef:     request.Task.ID,
+		Attempt:     attempt,
 		Executor:    "local",
 		Agent:       request.Task.Owner,
 		Status:      "running",
 		StartedAt:   types.Now(),
 		Environment: request.Environment,
+		Model:       request.Model,
 	}
 	if run.Environment == "" {
 		run.Environment = "local"
 	}
 
+	// The work happens in a place of its own.
+	//
+	// The workspace is the isolated place the attempt happened in, and
+	// the attempt says which place it was: the evidence of the work
+	// points at it, and the work of two attempts cannot be mixed up.
+	workspace, cleanup, err := e.workspace(request)
+	if err != nil {
+		return Result{Run: run}, err
+	}
+	if workspace != "" {
+		run.Workspace = workspace
+		defer cleanup()
+	}
+
+	// The work happens in the workspace, when there is one.
+	//
+	// The tree of the project is the tree of the person, and the work of
+	// an attempt is not the work of the person yet: it is the work of
+	// the attempt, and it happens in a place of its own until the
+	// checks say that it is good.
+	place := request.Root
+	if run.Workspace != "" {
+		place = run.Workspace
+	}
+
 	started := time.Now()
-	output, code, err := e.invoke(prompt, request.Root, timeout)
+	output, code, err := e.invoke(prompt, place, timeout)
 	run.FinishedAt = types.Now()
 	run.Status = "succeeded"
 	if code != 0 {
@@ -419,7 +485,19 @@ func stripJSONComments(raw string) string {
 }
 
 // repoRoot finds the tree of the project.
+// repoRoot finds the tree of the project.
+//
+// The tree is found the way the core finds it: the environment says
+// where it is, and the search upwards is the way of the machine that
+// has no environment.
+//
+// The root of the executor and the root of the registry must be the
+// same tree: the executor that reads the providers of one project and
+// the registry of another is a machine that does two things at once.
 func repoRoot() string {
+	if root := os.Getenv("AIPDLC_ROOT"); root != "" {
+		return root
+	}
 	dir, err := os.Getwd()
 	if err != nil {
 		return "."

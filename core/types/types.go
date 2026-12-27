@@ -62,6 +62,28 @@ type Task struct {
 	CreatedAt string   `json:"created_at,omitempty"`
 	UpdatedAt string   `json:"updated_at,omitempty"`
 
+	// RequirementRef is the requirement the task carries.
+	//
+	// The task is the unit of work, and the requirement is the intent:
+	// the task says how the work is done, and the requirement says why.
+	// The criteria of the requirement are proved by the work of the
+	// task.
+	RequirementRef string `json:"requirement_ref,omitempty"`
+
+	// Criteria are the conditions that say the work is done, each bound
+	// to a check that can be run.
+	//
+	// The criteria of the task are the criteria of the requirement it
+	// carries, and the verdict says which criterion the check proved.
+	Criteria []AcceptanceCriterion `json:"criteria,omitempty"`
+
+	// ApprovalRef is the decision of the person about the work.
+	//
+	// The task is not done until the person has accepted it: a task
+	// that waits for a person is not done, and the forecast of the
+	// machine does not count it.
+	ApprovalRef string `json:"approval_ref,omitempty"`
+
 	// StartedAt and FinishedAt are the times of the work of the task.
 	//
 	// The task of the cluster says when its work began and when it
@@ -88,9 +110,19 @@ type Agent struct {
 // Run is one attempt of one executor to do one task. The executor is the
 // same thing in every environment: a process on the machine, or a pod in
 // the cluster. The protocol of the run is the same in both.
+//
+// The run is an **attempt**, and the attempt has its own identity. One
+// task has several attempts, several models, several executors and
+// several workspaces: the run of the second attempt of a task is not the
+// run of the first, and the identity says which attempt it is.
 type Run struct {
-	ID          string   `json:"id"`
-	TaskRef     string   `json:"task_ref"`
+	ID      string `json:"id"`
+	TaskRef string `json:"task_ref"`
+
+	// Attempt is which attempt of the task this is. The first attempt
+	// of the task is the first.
+	Attempt int `json:"attempt,omitempty"`
+
 	Executor    string   `json:"executor"`
 	Agent       string   `json:"agent,omitempty"`
 	Status      string   `json:"status"`
@@ -100,6 +132,24 @@ type Run struct {
 	VerdictRef  string   `json:"verdict_ref,omitempty"`
 	LogRef      string   `json:"log_ref,omitempty"`
 	Environment string   `json:"environment,omitempty"`
+
+	// Model is the model the agent thinks with.
+	//
+	// The model is written down with the attempt: the cost and the
+	// quality of the work are read out of it, and the system that
+	// cannot say which model did the work cannot compare two ways of
+	// doing it.
+	Model string `json:"model,omitempty"`
+
+	// Workspace is the isolated place the work happened in.
+	Workspace string `json:"workspace,omitempty"`
+
+	// EvidenceRefs are the evidence that was collected for this
+	// attempt.
+	EvidenceRefs []string `json:"evidence_refs,omitempty"`
+
+	// ExitCode is what the harness of the agent answered.
+	ExitCode int `json:"exit_code,omitempty"`
 }
 
 // Artifact is what a run leaves behind: a diff, a report, a log.
@@ -279,6 +329,16 @@ func LoadJSONL(path string) ([]map[string]any, error) {
 }
 
 // SaveJSONL writes the records of a file of the registry.
+// SaveJSONL writes the records of the registry.
+//
+// The write is **atomic**: the records are written into a file beside the
+// registry, and the file takes the place of the registry in one step.
+//
+// The old way of this was to write the registry where it lies, and a
+// machine that was stopped in the middle of the write left a registry
+// that was half of the old one and half of the new one. The registry of
+// the machine is the memory of the machine, and a memory that is torn in
+// half is not a memory.
 func SaveJSONL(path string, rows []map[string]any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -292,7 +352,20 @@ func SaveJSONL(path string, rows []map[string]any) error {
 		b.Write(encoded)
 		b.WriteByte('\n')
 	}
-	return os.WriteFile(path, []byte(b.String()), 0o644)
+
+	// The file is written beside the registry and moved into its place.
+	//
+	// The name is of the registry itself, so that two writers of the
+	// same registry do not write into the same temporary file.
+	temp := path + ".tmp"
+	if err := os.WriteFile(temp, []byte(b.String()), 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(temp, path); err != nil {
+		_ = os.Remove(temp)
+		return err
+	}
+	return nil
 }
 
 // AppendJSONL adds one record to a file of the registry.

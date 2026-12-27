@@ -359,6 +359,18 @@ thing that works.
 service; the result of the cycle carries its evidence; the absence of a
 model leaves the manual process available.
 
+**What is done (2026-12-27):** the cycle runs end to end — the
+requirement with its criteria, the task that carries it, the plan, the
+execution in an isolated workspace, the checks of the project, the check
+of every criterion by its own check, the evidence with its digest and
+its trustworthiness, the decision of a person, and the state of the
+task. The reference test walks the whole path on a tree of its own with
+a harness of its own: no model, no cluster, no paid service.
+
+**What is not done:** the work of the cycle does not yet leave the
+workspace into the tree of the project, and the cycle does not yet write
+a pull request — the delivery of the result is the work of W4.
+
 - Wave: **W1**.
 - Criterion: **C19**.
 
@@ -385,6 +397,17 @@ way to verify the result exists.
 **Checks:** every capability has its own policy; the policy of an
 operation is a function of the risk of the operation; the explanation of
 the choice is written down.
+
+**What is done (2026-12-27):** the matrix of the rights is in the core
+(`core/policy`), the risk of an operation is a function of six measures,
+and the decision carries its reason. The work that touches the
+production, the security or the secrets of the product waits for a
+person, and the machine says why.
+
+**What is not done:** the rights of the machine are not yet a
+configuration that the person of the machine writes, and the approvals
+of the policy are not yet the same objects as the approvals of the
+result.
 
 - Wave: **W2**.
 - Criteria: **C20, C21**.
@@ -419,6 +442,14 @@ Docker and the platforms of the cloud.
 integration is said; every extension has a versioned contract; the
 migration from one level to the next is a configuration and not a
 rewrite.
+
+**What is done (2026-12-27):** the cycle runs with no integration at all
+— no tracker, no CI, no model, no cluster. The base of the system is
+local and complete.
+
+**What is not done:** the contracts of the extensions are not yet
+written, and the source of the work is still only the registry of the
+machine.
 
 - Wave: **W6**.
 - Criterion: **C22**.

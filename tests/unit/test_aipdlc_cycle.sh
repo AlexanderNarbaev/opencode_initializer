@@ -1,0 +1,360 @@
+#!/usr/bin/env bash
+# tests/unit/test_aipdlc_cycle.sh — the whole engineering cycle, end to end
+#
+# The cycle is the path from a requirement to a result that a person
+# accepted:
+#
+#   requirement ──► plan ──► execution ──► verification ──► evidence ──► approval
+#
+# The test walks the whole path on a tree of its own, with a harness of
+# its own: no model, no cluster, no paid service. That is the promise of
+# the first release of the system — one engineer cycle runs completely on
+# one machine.
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+PASS=0
+FAIL=0
+pass() { PASS=$((PASS + 1)); echo -e "  \033[32m✓\033[0m $1"; }
+fail() { FAIL=$((FAIL + 1)); echo -e "  \033[31m✗\033[0m $1"; }
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/aipdlc-cycle.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+
+# ── The tree of the test ───────────────────────────────────────────────────
+#
+# The tree has the contracts (the core finds the root by them), the
+# registry of the tasks, the gates of the project, the check of a
+# criterion, the harness that does the work, and the registry of the
+# providers.
+TREE="$WORK/tree"
+mkdir -p "$TREE"/{knowledge,contracts,scripts,src/data}
+
+printf '{"type":"object"}\n' > "$TREE/contracts/task.schema.json"
+
+for gate in check-version-consistency check-knowledge-consistency \
+            check-bash-compat check-doc-counts check-tool-versions; do
+  cat > "$TREE/scripts/$gate.sh" <<GATE
+#!/usr/bin/env bash
+echo "$gate: OK"
+exit 0
+GATE
+  chmod +x "$TREE/scripts/$gate.sh"
+done
+
+cat > "$TREE/scripts/green.sh" <<'GREEN'
+#!/usr/bin/env bash
+echo "the check is green"
+exit 0
+GREEN
+chmod +x "$TREE/scripts/green.sh"
+
+cat > "$TREE/scripts/red.sh" <<'RED'
+#!/usr/bin/env bash
+echo "the check is red"
+exit 1
+RED
+chmod +x "$TREE/scripts/red.sh"
+
+cat > "$TREE/harness.sh" <<'HARNESS'
+#!/usr/bin/env bash
+# The harness of the test: it does the work and says so.
+echo "the work is done"
+echo "the answer" > "$PWD/the-answer.txt"
+exit 0
+HARNESS
+chmod +x "$TREE/harness.sh"
+
+cat > "$TREE/src/data/providers.json" <<'PROVIDERS'
+{"providers":{"the-provider":{"model":"the-model","api_key_env":"THE_PROVIDER_API_KEY"}}}
+PROVIDERS
+cat > "$TREE/src/data/routing.json" <<'ROUTING'
+{"defaults":{"default_provider":"the-provider","fallback_chain":[]}}
+ROUTING
+
+export AIPDLC_ROOT="$TREE"
+export AIPDLC_HARNESS="$TREE/harness.sh"
+CORE="$PROJECT_ROOT/core/bin/aipdlc"
+
+if [ ! -x "$CORE" ]; then
+  echo "  ❌ the core of the system is not built: $CORE"
+  exit 1
+fi
+
+# ── The requirement ────────────────────────────────────────────────────────
+#
+# The requirement is the intent of the work, in the words of the person,
+# and it carries the criterion that says what "done" means.
+out="$("$CORE" requirement add "Отчёт за неделю, а не за день" \
+        --description "Клиент попросил неделю" \
+        --by "человек машины" \
+        --criterion "в отчёте есть неделя" \
+        --check "scripts/green.sh" 2>&1)"
+
+if grep -q 'REQ-001' <<< "$out"; then
+  pass "the requirement is written down"
+else
+  fail "the requirement is not written down: $out"
+fi
+
+if grep -q 'AC-001' <<< "$out"; then
+  pass "the criterion of the requirement is written down"
+else
+  fail "the criterion of the requirement is not written down: $out"
+fi
+
+if grep -q 'scripts/green.sh' <<< "$out"; then
+  pass "the criterion names the check that proves it"
+else
+  fail "the criterion does not name the check that proves it: $out"
+fi
+
+# ── The task ───────────────────────────────────────────────────────────────
+#
+# The task carries the requirement and its criteria: the task says how the
+# work is done, and the requirement says why.
+python3 - "$TREE" <<'PYTASK'
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+criterion = {
+    "id": "AC-001", "text": "в отчёте есть неделя",
+    "check": "scripts/green.sh", "required": True, "status": "pending",
+}
+task = {
+    "id": "T-CYC-001", "title": "Сделать отчёт за неделю",
+    "priority": 10, "status": "proposed",
+    "requirement_ref": "REQ-001",
+    "criteria": [criterion],
+    "artifacts": ["the-answer.txt"], "labels": ["report"],
+}
+(root / "knowledge" / "tasks.jsonl").write_text(
+    json.dumps(task, ensure_ascii=False) + "\n", encoding="utf-8")
+PYTASK
+
+out="$("$CORE" plan 2>&1)"
+if grep -q 'T-CYC-001' <<< "$out"; then
+  pass "the task of the requirement is in the plan"
+else
+  fail "the task of the requirement is not in the plan: $out"
+fi
+
+# ── The cycle ──────────────────────────────────────────────────────────────
+#
+# The cycle does the work, runs the checks, collects the evidence, and
+# leaves the task waiting for a person.
+out="$("$CORE" cycle --task T-CYC-001 --route the-provider 2>&1)"
+
+if grep -q 'awaiting_approval' <<< "$out"; then
+  pass "the work that is proved waits for a person"
+else
+  fail "the work that is proved does not wait for a person: $out"
+fi
+
+if grep -q 'AC-001' <<< "$out"; then
+  pass "the verdict names the criterion"
+else
+  fail "the verdict does not name the criterion: $out"
+fi
+
+if grep -q 'a person must approve' <<< "$out"; then
+  pass "the machine says that a person must approve it"
+else
+  fail "the machine does not say that a person must approve it: $out"
+fi
+
+# The evidence is written down.
+if [ -s "$TREE/knowledge/evidence.jsonl" ]; then
+  pass "the evidence of the work is written down"
+else
+  fail "the evidence of the work is not written down"
+fi
+
+if grep -q 'AC-001' "$TREE/knowledge/evidence.jsonl" 2>/dev/null; then
+  pass "the evidence names the criterion it proves"
+else
+  fail "the evidence does not name the criterion it proves"
+fi
+
+# The work is not done before the approval.
+out="$("$CORE" tasks 2>&1)"
+if grep -q 'awaiting_approval' <<< "$out"; then
+  pass "the task is not done before the approval"
+else
+  fail "the task is done before the approval: $out"
+fi
+
+# The history does not learn the time of the work that nobody accepted.
+if [ -s "$TREE/knowledge/history.jsonl" ]; then
+  fail "the history learned the work that nobody accepted"
+else
+  pass "the history does not learn the work that nobody accepted"
+fi
+
+# ── The approval ───────────────────────────────────────────────────────────
+out="$("$CORE" approve --task T-CYC-001 --by "человек машины" 2>&1)"
+
+if grep -q 'approved' <<< "$out"; then
+  pass "the person approves the work"
+else
+  fail "the person does not approve the work: $out"
+fi
+
+out="$("$CORE" tasks 2>&1)"
+if grep -qE 'T-CYC-001.*done' <<< "$out"; then
+  pass "the task is done after the approval"
+else
+  fail "the task is not done after the approval: $out"
+fi
+
+# The history learns the work now.
+if [ -s "$TREE/knowledge/history.jsonl" ]; then
+  pass "the history learns the work that was accepted"
+else
+  fail "the history does not learn the work that was accepted"
+fi
+
+# The requirement is done.
+out="$("$CORE" requirement list 2>&1)"
+if grep -qE 'REQ-001.*done' <<< "$out"; then
+  pass "the requirement is done with the work"
+else
+  fail "the requirement is not done with the work: $out"
+fi
+
+# ── The work that nobody proved cannot be approved ──────────────────────────
+#
+# A person cannot approve what nobody proved.
+python3 - "$TREE" <<'PYTASK'
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+task = {
+    "id": "T-CYC-002", "title": "Работа без доказательства",
+    "priority": 20, "status": "proposed",
+    "artifacts": [], "labels": [],
+}
+(root / "knowledge" / "tasks.jsonl").write_text(
+    (root / "knowledge" / "tasks.jsonl").read_text(encoding="utf-8")
+    + json.dumps(task, ensure_ascii=False) + "\n", encoding="utf-8")
+verdict = {
+    "id": "V-T-CYC-002", "run_ref": "R-T-CYC-002", "status": "fail",
+    "decided_at": "2026-12-27T00:00:00Z", "decided_by": "machine",
+}
+(root / "knowledge" / "verdicts.jsonl").write_text(
+    json.dumps(verdict, ensure_ascii=False) + "\n", encoding="utf-8")
+PYTASK
+
+out="$("$CORE" approve --task T-CYC-002 --by "человек машины" 2>&1)"
+if grep -q 'not proved' <<< "$out"; then
+  pass "the work that nobody proved cannot be approved"
+else
+  fail "the work that nobody proved can be approved: $out"
+fi
+
+out="$("$CORE" tasks 2>&1)"
+if grep -qE 'T-CYC-002.*done' <<< "$out"; then
+  fail "the work that nobody proved is done"
+else
+  pass "the work that nobody proved is not done"
+fi
+
+# ── The requirement that nobody approved is not worked on ──────────────────
+python3 - "$TREE" <<'PYTASK'
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+requirement = {
+    "id": "REQ-002", "title": "Требование без подписи",
+    "priority": 30, "status": "proposed",
+    "criteria": [{"id": "AC-002", "text": "не подписано",
+                  "check": "scripts/green.sh", "required": True,
+                  "status": "pending"}],
+}
+with (root / "knowledge" / "requirements.jsonl").open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(requirement, ensure_ascii=False) + "\n")
+task = {
+    "id": "T-CYC-003", "title": "Работа по неподписанному требованию",
+    "priority": 30, "status": "proposed",
+    "requirement_ref": "REQ-002", "artifacts": [], "labels": [],
+}
+with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(task, ensure_ascii=False) + "\n")
+PYTASK
+
+out="$("$CORE" cycle --task T-CYC-003 --route the-provider 2>&1)"
+if grep -q 'nobody approved' <<< "$out"; then
+  pass "the requirement that nobody approved is not worked on"
+else
+  fail "the requirement that nobody approved is worked on: $out"
+fi
+
+# ── The criterion that cannot be proved is not met ─────────────────────────
+python3 - "$TREE" <<'PYTASK'
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+task = {
+    "id": "T-CYC-004", "title": "Критерий без проверки",
+    "priority": 40, "status": "proposed",
+    "criteria": [{"id": "AC-004", "text": "нечем доказать",
+                  "required": True, "status": "pending"}],
+    "artifacts": [], "labels": [],
+}
+with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(task, ensure_ascii=False) + "\n")
+PYTASK
+
+out="$("$CORE" cycle --task T-CYC-004 --route the-provider 2>&1)"
+if grep -q 'unverified' <<< "$out"; then
+  pass "the criterion without a check is not proved"
+else
+  fail "the criterion without a check is proved: $out"
+fi
+
+if grep -q 'awaiting_approval' <<< "$out"; then
+  fail "the work with a criterion that cannot be proved waits for a person"
+else
+  pass "the work with a criterion that cannot be proved does not wait"
+fi
+
+# ── The work that touches the production waits for a person ─────────────────
+python3 - "$TREE" <<'PYTASK'
+import json
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+task = {
+    "id": "T-CYC-005", "title": "Работа с продуктом",
+    "priority": 50, "status": "proposed",
+    "labels": ["production"], "artifacts": [], "labels": ["production"],
+}
+with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(task, ensure_ascii=False) + "\n")
+PYTASK
+
+out="$("$CORE" cycle --task T-CYC-005 --route the-provider 2>&1)"
+if grep -q 'policy of the rights refused' <<< "$out"; then
+  pass "the work that touches the production waits for a person"
+else
+  fail "the work that touches the production does not wait for a person: $out"
+fi
+
+echo ""
+echo "Results: $PASS passed, $FAIL failed"
+if [ "$FAIL" -gt 0 ]; then
+  echo "❌ SOME TESTS FAILED"
+  exit 1
+fi
+echo "✅ All tests passed"

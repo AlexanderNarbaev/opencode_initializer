@@ -37,11 +37,12 @@
         "planned",
         "running",
         "verifying",
+        "awaiting_approval",
         "done",
         "failed",
         "cancelled"
       ],
-      "description": "Where the task is."
+      "description": "Where the task is.\n\"awaiting_approval\" is the state of the work that is proved and waits for a\nperson: the verdict is green, the evidence is written down, and nobody has\naccepted it yet. It is not \"done\", and the forecast of the machine does not\ncount it."
     },
     "owner": {
       "type": "string",
@@ -61,6 +62,67 @@
         "type": "string"
       },
       "description": "The conditions that tell that the task is done."
+    },
+    "requirement_ref": {
+      "type": "string",
+      "description": "The requirement the task carries. The task is the unit of work, and the requirement is the intent: the task says how the work is done, and the requirement says why."
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^AC-[0-9A-Za-z._-]+$",
+            "description": "The identity of the criterion."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The condition, in the words of the person."
+          },
+          "check": {
+            "type": "string",
+            "description": "What proves the criterion: a script, a test, a query or an evaluation, relative to the tree of the project. The presence of a file is not the proof of a criterion."
+          },
+          "expected": {
+            "type": "string",
+            "description": "What the check must say for the criterion to be met."
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether the criterion must be met for the verdict of the work to pass."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "pass",
+              "fail",
+              "unverified"
+            ],
+            "description": "The answer of the criterion."
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The evidence that proves the criterion."
+          }
+        }
+      },
+      "description": "The conditions that say the work is done, each bound to a check that can be run. The verdict names the criterion that each check proved."
+    },
+    "approval_ref": {
+      "type": "string",
+      "description": "The decision of the person about the work. The task is not done until the person has accepted it: a task that waits for a person is not done, and the forecast of the machine does not count it."
     },
     "checks": {
       "type": "array",

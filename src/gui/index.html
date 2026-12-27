@@ -183,6 +183,14 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <h3>Where the Machine Is</h3>
     <div id="aipdlc-whereabouts">Loading...</div>
   </div>
+  <div class="card">
+    <h3>The Requirements and Who Approved</h3>
+    <div id="aipdlc-requirements">Loading...</div>
+  </div>
+  <div class="card">
+    <h3>The Evidence of the Work</h3>
+    <div id="aipdlc-evidence">Loading...</div>
+  </div>
 </div>
 
 <div class="section" id="model-manager">
@@ -406,7 +414,7 @@ async function action(act,target){
 }
 
 async function refreshAll(){
-  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
+  loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBudget();loadTrace();loadCapabilities();
   toast('All refreshed','#1f6feb');
 }
 
@@ -765,6 +773,83 @@ async function loadAipdlcWhereabouts(){
   }catch(e){
     document.getElementById('aipdlc-whereabouts').innerHTML=
       '<div class="small">The state of the machine could not be read.</div>';
+  }
+}
+
+// The requirements and the decisions of the people.
+//
+// The requirement says what was wanted, and the approval says who
+// accepted it. The work that waits for a person is not done, and the
+// person sees it here.
+async function loadAipdlcRequirements(){
+  try{
+    const d=await fetch(API+'/aipdlc/cycle').then(r=>r.json());
+    const requirements=d.requirements||[];
+    const approvals=d.approvals||[];
+    if(!requirements.length){
+      document.getElementById('aipdlc-requirements').innerHTML=
+        '<div class="small">The machine has no requirements yet.</div>';
+      return;
+    }
+    const rows=requirements.map(r=>{
+      const state=r.status==='done'
+        ?'<span class="badge badge-ok">done</span>'
+        :'<span class="badge badge-warn">'+esc(r.status||'proposed')+'</span>';
+      const who=r.approved_by?esc(r.approved_by):'nobody';
+      // The criteria of the requirement are the conditions that say the
+      // work is done, and each of them names a check.
+      const criteria=(r.criteria||[]).map(c=>{
+        const check=c.check?esc(c.check):'names no check';
+        return '<div class="small">'+esc(c.id||'')+' '+esc(c.text||'')+' — '+check+'</div>';
+      }).join('');
+      const approved=approvals.filter(a=>a.subject_ref===r.id);
+      const decision=approved.length
+        ?approved.map(a=>esc(a.decision)+' by '+esc(a.by||'')).join(', ')
+        :'waits for a person';
+      return `<tr><td>${state}</td><td><span class="small">${esc(r.id||'')}</span></td>`+
+        `<td>${esc(r.title||'')}${criteria?'<div class="small">'+criteria+'</div>':''}</td>`+
+        `<td><span class="small">${who}</span></td>`+
+        `<td><span class="small">${decision}</span></td></tr>`;
+    }).join('');
+    document.getElementById('aipdlc-requirements').innerHTML=
+      '<table><thead><tr><th>State</th><th>#</th><th>What was wanted</th><th>Who wrote it</th><th>Decision</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-requirements').innerHTML=
+      '<div class="small">The requirements could not be read.</div>';
+  }
+}
+
+// The evidence of the work.
+//
+// The trust of the evidence is what the method gives it: the answer of
+// a check that ran is verified, the word of a person is claimed, and a
+// check that was needed and did not run is unverified.
+async function loadAipdlcEvidence(){
+  try{
+    const d=await fetch(API+'/aipdlc/cycle').then(r=>r.json());
+    const evidence=d.evidence||[];
+    if(!evidence.length){
+      document.getElementById('aipdlc-evidence').innerHTML=
+        '<div class="small">The work has left no evidence yet.</div>';
+      return;
+    }
+    const rows=evidence.slice(-40).map(e=>{
+      const trust=e.trust==='verified'
+        ?'<span class="badge badge-ok">verified</span>'
+        :'<span class="badge badge-warn">'+esc(e.trust||'claimed')+'</span>';
+      const criterion=e.criterion_ref?esc(e.criterion_ref):'—';
+      return `<tr><td>${trust}</td><td><span class="small">${esc(e.id||'')}</span></td>`+
+        `<td><span class="small">${esc(e.kind||'')}</span></td>`+
+        `<td><span class="small">${criterion}</span></td>`+
+        `<td>${esc((e.detail||'').slice(0,90))}</td></tr>`;
+    }).join('');
+    document.getElementById('aipdlc-evidence').innerHTML=
+      '<table><thead><tr><th>Trust</th><th>#</th><th>Kind</th><th>Proves</th><th>What it says</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table>';
+  }catch(e){
+    document.getElementById('aipdlc-evidence').innerHTML=
+      '<div class="small">The evidence could not be read.</div>';
   }
 }
 
@@ -1141,7 +1226,7 @@ async function createBackup(){await fetch(API+'/backup/create',{method:'POST'});
 
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',function(){nav(this.dataset.section)}));
 // Initial load
-loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();
+loadVersion();loadOverview();loadActiveModel();loadDashBudget();loadDashTrace();loadDashCapabilities();loadBudget();loadTrace();loadCapabilities();loadOllamaModels();loadProviders();loadModels();loadMCP();loadLSP();loadInfra();loadMetrics();loadMemory();loadIsolated();loadGateway();loadBackups();loadLogs();loadAipdlcPlan();loadAipdlcTasks();loadAipdlcClusterTasks();loadAipdlcLessons();loadAipdlcClusterLessons();loadAipdlcIncidents();loadAipdlcChecklist();loadAipdlcWhereabouts();loadAipdlcRequirements();loadAipdlcEvidence();
 setInterval(loadOverview,15000);
 </script>
 </body>

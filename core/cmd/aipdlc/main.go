@@ -59,6 +59,12 @@ func main() {
 		os.Exit(runVerify(args))
 	case "run":
 		os.Exit(runTask(args))
+	case "cycle":
+		os.Exit(runCycle(args))
+	case "requirement":
+		os.Exit(runRequirement(args))
+	case "approve":
+		os.Exit(runApprove(args))
 	case "sync":
 		os.Exit(runSync(args))
 	case "source":

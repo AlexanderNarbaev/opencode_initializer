@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/evidence.schema.json",
+  "title": "The evidence of a result",
+  "description": "Evidence is what was collected, and how much it is worth.\nIt has an identity, a kind, a source, a time, a digest, a link to the\nattempt and to the criterion it proves, the method that produced it, and\nits trustworthiness.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "kind"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^EV-[0-9A-Za-z._-]+$",
+      "description": "The identity of the evidence."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "artifact",
+        "test-result",
+        "evaluation",
+        "log",
+        "diff",
+        "report"
+      ],
+      "description": "What kind of evidence this is."
+    },
+    "source": {
+      "type": "string",
+      "description": "What produced the evidence."
+    },
+    "run_ref": {
+      "type": "string",
+      "description": "The attempt the evidence came from."
+    },
+    "criterion_ref": {
+      "type": "string",
+      "description": "The criterion the evidence proves."
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "check",
+        "command",
+        "human",
+        "system"
+      ],
+      "description": "How the evidence was obtained."
+    },
+    "digest": {
+      "type": "string",
+      "description": "The digest of the content of the evidence."
+    },
+    "path": {
+      "type": "string",
+      "description": "Where the content is, when the evidence is a file."
+    },
+    "detail": {
+      "type": "string",
+      "description": "What the evidence says."
+    },
+    "trust": {
+      "type": "string",
+      "enum": [
+        "verified",
+        "unverified",
+        "claimed"
+      ],
+      "description": "How much the evidence is worth: the answer of a check that ran is verified, the word of a person is claimed, and a check that was needed and did not run leaves it unverified."
+    },
+    "created_at": {
+      "type": "string",
+      "description": "When the evidence was collected."
+    }
+  }
+}

@@ -81,6 +81,15 @@ entries = read_jsonl(knowledge / "entries.jsonl")
 candidates = read_jsonl(knowledge / "candidates.jsonl")
 rules = read_jsonl(knowledge / "rules.jsonl")
 
+# The registries of the engineering cycle.
+#
+# The requirement, the evidence and the approval are the things the cycle
+# is made of, and they are checked like every other registry: they fit
+# their contracts, and they do not contradict each other.
+requirements = read_jsonl(knowledge / "requirements.jsonl")
+evidence = read_jsonl(knowledge / "evidence.jsonl")
+approvals = read_jsonl(knowledge / "approvals.jsonl")
+
 # The identities do not repeat.
 for name, rows in (("task", tasks), ("incident", incidents),
                    ("lesson", entries + candidates), ("rule", rules)):
@@ -146,6 +155,49 @@ for row in rules:
     if ref and ref not in entry_ids:
         problems.append(f"the rule {row.get('id')} comes from {ref}, which is not a confirmed lesson")
 
+# The tasks of the cycle point at requirements that exist.
+requirement_ids = {row.get("id") for row in requirements}
+for row in tasks:
+    ref = row.get("requirement_ref")
+    if ref and ref not in requirement_ids:
+        problems.append(f"the task {row.get('id')} carries the requirement {ref}, which is not there")
+
+# The requirements that are done have the tasks that carry them.
+for row in requirements:
+    rid = row.get("id", "?")
+    if row.get("status") == "approved" and not row.get("approved_by"):
+        problems.append(f"the requirement {rid} is approved and has nobody who approved it")
+
+# The criteria of the requirements and the tasks name a check or say that
+# they do not.
+for row in requirements + tasks:
+    owner = row.get("id", "?")
+    for criterion in row.get("criteria", []):
+        if not criterion.get("id"):
+            problems.append(f"the criterion of {owner} has no identity")
+        if not criterion.get("text"):
+            problems.append(f"the criterion {criterion.get('id')} of {owner} says nothing")
+
+# The evidence names the attempt it came from, and the attempt is known.
+for row in evidence:
+    eid = row.get("id", "?")
+    if not row.get("kind"):
+        problems.append(f"the evidence {eid} has no kind")
+    if not row.get("method"):
+        problems.append(f"the evidence {eid} does not say how it was obtained")
+    if row.get("trust") not in ("verified", "unverified", "claimed", None):
+        problems.append(f"the evidence {eid} has the trust {row.get('trust')}, which is not one")
+
+# The approvals are the decisions of a person about something.
+for row in approvals:
+    aid = row.get("id", "?")
+    if row.get("decision") not in ("approved", "rejected"):
+        problems.append(f"the approval {aid} has the decision {row.get('decision')}, which is not one")
+    if not row.get("subject_ref"):
+        problems.append(f"the approval {aid} approves nothing")
+    if not row.get("by"):
+        problems.append(f"the approval {aid} has nobody who decided")
+
 # The checklists are valid files.
 rules_dir = knowledge / "rules"
 if rules_dir.is_dir():
@@ -165,7 +217,8 @@ if rules_dir.is_dir():
 for problem in problems:
     print(f"  FAIL: {problem}")
 print(f"  ok   {len(tasks)} task(s), {len(incidents)} incident(s), "
-      f"{len(candidates)} candidate(s), {len(entries)} lesson(s), {len(rules)} rule(s)")
+      f"{len(candidates)} candidate(s), {len(entries)} lesson(s), {len(rules)} rule(s), "
+      f"{len(requirements)} requirement(s), {len(evidence)} evidence(s), {len(approvals)} approval(s)")
 raise SystemExit(1 if problems else 0)
 PYCHECK
 py_status=$?
