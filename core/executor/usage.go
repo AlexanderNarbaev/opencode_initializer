@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
+
+	"opencode-initializer/core/model"
 )
 
 // Usage is what the work of the attempt cost.
@@ -179,43 +181,23 @@ func UsageFromFile(path, prompt, output string) Usage {
 
 // priceOf says what the model cost for a thousand tokens.
 //
-// The price is the price of the provider of the route, and the price of
-// a prepaid plan is zero: the work is paid for in advance, and a token
-// of a prepaid plan is not a token that is paid for by the token.
+// The price is read out of the registry of the providers, and the
+// registry is read in one place only — the boundary before the model.
+// The executor asks the boundary what the model costs and does not know
+// how the answer is found.
 //
 // The model that is not known has no price, and the number is not
 // invented: a cost that is not known is a cost that is zero, and the
 // report says that the cost was not written down.
-func priceOf(model, route string) (float64, string) {
-	providers := readProviders()
-
+func priceOf(modelName, route string) (float64, string) {
 	name := route
 	if name == "" {
-		name = providerOfModel(model)
+		name = providerOfModel(modelName)
 	}
 	if name == "" {
 		return 0, ""
 	}
-
-	provider, found := providers[name]
-	if !found {
-		return 0, ""
-	}
-	fields, ok := provider.(map[string]any)
-	if !ok {
-		return 0, ""
-	}
-	price, found := fields["cost_per_1k"]
-	if !found {
-		return 0, ""
-	}
-	switch value := price.(type) {
-	case float64:
-		return value, "USD"
-	case int:
-		return float64(value), "USD"
-	}
-	return 0, ""
+	return model.PriceOf(repoRoot(), name)
 }
 
 // providerOfModel says the provider of the model.

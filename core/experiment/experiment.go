@@ -87,6 +87,12 @@ type Run struct {
 
 // Experiment is the comparison of the ways of working.
 type Experiment struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	// ID is the identity of the experiment.
 	ID string `json:"id"`
 

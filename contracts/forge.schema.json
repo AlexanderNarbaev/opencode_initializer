@@ -5,8 +5,17 @@
   "description": "A forge is where the work of the machine becomes visible to the organization: a place where the pull requests are opened, the changes are reviewed and the releases are made.\n\nThe system does not build a forge. The system asks one to open the pull request that the system made — the branch, the commit and the body — and the forge does the rest.\n\nThis is the principle of the integration over the replacement: AIPDLC makes the work, and the organization keeps the place where the work is seen.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "name", "protocol"],
+  "required": [
+    "id",
+    "name",
+    "protocol"
+  ],
   "properties": {
+    "version": {
+      "type": "string",
+      "description": "The version of this contract.\n\nThe contract is a promise to the things that read it: a contract without a version is a promise that can be broken without anybody noticing. The version changes when the shape changes, and the change of the shape is a change of the version.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
     "id": {
       "type": "string",
       "pattern": "^FG-[0-9A-Za-z._-]+$",
@@ -19,7 +28,10 @@
     },
     "protocol": {
       "type": "string",
-      "enum": ["command", "mcp"],
+      "enum": [
+        "command",
+        "mcp"
+      ],
       "description": "How the pull request is opened: a command of the organization, or a tool of an MCP server."
     },
     "command": {

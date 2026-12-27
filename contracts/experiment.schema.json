@@ -5,8 +5,19 @@
   "description": "An experiment compares two ways of working.\n\nThe comparison is not a feeling and not an anecdote: it is the same work, done two ways, measured the same way, with the difference written down. The verdict says which way won and by how much — and it says when the difference is inside the noise, because a difference that is inside the noise is not a difference.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "name", "variants", "cases", "runs"],
+  "required": [
+    "id",
+    "name",
+    "variants",
+    "cases",
+    "runs"
+  ],
   "properties": {
+    "version": {
+      "type": "string",
+      "description": "The version of this contract.\n\nThe contract is a promise to the things that read it: a contract without a version is a promise that can be broken without anybody noticing. The version changes when the shape changes, and the change of the shape is a change of the version.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
     "id": {
       "type": "string",
       "pattern": "^EXP-[0-9A-Za-z._-]+$",
@@ -23,14 +34,35 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "properties": {
-          "id": { "type": "string", "description": "The identity of the way." },
-          "name": { "type": "string", "description": "The name of the way, as the person wrote it." },
-          "model": { "type": "string", "description": "The model that thinks." },
-          "executor": { "type": "string", "description": "The place the work is done: local or k8s." },
-          "harness": { "type": "string", "description": "The program that does the work." },
-          "profile": { "type": "string", "description": "The profile of the harness." }
+          "id": {
+            "type": "string",
+            "description": "The identity of the way."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the way, as the person wrote it."
+          },
+          "model": {
+            "type": "string",
+            "description": "The model that thinks."
+          },
+          "executor": {
+            "type": "string",
+            "description": "The place the work is done: local or k8s."
+          },
+          "harness": {
+            "type": "string",
+            "description": "The program that does the work."
+          },
+          "profile": {
+            "type": "string",
+            "description": "The profile of the harness."
+          }
         }
       }
     },
@@ -40,13 +72,37 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "title"],
+        "required": [
+          "id",
+          "title"
+        ],
         "properties": {
-          "id": { "type": "string", "description": "The identity of the case." },
-          "title": { "type": "string", "description": "What the work is." },
-          "description": { "type": "string", "description": "The whole of it." },
-          "acceptance": { "type": "array", "items": { "type": "string" }, "description": "What \"done\" means." },
-          "checks": { "type": "array", "items": { "type": "string" }, "description": "The verifications that guard the work." }
+          "id": {
+            "type": "string",
+            "description": "The identity of the case."
+          },
+          "title": {
+            "type": "string",
+            "description": "What the work is."
+          },
+          "description": {
+            "type": "string",
+            "description": "The whole of it."
+          },
+          "acceptance": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What \"done\" means."
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The verifications that guard the work."
+          }
         }
       }
     },
@@ -56,10 +112,20 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["case_ref", "variant_ref", "outcome"],
+        "required": [
+          "case_ref",
+          "variant_ref",
+          "outcome"
+        ],
         "properties": {
-          "case_ref": { "type": "string", "description": "The case the run is of." },
-          "variant_ref": { "type": "string", "description": "The way the run is of." },
+          "case_ref": {
+            "type": "string",
+            "description": "The case the run is of."
+          },
+          "variant_ref": {
+            "type": "string",
+            "description": "The way the run is of."
+          },
           "outcome": {
             "type": "object",
             "description": "What came of the work: was it accepted, how long it took and what it cost.",

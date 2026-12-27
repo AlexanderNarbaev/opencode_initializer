@@ -83,16 +83,37 @@ def read_jsonl(path: Path) -> list[dict]:
     return out
 
 
+# The version of the contracts of the machine.
+#
+# The contract is a promise to the things that read it, and a record says
+# which promise it was written against: a record without a version is a
+# promise that can be broken without anybody noticing. The core of the
+# machine writes the same version, and the two write one fact.
+CONTRACT_VERSION = "1.0.0"
+
+
+def with_version(row: dict) -> dict:
+    """Write the version of the contract into the record.
+
+    The record that carries a version of its own keeps it: the version of
+    the shape of the record and the version of the contract are two
+    different things.
+    """
+    if row is not None and "version" not in row:
+        row["version"] = CONTRACT_VERSION
+    return row
+
+
 def write_jsonl(path: Path, rows: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    body = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+    body = "".join(json.dumps(with_version(r), ensure_ascii=False) + "\n" for r in rows)
     path.write_text(body, encoding="utf-8")
 
 
 def append_jsonl(path: Path, row: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+        handle.write(json.dumps(with_version(row), ensure_ascii=False) + "\n")
 
 
 def next_id(rows: list[dict], prefix: str) -> str:

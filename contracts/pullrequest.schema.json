@@ -5,8 +5,20 @@
   "description": "A pull request is what the work leaves the machine with.\n\nIt carries the change, the reason of the change, the evidence of the work\nand who accepted it. The body of the pull request is written for the\nperson who reads it: it says what was done, how it was checked, and what\nwas not done.\n\nThe system does not open the pull request itself: the forge of the\norganization opens it. The system makes the branch, the commit and the\nbody — and the body is the part that a machine cannot write well.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "title", "body", "branch", "base", "status"],
+  "required": [
+    "id",
+    "title",
+    "body",
+    "branch",
+    "base",
+    "status"
+  ],
   "properties": {
+    "version": {
+      "type": "string",
+      "description": "The version of this contract.\n\nThe contract is a promise to the things that read it: a contract without a version is a promise that can be broken without anybody noticing. The version changes when the shape changes, and the change of the shape is a change of the version.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
     "id": {
       "type": "string",
       "pattern": "^PR-[0-9A-Za-z._-]+$",
@@ -31,7 +43,12 @@
     },
     "status": {
       "type": "string",
-      "enum": ["draft", "ready", "merged", "closed"],
+      "enum": [
+        "draft",
+        "ready",
+        "merged",
+        "closed"
+      ],
       "description": "Where the pull request is."
     },
     "task_ref": {
@@ -59,19 +76,35 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["path"],
+        "required": [
+          "path"
+        ],
         "properties": {
-          "path": { "type": "string", "description": "The file of the change." },
-          "changed": { "type": "string", "description": "What happened to the file: added, changed or removed." },
-          "digest": { "type": "string", "description": "The digest of the content of the file." },
-          "bytes": { "type": "integer", "description": "The size of the file." }
+          "path": {
+            "type": "string",
+            "description": "The file of the change."
+          },
+          "changed": {
+            "type": "string",
+            "description": "What happened to the file: added, changed or removed."
+          },
+          "digest": {
+            "type": "string",
+            "description": "The digest of the content of the file."
+          },
+          "bytes": {
+            "type": "integer",
+            "description": "The size of the file."
+          }
         }
       },
       "description": "The files of the change."
     },
     "evidence_refs": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "The evidence of the work."
     },
     "url": {

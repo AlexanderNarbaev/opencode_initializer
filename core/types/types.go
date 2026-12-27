@@ -28,6 +28,12 @@ import (
 // forward by lowering it, and the order is read from the tasks every
 // time it is asked for.
 type Task struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID          string   `json:"id"`
 	Title       string   `json:"title"`
 	Description string   `json:"description,omitempty"`
@@ -113,6 +119,12 @@ type Task struct {
 // Agent is a specialist: it has a name, a craft, the skills it uses and
 // the model it thinks with.
 type Agent struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
 	Kind        string   `json:"kind"`
@@ -132,6 +144,12 @@ type Agent struct {
 // several workspaces: the run of the second attempt of a task is not the
 // run of the first, and the identity says which attempt it is.
 type Run struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID      string `json:"id"`
 	TaskRef string `json:"task_ref"`
 
@@ -212,6 +230,12 @@ type Run struct {
 
 // Artifact is what a run leaves behind: a diff, a report, a log.
 type Artifact struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID        string `json:"id"`
 	RunRef    string `json:"run_ref"`
 	Kind      string `json:"kind"`
@@ -232,6 +256,12 @@ type CheckResult struct {
 // the checks, and it is made by the machine and not by the model that did
 // the work.
 type Verdict struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	// Artifacts are the files that the work left behind.
 	//
 	// The checks see the files of the work, and the verdict says which
@@ -251,6 +281,12 @@ type Verdict struct {
 // incident is the ground of the lesson: the lesson says what was not
 // considered, and the incident says where it was found.
 type Incident struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID         string   `json:"id"`
 	Title      string   `json:"title"`
 	Severity   string   `json:"severity"`
@@ -312,6 +348,12 @@ type Observation struct {
 // Lesson is what the machine learned. It is proposed after an incident
 // and it is confirmed by a person.
 type Lesson struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID          string   `json:"id"`
 	Title       string   `json:"title"`
 	Lesson      string   `json:"lesson"`
@@ -447,7 +489,7 @@ func SaveJSONL(path string, rows []map[string]any) error {
 	}
 	var b strings.Builder
 	for _, row := range rows {
-		encoded, err := json.Marshal(row)
+		encoded, err := json.Marshal(withVersion(row))
 		if err != nil {
 			return fmt.Errorf("the record %v is not JSON: %w", row, err)
 		}
@@ -475,7 +517,7 @@ func AppendJSONL(path string, row map[string]any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	encoded, err := json.Marshal(row)
+	encoded, err := json.Marshal(withVersion(row))
 	if err != nil {
 		return err
 	}
@@ -500,8 +542,34 @@ func ToMap(value any) (map[string]any, error) {
 	if err := json.Unmarshal(encoded, &out); err != nil {
 		return nil, err
 	}
-	return out, nil
+
+	return withVersion(out), nil
 }
+
+// withVersion writes the version of the contract into the record.
+//
+// The contract is a promise to the things that read it, and a record
+// says which promise it was written against: a record without a version
+// is a promise that can be broken without anybody noticing.
+//
+// The record that carries a version of its own keeps it: the version of
+// the shape of the record and the version of the contract are two
+// different things.
+func withVersion(row map[string]any) map[string]any {
+	if row == nil {
+		return row
+	}
+	if _, has := row["version"]; !has {
+		row["version"] = ContractVersion
+	}
+	return row
+}
+
+// ContractVersion is the version of the contracts of the machine.
+//
+// Every record of the registry carries it, so that a reader knows what
+// it is looking at.
+const ContractVersion = "1.0.0"
 
 // FromMap turns the record of the registry into a typed thing.
 func FromMap[T any](row map[string]any) (T, error) {

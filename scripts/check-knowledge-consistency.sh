@@ -262,6 +262,23 @@ for row in releases:
     if row.get("status") == "rolled_back" and not row.get("rollback"):
         problems.append(f"the release {rid} was taken back and the way back is not written down")
 
+# Every record says which contract it was written against.
+#
+# The contract is a promise to the things that read it, and a record
+# without a version is a promise that can be broken without anybody
+# noticing.
+for name in ["tasks", "runs", "verdicts", "incidents", "lessons", "requirements",
+             "evidence", "approvals", "pull-requests", "releases", "experiments",
+             "agents", "artifacts", "tasksources"]:
+    path = knowledge / f"{name}.jsonl"
+    if not path.exists():
+        continue
+    for row in read_jsonl(path):
+        if not row.get("version"):
+            problems.append(
+                f"the record {row.get('id', '?')} of {name} says no version of the contract")
+            break
+
 # The checklists are valid files.
 rules_dir = knowledge / "rules"
 if rules_dir.is_dir():

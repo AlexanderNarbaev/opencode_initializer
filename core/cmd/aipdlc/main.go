@@ -83,6 +83,10 @@ func main() {
 		os.Exit(runRelease(args))
 	case "watch":
 		os.Exit(runWatch(args))
+	case "mcp-server":
+		os.Exit(runMCPServer(args))
+	case "choose":
+		os.Exit(runChoose(args))
 	case "sync":
 		os.Exit(runSync(args))
 	case "source":
@@ -1002,4 +1006,13 @@ func mergeTasks(machine, cluster []types.Task) []types.Task {
 		out = append(out, task)
 	}
 	return out
+}
+
+// openStoreAt opens the store of the tree.
+//
+// The store of the machine is opened where the person stands, and the
+// store of a tree is opened by the name of that tree: the tools of the
+// machine and their tests must look at the tree they were told about.
+func openStoreAt(root string) (*store.Store, error) {
+	return store.New(root)
 }

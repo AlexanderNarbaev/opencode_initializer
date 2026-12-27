@@ -11,6 +11,11 @@
     "decision"
   ],
   "properties": {
+    "version": {
+      "type": "string",
+      "description": "The version of this contract.\n\nThe contract is a promise to the things that read it: a contract without a version is a promise that can be broken without anybody noticing. The version changes when the shape changes, and the change of the shape is a change of the version.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
     "id": {
       "type": "string",
       "pattern": "^AP-[0-9A-Za-z._-]+$",

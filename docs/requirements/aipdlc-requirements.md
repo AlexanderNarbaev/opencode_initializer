@@ -240,6 +240,25 @@ system.**
 - Checks: the core of the system does not name a model; a task runs with
   two different models without a change of the code of the system; the
   verdict of the two is comparable.
+
+**What is done (2026-12-27):** there is **one boundary before the
+model**, and it is `core/model`. Everything that touches a model goes
+through it: the choice of the model, the route of the provider, and the
+price of the token. The core of the system does not name a model, and a
+new model is usable by the **change of a configuration** — the routing of
+the machine is a data file that the person of the machine writes.
+
+And the **executor is chosen by what came of it**, and not by habit: the
+risk comes first (a way that does more harm than another way is not
+chosen, whatever it brought), the result comes second (the way that made
+more good work wins), and the cost comes last. A way that was never
+tried is named as a candidate, and not chosen: the machine does not
+guess.
+
+**What is not done:** the choice of the way is read out of the
+experiments of the machine, and the experiments are written by hand — the
+machine does not yet run the comparison by itself.
+
 - Wave: **W7**.
 
 ### FR-010 — The system is observed, and the observation is a work item
@@ -271,9 +290,15 @@ And the alarm **becomes a task**: the work of the fix is in the plan with
 the other work, with an order and a wall, and it names the incident it
 came from and the release that degraded.
 
-**What is not done:** the rules of the alarms are not yet in the registry
-of the machine — the thresholds are given on the command line, and they
-belong in a file that the person of the machine writes.
+The rules of the alarms **are in the registry** of the machine:
+`src/data/alarms.json` names the signals, what is expected of them and
+the threshold that was crossed. The person of the machine writes that
+file, and the machine reads the expectation of the signal out of it —
+the command line only names the signal.
+
+**What is not done:** the watch of a running release is not yet
+automatic — the answer of the signal is given by the person, and the
+machine does not yet ask the place that knows.
 
 - Wave: **W5**. Criterion: **C10**.
 
@@ -288,6 +313,22 @@ agent about its state, and to share its memory with the team.**
 - The system MUST answer by MCP what it is doing, what it learned and what
   it plans, and the answer MUST be the answer of the core and not a second
   one.
+
+**What is done (2026-12-27):** the machine is a **server of the tools**
+as well as a command line. It answers the handshake of the protocol,
+names the tools it has — the plan, the tasks, the requirements, the
+rights, the outcome of the work, the incidents, the releases — and
+answers each of them with the answer of the core and not with a second
+answer. The answer carries the number of the question, and a notice is
+answered with nothing.
+
+The server is registered in the configuration of the machine as
+`aipdlc`, and it is the core of the machine that serves it: one product
+in every environment.
+
+**What is not done:** the extensions of the system are not yet versioned
+by contract — a third party that wants to add a tool does not yet have
+a promise that its tool will keep working.
 - The registry of the knowledge MUST be shareable with the team.
 - Checks: an agent of another system asks a question and gets the answer of
   the core; the source that is off is said in the lines of the pull.

@@ -446,6 +446,20 @@ def local_cmd(pkg, bun_name, *extra_args):
 # Detect all installed MCPs
 mcps = {}
 
+# The system of the machine speaks the protocol of the tools.
+#
+# The machine is not only a command line: the agents of the person ask
+# it through the same protocol they ask everything else, and the machine
+# answers with what it knows — the plan, the tasks, the rights, the
+# outcome of the work. The server is the core of the machine, and the
+# core is the one product in every environment.
+# The core of the machine is a program of the person, and it lives in
+# the bin of the person — and the PATH of the service that runs the
+# configuration is poor, so the place is asked for directly.
+_aipdlc_core = os.path.join(home, ".local", "bin", "aipdlc-core")
+if os.path.exists(_aipdlc_core):
+    mcps["aipdlc"] = {"type": "local", "command": [_aipdlc_core, "mcp-server"], "enabled": True}
+
 if cmd_exists("c7-mcp-server"):
     mcps["context7"] = {"type": "local", "command": ["c7-mcp-server"], "enabled": True}
 

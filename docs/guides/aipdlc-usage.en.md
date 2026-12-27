@@ -333,6 +333,58 @@ a system that reports nothing. The report says "no" when:
 The report of a machine that did not pay is not a failure of the
 machine: it is the reason to change what the machine does.
 
+## The machine answers through the protocol of the tools
+
+**The machine is not only a command line.** The agents of the person — and
+the trackers of the organization — ask the machine through the same
+protocol they ask everything else.
+
+```bash
+aipdlc mcp-server
+```
+
+The machine answers the handshake, names the tools it has, and answers
+each of them with the answer of the core and not with a second answer:
+
+| Tool | What it says |
+|---|---|
+| `aipdlc_plan` | the order of the work, with the walls and the forecast |
+| `aipdlc_tasks` | the tasks, with their state, their owner and their criteria |
+| `aipdlc_requirements` | the requirements, with the criteria that say what "done" means |
+| `aipdlc_rights` | the rights of the machine: what it may do on its own, and why |
+| `aipdlc_measure` | the outcome of the work, and whether the machine paid |
+| `aipdlc_incidents` | the incidents, with the observation that opened each of them |
+| `aipdlc_releases` | the releases, with the attestation and the way back |
+
+The server is registered in the configuration of the machine as `aipdlc`,
+and it is the core of the machine that serves it: **one product in every
+environment**.
+
+## The way of working is chosen by what came of it
+
+The machine does not choose by habit and not by the opinion of a person:
+it chooses by **the result**.
+
+```bash
+aipdlc choose show      # which way would the machine take, and why
+aipdlc choose model     # which model answers, and what it costs
+```
+
+Three rules, in this order:
+
+- the **risk** comes first — a way that does more harm than another way
+  is not chosen, whatever it brought;
+- the **result** comes second — the way that made more good work wins;
+- the **cost** comes last — between two ways that brought the same, the
+  cheaper one wins.
+
+A way that was **never tried** is named as a candidate and not chosen: the
+machine does not guess, and the person of the machine says which way is
+worth trying.
+
+And the model is read out of the **registry** of the machine: a new model
+is usable by the change of a configuration, without a change of the code.
+
 ## The rights of the machine
 
 There is no single switch of autonomy. Every capability has its own

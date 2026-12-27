@@ -48,8 +48,8 @@
     "cloud": 20,
     "local": 3
   },
-  "mcp_servers": 18,
-  "mcp_servers_active": 10,
+  "mcp_servers": 19,
+  "mcp_servers_active": 11,
   "lsp_servers": 10,
   "plugins": 7,
   "orchestrator_lines": 1694,

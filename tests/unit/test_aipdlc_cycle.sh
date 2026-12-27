@@ -32,6 +32,7 @@ trap 'rm -rf "$WORK"' EXIT
 TREE="$WORK/tree"
 mkdir -p "$TREE"/{knowledge,contracts,scripts,src/data}
 
+
 printf '{"type":"object"}\n' > "$TREE/contracts/task.schema.json"
 
 for gate in check-version-consistency check-knowledge-consistency \
@@ -71,7 +72,17 @@ cat > "$TREE/src/data/providers.json" <<'PROVIDERS'
 {"providers":{"the-provider":{"model":"the-model","api_key_env":"THE_PROVIDER_API_KEY"}}}
 PROVIDERS
 cat > "$TREE/src/data/routing.json" <<'ROUTING'
-{"defaults":{"default_provider":"the-provider","fallback_chain":[]}}
+{
+  "version": "1.1.0",
+  "defaults": {"default_provider": "the-provider", "fallback_chain": []},
+  "complexity_rules": {
+    "simple": {"provider": "the-provider", "model": "the-provider/the-cheap-model"}
+  },
+  "task_routing": {
+    "code_generation": {"provider": "the-provider", "model": "the-provider/the-good-model"},
+    "documentation": {"provider": "the-provider", "model": "the-provider/the-cheap-model"}
+  }
+}
 ROUTING
 
 export AIPDLC_ROOT="$TREE"
@@ -596,6 +607,300 @@ if grep -q 'forge.example/pull/1' <<< "$out"; then
   pass "the forge of the organization opens the pull request"
 else
   fail "the forge did not open the pull request: $out"
+fi
+
+# ── The release ────────────────────────────────────────────────────────────
+#
+# A release is a task: the same work of the machine as everything else.
+# What is different is that it carries what goes out into the world, and
+# that what goes out can be taken back.
+printf 'the thing that goes out\n' > "$TREE/the-image.tar.gz"
+
+out="$("$CORE" release prepare --title "The release of the test" \
+  --version 1.0.0 --artifacts the-image.tar.gz \
+  --rollback-method previous-version --rollback-ref 0.9.0 2>&1)"
+if grep -q 'REL-' <<< "$out"; then
+  pass "the release is made"
+else
+  fail "the release is not made: $out"
+fi
+
+if grep -q 'the attestation' <<< "$out"; then
+  pass "the release carries the attestation"
+else
+  fail "the release carries no attestation: $out"
+fi
+
+if grep -q 'the way back' <<< "$out"; then
+  pass "the release says how it is taken back"
+else
+  fail "the release does not say how it is taken back: $out"
+fi
+
+out="$("$CORE" release verify 2>&1)"
+if grep -q 'the things that go out are the things that were checked' <<< "$out"; then
+  pass "the release verifies against the file"
+else
+  fail "the release does not verify: $out"
+fi
+
+# The thing that changed after the attestation is not the thing that was
+# checked.
+printf 'something else entirely\n' > "$TREE/the-image.tar.gz"
+out="$("$CORE" release verify 2>&1)"
+if grep -q 'NOT VERIFIED' <<< "$out"; then
+  pass "the release does not verify after the thing changed"
+else
+  fail "the release verifies after the thing changed: $out"
+fi
+printf 'the thing that goes out\n' > "$TREE/the-image.tar.gz"
+
+# Nothing goes out without a person.
+out="$("$CORE" release approve --by "человек машины" 2>&1)"
+if grep -q 'the release went out' <<< "$out"; then
+  pass "the person approves the release and it goes out"
+else
+  fail "the release did not go out: $out"
+fi
+
+# The release that went out can be taken back.
+out="$("$CORE" release rollback --by "человек машины" 2>&1)"
+if grep -q 'taken back' <<< "$out"; then
+  pass "the release is taken back"
+else
+  fail "the release was not taken back: $out"
+fi
+
+# ── The watch of what went out ─────────────────────────────────────────────
+#
+# The watch is the same work of the machine as everything else: a signal
+# is watched, an answer is compared with what was expected, and a
+# degradation opens an incident that names the release — and a task that
+# is in the plan with the other work.
+out="$("$CORE" watch watch --signal http_error_rate --kind error-rate \
+  --observed "3.1%" --expected "under 1%" --threshold "1%" \
+  --release REL-the-release-of-the-test 2>&1)"
+
+if grep -q 'the alarm became the task' <<< "$out"; then
+  pass "the degradation becomes a task"
+else
+  fail "the degradation does not become a task: $out"
+fi
+
+if grep -q 'INC-http_error_rate' <<< "$out"; then
+  pass "the degradation opens an incident"
+else
+  fail "the degradation does not open an incident: $out"
+fi
+
+if grep -q 'the incident names the release' <<< "$out"; then
+  pass "the incident names the release"
+else
+  fail "the incident does not name the release: $out"
+fi
+
+# The task of the alarm is in the plan with the other work.
+out="$("$CORE" plan 2>&1)"
+if grep -q 'T-ALARM-http-error-rate' <<< "$out"; then
+  pass "the task of the alarm is in the plan"
+else
+  fail "the task of the alarm is not in the plan: $out"
+fi
+
+# The answer that is the expected one is nothing to report.
+out="$("$CORE" watch watch --signal http_error_rate --kind error-rate \
+  --observed "under 1%" --expected "under 1%" 2>&1)"
+if grep -q 'nothing happened' <<< "$out"; then
+  pass "the answer that is expected opens nothing"
+else
+  fail "the answer that is expected opened something: $out"
+fi
+
+# The rules of the alarms are in the registry of the machine.
+#
+# The person of the machine writes the expectation and the threshold of
+# the signal, and the machine keeps them.
+mkdir -p "$TREE/src/data"
+cat > "$TREE/src/data/alarms.json" <<'ALARMS'
+{
+  "version": "1.0.0",
+  "alarms": [
+    {
+      "id": "AL-TEST",
+      "name": "The rule of the test",
+      "kind": "availability",
+      "signal": "the_signal_of_the_test",
+      "expected": "99.9%",
+      "threshold": "99.9%",
+      "severity": "critical",
+      "enabled": true
+    }
+  ]
+}
+ALARMS
+
+out="$("$CORE" watch watch --signal the_signal_of_the_test --observed "97.2%" 2>&1)"
+if grep -q 'the alarm became the task' <<< "$out"; then
+  pass "the rule of the alarm is taken from the registry"
+else
+  fail "the rule of the alarm was not taken from the registry: $out"
+fi
+
+if grep -q '99.9%' <<< "$out"; then
+  pass "the expectation of the rule is taken from the registry"
+else
+  fail "the expectation of the rule was not taken from the registry: $out"
+fi
+
+# ── The measure of the work ─────────────────────────────────────────────────
+#
+# The system that makes the work must say whether the work was worth
+# making, and it must be able to say that the machine did not pay.
+out="$("$CORE" measure 2>&1)"
+if grep -qi 'the outcome of the work' <<< "$out"; then
+  pass "the machine says what the outcome of the work was"
+else
+  fail "the machine does not say the outcome: $out"
+fi
+
+if grep -qE 'the machine (did not pay|paid)' <<< "$out"; then
+  pass "the machine says whether it paid"
+else
+  fail "the machine does not say whether it paid: $out"
+fi
+
+# The work of the machine was not accepted by anybody in this test, so
+# the machine must say that it did not pay.
+if grep -q 'the machine did not pay' <<< "$out"; then
+  pass "the machine says that it did not pay"
+else
+  fail "the machine did not say that it did not pay: $out"
+fi
+
+# ── The comparison of the ways of working ──────────────────────────────────
+#
+# The comparison is the same work, done two ways, measured the same way.
+out="$("$CORE" experiment add --name "The comparison of the test" --variant V-OLD 2>&1)"
+if grep -q 'EXP-' <<< "$out"; then
+  pass "the way of working is written down"
+else
+  fail "the way of working is not written down: $out"
+fi
+
+out="$("$CORE" experiment add --name "The comparison of the test" --variant V-NEW 2>&1)"
+if grep -q 'V-NEW' <<< "$out"; then
+  pass "the second way of working is written down"
+else
+  fail "the second way of working is not written down: $out"
+fi
+
+out="$("$CORE" experiment record --variant V-OLD --case CASE-001 --task T-CYC-001 2>&1)"
+if grep -q 'is written down' <<< "$out"; then
+  pass "the run of the case in the way is written down"
+else
+  fail "the run of the case in the way is not written down: $out"
+fi
+
+out="$("$CORE" experiment record --variant V-NEW --case CASE-001 --task T-CYC-001 --accepted 2>&1)"
+if grep -q 'is written down' <<< "$out"; then
+  pass "the run of the second way is written down"
+else
+  fail "the run of the second way is not written down: $out"
+fi
+
+out="$("$CORE" experiment show 2>&1)"
+if grep -q 'the winner' <<< "$out"; then
+  pass "the comparison says who won"
+else
+  fail "the comparison does not say who won: $out"
+fi
+
+if grep -q 'V-NEW' <<< "$out"; then
+  pass "the way that was accepted won"
+else
+  fail "the way that was accepted did not win: $out"
+fi
+
+# ── The machine answers through the protocol of the tools ─────────────────
+#
+# The machine is not only a command line: the agents of the person ask
+# it through the same protocol they ask everything else.
+OUT="$("$CORE" mcp-server <<'MCP' 2>&1
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"aipdlc_tasks","arguments":{}}}
+MCP
+)"
+
+if grep -q '"protocolVersion"' <<< "$OUT"; then
+  pass "the machine answers the handshake of the protocol"
+else
+  fail "the machine does not answer the handshake: $OUT"
+fi
+
+if grep -q 'aipdlc_plan' <<< "$OUT"; then
+  pass "the machine says what it can be asked"
+else
+  fail "the machine does not say what it can be asked: $OUT"
+fi
+
+if grep -q '"id":3' <<< "$OUT"; then
+  pass "the answer of the machine carries the number of the question"
+else
+  fail "the answer does not carry the number of the question: $OUT"
+fi
+
+if grep -q 'T-CYC-001' <<< "$OUT"; then
+  pass "the answer of the tool holds what the machine knows"
+else
+  fail "the answer of the tool holds nothing: $OUT"
+fi
+
+# ── The boundary before the model ──────────────────────────────────────────
+#
+# The rest of the system must not know which model answers, and the
+# choice of the model must be read out of the registry of the machine.
+out="$("$CORE" choose model --kind code_generation 2>&1)"
+if grep -q 'the model:' <<< "$out"; then
+  pass "the machine says which model answers"
+else
+  fail "the machine does not say which model answers: $out"
+fi
+
+if grep -q 'the provider:' <<< "$out"; then
+  pass "the machine says the provider of the model"
+else
+  fail "the machine does not say the provider: $out"
+fi
+
+# The model that is not in the routing is said, and not made up.
+out="$("$CORE" choose model --kind the-nothing 2>&1)"
+if grep -q 'not in the routing' <<< "$out"; then
+  pass "the kind of the work that is not routed is said"
+else
+  fail "the kind of the work that is not routed was not said: $out"
+fi
+
+# ── The choice of the way by what came of it ───────────────────────────────
+#
+# The machine does not choose by habit: it chooses by the result, and the
+# way that was never tried is named as a candidate.
+out="$("$CORE" choose show 2>&1)"
+if grep -q 'nothing to choose by\|The machine chose' <<< "$out"; then
+  pass "the machine says what it would choose"
+else
+  fail "the machine does not say what it would choose: $out"
+fi
+
+# ── The version of the contract ────────────────────────────────────────────
+#
+# The contract is a promise to the things that read it, and a record
+# says which promise it was written against.
+if grep -q '"version":"1.0.0"' "$TREE/knowledge/tasks.jsonl"; then
+  pass "the record says which contract it was written against"
+else
+  fail "the record says no version of the contract"
 fi
 
 # ── The rights of the machine ──────────────────────────────────────────────

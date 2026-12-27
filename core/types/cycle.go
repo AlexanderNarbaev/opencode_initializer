@@ -19,6 +19,12 @@ package types
 // it is approved by a person before it is executed: the machine does not
 // decide what the organization wants.
 type Requirement struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID          string `json:"id"`
 	Title       string `json:"title"`
 	Description string `json:"description,omitempty"`
@@ -84,6 +90,12 @@ type AcceptanceCriterion struct {
 // is "verified"; the word of a person is "claimed" until a check says
 // otherwise; a check that was needed and did not run leaves "unverified".
 type Evidence struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
 
@@ -122,6 +134,12 @@ type Evidence struct {
 // person alone can do. Until the approval exists, the result is not the
 // result of the requirement.
 type Approval struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID string `json:"id"`
 
 	// SubjectRef is what is approved: the task, the requirement or the
@@ -219,6 +237,12 @@ const (
 // organization opens it. The system makes the branch, the commit and the
 // body — and the body is the part that a machine cannot write well.
 type PullRequest struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	Body  string `json:"body"`
@@ -327,6 +351,12 @@ const (
 // makes the work, and the organization keeps the place where the work is
 // seen.
 type Forge struct {
+	// Version is the version of the contract of this record.
+	//
+	// The version changes when the shape changes, and a record that
+	// was written by another version says which one it was.
+	Version string `json:"version,omitempty"`
+
 	// ID is the identity of the forge.
 	ID string `json:"id"`
 

@@ -287,7 +287,7 @@ else
   fail "the gate is red on a consistent registry"
 fi
 
-printf '{"id":"L-777","title":"x","lesson":"y","status":"approved","approved_by":"","approved_at":"","incident_ref":"INC-NOPE"}\n' >> knowledge/entries.jsonl
+printf '{"id":"L-777","title":"x","lesson":"y","status":"approved","version":"1.0.0","approved_by":"","approved_at":"","incident_ref":"INC-NOPE"}\n' >> knowledge/entries.jsonl
 if bash scripts/check-knowledge-consistency.sh >/dev/null 2>&1; then
   fail "the gate is green on a contradictory registry"
 else
@@ -295,7 +295,7 @@ else
 fi
 
 # The same for a task that waits for a task that is not there.
-printf '{"id":"T-777","title":"x","priority":1,"status":"proposed","depends_on":["T-NOPE"]}\n' >> knowledge/tasks.jsonl
+printf '{"id":"T-777","title":"x","priority":1,"status":"proposed","version":"1.0.0","depends_on":["T-NOPE"]}\n' >> knowledge/tasks.jsonl
 if bash scripts/check-knowledge-consistency.sh >/dev/null 2>&1; then
   fail "the gate is green on a task that waits for a wall that is not there"
 else
