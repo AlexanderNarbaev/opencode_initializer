@@ -87,6 +87,14 @@ type LocalExecutor struct {
 	// knows, and the agent of a task runs by one route.
 	Route string
 
+	// Limits are the bounds of the work.
+	//
+	// The work of the machine must not be able to eat the machine: the
+	// time, the memory, the processor, the files and the size of the
+	// work place are all bounded, and the bounds are the ones the
+	// person of the machine gave.
+	Limits Limits
+
 	// Events says that the harness is asked for the events of the run.
 	//
 	// The events carry the usage of the model when the model says it,
@@ -117,6 +125,10 @@ func NewLocalExecutor() *LocalExecutor {
 		Harness:        "dsh",
 		Profile:        "headless",
 		PermissionMode: "workspace-write",
+		// The work of the machine must not be able to eat the
+		// machine: the time, the memory, the processor, the files and
+		// the size of the work place are all bounded.
+		Limits: DefaultLimits(),
 	}
 	// The harness of the machine may be told in the environment.
 	//
@@ -209,6 +221,27 @@ func (e *LocalExecutor) Run(request Request) (Result, error) {
 		place = run.Workspace
 	}
 
+	// The work place must fit into its bound before the work begins.
+	//
+	// A work place that was already too big is a work place that the
+	// machine does not touch: the work is refused before it starts,
+	// and not stopped in the middle.
+	if e.Limits.MaxWorkspaceBytes > 0 {
+		if fits, size := WorkspaceFits(place, e.Limits.MaxWorkspaceBytes); !fits {
+			// The work is refused before it starts.
+			//
+			// A work place that was already too big is a work place
+			// that the machine does not touch: the work is refused
+			// before it starts, and not stopped in the middle. The
+			// record of the attempt says that it failed and why.
+			run.Status = "failed"
+			run.FinishedAt = types.Now()
+			run.ExitCode = 1
+			return Result{}, fmt.Errorf("the work place is %d bytes and the bound is %d",
+				size, e.Limits.MaxWorkspaceBytes)
+		}
+	}
+
 	started := time.Now()
 	output, code, err := e.invoke(prompt, place, timeout)
 	run.FinishedAt = types.Now()
@@ -273,11 +306,23 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	command := exec.CommandContext(ctx, binary,
+	// The bounds of the work are set by the shell that starts the agent.
+	//
+	// The bounds of a process are the bounds of the process that is
+	// started, and the agent is started by a shell that says what the
+	// bounds are. The shell is replaced by the agent itself — "exec" —
+	// so that the agent is the head of its own group of processes and
+	// the cancellation of the run reaches the whole tree.
+	arguments := []string{
 		"--profile", e.Profile,
 		"--permission-mode", e.PermissionMode,
 		"--approval-policy", "never",
-		prompt)
+		prompt,
+	}
+
+	command := exec.CommandContext(ctx, "/bin/sh", "-c",
+		limitsOf(e.Limits)+" exec "+shellQuote(binary)+" "+
+			strings.Join(shellQuoteAll(arguments), " "))
 	command.Dir = root
 
 	// The agent is the head of its own group of processes.
@@ -287,7 +332,17 @@ func (e *LocalExecutor) invoke(prompt, root string, timeout time.Duration) (stri
 	// children alive is a run that keeps writing in the tree of the
 	// project after it was called off, and the next run of the machine
 	// meets the work of the previous one.
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	command.SysProcAttr = &syscall.SysProcAttr{
+		Setpgid: true,
+		// The work of the machine dies with the machine.
+		//
+		// The agent is the head of its own group of processes, and the
+		// group is killed when the run is called off. The signal of
+		// the death of the parent is the second wall: a machine that
+		// was killed does not leave an agent behind that writes in the
+		// tree of the project.
+		Pdeathsig: syscall.SIGKILL,
+	}
 	command.Env = append(os.Environ(),
 		"OPENCODE_NO_UPDATE=1",
 	)

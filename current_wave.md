@@ -50,9 +50,11 @@ is a code generator with a test suite.
 | **W0** — integrity and architecture | C15, C16, C17, C18 | **in progress** — the verdict, the keys and the pipeline of the local path are fixed |
 | **W1** — the complete local loop | C8, C19 | **in progress** — the cycle runs end to end and the work leaves the machine as a pull request; the same protocol in the other environments is not yet proven |
 | **W2** — reliable execution and governance | C20, C21 | **in progress** — the rights of the machine are a configuration and the work can be stopped; the limits of the network and the resources are not yet the limits of a container |
-| **W3** — evidence, evaluation and economics | C11, C12, C24 | **in progress** — the outcome is measured, the machine can say that it did not pay, and the comparison of two ways of working says who won and whether the difference is real; the cost in money of a prepaid plan is still zero |
+| **W3** — evidence, evaluation and economics | C11, C12, C24 | **done** — the outcome is measured, the machine can say that it did not pay, the comparison of two ways of working says who won and whether the difference is real, and the context of every step says what was taken and what was left |
 | **W4** — release and deployment | C5 | **in progress** — the release is a task with the attestation and the way back; the release does not yet go out by itself |
 | **W5** — production operations and learning | C6, C7, C10 | **in progress** — the watch opens an incident that names the release and an alarm that becomes a task; the observation of a running release is not yet automatic |
+| **W6** — team and extensions | C22 | **in progress** — the machine answers as a server of the tools and every contract carries its version; the extensions of the third party are not yet promised by a contract |
+| **W7** — intelligence and optimization | C24 | **in progress** — one boundary before the model and the choice of the way by what came of it; the machine does not yet run the comparison by itself |
 | **W4** — release and deployment | C5 | not started |
 | **W5** — production operations and learning | C6, C7, C10 | not started |
 | **W6** — distributed and team engineering | C8, C9, C13, C14, C22 | not started |
@@ -144,6 +146,15 @@ executors and several people, it must do **one** thing properly.
       an incident that names the release — and an alarm that becomes a
       task in the plan with the other work. The rules of the alarms are
       in the registry of the machine.
+- [x] **The work is bounded (W2):** the time, the memory, the processor,
+      the files and the size of the work place are all bounded, and the
+      bounds are set in the child — a bound that is set in the parent
+      would bound the parent too, and the parent is the machine of the
+      person.
+- [x] **The registry has one writer at a time (W0):** the change of the
+      registry is made under a lock and is a merge, and not a rewrite: a
+      writer that read the file and wrote it back would lose whatever
+      was written in between.
 - [x] **The ways of working are compared (W3):** the same work, done
       two ways, measured the same way, with the difference written down.
       The comparison says who won and whether the difference is real: a

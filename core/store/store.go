@@ -64,6 +64,18 @@ func (s *Store) Tasks() ([]types.Task, error) {
 }
 
 // SaveTasks writes the tasks of the machine.
+// SaveTasks writes the tasks of the machine.
+//
+// The write is a **merge under a lock**, and not a rewrite: the registry
+// of the machine has several writers — the local process, the agents,
+// the operator of the cluster and the synchronisation — and a writer
+// that read the file and wrote it back would lose whatever was written
+// in between.
+//
+// The task that the writer brings replaces the task of the same
+// identity, and the tasks that the writer did not bring stay where they
+// were. The change is made under the lock of the registry, so that two
+// writers do not merge at the same time.
 func (s *Store) SaveTasks(tasks []types.Task) error {
 	rows := make([]map[string]any, 0, len(tasks))
 	for _, task := range tasks {
@@ -73,7 +85,11 @@ func (s *Store) SaveTasks(tasks []types.Task) error {
 		}
 		rows = append(rows, row)
 	}
-	return types.SaveJSONL(types.KnowledgePath(s.Root, "tasks.jsonl"), rows)
+
+	path := types.KnowledgePath(s.Root, "tasks.jsonl")
+	return types.UpdateJSONL(path, func(current []map[string]any) ([]map[string]any, error) {
+		return types.Merge(current, rows), nil
+	})
 }
 
 // Incidents reads the incidents of the machine.

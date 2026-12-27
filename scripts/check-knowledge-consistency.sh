@@ -174,13 +174,32 @@ for row in requirements:
 
 # The criteria of the requirements and the tasks name a check or say that
 # they do not.
+#
+# The presence of a file is not the proof of the acceptance: every
+# **required** criterion is bound to a check that runs, and the expected
+# answer of the check is said. A required criterion without a check is a
+# criterion that nobody can fail, and a criterion that nobody can fail is
+# not a criterion.
 for row in requirements + tasks:
     owner = row.get("id", "?")
     for criterion in row.get("criteria", []):
+        cid = criterion.get("id", "?")
         if not criterion.get("id"):
             problems.append(f"the criterion of {owner} has no identity")
         if not criterion.get("text"):
-            problems.append(f"the criterion {criterion.get('id')} of {owner} says nothing")
+            problems.append(f"the criterion {cid} of {owner} says nothing")
+        if not criterion.get("check"):
+            problems.append(
+                f"the criterion {cid} of {owner} names no check — the presence "
+                f"of a file is not the proof of the acceptance")
+        if criterion.get("check") and not criterion.get("expected"):
+            # The check that answers with a verdict needs no expected
+            # answer; the check that answers with a value needs one.
+            if not any(word in str(criterion.get("check")).lower()
+                       for word in ("test", "check", "verify", "assert", "grep")):
+                problems.append(
+                    f"the criterion {cid} of {owner} names a check that answers "
+                    f"with a value and says no expected answer")
 
 # The evidence names the attempt it came from, and the attempt is known.
 for row in evidence:

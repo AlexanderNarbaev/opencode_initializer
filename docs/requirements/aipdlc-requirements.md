@@ -528,9 +528,26 @@ name the labels of the task it is about, and the rule of the organization
 outranks the matrix of the core — the matrix is the default of the
 machine, and the rights are the rule of the people who own it.
 
+**What is done (2026-12-27, fourth part):** the execution is **bounded**.
+The work of the machine must not be able to eat the machine: the time,
+the memory, the processor, the files and the size of the work place are
+all bounded, and the bounds are real — the process that asks for more
+memory than the bound allows is stopped by the machine.
+
+The bounds are set in the child, after the fork and before the work: a
+bound that is set in the parent would bound the parent too, and the
+parent is the machine of the person. And the agent is the head of its
+own group of processes, with the signal of the death of the parent: a
+machine that was killed does not leave an agent behind that writes in
+the tree of the project.
+
+The work place that is already too big is refused **before** the work
+begins: the work is not started in a place that cannot hold it.
+
 **What is not done:** the approvals of the policy are not yet the same
-objects as the approvals of the result, and the rights are not yet
-writable from the panel.
+objects as the approvals of the result, the rights are not yet writable
+from the panel, and the **network** of the work is not yet bounded —
+the agent may reach anything the machine may reach.
 
 - Wave: **W2**.
 - Criteria: **C20, C21**.
