@@ -202,6 +202,7 @@ nav:
       - Security: modules/security.md
   - Working Documents:
       - The Requirements of the Machine: requirements/aipdlc-requirements.md
+      - The Protocol of the Engineering Cycle: requirements/aipdlc-cycle.md
       - The Plan of the Machine: plans/aipdlc-vision-2027.md
       - Plans Index: plans/index.md
       - Research Index: research/index.md
@@ -219,6 +220,7 @@ not_in_nav: |
   !plans/aipdlc-vision-2027.md
   specs/*.md
   !requirements/aipdlc-requirements.md
+  !requirements/aipdlc-cycle.md
   research/*.md
   !research/index.en.md
   !research/index.ru.md
