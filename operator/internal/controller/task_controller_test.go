@@ -11,10 +11,47 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	"opencode-initializer/operator/api/v1alpha1"
 )
+
+// A completed agent job remains present after a negative verdict. Its next
+// notification must not send a failed task back through verification.
+func TestFailedVerdictStaysTerminal(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := clientgoscheme.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := v1alpha1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	task := &v1alpha1.Task{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "parity", Namespace: "aipdlc", UID: "test", Finalizers: []string{taskFinalizer},
+		},
+		Spec:   v1alpha1.TaskSpec{Executor: "k8s"},
+		Status: v1alpha1.TaskStatus{Phase: "failed", Verdict: "fail", Position: 1},
+	}
+	ctx := context.Background()
+	r := &TaskReconciler{Namespace: task.Namespace}
+	job := r.jobFor(ctx, task)
+	job.Status.Succeeded = 1
+	r.Client = fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(task).WithObjects(task, job).Build()
+	key := client.ObjectKeyFromObject(task)
+	if _, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: key}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Get(ctx, key, task); err != nil {
+		t.Fatal(err)
+	}
+	if task.Status.Phase != "failed" || task.Status.Verdict != "fail" {
+		t.Fatalf("reopened failed task: %+v", task.Status)
+	}
+}
 
 func TestTheJobCarriesTheTaskIntoTheEnvironment(t *testing.T) {
 	// The agent has to know what to do and what "done" means before it

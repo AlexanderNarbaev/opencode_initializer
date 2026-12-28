@@ -5,138 +5,124 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
-// The key of the run is written into the work place.
-//
-// The key of the provider lives in the store of the person and lives as
-// long as the person. The key of the run is written into the work place
-// of the attempt, in a file that only the person may read.
-func TestTheKeyOfTheRunIsWrittenIntoTheWorkPlace(t *testing.T) {
-	workspace := t.TempDir()
-
-	key, err := WriteShortLivedKey(workspace, "THE_PROVIDER_API_KEY", "the-key-of-the-run")
-	if err != nil {
-		t.Fatalf("the key of the run cannot be written: %v", err)
-	}
-	defer key.RemoveShortLivedKey()
-
-	if key.Path == "" {
-		t.Fatal("the key of the run must have a place")
-	}
-	if _, err := os.Stat(key.Path); err != nil {
-		t.Fatalf("the key of the run must be there: %v", err)
-	}
-
-	// The file is readable by the person alone.
-	info, err := os.Stat(key.Path)
-	if err != nil {
+func brokerFixture(t *testing.T, mutate string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "fixture-provider")
+	// This fixture only serves its one local Unix socket. It never contacts a service.
+	body := `#!/usr/bin/python3
+import datetime, json, os, socket, sys, time
+q = json.loads(sys.stdin.readline())
+assert "DSH_TOKEN" not in os.environ
+assert q["version"] == 1 and q["route"] == "local" and q["model"] == "local/fixture"
+assert q["max_cost_usd"] == 0.5 and q["run_id"] == "R-T-01" and q["nonce"]
+expiry = datetime.datetime.fromisoformat(q['expires_at'].replace('Z', '+00:00')).timestamp()
+assert 0 < expiry - time.time() <= 900
+with socket.socket(socket.AF_UNIX) as listener:
+    listener.bind(q['socket'])
+    listener.listen()
+    q['scoped'] = True
+    ` + mutate + `
+    print('broker-private', file=sys.stderr)
+    print(json.dumps(q), flush=True)
+    while True:
+        with listener.accept()[0] as conn:
+            conn.sendall(b"fixture-only")
+`
+	if err := os.WriteFile(path, []byte(body), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
-		t.Fatalf("the key of the run must be readable by the person alone, got %v", info.Mode().Perm())
+	return path
+}
+
+func TestScopedSessionUsesOnlyPrivateBrokerSocket(t *testing.T) {
+	t.Setenv("DSH_TOKEN", "ambient-private")
+	e, req := localFixture(t, `
+test "$AIPDLC_MODEL" = local/fixture
+test "$AIPDLC_ROUTE" = local
+test "$AIPDLC_MAX_COST_USD" = 0.5
+test ! -e .aipdlc/key
+test -z "${AIPDLC_KEY_FILE:-}"
+python3 - <<'PY'
+import os, socket
+with socket.socket(socket.AF_UNIX) as client:
+    client.connect(os.environ['AIPDLC_PROVIDER_SOCKET'])
+    print(client.recv(100).decode())
+PY`)
+	e.Broker, e.Route = brokerFixture(t, "pass"), "local"
+	req.Model, req.Network, req.MaxCostUSD = "local/fixture", true, 0.5
+	req.Timeout = time.Hour
+	result, err := e.Run(req)
+	if err != nil || result.ExitCode != 0 || result.Output != "fixture-only\n" {
+		t.Fatalf("broker session: %+v, %v", result, err)
 	}
 }
 
-// The key of the run is removed when the run ends.
-//
-// A run that failed may have left a trace of the key in the tree, and a
-// key that is left in the tree is a key that is not short-lived.
-func TestTheKeyOfTheRunIsRemovedWhenTheRunEnds(t *testing.T) {
-	workspace := t.TempDir()
-
-	key, err := WriteShortLivedKey(workspace, "THE_PROVIDER_API_KEY", "the-key-of-the-run")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	key.RemoveShortLivedKey()
-
-	if _, err := os.Stat(key.Path); !os.IsNotExist(err) {
-		t.Fatalf("the key of the run must be gone, got %v", err)
-	}
-}
-
-// The agent gets the path of the key, and not the key.
-//
-// A key that is in the environment is a key that every process of the
-// agent may read.
-func TestTheAgentGetsThePathOfTheKeyAndNotTheKey(t *testing.T) {
-	workspace := t.TempDir()
-
-	key, err := WriteShortLivedKey(workspace, "THE_PROVIDER_API_KEY", "the-key-of-the-run")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer key.RemoveShortLivedKey()
-
-	env := key.Environment()
-	joined := strings.Join(env, "\n")
-
-	if strings.Contains(joined, "the-key-of-the-run") {
-		t.Fatalf("the key itself must not go to the agent:\n%s", joined)
-	}
-	if !strings.Contains(joined, key.Path) {
-		t.Fatalf("the agent must get the place of the key:\n%s", joined)
+func TestInvalidSessionRefusedBeforeWork(t *testing.T) {
+	for _, change := range []string{
+		"q['route']='other'", "q['model']='unrelated'", "q['max_cost_usd']=100",
+		"q['expires_at']='2000-01-01T00:00:00Z'", "q['nonce']='old'", "q['scoped']=False",
+		"q['token']='broker-private'", "missing", "no budget", "wrong provider",
+	} {
+		t.Run(change, func(t *testing.T) {
+			e, req := localFixture(t, "echo unexpected")
+			e.Broker, e.Route = brokerFixture(t, change), "local"
+			req.Model, req.Network, req.MaxCostUSD = "local/fixture", true, 0.5
+			switch change {
+			case "missing":
+				e.Broker = ""
+			case "no budget":
+				req.MaxCostUSD = 0
+			case "wrong provider":
+				req.Model = "different/model"
+			}
+			result, err := e.Run(req)
+			if err == nil || result.ExitCode == 0 || result.Output != "" || strings.Contains(err.Error(), "broker-private") {
+				t.Fatalf("scope mismatch: %+v %v", result, err)
+			}
+		})
 	}
 }
 
-// The key is read out of its file.
-//
-// The harness of the machine reads the key from the file that the run
-// wrote, and the key is in the environment of the harness for the length
-// of the run only.
-func TestTheKeyIsReadOutOfItsFile(t *testing.T) {
-	workspace := t.TempDir()
-
-	key, err := WriteShortLivedKey(workspace, "THE_PROVIDER_API_KEY", "the-key-of-the-run")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer key.RemoveShortLivedKey()
-
-	read, err := ReadShortLivedKey(key.Path)
-	if err != nil {
-		t.Fatalf("the key must be readable: %v", err)
-	}
-	if read != "the-key-of-the-run" {
-		t.Fatalf("the key must be read, got %q", read)
+func TestNoImplicitNetwork(t *testing.T) {
+	e, req := localFixture(t, `test ! -e /run/provider.sock && test -z "${AIPDLC_PROVIDER_SOCKET:-}"`)
+	e.Route = "local"
+	e.Broker = "/nonexistent"
+	result, err := e.Run(req)
+	if err != nil || result.ExitCode != 0 {
+		t.Fatalf("offline: %+v %v", result, err)
 	}
 }
 
-// The key that is empty is refused.
-//
-// A run that has no key cannot call the provider, and a file with
-// nothing in it is not a key.
-func TestTheKeyThatIsEmptyIsRefused(t *testing.T) {
-	workspace := t.TempDir()
-
-	if _, err := WriteShortLivedKey(workspace, "THE_PROVIDER_API_KEY", ""); err == nil {
-		t.Fatal("the empty key must be refused")
+func TestSessionFailsClosedOnIssuerExit(t *testing.T) {
+	e, req := localFixture(t, "sleep 3")
+	e.Broker, e.Route = brokerFixture(t, "q['scoped']=True"), "local"
+	data, err := os.ReadFile(e.Broker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Replace(string(data), "while True:", "time.sleep(0.1); sys.exit(0)\n    while True:", 1)
+	if err := os.WriteFile(e.Broker, []byte(text), 0700); err != nil {
+		t.Fatal(err)
+	}
+	req.Model, req.Network, req.MaxCostUSD = "local/fixture", true, 0.5
+	result, err := e.Run(req)
+	if err == nil || result.ExitCode == 0 || result.Run.Status != "failed" || result.Duration > 2*time.Second {
+		t.Fatalf("did not stop on broker exit: %+v, %v", result, err)
 	}
 }
 
-// The place of the key is not in the work that goes out.
-//
-// The delivery of the work must not carry the key of the run: the work
-// goes to the forge of the organization, and the key stays with the
-// person.
-func TestThePlaceOfTheKeyIsNotInTheWorkThatGoesOut(t *testing.T) {
-	workspace := t.TempDir()
-
-	key, err := WriteShortLivedKey(workspace, "THE_PROVIDER_API_KEY", "the-key-of-the-run")
-	if err != nil {
+func TestProjectCannotIssueSession(t *testing.T) {
+	e, req := localFixture(t, "echo started")
+	e.Broker, e.Route = filepath.Join(req.Root, "broker"), "local"
+	if err := os.WriteFile(e.Broker, []byte("#!/bin/sh\necho unauthorized > marker\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	defer key.RemoveShortLivedKey()
-
-	// The place of the key is inside the place of the attempt, and the
-	// place of the attempt begins with a dot.
-	relative, err := filepath.Rel(workspace, key.Path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(relative, ".") {
-		t.Fatalf("the place of the key must be hidden in the work place, got %q", relative)
+	req.Model, req.Network, req.MaxCostUSD = "local/fixture", true, 0.5
+	result, err := e.Run(req)
+	if err == nil || result.ExitCode == 0 || !strings.Contains(err.Error(), "outside the project") {
+		t.Fatalf("project broker accepted: %+v %v", result, err)
 	}
 }

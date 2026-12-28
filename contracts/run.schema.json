@@ -123,6 +123,34 @@
     "currency": {
       "type": "string",
       "description": "The money the cost is in."
+    },
+    "operation_ref": {
+      "type": "string",
+      "description": "Execution operation for this attempt."
+    },
+    "way": {
+      "type": "string",
+      "description": "Owner-authorized execution configuration."
+    },
+    "selection_reason": {
+      "type": "string",
+      "description": "Evidence or fallback behind this choice."
+    },
+    "proof_digest": {
+      "type": "string",
+      "description": "Digest of the verdict and its ordered evidence."
+    },
+    "inputs_digest": {
+      "type": "string",
+      "description": "Digest of the accepted criteria, task and project checks."
+    },
+    "result_digest": {
+      "type": "string",
+      "description": "Digest of the files changed by this attempt."
+    },
+    "way_digest": {
+      "type": "string",
+      "description": "Digest of the selected configuration for comparable measurements."
     }
   }
 }

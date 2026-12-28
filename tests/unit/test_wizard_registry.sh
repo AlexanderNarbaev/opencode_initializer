@@ -34,6 +34,13 @@ fail() { echo "  FAIL: $1" >&2; FAIL=$((FAIL + 1)); }
 # network eight times, and a check that has to answer the network is a
 # check that waits for the network.
 export SKIP_MIRROR_RESOLVE=true
+wizard_home="$(mktemp -d)"
+trap 'rm -rf "$wizard_home"' EXIT
+export HOME="$wizard_home" WIZARD_PLAN_ONLY=true
+while IFS= read -r name; do
+  case "$name" in *_API_KEY|*_TOKEN_PLAN_KEY) unset "$name" ;; esac
+done < <(compgen -e)
+export SECRETS_FILE="$HOME/secrets.env" SETUP_CONF="$HOME/setup.conf"
 
 echo "=== The wizard offers what the registry holds ==="
 

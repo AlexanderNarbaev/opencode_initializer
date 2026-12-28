@@ -34,18 +34,9 @@ rm -rf "$WORK/tree/scripts/__pycache__" 2>/dev/null || true
 # the machine of the tree of the project has already learned something:
 # the copy starts with an empty registry, so that the test says the same
 # thing on every machine and on every day.
-: > "$WORK/tree/knowledge/tasks.jsonl" 2>/dev/null || true
-: > "$WORK/tree/knowledge/incidents.jsonl" 2>/dev/null || true
-: > "$WORK/tree/knowledge/entries.jsonl" 2>/dev/null || true
-: > "$WORK/tree/knowledge/candidates.jsonl" 2>/dev/null || true
-# The history of the forecast is cleared too.
-#
-# The history is what the forecast is read out of, and the history of the
-# project carries the runs of the project. A test that copies the history
-# says a forecast that the machine of the project would not say, and the
-# test of "there is no history yet" stops meaning what it says.
-: > "$WORK/tree/knowledge/history.jsonl" 2>/dev/null || true
-: > "$WORK/tree/knowledge/rules.jsonl" 2>/dev/null || true
+for registry in "$WORK/tree/knowledge/"*.jsonl; do
+  : > "$registry"
+done
 cat > "$WORK/tree/knowledge/rules/default.checklist.json" <<'CLEARCHECK'
 {
   "name": "default",

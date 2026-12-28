@@ -53,6 +53,8 @@ func usageOf(output string) Usage {
 		var event struct {
 			Type  string `json:"type"`
 			Usage *struct {
+				Input        int `json:"input_tokens"`
+				Output       int `json:"output_tokens"`
 				InputTokens  int `json:"inputTokens"`
 				OutputTokens int `json:"outputTokens"`
 				PromptTokens int `json:"promptTokens"`
@@ -75,6 +77,12 @@ func usageOf(output string) Usage {
 				usage.TokensIn = event.Usage.PromptTokens
 			}
 			usage.TokensOut = event.Usage.OutputTokens
+			if usage.TokensIn == 0 {
+				usage.TokensIn = event.Usage.Input
+			}
+			if usage.TokensOut == 0 {
+				usage.TokensOut = event.Usage.Output
+			}
 		}
 		if event.Tokens != nil {
 			usage.TokensIn = event.Tokens.Input

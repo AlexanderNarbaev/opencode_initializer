@@ -1,7 +1,6 @@
 package types
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,7 +42,7 @@ func TestTheRegistryIsWrittenInOneStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
-		if entry.Name() != "registry.jsonl" {
+		if entry.Name() != "registry.jsonl" && entry.Name() != "registry.jsonl.lock" {
 			t.Fatalf("the file %s must not stay beside the registry", entry.Name())
 		}
 	}
@@ -76,70 +75,28 @@ func TestTheRegistryThatIsWrittenAgainIsWhole(t *testing.T) {
 	}
 }
 
-// The record that cannot be read is said.
-//
-// The line that was half-written when the machine was stopped is not
-// the end of the world, and the line that is not JSON is skipped — but
-// the person of the machine must be able to know that the memory of the
-// machine is not whole.
-func TestTheRecordThatCannotBeReadIsSaid(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "registry.jsonl")
-
-	if err := os.WriteFile(path,
-		[]byte("{\"id\":\"T-001\"}\n{not json at all}\n{\"id\":\"T-003\"}\n"), 0o644); err != nil {
-		t.Fatal(err)
+func TestDamagedRegistryRejectsAllWrites(t *testing.T) {
+	for _, bad := range []string{"{invalid}", "null", "[]", "{}", "{\"id\":4}", "{\"id\":\"T-001\"}", "{\"id\":\"a\"} {}"} {
+		t.Run(bad, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "registry.jsonl")
+			raw := "{\"id\":\"T-001\"}\n" + bad + "\n"
+			if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if rows, err := LoadJSONL(path); err == nil || !strings.Contains(err.Error(), path+":2") || rows != nil {
+				t.Fatalf("expected a line-specific error without partial state, got %v, %v", rows, err)
+			}
+			if err := AppendJSONL(path, map[string]any{"id": "T-002"}); err == nil {
+				t.Fatal("appending to a damaged file succeeded")
+			}
+			if err := SaveJSONL(path, nil); err == nil {
+				t.Fatal("replacing a damaged file succeeded")
+			}
+			if data, err := os.ReadFile(path); err != nil || string(data) != raw {
+				t.Fatalf("damaged file changed: %q, %v", data, err)
+			}
+		})
 	}
-
-	// The damage is said, and not skipped in silence.
-	//
-	// A registry with a hole in it is a registry that lies about what
-	// it knows: the machine reads it, and it is short one record, and
-	// nobody knows. The name of the file and the number of the line are
-	// said, so that a person can look.
-	stderr := captureStderr(t, func() {
-		loaded, err := LoadJSONL(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(loaded) != 2 {
-			t.Fatalf("the two whole records must be read, got %d", len(loaded))
-		}
-	})
-
-	if !strings.Contains(stderr, "damaged") {
-		t.Fatalf("the damage must be said, got %q", stderr)
-	}
-	if !strings.Contains(stderr, "2") {
-		t.Fatalf("the number of the line must be said, got %q", stderr)
-	}
-}
-
-// captureStderr says what the work wrote into the error stream.
-func captureStderr(t *testing.T, work func()) string {
-	t.Helper()
-
-	reader, writer, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	previous := os.Stderr
-	os.Stderr = writer
-
-	done := make(chan string, 1)
-	go func() {
-		var b strings.Builder
-		_, _ = io.Copy(&b, reader)
-		done <- b.String()
-	}()
-
-	work()
-
-	os.Stderr = previous
-	_ = writer.Close()
-	out := <-done
-	_ = reader.Close()
-	return out
 }
 
 // The record that is added is added whole.

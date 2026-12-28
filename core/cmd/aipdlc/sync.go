@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -107,9 +106,10 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 	// the machine, and the history of the machine learns from it. A
 	// registry that holds the lessons of the cluster and not its work
 	// holds the memory of one place and not the memory of the machine.
-	clusterTasks, clusterErr := tasksFromCluster()
-	if clusterErr != nil {
-		clusterTasks = nil
+	clusterTasks, err := readClusterTasks(strings.Fields(kubectl), kubeContext, namespace)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: the tasks of the cluster cannot be read: %v\n", err)
+		return 1
 	}
 
 	moved := map[string]any{
@@ -127,40 +127,10 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 	// is done in the cluster is a task that is done, and the machine has
 	// to say so — otherwise the plan shows the work that is already done
 	// as the work that is still to do.
-	existingTasks, _ := s.Tasks()
-	byID := map[string]int{}
-	for i := range existingTasks {
-		byID[existingTasks[i].ID] = i
-	}
-
-	tasksWritten := 0
-	tasksUpdated := 0
-	changed := false
-	for _, task := range clusterTasks {
-		if idx, ok := byID[task.ID]; ok {
-			other := &existingTasks[idx]
-			if other.Status != task.Status ||
-				other.StartedAt != task.StartedAt ||
-				other.FinishedAt != task.FinishedAt ||
-				other.Forecast != task.Forecast {
-				other.Status = task.Status
-				other.StartedAt = task.StartedAt
-				other.FinishedAt = task.FinishedAt
-				other.Forecast = task.Forecast
-				tasksUpdated++
-				changed = true
-			}
-			continue
-		}
-		byID[task.ID] = len(existingTasks)
-		existingTasks = append(existingTasks, task)
-		tasksWritten++
-		changed = true
-	}
-	if changed {
-		if err := s.SaveTasks(existingTasks); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the tasks of the cluster cannot be written: %v\n", err)
-		}
+	tasksWritten, tasksUpdated, err := s.MergeClusterTasks(clusterTasks)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: task synchronization failed: %v\n", err)
+		return 1
 	}
 	moved["tasks_written"] = tasksWritten
 	moved["tasks_updated"] = tasksUpdated
@@ -171,7 +141,11 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 	// the work that was done in the cluster is the work of the machine:
 	// the time of a task is the time from the start of the run to the
 	// end of it, and the task of the cluster says both.
-	moved["history_written"] = appendClusterHistory(s, clusterTasks)
+	historyWritten := appendClusterHistory(s, clusterTasks)
+	if historyWritten < 0 {
+		return 1
+	}
+	moved["history_written"] = historyWritten
 
 	// The lessons of the cluster are written into the registry of the
 	// machine — and only those that a person confirmed: a candidate in
@@ -204,6 +178,9 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 			return 1
 		}
 		applied = applyLessons(s, confirmed)
+		if applied < 0 {
+			return 1
+		}
 	}
 	moved["lessons_written"] = len(confirmed)
 	moved["lessons_applied"] = applied
@@ -211,30 +188,37 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 	// The incidents of the cluster are written into the registry of the
 	// machine, and the ones that are already there are not written
 	// twice.
-	existing := map[string]bool{}
-	for _, incident := range mustIncidents(s) {
-		existing[incident.ID] = true
-	}
 	written := 0
-	for _, incident := range incidents {
-		if existing[incident.ID] {
-			continue
+	err = types.UpdateJSONL(types.KnowledgePath(s.Root, "incidents.jsonl"), func(rows []map[string]any) ([]map[string]any, error) {
+		existing := make(map[string]bool)
+		for _, row := range rows {
+			existing[row["id"].(string)] = true
 		}
-		if err := s.AppendIncident(types.Incident{
-			ID:         incident.ID,
-			Title:      incident.Spec.Title,
-			Severity:   incident.Spec.Severity,
-			Status:     incident.Status.Phase,
-			Source:     incident.Spec.Source,
-			Symptom:    incident.Spec.Symptom,
-			Analysis:   incident.Spec.Analysis,
-			Scenario:   incident.Spec.Scenario,
-			DetectedAt: incident.Status.Phase,
-		}); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the incident cannot be written: %v\n", err)
-			return 1
+		for _, incident := range incidents {
+			if existing[incident.ID] {
+				continue
+			}
+			row, err := types.ToMap(types.Incident{
+				ID:       incident.ID,
+				Title:    incident.Spec.Title,
+				Severity: incident.Spec.Severity,
+				Status:   incident.Status.Phase,
+				Source:   incident.Spec.Source,
+				Symptom:  incident.Spec.Symptom,
+				Analysis: incident.Spec.Analysis,
+				Scenario: incident.Spec.Scenario,
+			})
+			if err != nil {
+				return nil, err
+			}
+			rows = append(rows, row)
+			written++
 		}
-		written++
+		return rows, nil
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: incident synchronization failed: %v\n", err)
+		return 1
 	}
 	moved["incidents_written"] = written
 
@@ -253,9 +237,21 @@ func syncPull(s *store.Store, kubectl, kubeContext, namespace string, asJSON, ve
 
 // syncPush writes the registry of the machine into the cluster.
 func syncPush(s *store.Store, kubectl, kubeContext, namespace string, asJSON, verbose bool) int {
-	lessons := mustLessons(s)
-	incidents := mustIncidents(s)
-	tasks := mustTasks(s)
+	lessons, err := s.Lessons()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	incidents, err := s.Incidents()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	tasks, err := s.Tasks()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 
 	moved := map[string]any{"lessons": 0, "incidents": 0, "tasks": 0}
 
@@ -446,25 +442,28 @@ type clusterIncident struct {
 	ID string `json:"id"`
 }
 
-// readCluster reads the resources of the cluster.
-//
-// The resources of the cluster are read as they are and are given to
-// the caller as the things of the project: the shape of the cluster and
-// the shape of the registry are the same thing, and the translation
-// happens in one place.
-func readCluster(kubectl, kubeContext, namespace, kind string) ([]map[string]any, error) {
-	args := []string{}
+// clusterList uses the same target and command prefix for every registry.
+func clusterList(words []string, kubeContext, namespace, kind string) ([]byte, error) {
+	if len(words) == 0 {
+		return nil, fmt.Errorf("missing kubectl command")
+	}
+	args := append([]string{}, words[1:]...)
 	if kubeContext != "" {
 		args = append(args, "--context", kubeContext)
 	}
 	args = append(args, "get", kind, "-n", namespace, "-o", "json")
-
-	command := exec.Command(kubectl, args...)
-	output, err := command.Output()
+	output, err := exec.Command(words[0], args...).Output()
 	if err != nil {
-		return nil, fmt.Errorf("the %s of the cluster cannot be read: %w", kind, err)
+		return nil, fmt.Errorf("cannot read cluster %s: %w", kind, err)
 	}
+	return output, nil
+}
 
+func readCluster(kubectl, kubeContext, namespace, kind string) ([]map[string]any, error) {
+	output, err := clusterList(strings.Fields(kubectl), kubeContext, namespace, kind)
+	if err != nil {
+		return nil, err
+	}
 	var list struct {
 		Items []map[string]any `json:"items"`
 	}
@@ -511,30 +510,6 @@ func printJSON(value any) {
 	fmt.Println(string(encoded))
 }
 
-// writeJSONL writes the records of the registry.
-func writeJSONL(path string, rows []map[string]any) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	handle, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer handle.Close()
-
-	writer := bufio.NewWriter(handle)
-	for _, row := range rows {
-		encoded, err := json.Marshal(row)
-		if err != nil {
-			return err
-		}
-		if _, err := writer.Write(append(encoded, '\n')); err != nil {
-			return err
-		}
-	}
-	return writer.Flush()
-}
-
 // readClusterLessons reads the lessons of the cluster.
 func readClusterLessons(kubectl, kubeContext, namespace string) ([]clusterLesson, error) {
 	raw, err := readCluster(kubectl, kubeContext, namespace, "lessons")
@@ -545,11 +520,11 @@ func readClusterLessons(kubectl, kubeContext, namespace string) ([]clusterLesson
 	for _, item := range raw {
 		encoded, err := json.Marshal(item)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		var lesson clusterLesson
 		if err := json.Unmarshal(encoded, &lesson); err != nil {
-			continue
+			return nil, err
 		}
 		if lesson.ID == "" {
 			lesson.ID = strings.ToUpper(lesson.Metadata.Name)
@@ -569,11 +544,11 @@ func readClusterIncidents(kubectl, kubeContext, namespace string) ([]clusterInci
 	for _, item := range raw {
 		encoded, err := json.Marshal(item)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		var incident clusterIncident
 		if err := json.Unmarshal(encoded, &incident); err != nil {
-			continue
+			return nil, err
 		}
 		if incident.ID == "" {
 			incident.ID = strings.ToUpper(incident.Metadata.Name)
@@ -581,39 +556,6 @@ func readClusterIncidents(kubectl, kubeContext, namespace string) ([]clusterInci
 		out = append(out, incident)
 	}
 	return out, nil
-}
-
-// mustLessons reads the lessons of the machine.
-//
-// The lessons that wait for a person are read too: the person of the
-// machine has to see them, and the cluster does not take them.
-// mustTasks reads the tasks of the machine.
-//
-// The tasks of the machine are the work, and the work is what the
-// machine knows about.
-func mustTasks(s *store.Store) []types.Task {
-	tasks, err := s.Tasks()
-	if err != nil {
-		return nil
-	}
-	return tasks
-}
-
-func mustLessons(s *store.Store) []types.Lesson {
-	lessons, err := s.Lessons()
-	if err != nil {
-		return nil
-	}
-	return lessons
-}
-
-// mustIncidents reads the incidents of the machine.
-func mustIncidents(s *store.Store) []types.Incident {
-	incidents, err := s.Incidents()
-	if err != nil {
-		return nil
-	}
-	return incidents
 }
 
 // patchStatus writes the state of a thing of the cluster.
@@ -634,7 +576,11 @@ func patchStatus(kubectl, kubeContext, namespace, kind, name string, status map[
 	args = append(args, "patch", kind, name, "-n", namespace,
 		"--subresource=status", "--type=merge", "-p", string(payload))
 
-	command := exec.Command(kubectl, args...)
+	words := strings.Fields(kubectl)
+	if len(words) == 0 {
+		return fmt.Errorf("missing kubectl command")
+	}
+	command := exec.Command(words[0], append(words[1:], args...)...)
 	command.Stderr = os.Stderr
 	return command.Run()
 }
@@ -649,67 +595,63 @@ func patchStatus(kubectl, kubeContext, namespace, kind, name string, status map[
 // A lesson that is applied twice is applied once: the machine does not
 // grow two copies of the same rule because the memory was moved twice.
 func applyLessons(s *store.Store, lessons []types.Lesson) int {
-	checklist, err := s.Checklist("default")
+	applied := make(map[string]bool)
+	err := types.UpdateJSONL(types.KnowledgePath(s.Root, "rules.jsonl"), func(rows []map[string]any) ([]map[string]any, error) {
+		known := make(map[[2]string]bool)
+		for _, row := range rows {
+			rule, err := types.FromMap[types.Rule](row)
+			if err != nil {
+				return nil, err
+			}
+			known[[2]string{rule.LessonRef, rule.Text}] = true
+		}
+		for _, lesson := range lessons {
+			for _, text := range lesson.Rules {
+				key := [2]string{lesson.ID, text}
+				if known[key] {
+					continue
+				}
+				row, err := types.ToMap(types.Rule{
+					ID:   store.NextIdentity(rows, "RULE"),
+					Text: text, LessonRef: lesson.ID, AppliesTo: lesson.AppliesTo,
+					Script: lesson.Script, CreatedAt: types.Now(),
+				})
+				if err != nil {
+					return nil, err
+				}
+				rows = append(rows, row)
+				known[key], applied[lesson.ID] = true, true
+			}
+		}
+		return rows, nil
+	})
 	if err != nil {
-		checklist = types.Checklist{Name: "default"}
+		fmt.Fprintf(os.Stderr, "aipdlc: rule synchronization failed: %v\n", err)
+		return -1
 	}
-
-	existing := map[string]bool{}
-	for _, item := range checklist.Items {
-		existing[item] = true
-	}
-
-	rules, _ := s.Rules()
-	knownRules := map[string]bool{}
-	for _, rule := range rules {
-		knownRules[rule.LessonRef+"|"+rule.Text] = true
-	}
-
-	applied := 0
-	for _, lesson := range lessons {
-		touched := false
-
-		for _, item := range lesson.Checklist {
-			if existing[item] {
-				continue
+	err = s.UpdateChecklist("default", func(checklist *types.Checklist) error {
+		known := make(map[string]bool)
+		for _, item := range checklist.Items {
+			known[item] = true
+		}
+		for _, lesson := range lessons {
+			for _, item := range lesson.Checklist {
+				if !known[item] {
+					checklist.Items = append(checklist.Items, item)
+					known[item], applied[lesson.ID] = true, true
+				}
 			}
-			checklist.Items = append(checklist.Items, item)
-			existing[item] = true
-			touched = true
 		}
-
-		for _, text := range lesson.Rules {
-			key := lesson.ID + "|" + text
-			if knownRules[key] {
-				continue
-			}
-			knownRules[key] = true
-			if err := s.AppendRule(types.Rule{
-				ID:        fmt.Sprintf("RULE-%s", lesson.ID),
-				Text:      text,
-				LessonRef: lesson.ID,
-				AppliesTo: lesson.AppliesTo,
-				Script:    lesson.Script,
-				CreatedAt: types.Now(),
-			}); err != nil {
-				continue
-			}
-			touched = true
+		if len(applied) > 0 {
+			checklist.Version++
 		}
-
-		if !touched {
-			continue
-		}
-		applied++
+		return nil
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: checklist synchronization failed: %v\n", err)
+		return -1
 	}
-
-	if len(checklist.Items) > 0 {
-		checklist.Version++
-		if err := s.SaveChecklist(checklist); err != nil {
-			return applied
-		}
-	}
-	return applied
+	return len(applied)
 }
 
 // clusterThere asks the cluster whether it is there.
@@ -816,41 +758,45 @@ func taskManifest(task types.Task, namespace string) map[string]any {
 // history of the machine would grow on every reading of the cluster, and
 // the forecast would grow heavier with the work that was counted before.
 func appendClusterHistory(s *store.Store, tasks []types.Task) int {
-	history, _ := s.History()
-	knownRuns := map[string]bool{}
-	for _, entry := range history {
-		knownRuns[entry.TaskRef+"@"+entry.When()] = true
-	}
-
 	written := 0
-	for _, task := range tasks {
-		if task.StartedAt == "" || task.FinishedAt == "" {
-			continue
+	err := types.UpdateJSONL(types.KnowledgePath(s.Root, "history.jsonl"), func(rows []map[string]any) ([]map[string]any, error) {
+		known := make(map[[2]string]bool)
+		for _, row := range rows {
+			entry, err := types.FromMap[types.HistoryEntry](row)
+			if err != nil {
+				return nil, err
+			}
+			known[[2]string{entry.TaskRef, entry.When()}] = true
 		}
-		started, startErr := time.Parse(time.RFC3339, task.StartedAt)
-		finished, finishErr := time.Parse(time.RFC3339, task.FinishedAt)
-		if startErr != nil || finishErr != nil {
-			continue
+		for _, task := range tasks {
+			if task.Status != "done" {
+				continue
+			}
+			key := [2]string{task.ID, task.FinishedAt}
+			if known[key] {
+				continue
+			}
+			started, startErr := time.Parse(time.RFC3339, task.StartedAt)
+			finished, finishErr := time.Parse(time.RFC3339, task.FinishedAt)
+			seconds := int(finished.Sub(started).Seconds())
+			if startErr != nil || finishErr != nil || seconds <= 0 {
+				continue
+			}
+			row, err := types.ToMap(types.HistoryEntry{
+				TaskRef: task.ID, Labels: task.Labels, Seconds: seconds, ExecutedAt: task.FinishedAt,
+			})
+			if err != nil {
+				return nil, err
+			}
+			rows = append(rows, row)
+			known[key] = true
+			written++
 		}
-		seconds := int(finished.Sub(started).Seconds())
-		if seconds <= 0 {
-			continue
-		}
-		key := task.ID + "@" + task.FinishedAt
-		if knownRuns[key] {
-			continue
-		}
-		knownRuns[key] = true
-		if err := s.AppendHistory(types.HistoryEntry{
-			TaskRef:    task.ID,
-			Labels:     task.Labels,
-			Seconds:    seconds,
-			ExecutedAt: task.FinishedAt,
-		}); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the history of the cluster cannot be written: %v\n", err)
-			continue
-		}
-		written++
+		return rows, nil
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: history synchronization failed: %v\n", err)
+		return -1
 	}
 	return written
 }

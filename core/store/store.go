@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,40 +57,21 @@ func (s *Store) Tasks() ([]types.Task, error) {
 	for _, row := range rows {
 		task, err := types.FromMap[types.Task](row)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("invalid record %v: %w", row["id"], err)
 		}
 		out = append(out, task)
 	}
 	return out, nil
 }
 
-// SaveTasks writes the tasks of the machine.
-// SaveTasks writes the tasks of the machine.
-//
-// The write is a **merge under a lock**, and not a rewrite: the registry
-// of the machine has several writers — the local process, the agents,
-// the operator of the cluster and the synchronisation — and a writer
-// that read the file and wrote it back would lose whatever was written
-// in between.
-//
-// The task that the writer brings replaces the task of the same
-// identity, and the tasks that the writer did not bring stay where they
-// were. The change is made under the lock of the registry, so that two
-// writers do not merge at the same time.
-func (s *Store) SaveTasks(tasks []types.Task) error {
-	rows := make([]map[string]any, 0, len(tasks))
-	for _, task := range tasks {
-		row, err := types.ToMap(task)
-		if err != nil {
-			return err
-		}
-		rows = append(rows, row)
-	}
+// UpdateTask changes a single task under the registry lock.
+func (s *Store) UpdateTask(id string, change func(*types.Task) error) error {
+	return updateOne(types.KnowledgePath(s.Root, "tasks.jsonl"), id, change)
+}
 
-	path := types.KnowledgePath(s.Root, "tasks.jsonl")
-	return types.UpdateJSONL(path, func(current []map[string]any) ([]map[string]any, error) {
-		return types.Merge(current, rows), nil
-	})
+// SaveTasks imports new tasks. UpdateTask is required for edits.
+func (s *Store) SaveTasks(tasks []types.Task) error {
+	return insertAll(types.KnowledgePath(s.Root, "tasks.jsonl"), tasks)
 }
 
 // Incidents reads the incidents of the machine.
@@ -102,24 +84,16 @@ func (s *Store) Incidents() ([]types.Incident, error) {
 	for _, row := range rows {
 		incident, err := types.FromMap[types.Incident](row)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("invalid record %v: %w", row["id"], err)
 		}
 		out = append(out, incident)
 	}
 	return out, nil
 }
 
-// SaveIncidents writes the incidents of the machine.
-func (s *Store) SaveIncidents(incidents []types.Incident) error {
-	rows := make([]map[string]any, 0, len(incidents))
-	for _, incident := range incidents {
-		row, err := types.ToMap(incident)
-		if err != nil {
-			return err
-		}
-		rows = append(rows, row)
-	}
-	return types.SaveJSONL(types.KnowledgePath(s.Root, "incidents.jsonl"), rows)
+// SaveIncidents imports new records without replacing existing ones.
+func (s *Store) SaveIncidents(records []types.Incident) error {
+	return insertAll(types.KnowledgePath(s.Root, "incidents.jsonl"), records)
 }
 
 // Lessons reads the lessons of the machine — the confirmed ones and the
@@ -137,24 +111,16 @@ func (s *Store) Lessons() ([]types.Lesson, error) {
 	for _, row := range append(confirmed, candidates...) {
 		lesson, err := types.FromMap[types.Lesson](row)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("invalid record %v: %w", row["id"], err)
 		}
 		out = append(out, lesson)
 	}
 	return out, nil
 }
 
-// SaveCandidates writes the candidates of the machine.
-func (s *Store) SaveCandidates(lessons []types.Lesson) error {
-	rows := make([]map[string]any, 0, len(lessons))
-	for _, lesson := range lessons {
-		row, err := types.ToMap(lesson)
-		if err != nil {
-			return err
-		}
-		rows = append(rows, row)
-	}
-	return types.SaveJSONL(types.KnowledgePath(s.Root, "candidates.jsonl"), rows)
+// SaveCandidates imports new records without replacing existing ones.
+func (s *Store) SaveCandidates(records []types.Lesson) error {
+	return insertAll(types.KnowledgePath(s.Root, "candidates.jsonl"), records)
 }
 
 // Candidates reads the lessons that wait for a person.
@@ -172,30 +138,47 @@ func (s *Store) Candidates() ([]types.Lesson, error) {
 	for _, row := range rows {
 		lesson, err := types.FromMap[types.Lesson](row)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("invalid record %v: %w", row["id"], err)
 		}
 		out = append(out, lesson)
 	}
 	return out, nil
 }
 
-// SaveLessons writes the confirmed lessons of the machine.
-//
-// The lessons are written as they are: the file of the lessons holds
-// the lessons that a person confirmed, and the file of the candidates
-// holds the ones that wait for a person. A lesson that is confirmed
-// and a lesson that waits are different things, and they are in
-// different files.
+// SaveLessons imports confirmed lessons and preserves local metadata on
+// repeated imports. An identity with a different lesson is a conflict.
 func (s *Store) SaveLessons(lessons []types.Lesson) error {
-	rows := make([]map[string]any, 0, len(lessons))
-	for _, lesson := range lessons {
-		row, err := types.ToMap(lesson)
-		if err != nil {
-			return err
+	path := types.KnowledgePath(s.Root, "entries.jsonl")
+	return types.UpdateJSONL(path, func(rows []map[string]any) ([]map[string]any, error) {
+		current := make(map[string]types.Lesson)
+		for _, row := range rows {
+			item, err := types.FromMap[types.Lesson](row)
+			if err != nil {
+				return nil, err
+			}
+			current[item.ID] = item
 		}
-		rows = append(rows, row)
-	}
-	return types.SaveJSONL(types.KnowledgePath(s.Root, "entries.jsonl"), rows)
+		for _, item := range lessons {
+			if item.Status != "approved" || strings.TrimSpace(item.ApprovedBy) == "" {
+				return nil, fmt.Errorf("lesson %s has no human approval", item.ID)
+			}
+			if prior, ok := current[item.ID]; ok {
+				if prior.Lesson != item.Lesson || prior.IncidentRef != item.IncidentRef ||
+					prior.ApprovedBy != item.ApprovedBy || prior.Script != item.Script ||
+					!slices.Equal(prior.AppliesTo, item.AppliesTo) || !slices.Equal(prior.Rules, item.Rules) ||
+					!slices.Equal(prior.Checklist, item.Checklist) {
+					return nil, fmt.Errorf("conflicting lesson %s", item.ID)
+				}
+				continue
+			}
+			row, err := types.ToMap(item)
+			if err != nil {
+				return nil, err
+			}
+			rows = append(rows, row)
+		}
+		return rows, nil
+	})
 }
 
 // AppendIncident writes one incident into the registry of the machine.
@@ -243,17 +226,26 @@ func (s *Store) Checklist(name string) (types.Checklist, error) {
 	return out, nil
 }
 
-// SaveChecklist writes the checklist of the machine.
-func (s *Store) SaveChecklist(checklist types.Checklist) error {
-	path := filepath.Join(s.Root, "knowledge", "rules", checklist.Name+".checklist.json")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	raw, err := json.MarshalIndent(checklist, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, raw, 0o644)
+// UpdateChecklist serializes checklist edits with the Python console.
+func (s *Store) UpdateChecklist(name string, change func(*types.Checklist) error) error {
+	path := filepath.Join(s.Root, "knowledge", "rules", name+".checklist.json")
+	return types.UpdateFile(path, func(raw []byte) ([]byte, error) {
+		row := map[string]any{"name": name, "items": []string{}}
+		if raw != nil {
+			decoder := json.NewDecoder(strings.NewReader(string(raw)))
+			decoder.UseNumber()
+			if !json.Valid(raw) || decoder.Decode(&row) != nil || row == nil || row["name"] != name {
+				return nil, fmt.Errorf("invalid checklist %s", path)
+			}
+		}
+		if err := patch(row, change); err != nil {
+			return nil, err
+		}
+		if row["name"] != name {
+			return nil, fmt.Errorf("the checklist name cannot be changed")
+		}
+		return json.MarshalIndent(row, "", "  ")
+	})
 }
 
 // Rules reads the rules of the machine.
@@ -266,7 +258,7 @@ func (s *Store) Rules() ([]types.Rule, error) {
 	for _, row := range rows {
 		rule, err := types.FromMap[types.Rule](row)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("invalid record %v: %w", row["id"], err)
 		}
 		out = append(out, rule)
 	}
@@ -292,7 +284,7 @@ func (s *Store) History() ([]types.HistoryEntry, error) {
 	for _, row := range rows {
 		entry, err := types.FromMap[types.HistoryEntry](row)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("invalid record %v: %w", row["id"], err)
 		}
 		out = append(out, entry)
 	}
@@ -353,24 +345,21 @@ func (s *Store) Requirements() ([]types.Requirement, error) {
 	for _, row := range rows {
 		requirement, err := types.FromMap[types.Requirement](row)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("invalid record %v: %w", row["id"], err)
 		}
 		out = append(out, requirement)
 	}
 	return out, nil
 }
 
-// SaveRequirements writes the requirements of the machine.
-func (s *Store) SaveRequirements(requirements []types.Requirement) error {
-	rows := make([]map[string]any, 0, len(requirements))
-	for _, requirement := range requirements {
-		row, err := types.ToMap(requirement)
-		if err != nil {
-			return err
-		}
-		rows = append(rows, row)
-	}
-	return types.SaveJSONL(types.KnowledgePath(s.Root, "requirements.jsonl"), rows)
+// UpdateRequirement changes only the specified requirement.
+func (s *Store) UpdateRequirement(id string, change func(*types.Requirement) error) error {
+	return updateOne(types.KnowledgePath(s.Root, "requirements.jsonl"), id, change)
+}
+
+// SaveRequirements imports new records without replacing existing ones.
+func (s *Store) SaveRequirements(records []types.Requirement) error {
+	return insertAll(types.KnowledgePath(s.Root, "requirements.jsonl"), records)
 }
 
 // AppendRequirement writes one requirement into the registry.
@@ -396,7 +385,7 @@ func (s *Store) Evidence() ([]types.Evidence, error) {
 	for _, row := range rows {
 		evidence, err := types.FromMap[types.Evidence](row)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("invalid record %v: %w", row["id"], err)
 		}
 		out = append(out, evidence)
 	}
@@ -422,7 +411,7 @@ func (s *Store) Approvals() ([]types.Approval, error) {
 	for _, row := range rows {
 		approval, err := types.FromMap[types.Approval](row)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("invalid record %v: %w", row["id"], err)
 		}
 		out = append(out, approval)
 	}

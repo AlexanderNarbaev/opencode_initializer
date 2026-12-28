@@ -74,6 +74,8 @@ COPY src/data/tool-versions.json /aipdlc/src/data/tool-versions.json
 COPY src/ /aipdlc/src/
 COPY docs/ /aipdlc/docs/
 COPY tests/ /aipdlc/tests/
+COPY Dockerfile /aipdlc/
+COPY operator/Dockerfile operator/Dockerfile.agent /aipdlc/operator/
 COPY setup.sh dev.sh /aipdlc/
 COPY .github/ /aipdlc/.github/
 COPY CONTRIBUTING.md CODE_OF_CONDUCT.md LICENSE /aipdlc/

@@ -13,12 +13,14 @@
 package types
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Task is a unit of work that the system plans, assigns and verifies.
@@ -144,6 +146,13 @@ type Agent struct {
 // several workspaces: the run of the second attempt of a task is not the
 // run of the first, and the identity says which attempt it is.
 type Run struct {
+	WayDigest       string `json:"way_digest,omitempty"`
+	OperationRef    string `json:"operation_ref,omitempty"`
+	Way             string `json:"way,omitempty"`
+	SelectionReason string `json:"selection_reason,omitempty"`
+	ProofDigest     string `json:"proof_digest,omitempty"`
+	InputsDigest    string `json:"inputs_digest,omitempty"`
+	ResultDigest    string `json:"result_digest,omitempty"`
 	// Version is the version of the contract of this record.
 	//
 	// The version changes when the shape changes, and a record that
@@ -256,6 +265,7 @@ type CheckResult struct {
 // the checks, and it is made by the machine and not by the model that did
 // the work.
 type Verdict struct {
+	EvidenceRefs []string `json:"evidence_refs,omitempty"`
 	// Version is the version of the contract of this record.
 	//
 	// The version changes when the shape changes, and a record that
@@ -445,102 +455,77 @@ func KnowledgePath(root, name string) string {
 	return filepath.Join(root, "knowledge", name)
 }
 
-// LoadJSONL reads the records of a file of the registry. A line that is
-// not JSON is skipped: the file is written by the machine and read by the
-// machine, and a line that was half-written when the machine was stopped
-// is not the end of the world.
+// LoadJSONL accepts only complete registries. A partial result must never
+// become the source of a replacement or of an approval.
 func LoadJSONL(path string) ([]map[string]any, error) {
 	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
 		return nil, err
 	}
+	return parseJSONL(path, raw)
+}
+
+func parseJSONL(path string, raw []byte) ([]map[string]any, error) {
 	var out []map[string]any
-	for number, line := range strings.Split(string(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
+	seen := make(map[string]bool)
+	for number, line := range bytes.Split(raw, []byte{'\n'}) {
+		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}
+		// UseNumber preserves integers beyond float64 precision in fields
+		// that a newer writer added and this writer does not interpret.
 		var row map[string]any
-		if err := json.Unmarshal([]byte(line), &row); err != nil {
-			// The damaged record is **said**, and not skipped in
-			// silence.
-			//
-			// A registry of the machine with a hole in it is a
-			// registry that lies about what it knows: the machine
-			// reads it, and it is short one record, and nobody
-			// knows. The name of the file and the number of the
-			// line are said, so that a person can look.
-			fmt.Fprintf(os.Stderr,
-				"aipdlc: the record %d of %s is damaged and is not read: %v\n",
-				number+1, path, err)
-			continue
+		decoder := json.NewDecoder(bytes.NewReader(line))
+		decoder.UseNumber()
+		if !utf8.Valid(line) || !json.Valid(line) || decoder.Decode(&row) != nil || row == nil {
+			return nil, fmt.Errorf("%s:%d: damaged record, expected a JSON object", path, number+1)
+		}
+		if err := checkIdentity(path, row, seen); err != nil {
+			return nil, fmt.Errorf("%s:%d: %w", path, number+1, err)
 		}
 		out = append(out, row)
 	}
 	return out, nil
 }
 
-// SaveJSONL writes the records of a file of the registry.
-// SaveJSONL writes the records of the registry.
-//
-// The write is **atomic**: the records are written into a file beside the
-// registry, and the file takes the place of the registry in one step.
-//
-// The old way of this was to write the registry where it lies, and a
-// machine that was stopped in the middle of the write left a registry
-// that was half of the old one and half of the new one. The registry of
-// the machine is the memory of the machine, and a memory that is torn in
-// half is not a memory.
-func SaveJSONL(path string, rows []map[string]any) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
+// State tables have one row per identity. Event logs instead record
+// successive events about the same subject, or observations without an ID.
+func checkIdentity(path string, row map[string]any, seen map[string]bool) error {
+	name := filepath.Base(path)
+	if _, ok := row["id"]; !ok && (name == "history.jsonl" || name == "manifests.jsonl") {
+		return nil
 	}
-	var b strings.Builder
-	for _, row := range rows {
-		encoded, err := json.Marshal(withVersion(row))
-		if err != nil {
-			return fmt.Errorf("the record %v is not JSON: %w", row, err)
-		}
-		b.Write(encoded)
-		b.WriteByte('\n')
+	id, ok := row["id"].(string)
+	if !ok || strings.TrimSpace(id) == "" {
+		return fmt.Errorf("missing or invalid id")
 	}
-
-	// The file is written beside the registry and moved into its place.
-	//
-	// The name is of the registry itself, so that two writers of the
-	// same registry do not write into the same temporary file.
-	temp := path + ".tmp"
-	if err := os.WriteFile(temp, []byte(b.String()), 0o644); err != nil {
-		return err
+	switch name {
+	case "experiments.jsonl", "releases.jsonl", "pull-requests.jsonl":
+		return nil
 	}
-	if err := os.Rename(temp, path); err != nil {
-		_ = os.Remove(temp)
-		return err
+	if seen[id] {
+		return fmt.Errorf("duplicate id %q", id)
 	}
+	seen[id] = true
 	return nil
 }
 
-// AppendJSONL adds one record to a file of the registry.
+// SaveJSONL replaces an entire registry. Use UpdateJSONL for read-modify-write.
+func SaveJSONL(path string, rows []map[string]any) error {
+	return UpdateJSONL(path, func([]map[string]any) ([]map[string]any, error) {
+		return rows, nil
+	})
+}
+
+// AppendJSONL shares the writer lock with replacements. O_APPEND alone
+// could append to the old inode just before another writer renames it.
 func AppendJSONL(path string, row map[string]any) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	encoded, err := json.Marshal(withVersion(row))
-	if err != nil {
-		return err
-	}
-	handle, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
-	}
-	defer handle.Close()
-	if _, err := handle.Write(append(encoded, '\n')); err != nil {
-		return err
-	}
-	return nil
+	return UpdateJSONL(path, func(rows []map[string]any) ([]map[string]any, error) {
+		return append(rows, row), nil
+	})
 }
 
 // ToMap turns a record into the map of the registry.

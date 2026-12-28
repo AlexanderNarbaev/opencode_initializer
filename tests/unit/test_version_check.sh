@@ -45,6 +45,21 @@ grep -q 'opencode_initializer/setup.sh' "$MODULE" && { echo "PASS: setup.sh self
 grep -q 'npm list -g' "$MODULE" && { echo "PASS: npm package version checks present"; PASS=$((PASS + 1)); } || { echo "FAIL: npm package checks missing"; FAIL=$((FAIL + 1)); }
 
 # ── T8: ISOLATED_CIRCUIT mode returns 0 ─────────────────────────────────────
+# Model installed tools and registry replies without relying on host toolchains.
+fixture="$(mktemp -d)"
+trap 'rm -rf "$fixture"' EXIT
+export PATH="$fixture:$PATH"
+printf '%s\n' '#!/bin/sh' 'echo "rustc 1.90.0"' > "$fixture/rustc"
+printf '%s\n' '#!/bin/sh' 'echo "2.4.4"' > "$fixture/opencode"
+printf '%s\n' '#!/bin/sh' 'echo "1.0.0"' > "$fixture/npm"
+cat > "$fixture/curl" <<'MOCK'
+#!/bin/sh
+case "$*" in
+  *rust-stable.toml*) printf '[pkg.rustc]\nversion = "1.91.0"\n' ;;
+  *) exit 1 ;;
+esac
+MOCK
+chmod +x "$fixture"/*
 ISO_OUTPUT=$( (
   ISOLATED_CIRCUIT=true
   source "$MODULE" 2>/dev/null
@@ -63,8 +78,8 @@ grep -qi 'isolated' <<< "$ISO_OUTPUT" && { echo "PASS: ISOLATED mode mentions is
 # ── T11: Normal mode starts and produces tool output (header + at least some tools) ──
 NORMAL_OUTPUT=$(timeout 60 bash -c "
   source '$MODULE' 2>/dev/null
-  _check_versions 2>&1
-  echo \"EXIT_CODE=\$?\"
+  _check_versions 2>&1 || rc=\$?
+  echo \"EXIT_CODE=\${rc:-0}\"
 " 2>/dev/null || echo "EXIT_CODE=TIMEOUT")
 { grep -q 'Version Check' <<< "$NORMAL_OUTPUT" && grep -qE '(OK|UPDATE):' <<< "$NORMAL_OUTPUT"; } && { echo "PASS: normal mode produces tool version output"; PASS=$((PASS + 1)); } || { echo "FAIL: normal mode produced no tool output"; FAIL=$((FAIL + 1)); }
 
@@ -73,7 +88,7 @@ grep -q 'Version Check' <<< "$NORMAL_OUTPUT" && { echo "PASS: normal mode has Ve
 
 # ── T13: When completed (not timed out), summary has update count ───────────
 if grep -q 'EXIT_CODE=TIMEOUT' <<< "$NORMAL_OUTPUT"; then
-  echo "PASS: normal mode summary skipped (npm timeout)"; PASS=$((PASS + 1))
+  echo "FAIL: version summary timed out"; FAIL=$((FAIL + 1))
 elif grep -qE '[0-9]+ update\(s\) available' <<< "$NORMAL_OUTPUT"; then
   echo "PASS: normal mode has update count summary"; PASS=$((PASS + 1))
 else
@@ -82,7 +97,7 @@ fi
 
 # ── T14: Return value is numeric when completed ─────────────────────────────
 if grep -q 'EXIT_CODE=TIMEOUT' <<< "$NORMAL_OUTPUT"; then
-  echo "PASS: exit code check skipped (npm timeout)"; PASS=$((PASS + 1))
+  echo "FAIL: version command timed out"; FAIL=$((FAIL + 1))
 else
   NORMAL_EXIT=$(grep 'EXIT_CODE=' <<< "$NORMAL_OUTPUT" | grep -v TIMEOUT | cut -d= -f2)
   if [ "${NORMAL_EXIT:-999}" -ge 0 ] 2>/dev/null; then

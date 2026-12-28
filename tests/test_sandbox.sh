@@ -91,6 +91,13 @@ SHIM
 # Put the shims first on PATH and force non-interactive tool behaviour.
 # Call once, before spawning any test.
 sandbox_activate() {
+  # A fixture must never read an ambient credential or persist it in a preview.
+  local name
+  while IFS= read -r name; do
+    case "$name" in
+      *_API_KEY|*_TOKEN_PLAN_KEY|*_ACCESS_TOKEN|*_API_TOKEN|SUDO_PASS|SSH_AUTH_SOCK) unset "$name" ;;
+    esac
+  done < <(compgen -e)
   export DEBIAN_FRONTEND=noninteractive
   export APT_LISTCHANGES_FRONTEND=none
   export NEEDRESTART_MODE=a

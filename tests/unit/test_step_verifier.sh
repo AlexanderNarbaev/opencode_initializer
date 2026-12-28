@@ -38,7 +38,7 @@ SANDBOX="$(mktemp -d)"
 cleanup() { rm -rf "$SANDBOX"; }
 trap cleanup EXIT
 
-export HOME="$SANDBOX/home"
+export HOME="$SANDBOX/home" SKIP_MIRROR_RESOLVE=true
 mkdir -p "$HOME/.cache/opencode-setup"
 export PROGRESS="$HOME/.cache/opencode-setup/progress"
 
@@ -78,6 +78,12 @@ fi
 # ── T4: a step whose artifact is gone runs again ─────────────────────────
 # The OpenCode CLI is not installed on a machine that never had it, so the
 # marker is there and the artifact is not.
+saved_path="$PATH"
+mkdir -p "$SANDBOX/bin"
+for utility in cat date grep rm; do
+  ln -s "$(command -v "$utility")" "$SANDBOX/bin/$utility"
+done
+PATH="$SANDBOX/bin"
 echo "step_opencode" > "$PROGRESS"
 rc=0; _step_verifier step_opencode || rc=$?
 if [ "$rc" = "1" ]; then
@@ -104,6 +110,7 @@ else
   pass "the step runs when there is no marker"
 fi
 
+PATH="$saved_path"
 # Both together: skipped.
 echo "step_system" > "$PROGRESS"
 if _step_skip "step_system" "System packages" >/dev/null 2>&1; then

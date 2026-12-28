@@ -110,7 +110,7 @@ func taskOf(t *testing.T, root string) types.Task {
 		Acceptance: []string{"the work is done"},
 		Criteria: []types.AcceptanceCriterion{{
 			ID: "AC-001", Text: "the check is green", Required: true,
-			Check: "scripts/green.sh",
+			Check: "scripts/green.sh", Expected: "green",
 		}},
 		CreatedAt: types.Now(),
 		UpdatedAt: types.Now(),
@@ -160,7 +160,7 @@ func TestTheWholeCycle(t *testing.T) {
 	root := treeOf(t)
 	criteria := []types.AcceptanceCriterion{{
 		ID: "AC-001", Text: "the check is green", Required: true,
-		Check: "scripts/green.sh",
+		Check: "scripts/green.sh", Expected: "green",
 	}}
 	requirementOf(t, root, criteria)
 
@@ -327,7 +327,7 @@ func TestTheRequirementIsWrittenDownWithItsCriteria(t *testing.T) {
 			"add", "The report of the week",
 			"--by", "человек машины",
 			"--criterion", "в отчёте есть неделя",
-			"--check", "scripts/green.sh",
+			"--check", "scripts/green.sh", "--expected", "green",
 		})
 		if code != 0 {
 			t.Fatalf("the requirement must be written down, got %d", code)
@@ -447,7 +447,7 @@ func runCycleWithHarness(t *testing.T, root, taskID string) {
 		_ = os.Unsetenv("AIPDLC_HARNESS")
 	}()
 
-	code := runCycle([]string{"--task", taskID, "--route", "the-provider", "--isolated=false"})
+	code := runCycle([]string{"--task", taskID})
 	if code != 0 {
 		t.Fatalf("the cycle must be accepted, got %d", code)
 	}
@@ -492,4 +492,29 @@ func TestTheVerdictIsWrittenDown(t *testing.T) {
 			t.Fatalf("the verdict must be read back, got %s", back.Status)
 		}
 	})
+}
+
+func TestApprovalRequiresProofOfLatestAttempt(t *testing.T) {
+	root := treeOf(t)
+	task := taskOf(t, root)
+	t.Setenv("AIPDLC_ROOT", root)
+	args := []string{"--task", task.ID, "--by", "reviewer"}
+	if runApprove(args) == 0 {
+		t.Fatal("accepted without a run")
+	}
+	for i := 1; i <= 3; i++ {
+		runCycleWithHarness(t, root, task.ID)
+		if got := lastAttempt(openStore(), task.ID); got != i {
+			t.Fatalf("attempt %d, want %d", got, i)
+		}
+		if i < 3 && runApprove(append(args, "--refuse", "--reason", "retry")) != 0 {
+			t.Fatal("cannot request retry")
+		}
+	}
+	if err := os.Truncate(filepath.Join(root, "knowledge", "evidence.jsonl"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if runApprove(args) == 0 {
+		t.Fatal("accepted with missing evidence")
+	}
 }

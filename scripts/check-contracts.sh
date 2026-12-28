@@ -57,6 +57,7 @@ for extra in sorted(types_dir.rglob("*.go")):
 PAIRS = [
     ("task", "Task"),
     ("run", "Run"),
+    ("operation", "Operation"),
     ("agent", "Agent"),
     ("artifact", "Artifact"),
     ("verdict", "Verdict"),

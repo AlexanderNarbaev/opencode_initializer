@@ -28,18 +28,7 @@ jobs:
           command -v jq >/dev/null 2>&1 || (sudo -n apt-get update -qq && sudo -n apt-get install -y -qq jq) || echo "jq not installable; tests will report if they need it"
           node --version || true
 
-      # The core of the system is Go, and the test of the cycle is a test
-      # of the core: the core is built here, and the test of the cycle
-      # runs it.
-      #
-      # GitHub-only: actions/setup-go downloads the toolchain from
-      # go.dev, and the act-based GitVerse runner has no route to that
-      # host. GitHub is the authoritative gate.
-      - name: The core of the system
-        if: github.server_url == 'https://github.com'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version: "1.26"
+      - uses: ./.github/actions/setup-aipdlc
 
       # Run through the master runner: privilege sandbox (PATH shims) plus a
       # per-test timeout, exactly like a local `bash tests/run_tests.sh`.
@@ -62,14 +51,23 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version: "1.26"
+      - uses: ./.github/actions/setup-aipdlc
       - name: The tests of the core
         run: |
           cd core
           go vet ./...
           go test ./... -count=1
+
+  aipdlc-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-aipdlc
+      - name: Install kind
+        run: go install sigs.k8s.io/kind@v0.26.0
+      - name: Require matching local profiles and kind results
+        run: bash tests/ci/run_aipdlc_kind.sh
 
   integration-tests:
     runs-on: ubuntu-latest
@@ -77,6 +75,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-aipdlc
       - name: Install test prerequisites
         run: command -v jq >/dev/null 2>&1 || (sudo -n apt-get update -qq && sudo -n apt-get install -y -qq jq) || true
 
@@ -116,7 +115,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/venv"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --upgrade pip
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet pytest testcontainers
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pytest testcontainers jsonschema
           "$RUNNER_TEMP/venv/bin/pip" install --quiet -r requirements.txt || \
             echo "::warning::requirements.txt is for the docs site only - continuing"
 
@@ -131,6 +130,7 @@ jobs:
       - name: Run Python tests
         run: |
           set -euo pipefail
+          python tests/ci/validate_records.py
           python -m pytest tests/unit/test_*.py -v
           for test in tests/integration/test_*.py; do
             echo "Running: $test"
@@ -143,6 +143,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-aipdlc
       - name: Install test prerequisites
         run: command -v jq >/dev/null 2>&1 || (sudo -n apt-get update -qq && sudo -n apt-get install -y -qq jq) || true
 

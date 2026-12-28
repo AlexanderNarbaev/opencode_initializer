@@ -79,12 +79,7 @@ func TestTheWorkHappensInAPlaceOfItsOwn(t *testing.T) {
 	}
 }
 
-// The work that is not isolated happens where it was told to.
-//
-// The isolation is a mode of the executor, and the mode is written down
-// with the attempt: a run that is not isolated is not in a workspace of
-// its own, and it says so.
-func TestTheWorkThatIsNotIsolatedHappensWhereItWasTold(t *testing.T) {
+func TestLegacyFlagCannotBypassIsolation(t *testing.T) {
 	root := t.TempDir()
 
 	executor := &LocalExecutor{Harness: "true"}
@@ -99,8 +94,8 @@ func TestTheWorkThatIsNotIsolatedHappensWhereItWasTold(t *testing.T) {
 	}
 	defer cleanup()
 
-	if workspace != "" {
-		t.Fatalf("the work that is not isolated must have no workspace, got %s", workspace)
+	if workspace == "" || workspace == root {
+		t.Fatalf("isolation was bypassed: %s", workspace)
 	}
 }
 
@@ -156,5 +151,34 @@ func TestTheCopyOfTheTreeSkipsThePlacesOfTheMachine(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(target, place)); err == nil {
 			t.Fatalf("the place %s of the machine must not be copied", place)
 		}
+	}
+}
+
+func TestCopyRejectsIntermediateSymlink(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(filepath.Join(outside, "nested"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyTree(filepath.Join(root, "link", "nested"), t.TempDir()); err == nil {
+		t.Fatal("unsafe source")
+	}
+	if err := copyTree(t.TempDir(), filepath.Join(root, "link", "out")); err == nil {
+		t.Fatal("unsafe destination")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "out")); !os.IsNotExist(err) {
+		t.Fatal("created directory outside tree")
+	}
+}
+
+func TestArtifactNamesAreLocal(t *testing.T) {
+	root := t.TempDir()
+	if ArtifactPath(root, "..", "item") != "" || ArtifactPath(root, "run", "../item") != "" {
+		t.Fatal("accepted path traversal")
+	}
+	if path := ArtifactPath(root, "run", "item"); path != filepath.Join(root, "knowledge", "artifacts", "run", "item.txt") {
+		t.Fatalf("path: %s", path)
 	}
 }

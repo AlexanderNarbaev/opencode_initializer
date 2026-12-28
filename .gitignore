@@ -61,3 +61,7 @@ opencode_initializer-*.tar.gz.sha256
 # the tree, and a binary in the tree is a binary that drifts from the
 # source it was made of.
 core/bin/
+
+# AIPDLC registry locks
+knowledge/*.lock
+knowledge/rules/*.lock

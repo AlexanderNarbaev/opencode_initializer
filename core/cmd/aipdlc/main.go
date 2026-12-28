@@ -33,7 +33,6 @@ import (
 	"strings"
 	"time"
 
-	"opencode-initializer/core/executor"
 	"opencode-initializer/core/planner"
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
@@ -57,9 +56,7 @@ func main() {
 		os.Exit(runTasks(args))
 	case "verify":
 		os.Exit(runVerify(args))
-	case "run":
-		os.Exit(runTask(args))
-	case "cycle":
+	case "run", "cycle":
 		os.Exit(runCycle(args))
 	case "requirement":
 		os.Exit(runRequirement(args))
@@ -122,7 +119,20 @@ func usage() {
   tasks         the tasks of the work
   verify        run the checks of a task and write the verdict
                 (--from-cluster reads the task out of the cluster)
-  run           give the task to the harness of the machine
+  requirement   add or inspect a requirement with --criterion --check --expected
+  cycle, run    execute --task in isolation and verify the result
+  approve       accept --task --by reviewer, or --refuse --reason text
+  running       inspect the active attempt
+  cancel        stop the active attempt
+  deliver, pr   inspect delivery or prepare a reviewed pull request
+  choose        explain a selection, use --task for the execution policy
+  measure       report outcomes and costs
+  experiment    compare measured alternatives
+  rights        inspect policy
+  release       prepare or inspect releases
+  watch         check a release
+  context       inspect context
+  mcp-server    answer tool requests
   source        the sources the work comes from (--pull asks them)
   sync          the memory between the machine and the cluster
                 (--direction pull or push)
@@ -355,6 +365,7 @@ func runVerify(args []string) int {
 	// the same acceptance, the same checks — and the verifier does not
 	// care where the task came from.
 	task := taskFromEnvironment()
+	inPod := task != nil && *emit
 	if task == nil && *fromCluster {
 		// The task of the cluster is a resource of the cluster.
 		//
@@ -387,10 +398,15 @@ func runVerify(args []string) int {
 		root = s.Root
 	}
 
+	req, err := requirementFor(s, *task)
+	if err != nil {
+		return failCycle(err)
+	}
 	verdict := verifier.Verify(verifier.Request{
-		Task:   *task,
-		RunRef: *runID,
-		Root:   root,
+		Requirement: req,
+		Task:        *task,
+		RunRef:      *runID, Pod: inPod,
+		Root: root,
 	})
 
 	if *emit {
@@ -410,6 +426,9 @@ func runVerify(args []string) int {
 			return 1
 		}
 		fmt.Println(string(encoded))
+		if verdict.Status != "pass" {
+			return 1
+		}
 		return 0
 	}
 
@@ -423,198 +442,6 @@ func runVerify(args []string) int {
 	return 0
 }
 
-// statusAfter says where the task is after the work and the verdict.
-//
-// The status of the task is the answer of the question "is the work
-// done", and the work is done when the checks said so. The agent of the
-// task says what it believes it did, and the checks say what is true.
-//
-// The status is one of three, and there is no fourth: the work that the
-// checks proved is done, and everything else is failed. A task that is
-// neither done nor failed is a task whose state nobody can read.
-func statusAfter(task types.Task, runStatus, verdictStatus string) string {
-	if runStatus == "succeeded" && verdictStatus == "pass" {
-		return "done"
-	}
-	return "failed"
-}
-
-// historyIsWritten says whether the run belongs in the history.
-//
-// The history is what the forecast of the machine is built out of, and
-// the forecast must say what the work of the machine really cost. A
-// history that carries the failed attempts is a forecast that says
-// every task takes as long as the slowest thing that ever went wrong.
-func historyIsWritten(runStatus, verdictStatus string) bool {
-	return runStatus == "succeeded" && verdictStatus == "pass"
-}
-
-// runTask does a task and says what came of it.
-//
-// The task is given to the harness of the machine — the one that knows
-// the skills of the machine, the plugins of the machine and the memory
-// of the machine. The run is written down before the work starts, so
-// that a machine that was stopped in the middle of a task says that the
-// task was started and never finished.
-func runTask(args []string) int {
-	flags := flag.NewFlagSet("run", flag.ExitOnError)
-	taskID := flags.String("task", "", "the task to do")
-	timeout := flags.Int("timeout", 3600, "the bound of the run, in seconds")
-	route := flags.String("route", "",
-		"the provider that the agent runs by — only the key of that provider goes to the agent")
-	environment := flags.String("environment", "local", "where the work is done")
-	dryRun := flags.Bool("dry-run", false, "say what would be done, and do nothing")
-	asJSON := flags.Bool("json", false, "print the run as JSON")
-	flags.Parse(args)
-
-	if *taskID == "" {
-		fmt.Fprintln(os.Stderr, "aipdlc: say which task is done with --task")
-		return 2
-	}
-
-	s := openStore()
-	tasks, err := s.Tasks()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be read: %v\n", err)
-		return 1
-	}
-
-	var task *types.Task
-	for i := range tasks {
-		if tasks[i].ID == *taskID {
-			task = &tasks[i]
-			break
-		}
-	}
-	if task == nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: no task %s\n", *taskID)
-		return 1
-	}
-
-	if *dryRun {
-		fmt.Printf("the task %s would be given to the harness of the machine\n", task.ID)
-		fmt.Printf("  %s\n", task.Title)
-		return 0
-	}
-
-	local := executor.NewLocalExecutor()
-	local.Route = *route
-	result, err := local.Run(executor.Request{
-		Task:        *task,
-		Root:        s.Root,
-		Timeout:     time.Duration(*timeout) * time.Second,
-		Environment: *environment,
-	})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the run failed: %v\n", err)
-	}
-
-	// The run says what it left behind.
-	//
-	// The artifacts of the task are the files that it promised, and the
-	// run says which of them are really there. The person of the machine
-	// reads the run and sees what the work left — and the acceptance of
-	// the task is checked by exactly those files.
-	result.Run.Artifacts = artifactsThatExist(s.Root, task.Artifacts)
-
-	// The acceptance of the task is checked right after the work.
-	//
-	// The acceptance says what "done" means, and the files that the
-	// task promised are where the meaning is. A run that finished and
-	// did not meet the acceptance is a run that did not do the work —
-	// and the person of the machine has to know that now, and not from
-	// the verdict of the next run.
-	missing := missingArtifacts(s.Root, task.Artifacts)
-	if len(task.Artifacts) > 0 && len(missing) > 0 {
-		result.Run.Status = "rejected"
-		fmt.Fprintf(os.Stderr,
-			"aipdlc: the acceptance of the task is not met — %d of %d artifact(s) are not there: %v\n",
-			len(missing), len(task.Artifacts), missing)
-	}
-
-	// The checks of the project decide whether the work is good.
-	//
-	// The agent of the task says what it believes it did, and the checks
-	// say what is true. The local path of the machine and the path of
-	// the cluster run the same verifier, and the verdict of the work of
-	// the machine is made by the same gates as the verdict of the work
-	// of the cluster — otherwise the local mode is a mode that says
-	// "done" about work that was never checked.
-	verdict := verifier.Verify(verifier.Request{
-		Task:   *task,
-		RunRef: result.Run.ID,
-		Root:   s.Root,
-	})
-	if verdict.Status != "pass" {
-		result.Run.Status = "rejected"
-		fmt.Fprintf(os.Stderr,
-			"aipdlc: the checks of the project did not pass — the verdict is %s\n",
-			verdict.Status)
-		for _, check := range verdict.Checks {
-			if check.Status == "fail" {
-				fmt.Fprintf(os.Stderr, "  %s: %s\n", check.Name, check.Detail)
-			}
-		}
-	}
-
-	// The task is written down when the work is proved, and not before.
-	//
-	// The status of the task is the answer of the question "is the work
-	// done", and the work is done when the checks said so. A task that
-	// is written down as done before the verdict is a task that says
-	// "done" about work that nobody checked — and the person of the
-	// machine sees a plan that lies.
-	//
-	// The history is written at the same time, and for the same reason:
-	// the forecast of the machine is built out of the history of the
-	// work that was really done. A history that carries the failed
-	// attempts is a forecast that says every task takes as long as the
-	// slowest thing that ever went wrong.
-	for i := range tasks {
-		if tasks[i].ID == task.ID {
-			tasks[i].Status = statusAfter(*task, result.Run.Status, verdict.Status)
-			tasks[i].UpdatedAt = types.Now()
-		}
-	}
-	if err := s.SaveTasks(tasks); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be written: %v\n", err)
-	}
-	if historyIsWritten(result.Run.Status, verdict.Status) {
-		_ = s.AppendHistory(types.HistoryEntry{
-			TaskRef:    task.ID,
-			Labels:     task.Labels,
-			Seconds:    int(result.Duration.Seconds()),
-			ExecutedAt: types.Now(),
-		})
-	}
-
-	if *asJSON {
-		encoded, err := json.MarshalIndent(result, "", "  ")
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
-			return 1
-		}
-		fmt.Println(string(encoded))
-		return 0
-	}
-
-	fmt.Printf("%s %s (%s, %s)\n", result.Run.ID, result.Run.Status, result.Run.Executor, humanDuration(int(result.Duration.Seconds())))
-	if result.Output != "" {
-		fmt.Println()
-		fmt.Println(result.Output)
-	}
-	if result.Run.Status != "succeeded" {
-		return 1
-	}
-	return 0
-}
-
-// taskFromEnvironment reads the task out of the environment.
-//
-// The pod of the checks of the cluster is told about the task in its
-// environment, and the task of the pod is the same task that the
-// registry holds: the same title, the same acceptance, the same checks.
-// The verifier does not ask where the task came from.
 func taskFromEnvironment() *types.Task {
 	id := os.Getenv("AIPDLC_TASK_ID")
 	title := os.Getenv("AIPDLC_TASK_TITLE")
@@ -877,9 +704,11 @@ func tasksFromCluster() ([]types.Task, error) {
 		namespace = "aipdlc"
 	}
 
-	args := []string{"get", "tasks", "-n", namespace, "-o", "json"}
-	command := exec.Command(words[0], append(words[1:], args...)...)
-	output, err := command.Output()
+	return readClusterTasks(words, os.Getenv("AIPDLC_KIND_CONTEXT"), namespace)
+}
+
+func readClusterTasks(words []string, kubeContext, namespace string) ([]types.Task, error) {
+	output, err := clusterList(words, kubeContext, namespace, "tasks")
 	if err != nil {
 		return nil, err
 	}

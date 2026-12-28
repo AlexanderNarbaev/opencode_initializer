@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/operation.schema.json",
+  "title": "Execution operation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "id",
+    "run_ref",
+    "capability",
+    "environment",
+    "executor",
+    "status"
+  ],
+  "properties": {
+    "version": {
+      "description": "Contract version",
+      "type": "string"
+    },
+    "id": {
+      "description": "Unique operation ID",
+      "type": "string"
+    },
+    "run_ref": {
+      "description": "Attempt that requested this operation",
+      "type": "string"
+    },
+    "capability": {
+      "description": "Permission checked before dispatch",
+      "type": "string"
+    },
+    "environment": {
+      "description": "Execution profile",
+      "type": "string"
+    },
+    "executor": {
+      "description": "Execution backend",
+      "type": "string"
+    },
+    "model": {
+      "description": "Selected model if any",
+      "type": "string"
+    },
+    "way": {
+      "description": "Selected configuration",
+      "type": "string"
+    },
+    "reason": {
+      "description": "Selection reason",
+      "type": "string"
+    },
+    "started_at": {
+      "description": "Operation start",
+      "type": "string"
+    },
+    "finished_at": {
+      "description": "Operation end",
+      "type": "string"
+    },
+    "status": {
+      "description": "Process outcome",
+      "type": "string"
+    },
+    "currency": {
+      "description": "Currency of the cost basis",
+      "type": "string"
+    },
+    "cost_per_1k": {
+      "description": "Price per thousand tokens",
+      "type": "number"
+    },
+    "tokens_in": {
+      "description": "Input token count",
+      "type": "integer"
+    },
+    "tokens_out": {
+      "description": "Output token count",
+      "type": "integer"
+    },
+    "usage_measured": {
+      "description": "Source of usage",
+      "type": "string"
+    },
+    "risk": {
+      "description": "Assessed operation risk",
+      "type": "integer"
+    }
+  }
+}

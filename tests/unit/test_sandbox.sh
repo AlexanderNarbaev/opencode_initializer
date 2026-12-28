@@ -113,7 +113,7 @@ check "RUN_PRIVILEGED=1 creates no log"     "grep -q '^log=empty\$' <<< \"\$PRIV
 check "RUN_PRIVILEGED=1 warns loudly"       "RUN_PRIVILEGED=1 bash -c \". '$SANDBOX'; sandbox_init\" 2>&1 | grep -q 'RUN_PRIVILEGED=1'"
 
 # ── 7. Behavioural: e2e gate skips by default ──────────────────────────────
-SEC=$(bash "$RUNNER" --section e2e 2>&1)
+SEC=$(RUN_E2E=0 bash "$RUNNER" --section e2e 2>&1)
 check "--section e2e skips without --e2e"  "grep -q 'SKIP' <<< \"\$SEC\""
 check "--section e2e counts skipped files" "grep -qE '[1-9][0-9]* skipped' <<< \"\$SEC\""
 

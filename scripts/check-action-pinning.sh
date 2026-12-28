@@ -33,7 +33,14 @@ if [ ! -d "$WORKFLOW_DIR" ]; then
   exit 0
 fi
 
-for workflow in "$WORKFLOW_DIR"/*.yml "$WORKFLOW_DIR"/*.yaml; do
+if [ "$ONLINE" != yes ]; then
+  echo "action-pinning: GitHub unavailable, checking immutable references offline" >&2
+  if [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]; then
+    echo "action-pinning: authenticated verification unavailable" >&2
+    exit 1
+  fi
+fi
+for workflow in "$WORKFLOW_DIR"/*.yml "$WORKFLOW_DIR"/*.yaml "$WORKFLOW_DIR"/../actions/*/action.yml; do
   [ -f "$workflow" ] || continue
   name="$(basename "$workflow")"
 
@@ -63,6 +70,8 @@ for workflow in "$WORKFLOW_DIR"/*.yml "$WORKFLOW_DIR"/*.yaml; do
       fail_count=$((fail_count + 1))
       continue
     fi
+
+    [ "$ONLINE" = yes ] || continue
 
     # The commit has to exist.
     #

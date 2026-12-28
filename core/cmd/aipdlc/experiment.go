@@ -73,12 +73,16 @@ func readExperiments(root string) ([]experiment.Experiment, error) {
 		return nil, err
 	}
 
+	return latestExperiments(rows)
+}
+
+func latestExperiments(rows []map[string]any) ([]experiment.Experiment, error) {
 	byID := map[string]experiment.Experiment{}
 	var order []string
 	for _, row := range rows {
 		value, err := types.FromMap[experiment.Experiment](row)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		if _, seen := byID[value.ID]; !seen {
 			order = append(order, value.ID)
@@ -102,87 +106,99 @@ func writeExperiment(root string, value experiment.Experiment) error {
 	return types.AppendJSONL(experimentPath(root), row)
 }
 
-// addVariant adds a way of working to the experiment.
+// Keep history, but derive each new revision from the latest locked state.
+func updateExperiment(root string, edit func([]experiment.Experiment) (experiment.Experiment, error)) error {
+	return types.UpdateJSONL(experimentPath(root), func(rows []map[string]any) ([]map[string]any, error) {
+		latest, err := latestExperiments(rows)
+		if err != nil {
+			return nil, err
+		}
+		value, err := edit(latest)
+		if err != nil {
+			return nil, err
+		}
+		if value.ID == "" {
+			return rows, nil
+		}
+		row, err := types.ToMap(value)
+		if err != nil {
+			return nil, err
+		}
+		return append(rows, row), nil
+	})
+}
+
+const pairedName = "paired verification (no human acceptance)"
+
 func addVariant(root, name, variantID string, asJSON bool) int {
-	if name == "" || variantID == "" {
-		fmt.Fprintln(os.Stderr, "aipdlc: say the name and the identity of the way with --name and --variant")
+	if name == "" || variantID == "" || name == pairedName {
+		fmt.Fprintln(os.Stderr, "aipdlc: provide a manual experiment name and variant")
 		return 2
 	}
-
-	experiments, err := readExperiments(root)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the experiments cannot be read: %v\n", err)
-		return 1
-	}
-
-	value := experiment.Experiment{
-		ID:        "EXP-" + variantID,
-		Name:      name,
-		CreatedAt: types.Now(),
-		Variants: []experiment.Variant{{
-			ID:   variantID,
-			Name: variantID,
-		}},
-	}
-	for i := range experiments {
-		if experiments[i].ID == value.ID {
-			// The way is added to the experiment that is already there.
-			for _, existing := range experiments[i].Variants {
-				if existing.ID == variantID {
-					fmt.Printf("the way %s is already in the experiment\n", variantID)
-					return 0
+	id := "EXP-" + variantID
+	err := updateExperiment(root, func(latest []experiment.Experiment) (experiment.Experiment, error) {
+		value := experiment.Experiment{ID: id, Name: name, CreatedAt: types.Now(), Cases: []experiment.Case{}, Runs: []experiment.Run{}}
+		for _, e := range latest {
+			if e.ID == value.ID && e.Name != name {
+				return experiment.Experiment{}, fmt.Errorf("duplicate experiment %s", e.ID)
+			}
+			if e.Name == pairedName {
+				continue
+			}
+			if holdsVariant(e, variantID) {
+				if e.Name != name {
+					return experiment.Experiment{}, fmt.Errorf("variant %s belongs to %s", variantID, e.ID)
 				}
+				id = e.ID
+				return experiment.Experiment{}, nil
 			}
-			experiments[i].Variants = append(experiments[i].Variants, value.Variants[0])
-			if err := writeExperiment(root, experiments[i]); err != nil {
-				fmt.Fprintf(os.Stderr, "aipdlc: the experiment cannot be written: %v\n", err)
-				return 1
+			if e.Name == name {
+				value = e
 			}
-			fmt.Printf("the way %s is in the experiment %s\n", variantID, experiments[i].ID)
-			return 0
 		}
-	}
-
-	if err := writeExperiment(root, value); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the experiment cannot be written: %v\n", err)
+		id = value.ID
+		value.Variants = append(value.Variants, experiment.Variant{ID: variantID, Name: variantID})
+		return value, nil
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "aipdlc:", err)
 		return 1
 	}
-	fmt.Printf("the experiment %s holds the way %s\n", value.ID, variantID)
+	fmt.Printf("the experiment %s holds the way %s\n", id, variantID)
 	return 0
 }
 
-// recordRun writes down what came of one case in one way.
 func recordRun(root, variantID, caseRef, taskRef string, accepted bool, asJSON bool) int {
 	if variantID == "" || caseRef == "" {
-		fmt.Fprintln(os.Stderr, "aipdlc: say the way and the case with --variant and --case")
+		fmt.Fprintln(os.Stderr, "aipdlc: provide --variant and --case")
 		return 2
 	}
-
-	experiments, err := readExperiments(root)
+	outcome := outcomeOf(root, taskRef, accepted)
+	err := updateExperiment(root, func(latest []experiment.Experiment) (experiment.Experiment, error) {
+		for _, e := range latest {
+			if e.Name == pairedName || !holdsVariant(e, variantID) {
+				continue
+			}
+			found := false
+			for _, c := range e.Cases {
+				if c.ID == caseRef {
+					found = true
+				}
+			}
+			if !found {
+				e.Cases = append(e.Cases, experiment.Case{ID: caseRef, Title: caseRef})
+			}
+			e.Runs = append(e.Runs, experiment.Run{CaseRef: caseRef, VariantRef: variantID, Outcome: outcome})
+			return e, nil
+		}
+		return experiment.Experiment{}, fmt.Errorf("no manual experiment holds %s", variantID)
+	})
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the experiments cannot be read: %v\n", err)
+		fmt.Fprintln(os.Stderr, "aipdlc:", err)
 		return 1
 	}
-
-	for i := range experiments {
-		if !holdsVariant(experiments[i], variantID) {
-			continue
-		}
-		experiments[i].Runs = append(experiments[i].Runs, experiment.Run{
-			CaseRef:    caseRef,
-			VariantRef: variantID,
-			Outcome:    outcomeOf(root, taskRef, accepted),
-		})
-		if err := writeExperiment(root, experiments[i]); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the experiment cannot be written: %v\n", err)
-			return 1
-		}
-		fmt.Printf("the run of %s in %s is written down\n", caseRef, variantID)
-		return 0
-	}
-
-	fmt.Fprintf(os.Stderr, "aipdlc: no experiment holds the way %s\n", variantID)
-	return 1
+	fmt.Printf("the run of %s in %s is written down\n", caseRef, variantID)
+	return 0
 }
 
 // holdsVariant says whether the experiment holds the way.
@@ -243,6 +259,19 @@ func showExperiment(root string, asJSON bool) int {
 
 	// The last experiment is the one that is being run.
 	value := experiments[len(experiments)-1]
+	if value.Name == pairedName {
+		if asJSON {
+			if err := json.NewEncoder(os.Stdout).Encode(value); err != nil {
+				return 1
+			}
+		} else {
+			fmt.Println(value.Name)
+			for _, r := range value.Runs {
+				fmt.Printf("%s: %s\n", r.VariantRef, r.Outcome.Business)
+			}
+		}
+		return 0
+	}
 	result := experiment.Compare(value)
 
 	if asJSON {

@@ -7,8 +7,10 @@ import (
 	"os"
 
 	"opencode-initializer/core/choose"
+	"opencode-initializer/core/cycle"
 	"opencode-initializer/core/model"
 	"opencode-initializer/core/store"
+	"opencode-initializer/core/types"
 )
 
 // runChoose chooses the way of working by what came of it.
@@ -24,7 +26,9 @@ func runChoose(args []string) int {
 	complexity := flags.String("complexity", "", "the complexity of the work")
 	riskBound := flags.Int("risk-bound", 70, "the greatest risk a way may carry")
 	asJSON := flags.Bool("json", false, "print as JSON")
-	flags.Parse(args)
+	taskID := flags.String("task", "", "explain the actual way for a task")
+	environment := flags.String("environment", "local", "execution profile")
+	network := flags.Bool("network", false, "include authorized network ways")
 
 	words, flagsOf := splitWordsAndFlags(args)
 	flags.Parse(flagsOf)
@@ -37,6 +41,40 @@ func runChoose(args []string) int {
 
 	s := openStore()
 
+	if *taskID != "" {
+		tasks, err := s.Tasks()
+		if err != nil {
+			return failCycle(err)
+		}
+		for _, t := range tasks {
+			if t.ID != *taskID {
+				continue
+			}
+			rights, err := readRights(s.Root)
+			if err != nil {
+				return failCycle(err)
+			}
+			req, err := requirementFor(s, t)
+			if err != nil {
+				return failCycle(err)
+			}
+			decision := cycle.Authorize(cycle.Request{Task: t, Requirement: req, Rights: rights, Run: types.Run{Executor: "local"}})
+			if !decision.Allowed {
+				return failCycle(fmt.Errorf("policy refused execution: %s", decision.Reason))
+			}
+			plan, err := selectWay(s, t, *environment, "", "", *network, decision.Risk)
+			if err != nil {
+				return failCycle(err)
+			}
+			d := choose.Decision{Way: plan.primary.ID, Reason: plan.reason}
+			if *asJSON {
+				return printChoice(d)
+			}
+			fmt.Print(choose.Say(d))
+			return 0
+		}
+		return failCycle(fmt.Errorf("unknown task %s", *taskID))
+	}
 	switch *action {
 	case "show":
 		return showChoice(s, *riskBound, *asJSON)
@@ -148,6 +186,13 @@ func showModel(s *store.Store, kind, complexity string, asJSON bool) int {
 		fmt.Printf("  the price: %.5f %s for a thousand tokens\n", choice.CostPer1k, choice.Currency)
 	} else if choice.CostPer1k == 0 {
 		fmt.Println("  the price: prepaid — the work is paid for in advance")
+	}
+	return 0
+}
+
+func printChoice(d choose.Decision) int {
+	if err := json.NewEncoder(os.Stdout).Encode(d); err != nil {
+		return failCycle(err)
 	}
 	return 0
 }

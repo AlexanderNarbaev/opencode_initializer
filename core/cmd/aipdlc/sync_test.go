@@ -268,7 +268,14 @@ func TestTheWorkOfTheClusterTeachesTheForecastOfTheMachine(t *testing.T) {
 		{
 			ID:         "work-in-cluster",
 			Title:      "the work",
+			Status:     "done",
 			Labels:     []string{"documents"},
+			StartedAt:  "2026-12-20T10:00:00Z",
+			FinishedAt: "2026-12-20T10:02:00Z",
+		},
+		{
+			ID:         "waiting-for-a-person",
+			Status:     "awaiting_approval",
 			StartedAt:  "2026-12-20T10:00:00Z",
 			FinishedAt: "2026-12-20T10:02:00Z",
 		},
@@ -296,5 +303,35 @@ func TestTheWorkOfTheClusterTeachesTheForecastOfTheMachine(t *testing.T) {
 	}
 	if history[0].Seconds != 120 {
 		t.Fatalf("the time of the work must be kept, got %d", history[0].Seconds)
+	}
+}
+
+func TestSyncPullUsesOneExplicitTarget(t *testing.T) {
+	root := t.TempDir()
+	s := &store.Store{Root: root}
+	t.Setenv("AIPDLC_KUBECTL", "/missing")
+	t.Setenv("AIPDLC_NAMESPACE", "wrong")
+	t.Setenv("AIPDLC_KIND_CONTEXT", "wrong")
+	program := filepath.Join(root, "kubectl")
+	if err := os.WriteFile(program, []byte(`#!/usr/bin/env bash
+set -euo pipefail
+case "$*" in
+  "prefix --context selected get tasks -n test -o json")
+    echo '{"items":[{"metadata":{"name":"t-worker","labels":{"aipdlc/task":"T-worker"}},"spec":{"title":"test","executor":"k8s"},"status":{"phase":"running"}}]}'
+    ;;
+  "prefix --context selected get incidents -n test -o json"|"prefix --context selected get lessons -n test -o json")
+    echo '{"items":[]}'
+    ;;
+  *) exit 2 ;;
+esac
+`), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if code := syncPull(s, program+" prefix", "selected", "test", false, false); code != 0 {
+		t.Fatalf("sync failed with code %d", code)
+	}
+	tasks, err := s.Tasks()
+	if err != nil || len(tasks) != 1 || tasks[0].ID != "T-worker" || tasks[0].Status != "running" {
+		t.Fatalf("wrong cluster tasks imported: %+v, %v", tasks, err)
 	}
 }

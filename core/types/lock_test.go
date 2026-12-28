@@ -189,3 +189,24 @@ func TestTheLockOfTheRegistryIsNotTheRegistryItself(t *testing.T) {
 		t.Fatalf("the lock must be a file beside the registry, got %v", err)
 	}
 }
+
+func TestReplacementPreservesModeAndRejectsDuplicateIdentity(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tasks.jsonl")
+	if err := os.WriteFile(path, []byte("{\"id\":\"T-A\"}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendJSONL(path, map[string]any{"id": "T-B"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendJSONL(path, map[string]any{"id": "T-B"}); err == nil {
+		t.Fatal("duplicate identity was published")
+	}
+	rows, err := LoadJSONL(path)
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("unexpected rows: %+v, %v", rows, err)
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("permissions changed: %v, %v", info, err)
+	}
+}

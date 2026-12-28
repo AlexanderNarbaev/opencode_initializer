@@ -1,0 +1,23 @@
+name: Prepare AIPDLC tests
+description: Install the Go toolchain and prove that an isolated process can start on this runner.
+runs:
+  using: composite
+  steps:
+    # The mirror lacks a route to go.dev and uses its runner's toolchain.
+    - if: github.server_url == 'https://github.com'
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      with:
+        go-version: "1.26"
+        cache-dependency-path: operator/go.sum
+    - name: Install and probe the sandbox
+      shell: bash
+      run: |
+        set -euo pipefail
+        go version
+        root=()
+        if [ "$(id -u)" -ne 0 ]; then root=(sudo -n); fi
+        "${root[@]}" apt-get update -qq
+        "${root[@]}" apt-get install -y -qq bubblewrap util-linux
+        prlimit --nofile=128:128 -- bwrap --unshare-all --unshare-user --disable-userns --die-with-parent \
+          --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib \
+          --symlink usr/lib64 /lib64 --proc /proc --dev /dev -- /bin/true

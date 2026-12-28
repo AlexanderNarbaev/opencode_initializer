@@ -53,6 +53,14 @@
     "decided_at": {
       "type": "string",
       "description": "When the decision was made."
+    },
+    "run_ref": {
+      "type": "string",
+      "description": "Attempt reviewed for a task decision."
+    },
+    "verdict_ref": {
+      "type": "string",
+      "description": "Verdict reviewed by the approver."
     }
   }
 }

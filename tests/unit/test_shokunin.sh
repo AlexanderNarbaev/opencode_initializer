@@ -43,8 +43,12 @@ run_sourced_test() {
     log()       { echo "[LOG] $*"; }
     warn()      { echo "[WARN] $*"; }
     info()      { echo "[INFO] $*"; }
-    _download_verify() { echo "mock-download: $1"; return 0; }
-    command()   { builtin command "$@"; }
+    _download_verify() { echo "mock-download: $1"; return 1; }
+    git() {
+      [ "$1" = clone ] || return 1
+      mkdir -p "$4/skills"
+      echo fixture > "$4/skills/test.md"
+    }
 
     export HOME="$TMPDIR"
     export MODE="full"
@@ -52,6 +56,8 @@ run_sourced_test() {
     mkdir -p "$HOME/.cache/opencode-setup"
 
     source "$M" 2>&1
+    test -n "$SHOKUNIN_PROFILE"
+    test -f "$HOME/.config/opencode/skills/superpowers/skills/test.md"
   )
 }
 
@@ -59,8 +65,7 @@ SOURCED_OUTPUT=$(run_sourced_test)
 a "module sources without fatal errors" "[ -n \"$SOURCED_OUTPUT\" ]"
 
 # ── Function/variable checks after sourcing ──────────────────────────────────
-STUBS='_step_skip() { return 1; }; _step_done() { return 0; }; _gate() { return 0; }; section() { :; }; log() { :; }; warn() { :; }; info() { :; }; _download_verify() { return 0; }'
-a "SHOKUNIN_PROFILE is set after source" "bash -c '$STUBS; HOME=/tmp MODE=full PROJECT_DIR=/tmp source \"$M\" 2>/dev/null; [ -n \"\$SHOKUNIN_PROFILE\" ] || true'"
+a "the mocked skills were installed" "[ -f '$TMPDIR/.config/opencode/skills/superpowers/skills/test.md' ]"
 
 # ── setup.sh references ──────────────────────────────────────────────────────
 S="$P/setup.sh"

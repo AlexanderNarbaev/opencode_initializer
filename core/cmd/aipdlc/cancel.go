@@ -58,24 +58,17 @@ func runCancel(args []string) int {
 	// The state of the task is the state of the work, and the work that
 	// was stopped is not done and not failed: it was stopped, and the
 	// person of the machine stopped it.
-	tasks, err := s.Tasks()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be read: %v\n", err)
-		return 1
-	}
-	for i := range tasks {
-		if tasks[i].ID != *taskID {
-			continue
+	if err := s.UpdateTask(*taskID, func(task *types.Task) error {
+		if lastAttempt(s, task.ID) != which {
+			return fmt.Errorf("a newer attempt has started")
 		}
-		tasks[i].Status = "cancelled"
-		tasks[i].UpdatedAt = types.Now()
-		tasks[i].FinishedAt = types.Now()
+		task.Status = "cancelled"
+		task.UpdatedAt = types.Now()
+		task.FinishedAt = task.UpdatedAt
+		return nil
+	}); err != nil {
+		return failCycle(err)
 	}
-	if err := s.SaveTasks(tasks); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be written: %v\n", err)
-		return 1
-	}
-
 	fmt.Printf("the work of %s is stopped\n", *taskID)
 	fmt.Printf("  the attempt %d of %s was cancelled — the attempt that is made again is a new attempt\n",
 		which, *taskID)

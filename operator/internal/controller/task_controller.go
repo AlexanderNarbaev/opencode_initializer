@@ -209,7 +209,10 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 		metricRuns.WithLabelValues("k8s").Inc()
 		return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "running", "the agent is working")
 	case job.Status.Succeeded > 0:
-		if task.Status.Phase == "done" || task.Status.Phase == "awaiting_approval" {
+		// A finished agent job can trigger another reconciliation after the
+		// checks finish. Preserve the verdict until a new attempt is started.
+		switch task.Status.Phase {
+		case "done", "awaiting_approval", "failed", "cancelled":
 			return ctrl.Result{}, nil
 		}
 		if task.Status.Phase == "verifying" {

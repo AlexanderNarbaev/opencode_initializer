@@ -1,6 +1,8 @@
 package types
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,41 +10,95 @@ import (
 	"time"
 )
 
-// UpdateJSONL changes the records of a file of the registry without
-// losing the update of another writer.
-//
-// The registry of the machine has several writers: the local process,
-// the agents, the operator of the cluster and the synchronisation. They
-// write into the same files, and a writer that read the file and then
-// wrote it back would lose whatever was written in between.
-//
-// The change is therefore made **under a lock**: the file is locked, the
-// records are read, the change is applied to what is there now, and the
-// file is written in one step. The lock is the file beside the registry
-// — the name is of the registry itself, so that two writers of the same
-// registry do not lock two different files.
+// UpdateJSONL runs the callback on the latest state while holding the same
+// exclusive sidecar lock as scripts/aipdlc.py. An error aborts the update.
 func UpdateJSONL(path string, update func(rows []map[string]any) ([]map[string]any, error)) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	return UpdateFile(path, func(raw []byte) ([]byte, error) {
+		rows, err := parseJSONL(path, raw)
+		if err != nil {
+			return nil, err
+		}
+		rows, err = update(rows)
+		if err != nil {
+			return nil, err
+		}
+		var buf bytes.Buffer
+		encoder := json.NewEncoder(&buf)
+		seen := make(map[string]bool)
+		for i, row := range rows {
+			if row == nil {
+				return nil, fmt.Errorf("%s:%d: expected a JSON object", path, i+1)
+			}
+			if err := checkIdentity(path, row, seen); err != nil {
+				return nil, fmt.Errorf("%s:%d: %w", path, i+1, err)
+			}
+			if err := encoder.Encode(withVersion(row)); err != nil {
+				return nil, fmt.Errorf("%s:%d: %w", path, i+1, err)
+			}
+		}
+		return buf.Bytes(), nil
+	})
+}
+
+// UpdateFile publishes a complete file, including checklists, with an
+// atomic rename. Keep the lock file across writes so waiters always lock
+// the same inode. Sync the file and its directory before returning.
+func UpdateFile(path string, change func([]byte) ([]byte, error)) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-
 	unlock, err := lockOf(path)
 	if err != nil {
 		return err
 	}
 	defer unlock()
 
-	rows, err := LoadJSONL(path)
+	mode := os.FileMode(0o600)
+	var raw []byte
+	info, err := os.Lstat(path)
+	if err == nil {
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s: expected a regular registry file", path)
+		}
+		mode = info.Mode().Perm()
+		raw, err = os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	data, err := change(raw)
 	if err != nil {
 		return err
 	}
-
-	rows, err = update(rows)
+	temp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*.tmp")
 	if err != nil {
 		return err
 	}
-
-	return SaveJSONL(path, rows)
+	defer os.Remove(temp.Name())
+	if _, err = temp.Write(data); err == nil {
+		err = temp.Chmod(mode)
+	}
+	if err == nil {
+		err = temp.Sync()
+	}
+	if closeErr := temp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	if err = os.Rename(temp.Name(), path); err != nil {
+		return err
+	}
+	parent, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer parent.Close()
+	return parent.Sync()
 }
 
 // lockOf takes the lock of the registry and says how to release it.
@@ -53,7 +109,7 @@ func UpdateJSONL(path string, update func(rows []map[string]any) ([]map[string]a
 func lockOf(path string) (func(), error) {
 	lockPath := path + ".lock"
 
-	handle, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o644)
+	handle, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("the lock of the registry cannot be opened: %w", err)
 	}
@@ -69,6 +125,10 @@ func lockOf(path string) (func(), error) {
 				_ = syscall.Flock(int(handle.Fd()), syscall.LOCK_UN)
 				_ = handle.Close()
 			}, nil
+		}
+		if err != syscall.EWOULDBLOCK && err != syscall.EINTR {
+			_ = handle.Close()
+			return nil, fmt.Errorf("lock %s: %w", path, err)
 		}
 		if time.Now().After(deadline) {
 			_ = handle.Close()

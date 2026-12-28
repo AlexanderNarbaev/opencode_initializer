@@ -65,7 +65,7 @@ func runPullRequest(args []string) int {
 	// now — it is seen by others, and it merges. The work that nobody
 	// accepted is not ready to be seen.
 	approval, approved := readApproval(s, task.ID)
-	if !approved {
+	if !approved || task.Status != "done" || approval.ID != task.ApprovalRef {
 		fmt.Fprintf(os.Stderr,
 			"aipdlc: the work of %s was accepted by nobody — the pull request is made of the work that a person accepted\n",
 			task.ID)
@@ -89,17 +89,15 @@ func runPullRequest(args []string) int {
 	}
 
 	// The attempt the work came from.
-	attempt := lastAttempt(s, task.ID)
-	run := readRun(s, task.ID, attempt)
-	verdict, _ := readVerdict(s, task.ID)
-	evidence, _ := s.Evidence()
-
-	// The change the work made.
-	//
-	// The change belongs to the attempt, and the attempt remembers it:
-	// the delivery was made once, and the second look at the tree sees
-	// nothing new — and the person of the machine must see the change of
-	// the work.
+	proof, err := verified(s, *task)
+	if err != nil {
+		return failCycle(err)
+	}
+	run, verdict, evidence := proof.run, proof.verdict, proof.evidence
+	if approval.RunRef != run.ID || approval.VerdictRef != verdict.ID {
+		return failCycle(fmt.Errorf("approval belongs to another attempt"))
+	}
+	attempt := run.Attempt
 	var change executor.Delivery
 	change.Workspace = workspaceOf(s, task.ID, attempt)
 	for _, path := range run.ChangedFiles {
@@ -143,31 +141,21 @@ func runPullRequest(args []string) int {
 	// not the system to build a second of.
 	if !*dryRun && *commit {
 		if err := makeBranch(s.Root, pr.Branch); err != nil {
-			// The tree is not a git tree.
-			//
-			// The body of the pull request is made anyway: the body is
-			// the part that a person reads, and a person can read it
-			// without a branch. The branch and the commit are the part
-			// that the forge needs, and the forge of the organization
-			// will not take a body without them.
-			fmt.Fprintf(os.Stderr, "aipdlc: the branch cannot be made: %v\n", err)
-			fmt.Fprintln(os.Stderr, "  the body of the pull request is made anyway")
-		} else {
-			message := commitMessage(pr)
-			if err := makeCommit(s.Root, message); err != nil {
-				fmt.Fprintf(os.Stderr, "aipdlc: the commit cannot be made: %v\n", err)
-			} else {
-				pr.Commit = lastCommit(s.Root)
-			}
+			return failCycle(fmt.Errorf("create branch: %w", err))
 		}
+		if err := makeCommit(s.Root, commitMessage(pr), run.ChangedFiles); err != nil {
+			return failCycle(fmt.Errorf("commit: %w", err))
+		}
+		pr.Commit = lastCommit(s.Root)
 	}
-
 	// The pull request is written down.
-	if err := writePullRequest(s, pr); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the pull request cannot be written: %v\n", err)
-		return 1
-	}
+	if !*dryRun {
+		if err := writePullRequest(s, pr); err != nil {
+			fmt.Fprintf(os.Stderr, "aipdlc: the pull request cannot be written: %v\n", err)
+			return 1
+		}
 
+	}
 	if *asJSON {
 		encoded, err := json.MarshalIndent(pr, "", "  ")
 		if err != nil {
@@ -195,7 +183,7 @@ func runPullRequest(args []string) int {
 	// opens the pull request that the system made. A machine with no
 	// forge is still a machine that makes the work — and it says what
 	// the person of the machine must do by hand.
-	if *open {
+	if *open && !*dryRun {
 		registry, err := forge.Read(s.Root)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "aipdlc: the registry of the forges cannot be read: %v\n", err)
@@ -342,14 +330,19 @@ func makeBranch(root, branch string) error {
 	// The branch of the work is made fresh: the work of the attempt
 	// before it is not in it, and the branch carries the change of the
 	// attempt and nothing else.
-	_ = exec.Command("git", "-C", root, "checkout", "-B", branch).Run()
-	return nil
+	return exec.Command("git", "-C", root, "checkout", "-b", branch).Run()
 }
 
 // makeCommit makes the commit of the work.
-func makeCommit(root, message string) error {
-	_ = exec.Command("git", "-C", root, "add", "-A").Run()
-	out, err := exec.Command("git", "-C", root, "commit", "-m", message).CombinedOutput()
+func makeCommit(root, message string, files []string) error {
+	if len(files) == 0 {
+		return fmt.Errorf("no approved files")
+	}
+	prefix := []string{"--literal-pathspecs", "-C", root}
+	if err := exec.Command("git", append(append(prefix, "add", "--"), files...)...).Run(); err != nil {
+		return err
+	}
+	out, err := exec.Command("git", append(append(prefix, "commit", "--only", "-m", message, "--"), files...)...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%s", strings.TrimSpace(string(out)))
 	}

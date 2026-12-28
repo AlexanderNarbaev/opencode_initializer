@@ -79,7 +79,9 @@
         "additionalProperties": false,
         "required": [
           "id",
-          "text"
+          "text",
+          "check",
+          "expected"
         ],
         "properties": {
           "id": {
@@ -94,11 +96,13 @@
           },
           "check": {
             "type": "string",
-            "description": "What proves the criterion: a script, a test, a query or an evaluation, relative to the tree of the project. The presence of a file is not the proof of a criterion."
+            "description": "What proves the criterion: a script, a test, a query or an evaluation, relative to the tree of the project. The presence of a file is not the proof of a criterion.",
+            "minLength": 1
           },
           "expected": {
             "type": "string",
-            "description": "What the check must say for the criterion to be met."
+            "description": "What the check must say for the criterion to be met.",
+            "minLength": 1
           },
           "required": {
             "type": "boolean",

@@ -274,9 +274,12 @@ more good work wins), and the cost comes last. A way that was never
 tried is named as a candidate, and not chosen: the machine does not
 guess.
 
-**What is not done:** the choice of the way is read out of the
-experiments of the machine, and the experiments are written by hand — the
-machine does not yet run the comparison by itself.
+**Automatic selection.** An external policy defines permitted ways,
+risk, minimum sample size and the noise threshold. Comparable attempts
+with traceable evidence inform the choice. Unreviewed successful runs
+cannot increase the acceptance rate. A paired control can run on the
+same inputs within a reserved budget. Its output never reaches the project
+and its verification result carries no human approval.
 
 - Wave: **W7**.
 
@@ -473,10 +476,25 @@ it was checked, what the evidence is, who accepted it — and what was not
 done. The forge of the organization opens the pull request; the system
 does not build a second GitHub.
 
-**What is not done:** the pull request is not opened by the system itself,
-and the work of the attempt does not yet leave the machine in the cloud,
-the corporate contour and the cluster — the same protocol, the other
-executors.
+**What is done (2026-12-27, third part):** the autonomy is a **test**,
+and not a claim. The test of the standalone walks the whole cycle on a
+tree of its own with a harness of its own: no model of the cloud, no
+tracker, no forge, no key of anybody. The plan is built without the
+cluster and without the network, the work waits for a person, the pull
+request of the work that nobody accepted is **refused**, the machine has
+no forge of its own and says that the pull request is opened by hand,
+and the machine says whether it paid — and it says that it did not.
+
+And the checks of the project are a **configuration**
+(`src/data/gates.json`), and not a part of the core. The gates of the
+machine were hard-wired in the code, and the core was then bound to the
+project of the machine: the same core in another tree ran the checks of
+this project, every one of them was missing there, and every one of them
+made the work unproved. A tree that names no checks has no checks.
+
+**Scope.** The offline test prepares a local Git branch and commit.
+Opening the request requires an external forge. The profile tests in FR-015
+do not establish that installation works on external infrastructure.
 
 - Wave: **W1**.
 - Criterion: **C19**.
@@ -544,37 +562,20 @@ the tree of the project.
 The work place that is already too big is refused **before** the work
 begins: the work is not started in a place that cannot hold it.
 
-**What is done (2026-12-27, fifth part):** the environment of the agent is
-**built**, and not inherited. The old way of this was to give the agent
-the whole environment of the machine: every secret of the person was in
-the hands of the agent, and the agent was one mistake away from printing
-it. Now the agent of a task gets what a program needs to work — the path,
-the home, the locale — and the key of the route it runs by, and nothing
-else. The settings of the harness (`DSH_*`, `OPENCODE_*`) go to the agent
-too: they are not secrets, and the harness needs them.
+**Linux execution boundary.** A local attempt runs in a private Bubblewrap
+workspace with a minimal environment, a restricted tool set and no host
+network. Failure to establish isolation stops the attempt. Checks run in
+a separate read-only context. Resource limits include bounded temporary
+storage and per-process limits. They do not enforce a total cgroup budget.
 
-The route that is not known names no key, and the run says so to the
-agent: a run that has no key of the provider cannot call the provider,
-and the agent must know that the run was refused and why.
+A network profile requires explicit authorization. The owner supplies a
+trusted external broker. It retains a temporary credential and enforces
+the route, model, expiry and spending limit. The worker receives a Unix
+socket for that attempt. The tests use a local issuer fixture. Issuance
+and enforcement by a live provider remain untested.
 
-**What is done (2026-12-27, sixth part):** the key of the run is
-**short-lived**. The key of the provider lives in the store of the
-person and lives as long as the person. The key of the **run** is another
-thing: it is written into the work place of the attempt, in a file that
-only the person may read, and the file is removed when the run ends —
-whether the run succeeded or not, because a run that failed may have
-left a trace of the key.
-
-The agent gets the **path** of the file and not the key: a key that is
-in the environment is a key that every process of the agent may read,
-and a process of the agent is a thing that the machine does not control.
-And the place of the key does not go out with the work: the work goes to
-the forge of the organization, and the key stays with the person.
-
-**What is not done:** the approvals of the policy are not yet the same
-objects as the approvals of the result, the rights are not yet writable
-from the panel, and the **network** of the work is not yet bounded: the
-agent may reach anything the machine may reach.
+Rights remain file-based. Separate decisions govern the operation and
+acceptance of its result.
 
 - Wave: **W2**.
 - Criteria: **C20, C21**.
@@ -687,9 +688,9 @@ that reports nothing, and the report of a machine that did not pay is
 not a failure of the machine — it is the reason to change what the
 machine does.
 
-**What is not done:** the cost in money is not yet written down by the
-machine — the machine does not know the price of the model of the person
-— and the business outcome is a field that a person fills in by hand.
+**Measurement limits.** A run records the price basis and whether usage
+came from the harness. An estimated token count cannot establish a measured
+network cost for automatic selection. Business outcomes require owner input.
 
 - Wave: **W3**.
 - Criterion: **C24**.
@@ -708,20 +709,10 @@ one registry of knowledge.**
 - Checks: the parity of the two places; the gate of the contracts; the
   task of the machine and the task of the cluster are one task.
 
-**What is done (2026-12-27):** the parity is not a promise and not a
-document — it is a **test that runs against a live cluster**. The same
-scenario is done in both places and the two are compared: the task is the
-same task, the acceptance is the same acceptance, the checks are green in
-both, and the work **waits for a person** in both. The run of the cluster
-names the checks that decided it.
-
-The environment is a property of the **run**, and not of the program: the
-core is one, the contracts are one, the registry of the knowledge is one,
-and the executor differs.
-
-**What is not done:** the cloud and the corporate contour run the same
-core, but the way the machine is **installed** there is not yet a test —
-the parity is checked against the cluster and the local machine.
+**Local acceptance (2026-12-28).** The parity job runs a shared success
+case and a failing control on Linux, in isolated corporate and cloud
+profiles and in a disposable kind cluster. It checks the output, verdict,
+criteria and waiting state. External installations remain untested.
 
 - Wave: **closed** in the hand; the machine check of it is **W4**.
 - Criterion: **C1**.
@@ -823,23 +814,23 @@ bound that is written down; the tokens are fewer. *(FR-007, FR-008)*
 | C5 | The system releases what it built, and names the release | FR-001 | `aipdlc release list` | **open** |
 | C6 | The system watches what it released, and opens an incident | FR-002 | the incident names the release | **open** |
 | C7 | The incident names the release it came from | FR-002 | the references of the incident | **open** |
-| C8 | The system develops itself | FR-006 | the gate of the registry | **open** — in progress |
+| C8 | The system develops itself | FR-006 | project plan, registry and execution receipt | holds locally |
 | C9 | The parity runs on every push | FR-005 | the cluster in CI | **open** |
 | C10 | Every part is observed, and an alarm is a task | FR-010 | the rules of the alarms | **open** |
 | C11 | The context stays clean, the rules survive, the quality holds | FR-007 | the run of a long task | **open** |
 | C12 | The system knows its cost and knows whether it got better | FR-008 | the comparison of two ways | **open** |
 | C13 | The system is ready for the models of tomorrow | FR-009 | two models, one core | **open** |
 | C14 | The system works with the products around it | FR-011 | the answer of the MCP | **open** |
-| C15 | One person can use the system with no server and no cluster | FR-012 | the local mode runs alone | **open** |
-| C16 | The team mode is the same product, not a second one | FR-012 | the same contract in both modes | **open** |
-| C17 | The state of the machine survives a crash and a concurrent writer | FR-013 | the registry under a crash | **open** |
-| C18 | Every acceptance criterion is bound to a check that runs | FR-014 | the verdict names the criterion | **open** |
-| C19 | One engineering cycle runs completely without a paid service | FR-016 | the cycle runs alone | **open** |
-| C20 | The autonomy is a matrix, and the risk decides the row | FR-017 | the policy of an operation | **open** |
-| C21 | The execution is isolated, and it can be called off | FR-017 | the whole tree of processes stops | **open** |
+| C15 | One person can use the system with no server and no cluster | FR-012 | standalone CLI | holds locally |
+| C16 | The team mode is the same product, not a second one | FR-012 | shared contracts and kind | holds locally |
+| C17 | The state of the machine survives a crash and a concurrent writer | FR-013 | locked single-registry updates and crash recovery | holds locally |
+| C18 | Every acceptance criterion is bound to a check that runs | FR-014 | criterion verdicts and exact answers | holds locally |
+| C19 | One engineering cycle runs completely without a paid service | FR-016 | offline Git lifecycle | holds locally |
+| C20 | The autonomy is a matrix, and the risk decides the row | FR-017 | rights and operation risk | holds locally |
+| C21 | The execution is isolated, and it can be called off | FR-017 | Linux sandbox and cancellation | holds locally |
 | C22 | The system stands on the work of others and works without them | FR-018 | the system works with no integration | **open** |
 | C23 | The state of the readiness names the checks that are missing | FR-019 | the missing checks are named | **open** |
-| C24 | The system measures the result, and not the amount of the work | FR-020 | the measures of the outcome | **open** |
+| C24 | The system measures the result, and not the amount of the work | FR-020 | reviewed outcomes and bounded comparisons | holds locally |
 
 Four are closed. Twenty are open, and they are in eight waves.
 
@@ -885,3 +876,18 @@ Both the requirements and the waves live in the registry of the machine:
 the order they are taken. The plan of the waves and this specification
 cannot disagree, because a task of the wave that does not serve a
 requirement is a task that serves nothing.
+
+## Executable wave registry
+
+The CLI reads priorities and decisions from `knowledge/tasks.jsonl`. The execution specification describes the [acceptance checks](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-execution.en.md).
+
+| Wave | Tasks |
+|---|---|
+| W0 | T-W0-001, T-W0-002, T-W0-003, T-W0-004, T-W0-005 |
+| W1 | T-W1-001, T-W1-002, T-W1-003, T-W1-004, T-W1-005 |
+| W2 | T-W2-001, T-W2-002, T-W2-003, T-W2-004, T-W2-005, T-W2-006 |
+| W3 | T-W3-001, T-W3-002, T-W3-003, T-W3-004, T-W3-005 |
+| W4 | T-W4-001, T-W4-002, T-W4-003, T-W4-004, T-W4-005 |
+| W5 | T-W5-001, T-W5-002, T-W5-003 |
+| W6 | T-W6-001, T-W6-002, T-W6-003, T-W6-004 |
+| W7 | T-W7-001, T-W7-002, T-W7-003 |

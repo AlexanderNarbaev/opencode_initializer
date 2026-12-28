@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"opencode-initializer/core/store"
@@ -85,23 +86,19 @@ func runRequirement(args []string) int {
 	if strings.HasPrefix(*title, *action+" ") {
 		*title = strings.TrimPrefix(*title, *action+" ")
 	}
-	if *title == "" {
-		fmt.Fprintln(os.Stderr, "aipdlc: say what is wanted with --title")
+	if strings.TrimSpace(*title) == "" || strings.TrimSpace(*author) == "" {
+		fmt.Fprintln(os.Stderr, "aipdlc: specify a nonempty --title and --by")
 		return 2
 	}
-	if *author == "" {
-		fmt.Fprintln(os.Stderr, "aipdlc: say who writes it with --by — the author approves it")
+	if strings.TrimSpace(*criterion) == "" || strings.TrimSpace(*criterionExpected) == "" ||
+		strings.TrimSpace(*criterionCheck) == "" || !filepath.IsLocal(*criterionCheck) ||
+		filepath.Clean(*criterionCheck) != *criterionCheck || *criterionCheck == "." {
+		fmt.Fprintln(os.Stderr, "aipdlc: specify --criterion, a project-relative --check and a nonempty --expected")
 		return 2
-	}
-
-	requirements, err := s.Requirements()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the requirements cannot be read: %v\n", err)
-		return 1
 	}
 
 	requirement := types.Requirement{
-		ID:          nextRequirementID(requirements),
+		Version:     types.ContractVersion,
 		Title:       *title,
 		Description: *description,
 		Priority:    *priority,
@@ -110,26 +107,26 @@ func runRequirement(args []string) int {
 		ApprovedAt:  types.Now(),
 		CreatedAt:   types.Now(),
 		UpdatedAt:   types.Now(),
-	}
-
-	// The criterion is written with the requirement.
-	//
-	// A criterion without a check is written down too — and the cycle
-	// says that it was not proved. The machine does not refuse to
-	// write down what the person wants; it says what is missing.
-	if *criterion != "" {
-		requirement.Criteria = append(requirement.Criteria, types.AcceptanceCriterion{
-			ID:       nextCriterionID(requirement.Criteria),
+		Criteria: []types.AcceptanceCriterion{{
+			ID:       "AC-001",
 			Text:     *criterion,
 			Check:    *criterionCheck,
 			Expected: *criterionExpected,
 			Required: *criterionRequired,
 			Status:   "pending",
-		})
+		}},
 	}
 
-	requirements = append(requirements, requirement)
-	if err := s.SaveRequirements(requirements); err != nil {
+	path := types.KnowledgePath(s.Root, "requirements.jsonl")
+	err := types.UpdateJSONL(path, func(rows []map[string]any) ([]map[string]any, error) {
+		requirement.ID = store.NextIdentity(rows, "REQ")
+		row, err := types.ToMap(requirement)
+		if err != nil {
+			return nil, err
+		}
+		return append(rows, row), nil
+	})
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "aipdlc: the requirements cannot be written: %v\n", err)
 		return 1
 	}
@@ -146,11 +143,7 @@ func runRequirement(args []string) int {
 
 	fmt.Printf("%s %s (priority %d)\n", requirement.ID, requirement.Title, requirement.Priority)
 	for _, item := range requirement.Criteria {
-		check := "names no check — it will not be proved"
-		if item.Check != "" {
-			check = "proved by " + item.Check
-		}
-		fmt.Printf("  %s %s: %s\n", item.ID, item.Text, check)
+		fmt.Printf("  %s %s: %s (expected %q)\n", item.ID, item.Text, item.Check, item.Expected)
 	}
 	return 0
 }
@@ -192,7 +185,7 @@ func splitWordsAndFlags(args []string) ([]string, []string) {
 // own sake: the refusal, the printing as JSON, the dry run.
 func isBooleanFlag(argument string) bool {
 	switch argument {
-	case "--json", "-json", "--refuse", "-refuse", "--dry-run", "-dry-run",
+	case "--network", "--json", "-json", "--refuse", "-refuse", "--dry-run", "-dry-run",
 		"--required", "-required":
 		return true
 	}
@@ -265,64 +258,4 @@ func showRequirement(s *store.Store, id string, asJSON bool) int {
 	}
 	fmt.Fprintf(os.Stderr, "aipdlc: no requirement %s\n", id)
 	return 1
-}
-
-// nextRequirementID says the identity of the requirement.
-//
-// The requirements are one registry, and the identity says where the
-// requirement stands in it.
-func nextRequirementID(requirements []types.Requirement) string {
-	count := len(requirements) + 1
-	for {
-		candidate := fmt.Sprintf("REQ-%03d", count)
-		taken := false
-		for _, item := range requirements {
-			if item.ID == candidate {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return candidate
-		}
-		count++
-	}
-}
-
-// nextCriterionID says the identity of the criterion.
-func nextCriterionID(criteria []types.AcceptanceCriterion) string {
-	count := len(criteria) + 1
-	for {
-		candidate := fmt.Sprintf("AC-%03d", count)
-		taken := false
-		for _, item := range criteria {
-			if item.ID == candidate {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return candidate
-		}
-		count++
-	}
-}
-
-// criteriaOfCommand reads the criteria of a task from the command line.
-//
-// The criteria of a task are given as pairs: the text of the criterion
-// and the check that proves it, separated by a pipe.
-func criteriaOfCommand(values []string) []types.AcceptanceCriterion {
-	var out []types.AcceptanceCriterion
-	for _, value := range values {
-		text, check, _ := strings.Cut(value, "|")
-		out = append(out, types.AcceptanceCriterion{
-			ID:       fmt.Sprintf("AC-%03d", len(out)+1),
-			Text:     strings.TrimSpace(text),
-			Check:    strings.TrimSpace(check),
-			Required: true,
-			Status:   "pending",
-		})
-	}
-	return out
 }

@@ -130,7 +130,7 @@ func TestTheCriterionIsProvedByItsCheck(t *testing.T) {
 			ID: "T-004", Title: "the task",
 			Criteria: []types.AcceptanceCriterion{{
 				ID: "AC-001", Text: "the check is green", Required: true,
-				Check: "scripts/green.sh",
+				Check: "scripts/green.sh", Expected: "green",
 			}},
 		},
 		Root: root,
@@ -159,7 +159,7 @@ func TestTheCriterionThatFailsMakesTheVerdictFail(t *testing.T) {
 			ID: "T-005", Title: "the task",
 			Criteria: []types.AcceptanceCriterion{{
 				ID: "AC-001", Text: "the check is green", Required: true,
-				Check: "scripts/red.sh",
+				Check: "scripts/red.sh", Expected: "green",
 			}},
 		},
 		Root: root,
@@ -302,7 +302,7 @@ func TestTheEvidenceNamesTheCriterionItProves(t *testing.T) {
 			ID: "T-009", Title: "the task",
 			Criteria: []types.AcceptanceCriterion{{
 				ID: "AC-009", Text: "the check is green", Required: true,
-				Check: "scripts/green.sh",
+				Check: "scripts/green.sh", Expected: "green",
 			}},
 		},
 		Root: root,

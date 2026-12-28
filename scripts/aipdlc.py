@@ -42,24 +42,32 @@ The commands:
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
+import tempfile
+import time
+from contextlib import ExitStack
 from datetime import datetime, timezone
+from functools import wraps
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(os.environ.get("AIPDLC_ROOT") or Path(__file__).resolve().parent.parent).resolve()
 KNOWLEDGE = ROOT / "knowledge"
 CONTRACTS = ROOT / "contracts"
 
 TASKS = KNOWLEDGE / "tasks.jsonl"
+REQUIREMENTS = KNOWLEDGE / "requirements.jsonl"
 INCIDENTS = KNOWLEDGE / "incidents.jsonl"
 ENTRIES = KNOWLEDGE / "entries.jsonl"
 CANDIDATES = KNOWLEDGE / "candidates.jsonl"
 RULES = KNOWLEDGE / "rules.jsonl"
 RULES_DIR = KNOWLEDGE / "rules"
+CHECKLIST = RULES_DIR / "default.checklist.json"
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -68,19 +76,94 @@ def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def registry_writer(*paths: Path):
+    """Lock all files of a mutation before reading state or allocating IDs.
+
+    Sidecars survive replacement of the data file. All local writers take
+    multiple locks in the same order and release them by closing the handles.
+    """
+    def decorate(function):
+        @wraps(function)
+        def mutate(args):
+            if getattr(args, "in_cluster", False):
+                return function(args)
+            with ExitStack() as locks:
+                for path in paths:
+                    if path == REQUIREMENTS and getattr(args, "requirement", None) is None:
+                        continue
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    fd = os.open(str(path) + ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+                    locks.enter_context(os.fdopen(fd, "r+b"))
+                    deadline = time.monotonic() + 10
+                    while True:
+                        try:
+                            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            break
+                        except BlockingIOError:
+                            if time.monotonic() >= deadline:
+                                die(f"timed out waiting for the registry lock on {path}")
+                            time.sleep(0.02)
+                    if path.is_symlink() or (path.exists() and not path.is_file()):
+                        die(f"{path}: expected a regular registry file")
+                return function(args)
+        return mutate
+    return decorate
+
+
+def replace_file(path: Path, body: str) -> None:
+    """Publish a complete file and persist the rename under the writer lock."""
+    mode = stat.S_IMODE(path.stat().st_mode) & 0o777 if path.exists() else 0o600
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(body)
+            handle.flush()
+            os.fchmod(handle.fileno(), mode)
+            os.fsync(handle.fileno())
+        os.replace(name, path)
+        directory = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def check_identity(path: Path, number: int, row: dict, seen: set[str]) -> None:
+    if not isinstance(row, dict):
+        die(f"{path}:{number}: expected a JSON object")
+    if path.name == "history.jsonl" and "id" not in row:
+        return
+    key = row.get("id")
+    if not isinstance(key, str) or not key.strip():
+        die(f"{path}:{number}: missing or invalid id")
+    if key in seen:
+        die(f"{path}:{number}: duplicate id {key!r}")
+    seen.add(key)
+
+
 def read_jsonl(path: Path) -> list[dict]:
-    if not path.exists():
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
         return []
     out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
+    seen = set()
+    for number, line in enumerate(data.split(b"\n"), 1):
+        if not line.strip():
             continue
         try:
-            out.append(json.loads(line))
-        except json.JSONDecodeError:
-            continue
+            row = json.loads(line.decode("utf-8"), parse_constant=reject_constant)
+        except ValueError:
+            die(f"{path}:{number}: damaged JSON record")
+        check_identity(path, number, row, seen)
+        out.append(row)
     return out
+
+
+def reject_constant(value: str) -> None:
+    raise ValueError("invalid JSON constant")
 
 
 # The version of the contracts of the machine.
@@ -105,15 +188,11 @@ def with_version(row: dict) -> dict:
 
 
 def write_jsonl(path: Path, rows: list[dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    body = "".join(json.dumps(with_version(r), ensure_ascii=False) + "\n" for r in rows)
-    path.write_text(body, encoding="utf-8")
-
-
-def append_jsonl(path: Path, row: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(with_version(row), ensure_ascii=False) + "\n")
+    seen = set()
+    for number, row in enumerate(rows, 1):
+        check_identity(path, number, row, seen)
+    body = "".join(json.dumps(with_version(r), ensure_ascii=False, allow_nan=False) + "\n" for r in rows)
+    replace_file(path, body)
 
 
 def next_id(rows: list[dict], prefix: str) -> str:
@@ -213,6 +292,7 @@ def save_tasks(rows: list[dict]) -> None:
     write_jsonl(TASKS, rows)
 
 
+@registry_writer(TASKS, REQUIREMENTS)
 def task_add(args: argparse.Namespace) -> int:
     rows = load_tasks()
 
@@ -269,6 +349,18 @@ def task_add(args: argparse.Namespace) -> int:
         task["command"] = [str(word) for word in command]
     if args.checks:
         task["checks"] = list(args.checks)
+    if args.requirement is not None:
+        requirements = read_jsonl(REQUIREMENTS)
+        requirement = next((row for row in requirements if row["id"] == args.requirement), None)
+        if requirement is None or requirement.get("status") not in ("approved", "in_progress"):
+            die(f"no approved requirement {args.requirement!r}")
+        refs = requirement.setdefault("task_refs", [])
+        if not isinstance(refs, list):
+            die(f"invalid task_refs on requirement {args.requirement!r}")
+        if task["id"] not in refs:
+            refs.append(task["id"])
+        requirement["updated_at"] = now()
+        task["requirement_ref"] = args.requirement
     task["created_at"] = now()
     task["updated_at"] = task["created_at"]
 
@@ -276,7 +368,9 @@ def task_add(args: argparse.Namespace) -> int:
     if problems:
         die("the task does not fit the contract: " + "; ".join(problems))
 
-    append_jsonl(TASKS, task)
+    write_jsonl(TASKS, rows + [task])
+    if args.requirement is not None:
+        write_jsonl(REQUIREMENTS, requirements)
     print(f"{task['id']} {task['title']} (priority {task['priority']})")
     return 0
 
@@ -344,6 +438,7 @@ def task_show(args: argparse.Namespace) -> int:
     return 1
 
 
+@registry_writer(TASKS)
 def task_prioritize(args: argparse.Namespace) -> int:
     rows = load_tasks()
     for row in rows:
@@ -391,6 +486,7 @@ def incident_fields(args: argparse.Namespace) -> dict:
     return {"title": title, "symptom": symptom, "scenario": scenario, "source": source}
 
 
+@registry_writer(INCIDENTS)
 def incident_add(args: argparse.Namespace) -> int:
     # The incident may be written in the cluster.
     #
@@ -426,7 +522,7 @@ def incident_add(args: argparse.Namespace) -> int:
     if problems:
         die("the incident does not fit the contract: " + "; ".join(problems))
 
-    append_jsonl(INCIDENTS, incident)
+    write_jsonl(INCIDENTS, rows + [incident])
     print(f"{incident['id']} {incident['title']} ({incident['severity']})")
     return 0
 
@@ -472,6 +568,7 @@ def all_lessons() -> list[dict]:
     return read_jsonl(CANDIDATES) + read_jsonl(ENTRIES)
 
 
+@registry_writer(CANDIDATES, ENTRIES, INCIDENTS)
 def lesson_propose(args: argparse.Namespace) -> int:
     # The lesson may be proposed in the cluster.
     #
@@ -537,7 +634,9 @@ def lesson_propose(args: argparse.Namespace) -> int:
     if problems:
         die("the lesson does not fit the contract: " + "; ".join(problems))
 
-    append_jsonl(CANDIDATES, lesson)
+    if any(entry["id"] == lesson["id"] for entry in entries):
+        die(f"duplicate lesson {lesson['id']!r}")
+    write_jsonl(CANDIDATES, candidates + [lesson])
     print(f"{lesson['id']} candidate: {lesson['title']}")
     print("  the lesson waits for a person. Confirm it with: "
           f"dev aipdlc lesson approve {lesson['id']} --by <person>")
@@ -581,6 +680,7 @@ def lesson_show(args: argparse.Namespace) -> int:
     return 1
 
 
+@registry_writer(CANDIDATES, ENTRIES, INCIDENTS, RULES, CHECKLIST)
 def lesson_approve(args: argparse.Namespace) -> int:
     """A person confirms the lesson. Only then it changes the machine.
 
@@ -590,7 +690,7 @@ def lesson_approve(args: argparse.Namespace) -> int:
     gave the lesson remembers it. The registry says afterwards which
     lesson came from which incident, and who confirmed it.
     """
-    if not args.by:
+    if not (args.by or "").strip():
         die("a lesson is confirmed by a person — say who with --by")
 
     # The lesson may live in the cluster.
@@ -617,32 +717,22 @@ def lesson_approve(args: argparse.Namespace) -> int:
         lesson["approved_by"] = args.by
         lesson["approved_at"] = now()
         candidates.pop(index)
-        # The candidate list is written back: the lesson left it, and a
-        # lesson that is in both lists is a lesson that is counted twice.
-        write_jsonl(CANDIDATES, candidates)
-        append_jsonl(ENTRIES, lesson)
-
-        # The checklist of the machine grows by the items of the lesson.
-        checklist_path = RULES_DIR / "default.checklist.json"
-        checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+        # Validate all inputs before publishing any changes.
+        rules = read_jsonl(RULES)
+        if CHECKLIST.exists():
+            checklist = json.loads(CHECKLIST.read_text(encoding="utf-8"))
+        else:
+            checklist = {"name": "default", "version": 0, "items": []}
         for item in lesson.get("checklist", []):
             if item not in checklist["items"]:
                 checklist["items"].append(item)
         checklist["version"] = int(checklist.get("version", 1)) + 1
-        checklist_path.write_text(
-            json.dumps(checklist, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-        # The rules of the machine grow by the rules of the lesson.
-        #
-        # A rule that names a check of the project is a rule that the
-        # machine runs with every verdict: the lesson is applied, and not
-        # only written down.
-        script = lesson.get("script") or ""
         for rule in lesson.get("rules", []):
-            append_jsonl(RULES, {
-                "id": f"RULE-{len(read_jsonl(RULES)) + 1:03d}",
+            rules.append({
+                "id": next_id(rules, "RULE"),
                 "text": rule,
-                "script": script,
+                "script": lesson.get("script") or "",
                 "lesson_ref": lesson["id"],
                 "applies_to": lesson.get("applies_to", []),
                 "created_at": now(),
@@ -656,6 +746,10 @@ def lesson_approve(args: argparse.Namespace) -> int:
                     refs.append(lesson["id"])
                 incident["status"] = "resolved"
                 incident["resolved_at"] = now()
+        write_jsonl(ENTRIES, entries + [lesson])
+        write_jsonl(CANDIDATES, candidates)
+        replace_file(CHECKLIST, json.dumps(checklist, indent=2, ensure_ascii=False) + "\n")
+        write_jsonl(RULES, rules)
         write_jsonl(INCIDENTS, incidents)
 
         print(f"{lesson['id']} approved by {args.by}")
@@ -670,10 +764,11 @@ def lesson_approve(args: argparse.Namespace) -> int:
     return 1
 
 
+@registry_writer(CANDIDATES)
 def lesson_reject(args: argparse.Namespace) -> int:
-    if not args.by:
+    if not (args.by or "").strip():
         die("a lesson is refused by a person — say who with --by")
-    if not args.reason:
+    if not (args.reason or "").strip():
         die("a refused lesson says why — say it with --reason")
 
     candidates = read_jsonl(CANDIDATES)
@@ -685,9 +780,8 @@ def lesson_reject(args: argparse.Namespace) -> int:
         lesson["approved_by"] = args.by
         lesson["rejected_reason"] = args.reason
         lesson["approved_at"] = now()
-        candidates.pop(index)
+        candidates[index] = lesson
         write_jsonl(CANDIDATES, candidates)
-        append_jsonl(CANDIDATES, lesson)
         print(f"{lesson['id']} rejected by {args.by}")
         return 0
     die(f"no candidate {args.id}")
@@ -795,6 +889,7 @@ def build_parser() -> argparse.ArgumentParser:
     # the list of the last use.
     add.add_argument("--depends", nargs="*", action="extend")
     add.add_argument("--owner")
+    add.add_argument("--requirement", metavar="REQ-ID", help="link an approved requirement and its criteria")
     add.add_argument("--accept", nargs="*", action="extend")
     add.add_argument("--checks", nargs="*", action="extend")
     add.add_argument("--labels", nargs="*", action="extend")
@@ -1295,6 +1390,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError) as error:
+        die(str(error))
 
 

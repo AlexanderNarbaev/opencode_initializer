@@ -73,20 +73,22 @@ else
   fi
 fi
 
-# The pins of the images of the cluster.
-#
-# The images of the operator and of the agent are pinned by their
-# hashes in their files, and the digests are written with the name of
-# the image beside them, so that a reader knows which image the digest
-# belongs to.
-for file in "$PROJECT_DIR/operator/Dockerfile" "$PROJECT_DIR/operator/Dockerfile.agent"; do
-  [ -f "$file" ] || continue
-  if grep -qE '^FROM [a-z0-9./-]+@sha256:[0-9a-f]{64}' "$file"; then
-    ok "$(basename "$file"): the images are pinned by their hashes"
+# Check every build stage. A pinned builder cannot vouch for a mutable runtime.
+for file in operator/Dockerfile operator/Dockerfile.agent tests/integration/Dockerfile.parity; do
+  if stages="$(grep -iE '^[[:space:]]*FROM[[:space:]]+' "$PROJECT_DIR/$file")" &&
+      ! grep -ivqE '^[[:space:]]*FROM[[:space:]]+[a-z0-9./:_-]+@sha256:[0-9a-f]{64}([[:space:]]|$)' <<<"$stages"; then
+    ok "$file: every base image is pinned"
   else
-    fail "$(basename "$file"): the images are not pinned by their hashes"
+    fail "$file: missing or unpinned base image"
   fi
 done
+
+if grep -qE '^[[:space:]]*--image kindest/node:v[0-9.]+@sha256:[0-9a-f]{64}$' \
+    "$PROJECT_DIR/tests/ci/run_aipdlc_kind.sh"; then
+  ok "the kind node image is pinned"
+else
+  fail "the kind node image must be pinned"
+fi
 
 if [ "$fail_count" -gt 0 ]; then
   echo "image-pins: FAIL ($fail_count problem(s))"

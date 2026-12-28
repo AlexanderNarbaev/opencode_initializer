@@ -384,8 +384,13 @@ fi
 # ── 11. Verification ────────────────────────────────────────────────────────
 hdr "11. Verification"
 if have opencode || [ -x "$HOME_DIR/.opencode/bin/opencode" ]; then
-  ver=$("$HOME_DIR/.opencode/bin/opencode" --version 2>/dev/null || opencode --version 2>/dev/null)
-  ok "opencode ${ver:-present}"
+  # Even --version initializes OpenCode state. Inspection must be read-only.
+  if $CHECK_ONLY || $DRY_RUN; then
+    ok "opencode present"
+  else
+    ver=$("$HOME_DIR/.opencode/bin/opencode" --version 2>/dev/null || opencode --version 2>/dev/null)
+    ok "opencode ${ver:-present}"
+  fi
 else
   miss "opencode binary not found"
 fi

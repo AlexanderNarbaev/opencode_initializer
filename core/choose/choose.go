@@ -134,7 +134,7 @@ func Choose(ways []Way, scores []Score, riskBound int) Decision {
 	eligible := make([]Score, 0, len(scores))
 	for _, score := range scores {
 		decision.Considered = append(decision.Considered, score.WayRef)
-		if riskBound > 0 && score.Risk > riskBound {
+		if _, known := byID[score.WayRef]; !known || score.Risk < 0 || score.Risk > riskBound || score.Accepted <= 0 || score.Accepted > score.Tried || score.Money < 0 || score.Seconds < 0 {
 			continue
 		}
 		if score.Tried == 0 {
@@ -175,7 +175,7 @@ func Choose(ways []Way, scores []Score, riskBound int) Decision {
 		if sorted[i].Cost() != sorted[j].Cost() {
 			return sorted[i].Cost() < sorted[j].Cost()
 		}
-		return sorted[i].Seconds < sorted[j].Seconds
+		return sorted[i].Duration() < sorted[j].Duration()
 	})
 
 	best := sorted[0]
@@ -199,6 +199,8 @@ func Choose(ways []Way, scores []Score, riskBound int) Decision {
 		decision.Reason = fmt.Sprintf(
 			"both ways were accepted equally often, and %s cost %.4f against %.4f for one accepted outcome",
 			nameOf(byID, best.WayRef), best.Cost(), second.Cost())
+	case best.Duration() < second.Duration():
+		decision.Reason = fmt.Sprintf("same acceptance and cost, %.2f versus %.2f seconds per accepted outcome", best.Duration(), second.Duration())
 	default:
 		decision.Reason = "the ways are the same"
 	}
@@ -243,4 +245,12 @@ func nameOf(ways map[string]Way, id string) string {
 		return way.Name
 	}
 	return id
+}
+
+// Duration includes time spent on rework, normalized per accepted outcome.
+func (s Score) Duration() float64 {
+	if s.Accepted == 0 {
+		return 0
+	}
+	return float64(s.Seconds) / float64(s.Accepted)
 }

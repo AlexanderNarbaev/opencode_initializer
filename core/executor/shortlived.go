@@ -1,102 +1,148 @@
 package executor
 
 import (
-	"fmt"
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"io"
+	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 )
 
-// The keys of the machine are long-lived, and the key of a run is not.
-//
-// The key of a provider lives in the store of the credentials of the
-// person, and it lives there as long as the person. The key of a **run**
-// is another thing: it lives as long as the run, and it is good for one
-// route and for nothing else.
-//
-// The short-lived key is written into the work place of the attempt, in
-// a file that only the run may read, and the file is removed when the
-// run ends — whether the run succeeded or not.
-//
-// The agent gets the **path** of the file and not the key itself: a key
-// that is in the environment of the agent is a key that every process of
-// the agent may read, and a process of the agent is a thing that the
-// machine does not control.
-type ShortLivedKey struct {
-	// Name is the name of the variable that the agent expects.
-	Name string
+const sessionTTL = 15 * time.Minute
 
-	// Path is where the key is written.
-	Path string
-
-	// value is the key itself. It is not written anywhere else and it
-	// is not printed.
-	value string
+// The trusted issuer keeps the actual short-lived credential. The only
+// capability mounted into the sandbox is its per-attempt Unix socket. The
+// issuer must enforce the route, model, expiry and aggregate spend at source.
+type scope struct {
+	Version    int     `json:"version"`
+	RunID      string  `json:"run_id"`
+	Nonce      string  `json:"nonce"`
+	Route      string  `json:"route"`
+	Model      string  `json:"model"`
+	MaxCostUSD float64 `json:"max_cost_usd"`
+	ExpiresAt  string  `json:"expires_at"`
+	Socket     string  `json:"socket"`
 }
 
-// WriteShortLivedKey writes the key of the run into the work place.
-//
-// The file is written with the rights of the person alone: the work
-// place is the place of the attempt, and the attempt belongs to the
-// person of the machine.
-func WriteShortLivedKey(workspace, name, value string) (*ShortLivedKey, error) {
-	if value == "" {
-		return nil, fmt.Errorf("the key of the route is empty: the run cannot call the provider")
-	}
-
-	directory := filepath.Join(workspace, ".aipdlc")
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return nil, fmt.Errorf("the place of the key cannot be made: %w", err)
-	}
-
-	path := filepath.Join(directory, "key")
-	if err := os.WriteFile(path, []byte(value), 0o600); err != nil {
-		return nil, fmt.Errorf("the key of the run cannot be written: %w", err)
-	}
-
-	return &ShortLivedKey{
-		Name:  name,
-		Path:  path,
-		value: value,
-	}, nil
+type session struct {
+	ctx    context.Context
+	socket string
+	close  func()
 }
 
-// RemoveShortLivedKey takes the key of the run away.
-//
-// The key is removed when the run ends — and it is removed even when
-// the run failed: a run that failed may have left a trace of the key in
-// the tree, and the key that is left in the tree is a key that is not
-// short-lived.
-func (k *ShortLivedKey) RemoveShortLivedKey() {
-	if k == nil || k.Path == "" {
-		return
+func (e *LocalExecutor) startSession(parent context.Context, r Request, id string) (*session, error) {
+	deadline, ok := parent.Deadline()
+	if !ok || time.Until(deadline) <= 0 || time.Until(deadline) > sessionTTL ||
+		strings.TrimSpace(e.Route) == "" || strings.TrimSpace(r.Model) == "" ||
+		r.MaxCostUSD <= 0 || math.IsNaN(r.MaxCostUSD) || math.IsInf(r.MaxCostUSD, 0) ||
+		!filepath.IsAbs(e.Broker) {
+		return nil, errors.New("network requires a trusted broker, route, model, finite positive budget and short TTL")
 	}
-	_ = os.Remove(k.Path)
-}
-
-// Environment says what the agent gets instead of the key.
-//
-// The agent gets the path of the file and not the key: a key that is in
-// the environment is a key that every process of the agent may read.
-func (k *ShortLivedKey) Environment() []string {
-	if k == nil || k.Path == "" {
-		return nil
+	if provider := providerOfModel(r.Model); provider != "" && provider != e.Route {
+		return nil, errors.New("model provider does not match the requested route")
 	}
-	return []string{
-		k.Name + "_FILE=" + k.Path,
-		"AIPDLC_KEY_FILE=" + k.Path,
-	}
-}
-
-// ReadShortLivedKey reads the key of the run out of its file.
-//
-// The harness of the machine reads the key from the file that the run
-// wrote, and the key is in the environment of the harness for the length
-// of the run only.
-func ReadShortLivedKey(path string) (string, error) {
-	raw, err := os.ReadFile(path)
+	// The issuer executes outside the sandbox, so a project-controlled path
+	// must never be usable as the issuer, including through a symbolic link.
+	broker, err := filepath.EvalSymlinks(e.Broker)
 	if err != nil {
-		return "", fmt.Errorf("the key of the run cannot be read: %w", err)
+		return nil, errors.New("trusted broker unavailable")
 	}
-	return strings.TrimSpace(string(raw)), nil
+	project, err := filepath.Abs(r.Root)
+	if err != nil {
+		return nil, err
+	}
+	project, err = filepath.EvalSymlinks(project)
+	if err != nil {
+		return nil, err
+	}
+	rel, err := filepath.Rel(project, broker)
+	if err != nil || filepath.IsLocal(rel) {
+		return nil, errors.New("the broker must live outside the project")
+	}
+	info, err := os.Stat(broker)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0022 != 0 {
+		return nil, errors.New("broker must be a protected regular executable")
+	}
+	dir, err := os.MkdirTemp("/tmp", "aipdlc-session-")
+	if err != nil {
+		return nil, err
+	}
+	request := scope{
+		Version: 1, RunID: id, Nonce: rand.Text(), Route: e.Route, Model: r.Model, MaxCostUSD: r.MaxCostUSD,
+		ExpiresAt: deadline.UTC().Format(time.RFC3339Nano), Socket: filepath.Join(dir, "provider.sock"),
+	}
+	payload, err := json.Marshal(request)
+	if err != nil {
+		_ = os.Remove(dir)
+		return nil, errors.New("invalid session request")
+	}
+	ctx, cancel := context.WithCancelCause(parent)
+	cmd := exec.CommandContext(ctx, broker)
+	cmd.Dir = dir
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C.UTF-8"}
+	cmd.Stdin = bytes.NewReader(append(payload, '\n'))
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = time.Second
+	stdout, err := cmd.StdoutPipe()
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		cancel(nil)
+		_ = os.RemoveAll(dir)
+		return nil, errors.New("provider broker could not start")
+	}
+	// Do not include broker stderr, response bytes or parser errors in the run log.
+	done := make(chan struct{})
+	closeSession := func() {
+		cancel(nil)
+		_ = stdout.Close()
+		<-done
+		_ = os.RemoveAll(dir)
+	}
+	ready := make(chan bool, 1)
+	go func() {
+		defer close(done)
+		reader := bufio.NewReaderSize(stdout, 8192)
+		line, readErr := reader.ReadSlice('\n')
+		var reply struct {
+			scope
+			Scoped bool `json:"scoped"`
+		}
+		decoder := json.NewDecoder(bytes.NewReader(line))
+		decoder.DisallowUnknownFields()
+		valid := readErr == nil && decoder.Decode(&reply) == nil && decoder.Decode(new(any)) == io.EOF &&
+			reply.Scoped && reply.scope == request
+		ready <- valid
+		if valid {
+			_, _ = io.Copy(io.Discard, reader)
+		}
+		_ = cmd.Wait()
+		cancel(errors.New("provider session terminated"))
+	}()
+	select {
+	case ok := <-ready:
+		info, err := os.Lstat(request.Socket)
+		if !ok || err != nil || info.Mode()&os.ModeSocket == 0 || ctx.Err() != nil {
+			closeSession()
+			return nil, errors.New("provider did not issue the requested scoped session")
+		}
+	case <-ctx.Done():
+		closeSession()
+		return nil, context.Cause(ctx)
+	case <-time.After(10 * time.Second):
+		closeSession()
+		return nil, errors.New("provider broker did not confirm the session in time")
+	}
+	return &session{ctx: ctx, socket: request.Socket, close: closeSession}, nil
 }

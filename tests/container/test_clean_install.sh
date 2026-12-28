@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# TEST_TIMEOUT=900
 # ============================================================================
 # tests/container/test_clean_install.sh — the installer works from a clean
 # machine.
@@ -69,7 +70,7 @@ fi
 # ── The image: a machine with a shell and a package manager, and nothing
 #    else. Not the project's image - that one carries the toolchains, and
 #    it would hide exactly the thing being tested.
-CONTAINER="opencode-init-clean-test"
+CONTAINER="opencode-init-clean-test-$$"
 IMAGE="debian:bookworm-slim"
 
 echo "=== Clean-machine install ==="
@@ -86,6 +87,7 @@ docker pull -q "$IMAGE" >/dev/null 2>&1 || true
 # container that cannot start returns nothing, which looks exactly like a
 # machine where nothing is installed.
 _run_number=0
+export SKIP_MIRROR_RESOLVE=true
 
 run_in_container() {
   _run_number=$((_run_number + 1))
@@ -97,6 +99,7 @@ run_in_container() {
     ${NETWORK:+"$NETWORK"} \
     -v "$PROJECT_DIR:/src:ro" \
     -e HOME=/root \
+    -e SKIP_MIRROR_RESOLVE=true \
     -e DEBIAN_FRONTEND=noninteractive \
     "$IMAGE" \
     bash -c "$1" 2>&1
@@ -220,13 +223,14 @@ SECOND="$(run_in_container '
   apt-get update -qq >/dev/null 2>&1
   apt-get install -y -qq --no-install-recommends ca-certificates curl git jq >/dev/null 2>&1
   cd /src && bash setup.sh --fix-config >/dev/null 2>&1
+  test -s /root/.config/opencode/opencode.json || exit 1
   first=$(sha256sum /root/.config/opencode/opencode.json | cut -d" " -f1)
-  bash setup.sh --fix-config >/dev/null 2>&1
+  bash setup.sh --fix-config >/dev/null 2>&1 || exit 1
   second=$(sha256sum /root/.config/opencode/opencode.json | cut -d" " -f1)
-  if [ "$first" = "$second" ]; then echo "same"; else echo "different"; fi
+  if [ -n "$first" ] && [ "$first" = "$second" ]; then echo "same"; else echo "different"; fi
 ')"
 
-if grep -q 'same' <<< "$SECOND"; then
+if grep -qx 'same' <<< "$SECOND"; then
   pass "the second run produces the same configuration"
 else
   fail "the second run changed the configuration"

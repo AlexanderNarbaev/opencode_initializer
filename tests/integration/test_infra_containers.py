@@ -5,14 +5,16 @@ Tests PostgreSQL, Redis, and Qdrant containers.
 """
 import pytest
 import subprocess
-import time
-import json
 from pathlib import Path
 
 # Try to import testcontainers, skip if not available
 try:
-    from testcontainers.postgres import PostgresContainer
-    from testcontainers.redis import RedisContainer
+    try:
+        from testcontainers.community.postgres import PostgresContainer
+        from testcontainers.community.redis import RedisContainer
+    except ImportError:
+        from testcontainers.postgres import PostgresContainer
+        from testcontainers.redis import RedisContainer
     HAS_TESTCONTAINERS = True
 except ImportError:
     HAS_TESTCONTAINERS = False
@@ -31,12 +33,12 @@ class TestPostgresContainer:
     def test_postgres_starts(self):
         """Test that PostgreSQL container starts successfully."""
         with PostgresContainer("postgres:17-alpine") as postgres:
-            assert postgres.get_connection_url()
+            assert postgres.get_connection_url(driver=None)
             
     def test_postgres_accepts_connections(self):
         """Test that PostgreSQL accepts connections."""
         with PostgresContainer("postgres:17-alpine") as postgres:
-            url = postgres.get_connection_url()
+            url = postgres.get_connection_url(driver=None)
             # Simple connection test
             result = subprocess.run(
                 ["psql", url, "-c", "SELECT 1"],
@@ -48,7 +50,7 @@ class TestPostgresContainer:
     def test_postgres_creates_database(self):
         """Test that PostgreSQL creates the database."""
         with PostgresContainer("postgres:17-alpine") as postgres:
-            url = postgres.get_connection_url()
+            url = postgres.get_connection_url(driver=None)
             result = subprocess.run(
                 ["psql", url, "-c", "SELECT current_database()"],
                 capture_output=True,
@@ -57,18 +59,25 @@ class TestPostgresContainer:
             assert result.returncode == 0
 
 
+def redis_url(redis):
+    host = redis.get_container_host_ip()
+    return f"redis://{host}:{redis.get_exposed_port(6379)}/0"
+
+
 class TestRedisContainer:
     """Test Redis container integration."""
     
     def test_redis_starts(self):
         """Test that Redis container starts successfully."""
         with RedisContainer("redis:7-alpine") as redis:
-            assert redis.get_connection_url()
+            assert subprocess.check_output(
+                ["redis-cli", "-u", redis_url(redis), "ping"], text=True
+            ).strip() == "PONG"
             
     def test_redis_accepts_connections(self):
         """Test that Redis accepts connections."""
         with RedisContainer("redis:7-alpine") as redis:
-            url = redis.get_connection_url()
+            url = redis_url(redis)
             result = subprocess.run(
                 ["redis-cli", "-u", url, "ping"],
                 capture_output=True,
@@ -79,7 +88,7 @@ class TestRedisContainer:
     def test_redis_stores_data(self):
         """Test that Redis can store and retrieve data."""
         with RedisContainer("redis:7-alpine") as redis:
-            url = redis.get_connection_url()
+            url = redis_url(redis)
             # Set a value
             subprocess.run(
                 ["redis-cli", "-u", url, "set", "test", "value"],
@@ -99,31 +108,19 @@ class TestQdrantContainer:
     
     def test_qdrant_starts(self):
         """Test that Qdrant container starts successfully."""
-        # Qdrant doesn't have a testcontainer, so we use docker directly
-        result = subprocess.run(
-            ["docker", "run", "-d", "--name", "test-qdrant", 
-             "-p", "16333:6333", "qdrant/qdrant:latest"],
-            capture_output=True,
-            text=True
-        )
-        assert result.returncode == 0
-        
-        # Wait for Qdrant to start
-        time.sleep(5)
-        
-        # Check health
-        result = subprocess.run(
-            ["curl", "-s", "http://localhost:16333/healthz"],
-            capture_output=True,
-            text=True
-        )
-        assert result.returncode == 0
-        
-        # Cleanup
-        subprocess.run(
-            ["docker", "rm", "-f", "test-qdrant"],
-            capture_output=True
-        )
+        cid = subprocess.check_output(
+            ["docker", "run", "--rm", "-d", "-p", "127.0.0.1::6333", "qdrant/qdrant:latest"],
+            text=True,
+        ).strip()
+        try:
+            address = subprocess.check_output(["docker", "port", cid, "6333/tcp"], text=True).strip()
+            subprocess.run(
+                ["curl", "-fsS", "--retry", "10", "--retry-delay", "1",
+                 "--retry-all-errors", f"http://{address}/healthz"],
+                check=True, capture_output=True, timeout=30,
+            )
+        finally:
+            subprocess.run(["docker", "rm", "-f", cid], check=True, capture_output=True)
 
 
 class TestContainerIntegration:

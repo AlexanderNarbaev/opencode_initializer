@@ -60,7 +60,7 @@ context of one model or one person.
 A very good answer from a strong model is not yet the right solution, safe
 to develop for years. Closing that gap is the job of this project.
 
-## The whole cycle, and where we are in it
+## The engineering cycle
 
 ```
         intent ──► plan ──► build ──► verify ──► release ──► run ──► operate
@@ -75,22 +75,18 @@ to develop for years. Closing that gap is the job of this project.
 | **plan** | the order, the walls, the forecast | **works** — priority is the order, dependencies are the walls, the forecast is the median of the history of both places |
 | **build** | the agent does the work | **works** — local executor and the operator of the cluster, one protocol, one registry |
 | **verify** | the checks of the project decide, not the model | **works** — the verdict is the answer of the gates; a skipped check says nothing |
-| **release** | the work leaves the place where it was made | **missing** — the system does not put what it built anywhere |
-| **run** | the software is running | **missing** — the system knows nothing about the software it made |
-| **operate** | the software is watched; failures become incidents | **missing** — nothing watches what was released |
-| **learning** | an incident becomes a confirmed lesson, and the lesson becomes a rule | **works** — incident → candidate lesson → a person confirms → the checklist and the rules grow; proven live in a cluster |
+| **release** | attest an artifact and retain a rollback path | human release decision |
+| **run** | record what was deployed | depends on the deployment integration |
+| **operate** | compare an observation with its expectation | a degradation can open a release-linked incident |
+| **learn** | propose, review and adopt a lesson | only a confirmed lesson changes rules |
 
-Five of eight phases work. The three that are missing are the three that
-turn "a system that writes code" into "a system of software development":
-**release, run, operate**. They are also the three that the market calls
-the *operate phase of the agentic SDLC* — detection, triage, response,
-learning after the code is in production.
+External services own deployment and continuous observation. The project
+registry records their evidence and the decisions it supports.
 
-## Why the missing three are the hard ones
+## Release, operation and feedback
 
-The five that work are a **build system for agents**. The three that are
-missing are what the industry is actually competing on, and they are hard
-for reasons that are not about code:
+Release, runtime observation and incident handling require agreements
+with the organization that runs the software.
 
 1. **Release** needs a place to put things. Our system runs in a cluster
    it does not own and on a machine it does not control. The release
@@ -184,14 +180,15 @@ places.
 | C2 | The order, the walls and the forecast are visible for every task | `aipdlc plan`, the card of the panel | **holds** |
 | C3 | A change of the priority re-plans at once | the test of the planner | **holds** |
 | C4 | An incident becomes a confirmed lesson, and the lesson becomes a check that runs | the test of the cycle of the lesson | **holds** |
-| C5 | The system releases what it built, and names the release | **new** — the contract of the release | missing |
-| C6 | The system watches what it released, and opens an incident when it degrades | **new** — the contract of the watch | missing |
-| C7 | The incident names the release it came from | **new** | missing |
-| C8 | The system develops itself | **new** — the tasks of this repository are in its own registry | missing |
-| C9 | The parity runs on every push | the cluster in CI | missing |
-| C10 | Every part of the system is observed, and an alarm says what is wrong | the rules of the alarms | missing |
+| C5 | A release names the artifact | digest, attestation and rollback tests | external rollout unverified |
+| C6 | An observation can open an incident | watch tests | continuous monitoring depends on integration |
+| C7 | The incident names the release | registry references | local checks |
+| C8 | The system develops itself | project tasks, verdicts and execution proof | local checks |
+| C9 | The parity job runs on pushes | required kind test in the test workflow | inspect the run for the target commit |
+| C10 | An alarm can create work | alarm rules and registry | coverage depends on integration |
 
-C1–C4 are closed. C5–C10 are the waves below.
+The [requirements](../requirements/aipdlc-requirements.md) give the full
+criterion list. The registry records human decisions separately from test results.
 
 ## The waves
 
@@ -515,3 +512,18 @@ is not done.
 
 The plan lives in the registry: `knowledge/tasks.jsonl` holds the tasks of
 the waves, and `aipdlc plan` prints them in the order they are taken.
+
+## Executable wave registry
+
+The CLI reads priorities and decisions from `knowledge/tasks.jsonl`. The execution specification describes the [acceptance checks](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-execution.en.md).
+
+| Wave | Tasks |
+|---|---|
+| W0 | T-W0-001, T-W0-002, T-W0-003, T-W0-004, T-W0-005 |
+| W1 | T-W1-001, T-W1-002, T-W1-003, T-W1-004, T-W1-005 |
+| W2 | T-W2-001, T-W2-002, T-W2-003, T-W2-004, T-W2-005, T-W2-006 |
+| W3 | T-W3-001, T-W3-002, T-W3-003, T-W3-004, T-W3-005 |
+| W4 | T-W4-001, T-W4-002, T-W4-003, T-W4-004, T-W4-005 |
+| W5 | T-W5-001, T-W5-002, T-W5-003 |
+| W6 | T-W6-001, T-W6-002, T-W6-003, T-W6-004 |
+| W7 | T-W7-001, T-W7-002, T-W7-003 |

@@ -107,10 +107,7 @@ mkdir -p "$(dirname "$SECRETS_FILE")"
 
 cleanup() {
   local exit_code=$?
-  rm -f /tmp/docker-install.*.sh /tmp/uv-install.*.sh /tmp/bun-install.*.sh \
-    /tmp/sdkman-install.sh /tmp/superpowers.* /tmp/dotnet-install.*.sh \
-    /tmp/rustup-init.*.sh /tmp/opencode-install.sh /tmp/ollama-install.sh 2>/dev/null
-  npm config set strict-ssl true 2>/dev/null || true
+  # Installers own their temporary files. Globs here also match other runs.
   if [ $exit_code -ne 0 ] && [ "${MODE:-}" != "health" ]; then
     warn "Script exited with code $exit_code at $(date +%H:%M:%S)"
     warn "Log: ${SETUP_LOG:-not started}"

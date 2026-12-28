@@ -128,7 +128,7 @@ out="$("$CORE" requirement add "Отчёт за неделю, а не за де�
         --description "Клиент попросил неделю" \
         --by "человек машины" \
         --criterion "в отчёте есть неделя" \
-        --check "scripts/green.sh" 2>&1)"
+        --check "scripts/green.sh" --expected "the check is green" 2>&1)"
 
 if grep -q 'REQ-001' <<< "$out"; then
   pass "the requirement is written down"
@@ -160,7 +160,7 @@ import sys
 root = pathlib.Path(sys.argv[1])
 criterion = {
     "id": "AC-001", "text": "в отчёте есть неделя",
-    "check": "scripts/green.sh", "required": True, "status": "pending",
+    "check": "scripts/green.sh", "expected": "the check is green", "required": True, "status": "pending",
 }
 task = {
     "id": "T-CYC-001", "title": "Сделать отчёт за неделю",
@@ -370,7 +370,7 @@ fi
 # The work leaves the machine as a pull request: a body that says what
 # was done, how it was checked, what the evidence is, and who accepted
 # it.
-out="$("$CORE" pr --task T-CYC-001 2>&1)"
+out="$("$CORE" pr --commit=false --task T-CYC-001 2>&1)"
 
 if grep -q 'PR-T-CYC-001' <<< "$out"; then
   pass "the pull request of the work is made"
@@ -455,12 +455,12 @@ verdict = {
     "id": "V-T-CYC-002", "run_ref": "R-T-CYC-002", "status": "fail",
     "decided_at": "2026-12-27T00:00:00Z", "decided_by": "machine",
 }
-(root / "knowledge" / "verdicts.jsonl").write_text(
-    json.dumps(verdict, ensure_ascii=False) + "\n", encoding="utf-8")
+with (root / "knowledge" / "verdicts.jsonl").open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(verdict, ensure_ascii=False) + "\n")
 PYTASK
 
 out="$("$CORE" approve --task T-CYC-002 --by "человек машины" 2>&1)"
-if grep -q 'not proved' <<< "$out"; then
+if grep -q 'not awaiting approval' <<< "$out"; then
   pass "the work that nobody proved cannot be approved"
 else
   fail "the work that nobody proved can be approved: $out"
@@ -484,7 +484,7 @@ requirement = {
     "id": "REQ-002", "title": "Требование без подписи",
     "priority": 30, "status": "proposed",
     "criteria": [{"id": "AC-002", "text": "не подписано",
-                  "check": "scripts/green.sh", "required": True,
+                  "check": "scripts/green.sh", "expected": "the check is green", "required": True,
                   "status": "pending"}],
 }
 with (root / "knowledge" / "requirements.jsonl").open("a", encoding="utf-8") as handle:
@@ -499,7 +499,7 @@ with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
 PYTASK
 
 out="$("$CORE" cycle --task T-CYC-003 --route the-provider 2>&1)"
-if grep -q 'nobody approved' <<< "$out"; then
+if grep -q 'needs approval' <<< "$out"; then
   pass "the requirement that nobody approved is not worked on"
 else
   fail "the requirement that nobody approved is worked on: $out"
@@ -530,7 +530,7 @@ out="$("$CORE" cycle --task T-CYC-004 --route the-provider 2>&1)"
 # The criterion that names no check is unverified, and the work with it
 # does not wait for a person: the person is asked about the work of the
 # organization, and the criterion of the work is still not proved.
-if grep -qE 'unverified|awaiting_approval' <<< "$out"; then
+if grep -qE 'unverified' <<< "$out"; then
   pass "the criterion without a check is not proved"
 else
   fail "the criterion without a check is proved: $out"
@@ -553,7 +553,7 @@ with (root / "knowledge" / "tasks.jsonl").open("a", encoding="utf-8") as handle:
 PYTASK
 
 out="$("$CORE" cycle --task T-CYC-005 --route the-provider 2>&1)"
-if grep -qE 'policy of the rights refused|rule of the organization' <<< "$out"; then
+if grep -qE 'policy refused execution|rule of the organization' <<< "$out"; then
   pass "the work that touches the production waits for a person"
 else
   fail "the work that touches the production does not wait for a person: $out"
@@ -579,7 +579,7 @@ cat > "$TREE/src/data/forges.json" <<'FORGES'
 }
 FORGES
 
-out="$("$CORE" pr --task T-CYC-001 2>&1)"
+out="$("$CORE" pr --commit=false --task T-CYC-001 2>&1)"
 if grep -q 'opened by hand' <<< "$out"; then
   pass "the machine with no forge says that the pull request is opened by hand"
 else
@@ -602,7 +602,7 @@ cat > "$TREE/src/data/forges.json" <<'FORGES'
 }
 FORGES
 
-out="$("$CORE" pr --task T-CYC-001 2>&1)"
+out="$("$CORE" pr --commit=false --task T-CYC-001 2>&1)"
 if grep -q 'forge.example/pull/1' <<< "$out"; then
   pass "the forge of the organization opens the pull request"
 else

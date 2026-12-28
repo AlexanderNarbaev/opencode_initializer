@@ -30,6 +30,13 @@ fail() { echo "  FAIL: $1" >&2; FAIL=$((FAIL + 1)); }
 # network eight times, and a check that has to answer the network is a
 # check that waits for the network.
 export SKIP_MIRROR_RESOLVE=true
+wizard_home="$(mktemp -d)"
+trap 'rm -rf "$wizard_home"' EXIT
+export HOME="$wizard_home" WIZARD_PLAN_ONLY=true
+while IFS= read -r name; do
+  case "$name" in *_API_KEY|*_TOKEN_PLAN_KEY) unset "$name" ;; esac
+done < <(compgen -e)
+export SECRETS_FILE="$HOME/secrets.env" SETUP_CONF="$HOME/setup.conf"
 
 echo "=== The wizard is driven by the registry ==="
 
@@ -118,7 +125,7 @@ for _run in 1 2 3; do
   SECRETS_FILE="$secrets" timeout 300 bash -c '
     printf "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" \
       | SECRETS_FILE="$1" WIZARD_PLAN_ONLY=true bash "$2" --interactive >/dev/null 2>&1
-  ' _ "$secrets" "$PROJECT_DIR/setup.sh" || true
+  ' _ "$secrets" "$PROJECT_DIR/setup.sh" || fail "wizard preview failed"
 done
 
 after="$(wc -c < "$secrets" | tr -d ' ')"
@@ -159,8 +166,8 @@ open(sys.argv[1], 'w').write('MINIMAX_API_KEY=' + key + '\n')
 before2="$(wc -c < "$secrets2" | tr -d ' ')"
 SECRETS_FILE="$secrets2" timeout 300 bash -c '
   printf "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" \
-    | SECRETS_FILE="$1" bash "$2" --interactive >/dev/null 2>&1
-' _ "$secrets2" "$PROJECT_DIR/setup.sh" || true
+    | SECRETS_FILE="$1" WIZARD_PLAN_ONLY=true bash "$2" --interactive >/dev/null 2>&1
+' _ "$secrets2" "$PROJECT_DIR/setup.sh" || fail "the long key preview must exit successfully"
 after2="$(wc -c < "$secrets2" | tr -d ' ')"
 
 if [ "$before2" = "$after2" ]; then
@@ -192,7 +199,7 @@ printf 'MINIMAX_API_KEY=test-key-value\nDEEPSEEK_API_KEY=second-key\n' > "$secre
 SECRETS_FILE="$secrets3" timeout 300 bash -c '
   printf "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" \
     | SECRETS_FILE="$1" WIZARD_PLAN_ONLY=true bash "$2" --interactive >/dev/null 2>&1
-' _ "$secrets3" "$PROJECT_DIR/setup.sh" || true
+' _ "$secrets3" "$PROJECT_DIR/setup.sh" || fail "wizard preview failed"
 
 if grep -q '^MINIMAX_API_KEY=test-key-value$' "$secrets3"; then
   pass "the key that is on the machine is still there"
@@ -217,10 +224,11 @@ import sys
 open(sys.argv[1], 'w').write('MINIMAX_API_KEY=' + 'x' * 9000 + '\n')
 " "$secrets4"
 
+cp "$secrets4" "$sandbox4/before"
 SECRETS_FILE="$secrets4" timeout 300 bash -c '
   printf "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" \
     | SECRETS_FILE="$1" WIZARD_PLAN_ONLY=true bash "$2" --interactive >/dev/null 2>&1
-' _ "$secrets4" "$PROJECT_DIR/setup.sh" || true
+' _ "$secrets4" "$PROJECT_DIR/setup.sh" || fail "wizard preview failed"
 
 if [ -s "$secrets4" ]; then
   pass "the file of a long value is not emptied"
@@ -228,7 +236,7 @@ else
   fail "the file of a long value is not emptied"
 fi
 
-if [ "$(wc -c < "$secrets4" | tr -d ' ')" = "$(wc -c < "$secrets4" | tr -d ' ')" ] \
+if cmp -s "$secrets4" "$sandbox4/before" \
    && [ "$(grep -c 'MINIMAX_API_KEY' "$secrets4")" -ge 1 ]; then
   pass "the line of the long value is still there"
 else

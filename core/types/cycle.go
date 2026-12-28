@@ -134,6 +134,8 @@ type Evidence struct {
 // person alone can do. Until the approval exists, the result is not the
 // result of the requirement.
 type Approval struct {
+	RunRef     string `json:"run_ref,omitempty"`
+	VerdictRef string `json:"verdict_ref,omitempty"`
 	// Version is the version of the contract of this record.
 	//
 	// The version changes when the shape changes, and a record that

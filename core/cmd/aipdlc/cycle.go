@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"opencode-initializer/core/cycle"
@@ -37,7 +39,12 @@ func runCycle(args []string) int {
 		"the work happens in a workspace of its own, and the tree of the project is not touched")
 	dryRun := flags.Bool("dry-run", false, "say what would be done, and do nothing")
 	asJSON := flags.Bool("json", false, "print the result as JSON")
+	network := flags.Bool("network", false, "allow an owner-configured provider broker")
+	way := flags.String("way", "", "explicit owner-configured way")
 	flags.Parse(args)
+	if !*isolated || *timeout <= 0 {
+		return failCycle(fmt.Errorf("a positive timeout and isolated workspace are required"))
+	}
 
 	if *taskID == "" {
 		fmt.Fprintln(os.Stderr, "aipdlc: say which task the cycle is for with --task")
@@ -63,237 +70,125 @@ func runCycle(args []string) int {
 		return 1
 	}
 
-	// The requirement the task carries.
-	//
-	// The task says how the work is done, and the requirement says why.
-	// The criteria of the requirement are proved by the work of the
-	// task, and the requirement is what the work is for.
-	var requirement *types.Requirement
-	if task.RequirementRef != "" {
-		requirements, err := s.Requirements()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the requirements cannot be read: %v\n", err)
-			return 1
-		}
-		for i := range requirements {
-			if requirements[i].ID == task.RequirementRef {
-				requirement = &requirements[i]
-				break
-			}
-		}
-		if requirement == nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: no requirement %s\n", task.RequirementRef)
-			return 1
-		}
-		if requirement.Status != "approved" && requirement.Status != "in_progress" {
-			fmt.Fprintf(os.Stderr,
-				"aipdlc: the requirement %s is %s — the machine does not work on a requirement that nobody approved\n",
-				requirement.ID, requirement.Status)
-			return 1
+	for _, dep := range task.DependsOn {
+		if !slices.ContainsFunc(tasks, func(t types.Task) bool { return t.ID == dep && t.Status == "done" }) {
+			return failCycle(fmt.Errorf("waiting for %s", dep))
 		}
 	}
-
-	if *dryRun {
-		fmt.Printf("the task %s would go through the cycle\n", task.ID)
-		fmt.Printf("  %s\n", task.Title)
-		return 0
-	}
-
-	// The attempt has its own identity.
-	//
-	// The second attempt of a task is not the first attempt again: the
-	// attempts of a task are told apart by their identity, and the
-	// evidence of each of them belongs to it.
-	attempt := nextAttempt(tasks, task.ID)
-
-	local := executor.NewLocalExecutor()
-	local.Route = *route
-
-	// The run of the attempt is written down before the work begins.
-	//
-	// The machine that was stopped in the middle of a task must say that
-	// the work was started and never finished — and not that it was
-	// never started at all. The place of the attempt is written down
-	// with it, so that the person of the machine can stop the work and
-	// find it afterwards.
-	attemptRun := types.Run{
-		ID:          executor.AttemptID(task.ID, attempt),
-		TaskRef:     task.ID,
-		Attempt:     attempt,
-		Executor:    "local",
-		Agent:       task.Owner,
-		Status:      "running",
-		StartedAt:   types.Now(),
-		Environment: *environment,
-	}
-	local.OnStart = func(workspace string) {
-		attemptRun.Workspace = workspace
-		if err := writeRun(s, attemptRun); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the run cannot be written: %v\n", err)
-		}
-	}
-
-	result, err := local.Run(executor.Request{
-		Task:        *task,
-		Root:        s.Root,
-		Timeout:     time.Duration(*timeout) * time.Second,
-		Environment: *environment,
-		Attempt:     attempt,
-		Isolated:    *isolated,
-	})
+	requirement, err := requirementFor(s, *task)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the run failed: %v\n", err)
+		return failCycle(err)
 	}
-
-	// The change the work made is said before the checks run.
-	//
-	// The change is the evidence of the work, and the files come back
-	// into the tree of the project only when the checks say that the
-	// work is good. The diff is written down now, and the copy happens
-	// after the verdict.
-	var delivery *executor.Delivery
-	if result.Run.Workspace != "" {
-		found, err := executor.Deliver(result.Run.Workspace, s.Root, false)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the change cannot be said: %v\n", err)
-		} else {
-			delivery = &found
-		}
+	if requirement != nil && ((requirement.Status != "approved" && requirement.Status != "in_progress") || len(requirement.Criteria) == 0 || requirement.ApprovedBy == "") {
+		return failCycle(fmt.Errorf("requirement %s needs approval and runnable criteria", requirement.ID))
 	}
-
-	// The rights of the machine.
-	//
-	// The rights are what the person of the machine wrote, and they
-	// outrank the matrix of the core: the matrix is the default of the
-	// machine, and the rights are the rule of the people who own it.
 	rights, err := readRights(s.Root)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the rights cannot be read: %v\n", err)
+		return failCycle(err)
 	}
-
-	// The cycle runs the checks and collects the evidence.
-	outcome, err := cycle.Run(cycle.Request{
-		Task:        *task,
-		Requirement: requirement,
-		Rights:      rights,
-		Root:        s.Root,
-		Run:         result.Run,
-		Output:      result.Output,
-		ExitCode:    result.ExitCode,
-		Delivery:    delivery,
-		Timeout:     10 * time.Minute,
-		Verifier: func(request cycle.VerifierRequest) types.Verdict {
-			return verifier.Verify(verifier.Request{
-				Task:    request.Task,
-				RunRef:  request.RunRef,
-				Root:    request.Root,
-				Timeout: request.Timeout,
-			})
-		},
+	run := types.Run{Version: types.ContractVersion, TaskRef: task.ID, Executor: "local", Agent: task.Owner, Status: "running", StartedAt: types.Now(), Environment: *environment}
+	request := cycle.Request{Root: s.Root, Task: *task, Requirement: requirement, Rights: rights, Run: run, Timeout: time.Duration(*timeout) * time.Second}
+	decision := cycle.Authorize(request)
+	if !decision.Allowed {
+		return failCycle(fmt.Errorf("policy refused execution: %s", decision.Reason))
+	}
+	input, scripts, err := inputs(s.Root, *task, requirement)
+	if err != nil {
+		return failCycle(err)
+	}
+	trusted, err := fileSet(s.Root, scripts)
+	if err != nil {
+		return failCycle(err)
+	}
+	plan, err := selectWay(s, *task, *environment, *route, *way, *network, decision.Risk)
+	if err != nil {
+		return failCycle(err)
+	}
+	if *dryRun {
+		fmt.Printf("%s: %s (%s)\n", task.ID, plan.primary.ID, plan.reason)
+		return 0
+	}
+	plan.snapshot = s.Root
+	if plan.contender != nil {
+		snapshot, cleanup, err := executor.Snapshot(s.Root)
+		if err != nil {
+			return failCycle(err)
+		}
+		defer cleanup()
+		plan.snapshot = snapshot
+	}
+	run.WayDigest = digest(plan.primary)
+	run.InputsDigest = input
+	run.Way = plan.primary.ID
+	run.SelectionReason = plan.reason
+	run.Model = plan.primary.Model
+	err = s.UpdateTask(task.ID, func(current *types.Task) error {
+		if current.Status == "running" || current.Status == "verifying" || current.Status == "done" || current.Status == types.TaskAwaitingApproval {
+			return fmt.Errorf("task %s is %s", task.ID, current.Status)
+		}
+		if digest(current) != digest(task) {
+			return fmt.Errorf("task changed before dispatch")
+		}
+		if err := reserveRun(s, &run); err != nil {
+			return err
+		}
+		current.Status = "running"
+		current.StartedAt = run.StartedAt
+		current.FinishedAt = ""
+		current.ApprovalRef = ""
+		current.UpdatedAt = types.Now()
+		return nil
 	})
 	if err != nil {
+		return failCycle(err)
+	}
+	result, outcome, err := executeAttempt(s, request, run, plan, scripts, trusted)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
+		outcome.Status = "failed"
 	}
-
-	// The evidence is written down.
-	//
-	// The evidence of a failed work is kept: it says what was tried and
-	// what the machine found, and it is the most valuable thing the
-	// system has when the work did not succeed.
-	for _, evidence := range outcome.Evidence {
-		evidence.ID = nextEvidenceID(s, evidence.ID)
-		if err := s.AppendEvidence(evidence); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the evidence cannot be written: %v\n", err)
+	err = s.UpdateTask(task.ID, func(current *types.Task) error {
+		if current.Status == "cancelled" {
+			outcome.Status = "cancelled"
+			return nil
 		}
-	}
-
-	// The verdict is written down.
-	if err := writeVerdict(s, outcome.Verdict); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the verdict cannot be written: %v\n", err)
-	}
-
-	// The change the work made is written down with the attempt.
-	//
-	// The delivery of the work is made once, and the second look at the
-	// tree sees nothing new: the change of the work belongs to the
-	// attempt, and the attempt is the thing that is written down.
-	if delivery != nil {
-		result.Run.DiffDigest = delivery.DiffDigest
-		for _, file := range delivery.Files {
-			result.Run.ChangedFiles = append(result.Run.ChangedFiles, file.Path)
+		if current.Status != "running" || current.StartedAt != run.StartedAt {
+			return fmt.Errorf("attempt is no longer current")
 		}
-	}
-
-	// The run of the attempt is written down again, with what came of it.
-	//
-	// The run was written down before the work began — the machine that
-	// was stopped in the middle of a task must say that the work was
-	// started and never finished — and it is written down again with the
-	// change the work made.
-	if err := writeRun(s, result.Run); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the run cannot be written: %v\n", err)
-	}
-
-	// The files of the work come back into the tree of the project.
-	//
-	// Only when the work is proved: the files of a work that nobody
-	// checked would land in the tree of the person as the work of the
-	// person.
-	if outcome.Verdict.Status == "pass" && delivery != nil && len(delivery.Files) > 0 {
-		if _, err := executor.Deliver(result.Run.Workspace, s.Root, true); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the delivery cannot be made: %v\n", err)
-		} else {
-			fmt.Printf("  the work brought %d file(s) into the tree of the project\n",
-				len(delivery.Files))
-		}
-	}
-
-	// The task waits for a person.
-	//
-	// The work that the checks proved is not done until a person has
-	// accepted it: the task is "awaiting_approval", the forecast of the
-	// machine does not count it, and the history of the machine does not
-	// learn its time.
-	// The tasks are read again before they are written.
-	//
-	// The work took time, and the person of the machine did things
-	// while it took: the work was stopped, a task was added, the
-	// priority of a task was changed. The state of the machine is read
-	// at the moment of the write, and not at the moment the work began.
-	fresh, err := s.Tasks()
-	if err == nil {
-		tasks = fresh
-	}
-	for i := range tasks {
-		if tasks[i].ID != task.ID {
-			continue
-		}
-		// The work that was stopped stays stopped.
-		//
-		// The person of the machine stopped the work, and the cycle that
-		// comes back from it does not have the right to say that the
-		// work failed or that it waits for a person: the work was
-		// stopped, and that is what happened.
-		if tasks[i].Status == "cancelled" {
-			continue
-		}
-		tasks[i].Status = outcome.Status
-		tasks[i].UpdatedAt = types.Now()
 		if outcome.Status == types.TaskAwaitingApproval {
-			tasks[i].FinishedAt = types.Now()
+			fresh, err := requirementFor(s, *current)
+			if err != nil || (fresh != nil && (fresh.ApprovedBy == "" || (fresh.Status != "approved" && fresh.Status != "in_progress"))) {
+				current.Status = "failed"
+				outcome.Status = "failed"
+				current.UpdatedAt = types.Now()
+				fmt.Fprintln(os.Stderr, "aipdlc: requirement approval is no longer valid")
+				return nil
+			}
+			now, _, err := inputs(s.Root, *current, fresh)
+			if err != nil || now != input {
+				outcome.Status = "failed"
+				fmt.Fprintln(os.Stderr, "aipdlc: check inputs changed during execution")
+			}
+			if outcome.Status == types.TaskAwaitingApproval && len(result.Run.ChangedFiles) > 0 {
+				if _, err := executor.DeliverVerified(result.Run.Workspace, s.Root, result.Run.DiffDigest); err != nil {
+					outcome.Status = "failed"
+					fmt.Fprintf(os.Stderr, "aipdlc: delivery failed: %v\n", err)
+				}
+			}
 		}
+		current.Status = outcome.Status
+		current.UpdatedAt = types.Now()
+		current.FinishedAt = current.UpdatedAt
+		return nil
+	})
+	if err != nil {
+		return failCycle(err)
 	}
-	if err := s.SaveTasks(tasks); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be written: %v\n", err)
-	}
-
-	// The requirement moves with the task.
 	if requirement != nil {
 		if err := moveRequirement(s, requirement.ID, outcome.Status); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the requirement cannot be written: %v\n", err)
+			return failCycle(err)
 		}
 	}
-
 	if *asJSON {
 		encoded, err := json.MarshalIndent(map[string]any{
 			"task":    task.ID,
@@ -374,82 +269,49 @@ func runApprove(args []string) int {
 	// The approval is the decision of a person about the result of the
 	// work, and a person cannot approve what nobody proved. The verdict
 	// of the work is read out of the registry of the verdicts.
-	verdict, found := readVerdict(s, task.ID)
-	if found && verdict.Status != "pass" {
-		fmt.Fprintf(os.Stderr,
-			"aipdlc: the work of %s is not proved — the verdict is %s, and a person cannot approve what nobody proved\n",
-			task.ID, verdict.Status)
-		return 1
+	if strings.TrimSpace(*by) == "" || (*refuse && strings.TrimSpace(*reason) == "") {
+		return failCycle(fmt.Errorf("a reviewer and a reason for refusal are required"))
 	}
-
-	decision := "approved"
+	approval := types.Approval{Version: types.ContractVersion, SubjectRef: task.ID, SubjectKind: "task", Decision: "approved", By: *by, Reason: *reason, DecidedAt: types.Now()}
 	if *refuse {
-		decision = "rejected"
-		if *reason == "" {
-			fmt.Fprintln(os.Stderr, "aipdlc: say why the work is refused with --reason")
-			return 2
+		approval.Decision = "rejected"
+	}
+	err = s.UpdateTask(task.ID, func(current *types.Task) error {
+		if current.Status != types.TaskAwaitingApproval {
+			return fmt.Errorf("%s is not awaiting approval", current.ID)
 		}
-	}
-
-	approval := types.Approval{
-		ID:          nextApprovalID(s),
-		SubjectRef:  task.ID,
-		SubjectKind: "task",
-		Decision:    decision,
-		By:          *by,
-		Reason:      *reason,
-		DecidedAt:   types.Now(),
-	}
-	if err := s.AppendApproval(approval); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the approval cannot be written: %v\n", err)
-		return 1
-	}
-
-	// The task becomes done, and only then.
-	for i := range tasks {
-		if tasks[i].ID == task.ID {
-			tasks[i].ApprovalRef = approval.ID
-			tasks[i].UpdatedAt = types.Now()
-			if decision == "approved" {
-				tasks[i].Status = "done"
-			} else {
-				tasks[i].Status = "failed"
-			}
+		proof, err := verified(s, *current)
+		if err != nil {
+			return err
 		}
+		approval.RunRef = proof.run.ID
+		approval.VerdictRef = proof.verdict.ID
+		approval.ID = "AP-" + proof.run.ID
+		if err := s.AppendApproval(approval); err != nil {
+			return err
+		}
+		current.ApprovalRef = approval.ID
+		current.Status = "done"
+		if *refuse {
+			current.Status = "failed"
+		}
+		current.UpdatedAt = types.Now()
+		*task = *current
+		return nil
+	})
+	if err != nil {
+		return failCycle(err)
 	}
-	if err := s.SaveTasks(tasks); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be written: %v\n", err)
-		return 1
-	}
-
-	// The history of the machine learns the time of the work — only now.
-	//
-	// The history is what the forecast of the machine is built out of,
-	// and a forecast that counts the work that nobody accepted is a
-	// forecast of the work that was thrown away.
-	if decision == "approved" {
-		_ = s.AppendHistory(types.HistoryEntry{
-			TaskRef:    task.ID,
-			Labels:     task.Labels,
-			Seconds:    secondsBetween(task.StartedAt, task.FinishedAt),
-			ExecutedAt: types.Now(),
-		})
-	}
-
-	// The requirement moves with the task.
-	//
-	// The requirement is done when the work that carries it was
-	// accepted, and it is not done when the work was refused.
 	if task.RequirementRef != "" {
-		state := "failed"
-		if decision == "approved" {
-			state = "done"
-		}
-		if err := moveRequirement(s, task.RequirementRef, state); err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: the requirement cannot be written: %v\n", err)
+		if err := moveRequirement(s, task.RequirementRef, task.Status); err != nil {
+			return failCycle(err)
 		}
 	}
-
+	if !*refuse {
+		if err := s.AppendHistory(types.HistoryEntry{TaskRef: task.ID, Labels: task.Labels, Seconds: secondsBetween(task.StartedAt, task.FinishedAt), ExecutedAt: types.Now()}); err != nil {
+			return failCycle(err)
+		}
+	}
 	if *asJSON {
 		encoded, err := json.MarshalIndent(approval, "", "  ")
 		if err != nil {
@@ -467,134 +329,130 @@ func runApprove(args []string) int {
 	return 0
 }
 
-// nextAttempt says which attempt of the task comes next.
-//
-// The attempts of a task are counted, and the number is the identity of
-// the attempt: the second attempt of a task is not the first attempt
-// again, and the evidence of each of them belongs to it.
-func nextAttempt(tasks []types.Task, taskID string) int {
-	attempt := 1
-	for _, task := range tasks {
-		if task.ID != taskID {
-			continue
-		}
-		// The number of the attempts is in the name of the run that the
-		// task carries, and it is in the identity of the attempts.
-		if task.ApprovalRef != "" || task.Status == types.TaskAwaitingApproval {
-			attempt++
-		}
-	}
-	return attempt
-}
-
-// nextEvidenceID says the identity of the evidence.
-//
-// The evidence of the machine is one registry, and the identity says
-// where the evidence stands in it.
-func nextEvidenceID(s *store.Store, wanted string) string {
-	evidence, err := s.Evidence()
-	if err != nil {
-		return wanted
-	}
-	count := len(evidence) + 1
-	for {
-		candidate := fmt.Sprintf("EV-%03d", count)
-		taken := false
-		for _, item := range evidence {
-			if item.ID == candidate {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return candidate
-		}
-		count++
-	}
-}
-
-// nextApprovalID says the identity of the decision.
-func nextApprovalID(s *store.Store) string {
-	approvals, err := s.Approvals()
-	if err != nil {
-		return "AP-001"
-	}
-	count := len(approvals) + 1
-	for {
-		candidate := fmt.Sprintf("AP-%03d", count)
-		taken := false
-		for _, item := range approvals {
-			if item.ID == candidate {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return candidate
-		}
-		count++
-	}
-}
-
-// writeVerdict writes the verdict of the work into the registry.
-func writeVerdict(s *store.Store, verdict types.Verdict) error {
-	path := filepath.Join(s.Root, "knowledge", "verdicts.jsonl")
-	row, err := types.ToMap(verdict)
-	if err != nil {
-		return err
-	}
-	return types.AppendJSONL(path, row)
-}
-
-// readVerdict reads the verdict of the work out of the registry.
-func readVerdict(s *store.Store, taskID string) (types.Verdict, bool) {
-	path := filepath.Join(s.Root, "knowledge", "verdicts.jsonl")
-	rows, err := types.LoadJSONL(path)
-	if err != nil {
-		return types.Verdict{}, false
-	}
-	for i := len(rows) - 1; i >= 0; i-- {
-		verdict, err := types.FromMap[types.Verdict](rows[i])
-		if err != nil {
-			continue
-		}
-		if verdict.ID == "V-"+taskID {
-			return verdict, true
-		}
-	}
-	return types.Verdict{}, false
-}
-
-// moveRequirement moves the requirement with the work.
-//
-// The requirement is done when the work that carries it is accepted, and
-// it is not done when the work was refused.
-func moveRequirement(s *store.Store, requirementID, status string) error {
-	requirements, err := s.Requirements()
-	if err != nil {
-		return err
-	}
-	for i := range requirements {
-		if requirements[i].ID != requirementID {
-			continue
-		}
+func moveRequirement(s *store.Store, id, status string) error {
+	return s.UpdateRequirement(id, func(req *types.Requirement) error {
 		switch status {
 		case types.TaskAwaitingApproval:
-			requirements[i].Status = "in_progress"
+			req.Status = "in_progress"
 		case "done":
-			requirements[i].Status = "done"
-		case "failed":
-			requirements[i].Status = "approved"
+			tasks, err := s.Tasks()
+			if err != nil {
+				return err
+			}
+			req.Status = "done"
+			for _, t := range tasks {
+				if t.RequirementRef == id && t.Status != "done" {
+					req.Status = "in_progress"
+				}
+			}
+		case "failed", "cancelled":
+			req.Status = "approved"
 		}
-		requirements[i].UpdatedAt = types.Now()
-	}
-	return s.SaveRequirements(requirements)
+		req.UpdatedAt = types.Now()
+		return nil
+	})
 }
 
-// secondsBetween says how many seconds there are between two moments.
-//
-// The moments that are not there give no history: a work that has no
-// time has no time to learn from.
+func failCycle(err error) int {
+	fmt.Fprintln(os.Stderr, "aipdlc:", err)
+	return 1
+}
+
+func executeAttempt(s *store.Store, request cycle.Request, run types.Run, plan executionPlan, scripts []string, trusted string) (executor.Result, cycle.Result, error) {
+	local := executor.NewLocalExecutor()
+	local.Events = true
+	if plan.primary.Harness != "" {
+		local.Harness = plan.primary.Harness
+	}
+	local.Route = plan.primary.Route
+	local.Broker = plan.broker
+	local.BeforeStart = func(workspace string) error {
+		run.Workspace = workspace
+		return writeRun(s, run)
+	}
+	execReq := executor.Request{Root: plan.snapshot, Task: request.Task, Attempt: run.Attempt, Environment: run.Environment, Isolated: true, Timeout: request.Timeout, Model: run.Model, Network: plan.primary.Network, MaxCostUSD: plan.primary.MaxCostUSD}
+	result, err := local.Run(execReq)
+	if result.Run.ID == "" {
+		result.Run = run
+	}
+	r := &result.Run
+	r.ID = run.ID
+	r.Version = types.ContractVersion
+	r.InputsDigest = run.InputsDigest
+	r.OperationRef = run.OperationRef
+	r.Way = run.Way
+	r.WayDigest = run.WayDigest
+	r.SelectionReason = run.SelectionReason
+	r.ExitCode = result.ExitCode
+	finalized := false
+	defer func() {
+		if !finalized {
+			r.Status = "failed"
+			r.FinishedAt = types.Now()
+			if err := writeRun(s, *r); err != nil {
+				fmt.Fprintln(os.Stderr, "aipdlc: finalize attempt:", err)
+			}
+		}
+	}()
+	if err != nil || r.Status != "succeeded" || r.Workspace == "" {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "aipdlc:", err)
+		}
+		if r.Status != "cancelled" {
+			r.Status = "failed"
+		}
+		if r.ExitCode == 0 {
+			r.ExitCode = 1
+		}
+	} else {
+		if hash, e := fileSet(r.Workspace, scripts); e != nil || hash != trusted {
+			r.Status = "failed"
+			r.ExitCode = 1
+			fmt.Fprintln(os.Stderr, "aipdlc: the attempt changed a check or gate")
+		}
+	}
+	request.Run = *r
+	request.Output = result.Output
+	request.ExitCode = r.ExitCode
+	if r.Status == "succeeded" {
+		delivery, e := executor.Deliver(r.Workspace, s.Root, false)
+		if e != nil {
+			return result, cycle.Result{}, e
+		}
+		request.Delivery = &delivery
+		r.DiffDigest = delivery.DiffDigest
+		for _, f := range delivery.Files {
+			r.ChangedFiles = append(r.ChangedFiles, f.Path)
+		}
+		r.ResultDigest, e = fileSet(r.Workspace, append(slices.Clone(r.ChangedFiles), request.Task.Artifacts...))
+		if e != nil {
+			return result, cycle.Result{}, e
+		}
+	}
+	request.Verifier = func(v cycle.VerifierRequest) types.Verdict {
+		return verifier.Verify(verifier.Request{Root: v.Root, PolicyRoot: s.Root, Task: v.Task, RunRef: v.RunRef, Timeout: v.Timeout, DeferCriteria: true, Context: request.Context})
+	}
+	if r.Status == "succeeded" {
+		ctx, cleanup, e := executor.PrepareChecks(executor.WithKnowledge(context.Background(), s.Root), r.Workspace)
+		if e != nil {
+			return result, cycle.Result{}, e
+		}
+		defer cleanup()
+		request.Context = ctx
+	}
+	out, err := cycle.Run(request)
+	if e := saveProof(s, r, &out); e != nil {
+		return result, out, e
+	}
+	finalized = true
+	if err == nil && plan.contender != nil {
+		if e := runComparison(s, request, *r, plan, scripts, trusted, out); e != nil {
+			fmt.Fprintln(os.Stderr, "aipdlc: comparison:", e)
+		}
+	}
+	return result, out, err
+}
+
 func secondsBetween(from, to string) int {
 	if from == "" || to == "" {
 		return 0
@@ -618,10 +476,3 @@ func secondsBetween(from, to string) int {
 //
 // The attempt is a thing of its own, and the record of it says which
 // attempt it was, where it worked and what it left behind.
-func writeRun(s *store.Store, run types.Run) error {
-	row, err := types.ToMap(run)
-	if err != nil {
-		return err
-	}
-	return types.AppendJSONL(types.KnowledgePath(s.Root, "runs.jsonl"), row)
-}

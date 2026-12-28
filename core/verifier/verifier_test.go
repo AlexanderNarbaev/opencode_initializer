@@ -151,8 +151,10 @@ func TestTheRuleWithoutACheckIsNotRun(t *testing.T) {
 func TestTheCheckThatDidNotRunIsNotAPass(t *testing.T) {
 	root := t.TempDir()
 
-	// The check of the house of the project is needed, and it is not
-	// there: the tree of the test has no gates.
+	// The checks of the project are a configuration, and the tree of
+	// the test names one that is needed and is not there.
+	writeGates(t, root, `{"gates":[{"name":"version","script":"scripts/check-version.sh","needed":true}]}`)
+
 	verdict := Verify(Request{
 		Task: types.Task{ID: "T-100", Title: "the task"},
 		Root: root,
@@ -209,5 +211,62 @@ func TestTheCheckThatFailedIsAFailedVerdict(t *testing.T) {
 	}
 	if got := decide(checks); got != "fail" {
 		t.Fatalf("the verdict must be fail, got %s", got)
+	}
+}
+
+// writeGates writes the checks of the project into the tree.
+//
+// The checks are a configuration, and the tree of the test names the
+// checks it wants.
+func writeGates(t *testing.T, root, content string) {
+	t.Helper()
+
+	dir := filepath.Join(root, "src", "data")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "gates.json"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The tree that names no checks has no checks.
+//
+// The checks of the project are a property of the project: the core of
+// the machine runs the checks that the project names, and a project that
+// names no checks has none.
+func TestTheTreeThatNamesNoChecksHasNoChecks(t *testing.T) {
+	root := t.TempDir()
+
+	verdict := Verify(Request{
+		Task: types.Task{ID: "T-100", Title: "the task"},
+		Root: root,
+	})
+
+	if len(verdict.Checks) != 0 {
+		t.Fatalf("the tree that names no checks must have none, got %d", len(verdict.Checks))
+	}
+}
+
+func TestRequiredProofCannotBeReplacedWithAFile(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "answer"), []byte("yes"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range []types.Task{
+		{ID: "T-1"},
+		{ID: "T-2", Acceptance: []string{"yes"}, Artifacts: []string{"answer"}},
+		{ID: "T-3", Checks: []string{"missing.sh"}},
+	} {
+		if got := Verify(Request{Root: root, Task: task}); got.Status != "unverified" {
+			t.Errorf("%s: %+v", task.ID, got)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "ok.sh"), []byte("exit 0"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	writeGates(t, root, "{")
+	if got := Verify(Request{Root: root, Task: types.Task{Checks: []string{"ok.sh"}}}); got.Status == "pass" {
+		t.Fatal("invalid gates passed")
 	}
 }

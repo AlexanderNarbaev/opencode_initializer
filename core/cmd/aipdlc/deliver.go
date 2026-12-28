@@ -55,34 +55,23 @@ func runDeliver(args []string) int {
 	}
 
 	// The work that nobody proved cannot be delivered.
-	verdict, found := readVerdict(s, task.ID)
-	if found && verdict.Status != "pass" {
-		fmt.Fprintf(os.Stderr,
-			"aipdlc: the work of %s is not proved — the verdict is %s, and the files of a work that nobody checked do not land in the tree of the person\n",
-			task.ID, verdict.Status)
-		return 1
+	if task.Status != types.TaskAwaitingApproval && task.Status != "done" {
+		return failCycle(fmt.Errorf("task not verified"))
 	}
-
-	// The attempt of the work.
-	which := *attempt
-	if which <= 0 {
-		which = lastAttempt(s, task.ID)
-	}
-
-	workspace := workspaceOf(s, task.ID, which)
-	if workspace == "" {
-		fmt.Fprintf(os.Stderr,
-			"aipdlc: the attempt %d of %s left no workspace — the work was not isolated\n",
-			which, task.ID)
-		return 1
-	}
-
-	delivery, err := executor.Deliver(workspace, s.Root, !*dryRun)
+	proof, err := verified(s, *task)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the delivery cannot be made: %v\n", err)
-		return 1
+		return failCycle(err)
 	}
-
+	if *attempt != 0 && *attempt != proof.run.Attempt {
+		return failCycle(fmt.Errorf("stale attempt"))
+	}
+	delivery, err := executor.Deliver(proof.run.Workspace, s.Root, false)
+	if err != nil {
+		return failCycle(err)
+	}
+	if len(delivery.Files) > 0 && !*dryRun {
+		return failCycle(fmt.Errorf("workspace diverged from the delivered result, run a new cycle"))
+	}
 	if *asJSON {
 		encoded, err := json.MarshalIndent(delivery, "", "  ")
 		if err != nil {

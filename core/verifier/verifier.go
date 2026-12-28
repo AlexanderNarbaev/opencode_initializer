@@ -13,8 +13,12 @@
 package verifier
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"opencode-initializer/core/cycle"
+	"opencode-initializer/core/executor"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,7 +30,12 @@ import (
 
 // Request is what the verifier is asked to do.
 type Request struct {
-	Task types.Task
+	Context       context.Context
+	Pod           bool
+	Requirement   *types.Requirement
+	PolicyRoot    string
+	DeferCriteria bool
+	Task          types.Task
 	// RunRef is the run that is verified. It is empty when the checks
 	// are run for the sake of the task alone.
 	RunRef string
@@ -54,19 +63,110 @@ type gate struct {
 	Needs string
 }
 
-// gates are the checks of the project, in the order they are run.
+// GatesPath is where the checks of the project are written down.
 //
-// The order is the order of the pipeline: the cheapest that says the
-// most goes first, so that the machine knows the answer before it waits
-// for the slowest.
-var gates = []gate{
-	{Name: "version", Script: "scripts/check-version-consistency.sh", Needed: true},
-	{Name: "knowledge", Script: "scripts/check-knowledge-consistency.sh", Needed: true},
-	{Name: "bash-3.2", Script: "scripts/check-bash-compat.sh", Needed: true},
-	{Name: "doc-counts", Script: "scripts/check-doc-counts.sh", Needed: true},
-	{Name: "tool-versions", Script: "scripts/check-tool-versions.sh", Needed: true},
-	{Name: "doc-links", Script: "scripts/check-doc-links.sh", Needed: false},
-	{Name: "action-pinning", Script: "scripts/check-action-pinning.sh", Needed: false, Needs: "gh"},
+// The checks of the project are a property of the project, and not of
+// the core: the core of the machine runs the checks that the project
+// names, and a project that names no checks has no checks.
+//
+// The gates of the machine were in the code, and the core of the machine
+// was then bound to the project of the machine: the same core in
+// another tree ran the checks of this project, and every one of them
+// was missing there, and every one of them made the work unproved. The
+// checks are a configuration now.
+const GatesPath = "src/data/gates.json"
+
+// gatesOf reads the checks of the project.
+//
+// The tree that names no checks has no checks: the machine runs the
+// checks of the task and the checks that the task names, and nothing
+// else. The tree that names them runs them in the order it wrote them.
+func gatesOf(root string) ([]gate, error) {
+	raw, err := os.ReadFile(filepath.Join(root, GatesPath))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var registry struct {
+		Gates []struct {
+			Name   string `json:"name"`
+			Script string `json:"script"`
+			Needed bool   `json:"needed"`
+			Needs  string `json:"needs"`
+		} `json:"gates"`
+	}
+	if err := json.Unmarshal(stripComments(string(raw)), &registry); err != nil {
+		return nil, err
+	}
+	if registry.Gates == nil {
+		return nil, fmt.Errorf("missing gates array")
+	}
+	out := make([]gate, 0, len(registry.Gates))
+	for _, item := range registry.Gates {
+		if item.Name == "" || !filepath.IsLocal(item.Script) {
+			return nil, fmt.Errorf("invalid gate name or script")
+		}
+		out = append(out, gate{
+			Name:   item.Name,
+			Script: item.Script,
+			Needed: item.Needed,
+			Needs:  item.Needs,
+		})
+	}
+	return out, nil
+}
+
+// stripComments takes the comments of the JSON away.
+//
+// The registries of the machine are written for the person to read, and
+// the person writes comments in them.
+func stripComments(raw string) []byte {
+	var out strings.Builder
+	inString := false
+	escaped := false
+
+	for i := 0; i < len(raw); i++ {
+		char := raw[i]
+
+		if inString {
+			out.WriteByte(char)
+			switch {
+			case escaped:
+				escaped = false
+			case char == 92:
+				escaped = true
+			case char == '"':
+				inString = false
+			}
+			continue
+		}
+
+		if char == '"' {
+			inString = true
+			out.WriteByte(char)
+			continue
+		}
+
+		if char == '/' && i+1 < len(raw) && raw[i+1] == '/' {
+			before := byte(' ')
+			if i > 0 {
+				before = raw[i-1]
+			}
+			if before != ':' {
+				for i < len(raw) && raw[i] != 10 {
+					i++
+				}
+				out.WriteByte(10)
+				continue
+			}
+		}
+
+		out.WriteByte(char)
+	}
+	return []byte(out.String())
 }
 
 // Verify runs the checks of a task and returns the verdict.
@@ -86,10 +186,18 @@ func Verify(request Request) types.Verdict {
 	// The checks of the task are asked first: the task says what has to
 	// be true of it, and the checks of the project come after.
 	for _, check := range taskChecks(request.Task) {
-		result := runCheck(request.Root, check, timeout)
+		result := runCheck(request, check, timeout)
 		verdict.Checks = append(verdict.Checks, result)
 	}
 
+	policyRoot := request.PolicyRoot
+	if policyRoot == "" {
+		policyRoot = request.Root
+	}
+	gates, err := gatesOf(policyRoot)
+	if err != nil {
+		verdict.Checks = append(verdict.Checks, types.CheckResult{Name: GatesPath, Status: "unverified", Detail: err.Error()})
+	}
 	for _, check := range gates {
 		path := filepath.Join(request.Root, check.Script)
 		if _, err := os.Stat(path); err != nil {
@@ -111,7 +219,7 @@ func Verify(request Request) types.Verdict {
 				continue
 			}
 		}
-		result := runCheck(request.Root, check, timeout)
+		result := runCheck(request, check, timeout)
 		verdict.Checks = append(verdict.Checks, result)
 	}
 
@@ -122,14 +230,17 @@ func Verify(request Request) types.Verdict {
 	// when it can be one — and a rule that cannot be run is a rule that
 	// is not applied, and a lesson that is not applied is a lesson that
 	// was written down and forgot.
+	if _, err := types.LoadJSONL(filepath.Join(policyRoot, "knowledge", "rules.jsonl")); err != nil {
+		verdict.Checks = append(verdict.Checks, types.CheckResult{Name: "rules", Status: "unverified", Detail: err.Error()})
+	}
 	seen := map[string]bool{}
-	for _, rule := range append(rulesFromEnvironment(), rulesFromTree(request.Root)...) {
+	for _, rule := range append(rulesFromEnvironment(), rulesFromTree(policyRoot)...) {
 		if rule.Script == "" || seen[rule.Script] {
 			continue
 		}
 		seen[rule.Script] = true
-		result := runCheck(request.Root, gate{
-			Name:   rule.Name,
+		result := runCheck(request, gate{
+			Name: rule.Name, Needed: true,
 			Script: rule.Script,
 		}, timeout)
 		verdict.Checks = append(verdict.Checks, result)
@@ -146,7 +257,10 @@ func Verify(request Request) types.Verdict {
 	// The acceptance is checked by the artifacts of the task: the files
 	// that the task says it leaves behind. A task that leaves what it
 	// promised has met its acceptance; a task that does not has not.
-	if len(request.Task.Acceptance) > 0 {
+	if !request.DeferCriteria {
+		verdict.Checks = append(verdict.Checks, cycle.CheckCriteria(cycle.Request{Context: request.Context, Root: request.Root, Task: request.Task, Requirement: request.Requirement, Timeout: timeout})...)
+	}
+	if len(request.Task.Artifacts) > 0 {
 		verdict.Checks = append(verdict.Checks, checkAcceptance(request))
 	}
 
@@ -156,7 +270,7 @@ func Verify(request Request) types.Verdict {
 	// names of them: the person of the machine reads the verdict and
 	// sees what the work left.
 	for _, artifact := range request.Task.Artifacts {
-		if artifactExists(request.Root, artifact) {
+		if artifactExists(request, artifact) {
 			verdict.Artifacts = append(verdict.Artifacts, artifact)
 		}
 	}
@@ -186,7 +300,7 @@ func checkAcceptance(request Request) types.CheckResult {
 
 	var missing []string
 	for _, artifact := range request.Task.Artifacts {
-		if artifactExists(request.Root, artifact) {
+		if artifactExists(request, artifact) {
 			continue
 		}
 		missing = append(missing, artifact)
@@ -243,19 +357,22 @@ func PrintJSONMarked(verdict types.Verdict) {
 // anything, and a verdict that fails because a check could not run is a
 // verdict that the person of the machine learns to ignore.
 func decide(checks []types.CheckResult) string {
-	for _, check := range checks {
-		switch check.Status {
+	ran, missing := false, false
+	for _, c := range checks {
+		switch c.Status {
 		case "fail", "error", "timeout":
 			return "fail"
-		case "unverified":
-			// The absence of a proof is not a proof of absence.
-			//
-			// A check that was needed and did not run cannot confirm
-			// anything, and a verdict that says "pass" about work that
-			// nobody checked is a verdict that says nothing. The work
-			// is not proved, and the verdict says so.
-			return "unverified"
+		case "pass":
+			if c.Name != "acceptance" {
+				ran = true
+			}
+		case "skip":
+		default:
+			missing = true
 		}
+	}
+	if !ran || missing {
+		return "unverified"
 	}
 	return "pass"
 }
@@ -293,59 +410,50 @@ func taskChecks(task types.Task) []gate {
 }
 
 // runCheck runs one check and says what it said.
-func runCheck(root string, check gate, timeout time.Duration) types.CheckResult {
+func runCheck(request Request, check gate, timeout time.Duration) types.CheckResult {
+	root := request.Root
 	result := types.CheckResult{Name: check.Name}
-
 	script := filepath.Join(root, check.Script)
-	if _, err := os.Stat(script); err != nil {
-		result.Status = "skip"
-		result.Detail = "the check is not there"
+	if info, err := os.Lstat(script); !filepath.IsLocal(check.Script) || err != nil || !info.Mode().IsRegular() {
+		result.Status = statusOfSkip(check)
+		result.Detail = "missing or invalid check script"
 		return result
 	}
-
-	command := exec.Command("bash", script, check.Arg)
-	command.Dir = root
-	command.Env = append(os.Environ(), "AIPDLC_CHECK=1")
-	output, err := runWithTimeout(command, timeout)
-
+	parent := request.Context
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer cancel()
+	var output []byte
+	var err error
+	var args []string
+	if check.Arg != "" {
+		args = append(args, check.Arg)
+	}
+	if request.Pod {
+		command := exec.CommandContext(ctx, "bash", append([]string{script}, args...)...)
+		command.Dir = root
+		command.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "AIPDLC_CHECK=1", "AIPDLC_ROOT=" + root}
+		output, err = command.CombinedOutput()
+	} else {
+		output, err = executor.RunCheck(ctx, root, check.Script, args...)
+	}
 	switch {
 	case err == nil:
 		result.Status = "pass"
 		result.Detail = lastLine(output)
-	case timedOut(err):
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		result.Status = "fail"
 		result.Detail = fmt.Sprintf("the check did not finish in %s", timeout)
 	default:
 		result.Status = "fail"
 		result.Detail = lastLine(output)
+		if result.Detail == "" {
+			result.Detail = err.Error()
+		}
 	}
 	return result
-}
-
-// runWithTimeout runs the command and stops it when the time is up.
-func runWithTimeout(command *exec.Cmd, timeout time.Duration) ([]byte, error) {
-	done := make(chan struct{})
-	var output []byte
-	var err error
-	go func() {
-		output, err = command.CombinedOutput()
-		close(done)
-	}()
-	select {
-	case <-done:
-		return output, err
-	case <-time.After(timeout):
-		if command.Process != nil {
-			_ = command.Process.Kill()
-		}
-		<-done
-		return output, fmt.Errorf("the check did not finish in %s", timeout)
-	}
-}
-
-// timedOut says whether the command was stopped for the time.
-func timedOut(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "did not finish in")
 }
 
 // lastLine says the last thing the check said that is worth reading.
@@ -378,18 +486,41 @@ func truncate(line string, limit int) string {
 // working directory of the agent. The agent of a task works in a tree
 // that it may not change, and the file it leaves is often in the
 // directory it was given to work in.
-func artifactExists(root string, artifact string) bool {
-	candidates := []string{
-		filepath.Join(root, artifact),
-		filepath.Join(root, "tmp", artifact),
-		filepath.Join("/tmp", artifact),
+func artifactExists(request Request, artifact string) bool {
+	if !filepath.IsLocal(artifact) {
+		return false
 	}
-	for _, path := range candidates {
-		if _, err := os.Stat(path); err == nil {
+	roots := []string{request.Root}
+	if request.Pod {
+		roots = append(roots, "/tmp")
+	}
+	for _, root := range roots {
+		if info, err := os.Lstat(filepath.Join(root, artifact)); err == nil && info.Mode().IsRegular() {
 			return true
 		}
 	}
 	return false
+}
+
+// Scripts identifies trusted check inputs before entering the workspace.
+func Scripts(root string, task types.Task) ([]string, error) {
+	gates, err := gatesOf(root)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := types.LoadJSONL(filepath.Join(root, "knowledge", "rules.jsonl")); err != nil {
+		return nil, err
+	}
+	paths := append([]string{GatesPath}, task.Checks...)
+	for _, g := range gates {
+		paths = append(paths, g.Script)
+	}
+	for _, r := range append(rulesFromEnvironment(), rulesFromTree(root)...) {
+		if r.Script != "" {
+			paths = append(paths, r.Script)
+		}
+	}
+	return paths, nil
 }
 
 // rule is a rule of the machine that can be run.
@@ -467,10 +598,6 @@ func rulesFromTree(root string) []rule {
 			continue
 		}
 		if record.Script == "" {
-			continue
-		}
-		// The rule runs only when the program of it is there.
-		if _, err := os.Stat(filepath.Join(root, record.Script)); err != nil {
 			continue
 		}
 		name := record.Text

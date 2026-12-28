@@ -41,6 +41,18 @@ mkdir -p "$MODES_HOME/.config/opencode"
 cleanup_modes_home() { rm -rf "$MODES_HOME"; }
 trap cleanup_modes_home EXIT
 export HOME="$MODES_HOME"
+# Exercise disconnected mode dispatch. A user's tool wrappers can otherwise
+# bootstrap runtimes or contact public registries during a health check.
+export UV_OFFLINE=1 npm_config_offline=true SKIP_MIRROR_RESOLVE=true
+mkdir -p "$HOME/.local/bin"
+for probe in uvx curl jbang; do
+  printf '%s\n' '#!/bin/sh' 'exit 1' > "$HOME/.local/bin/$probe"
+done
+printf '%s\n' '#!/bin/sh' 'echo "rustc 1.90.0"' > "$HOME/.local/bin/rustc"
+printf '%s\n' '#!/bin/sh' 'echo "2.4.4"' > "$HOME/.local/bin/opencode"
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$HOME/.local/bin/npm"
+chmod +x "$HOME/.local/bin/"*
+export PATH="$HOME/.local/bin:$PATH"
 
 # Test: health mode
 echo ""
@@ -57,8 +69,7 @@ test_health_mode() {
   # what it says - and the health of the machine takes the better part
   # of a minute to answer: the test spent twice the time on the same
   # question.
-  output=$(timeout 300 bash "$PROJECT_ROOT/setup.sh" --health 2>&1)
-  if [ $? -eq 0 ]; then
+  if output=$(timeout 120 bash "$PROJECT_ROOT/setup.sh" --health 2>&1); then
     pass "health mode runs successfully"
   else
     fail "health mode failed"
@@ -108,11 +119,49 @@ test_ci_mode() {
   # and the test is about the configuration that the mode writes, not
   # about the installation. The installation is checked by the
   # container test, which has the time for it.
-  mkdir -p "$ci_home/.cache/opencode-setup"
+  mkdir -p "$ci_home/.cache/opencode-setup" \
+    "$ci_home/.bun/install/global/node_modules/@modelcontextprotocol/server-filesystem" \
+    "$ci_home/.bun/install/global/node_modules/@upstash/context7-mcp"
   for step in step_system step_node step_python step_opencode step_mcp; do
     echo "$step" >> "$ci_home/.cache/opencode-setup/progress"
   done
-  if HOME="$ci_home" CI_MODE=true MODE=ci timeout 300 bash "$PROJECT_ROOT/setup.sh" --ci >/dev/null 2>&1; then
+  # The Node of the machine is given to the installation.
+  #
+  # The mode of the CI writes the configuration, and the test is about
+  # the configuration and not about the installation: the installation of
+  # a machine that has nothing takes minutes — the Node, the Python, the
+  # agent, the Bun and the servers that matter — and the test would
+  # time out on a slow network instead of saying what it means to say.
+  #
+  # The Node of the machine is put on the path of the installation, and
+  # the step of the Node sees that the state is there and skips it.
+  local ci_path="$PATH"
+  if command -v npm >/dev/null 2>&1; then
+    ci_path="$(dirname "$(command -v npm)"):$ci_path"
+  fi
+
+  # The agent of the machine stands in for the installed one.
+  #
+  # The mode of the CI writes the configuration, and the test is about
+  # the configuration and not about the installation. The installation of
+  # the agent is a download of hundreds of megabytes, and the test would
+  # time out on a slow network instead of saying what it means to say.
+  #
+  # The stand-in says the version that the project wants, and the step
+  # of the agent sees that the state is there and skips it.
+  local ci_bin="$ci_home/.local/bin"
+  mkdir -p "$ci_bin"
+  local wanted_opencode
+  wanted_opencode="$(sed -nE 's/.*"opencode"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
+    "$PROJECT_ROOT/src/data/tool-versions.json" 2>/dev/null | head -1)"
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'if [ "${1:-}" = "--version" ]; then echo "opencode%s"; exit 0; fi\n' "${wanted_opencode:-0.0.0}"
+    printf 'exit 0\n'
+  } > "$ci_bin/opencode"
+  chmod +x "$ci_bin/opencode"
+  ci_path="$ci_bin:$ci_path"
+  if HOME="$ci_home" PATH="$ci_path" CI_MODE=true MODE=ci timeout 300 bash "$PROJECT_ROOT/setup.sh" --ci >/dev/null 2>&1; then
     local ci_config="$ci_home/.config/opencode/opencode.json"
     if [ ! -f "$ci_config" ]; then
       fail "ci mode wrote no configuration"

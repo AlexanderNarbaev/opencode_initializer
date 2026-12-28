@@ -1,6 +1,6 @@
 # Current Wave Status
 
-> Last updated: 2026-12-25T15:00:00Z
+> Last updated: 2026-12-28T03:57:18Z
 
 ## Status: ACTIVE — the wave of the system of software development
 
@@ -12,7 +12,6 @@
   developed by the system
 - **Plan:** [docs/plans/aipdlc-vision-2027.md](docs/plans/aipdlc-vision-2027.md)
 - **Requirements:** [docs/requirements/aipdlc-requirements.md](docs/requirements/aipdlc-requirements.md)
-  — twelve requirements, fourteen criteria, eight scenarios
 - **The plan lives in the registry:** `knowledge/tasks.jsonl` holds the tasks
   of the waves, and `aipdlc plan` prints them in the order they are taken
 - **The panel says where we are:** the card "Where the Machine Is" reads the
@@ -28,41 +27,24 @@
       incident → candidate lesson → a person confirms → the rule of the lesson
       runs as a check of the verdict.
 
-## What this wave is for
+## Execution and acceptance
 
-The cycle of the software development life cycle has eight phases. Five work
-(plan, build, verify, and the two ends of the learning). Three do not:
-
-| Phase | State |
-|---|---|
-| release — the system puts what it built somewhere and names it | **missing** |
-| run — the system knows what is running | **missing** |
-| operate — the system watches what it released and opens an incident | **missing** |
-
-These three are the *operate phase of the agentic SDLC*: detection, triage,
-response, learning after the code is in production. Without them the machine
-is a code generator with a test suite.
+Run `bash dev.sh aipdlc plan` for current work. The owner records acceptance
+after a passing cycle. [Execution requirements](docs/requirements/aipdlc-execution.en.md)
+describe the host checks and their limits.
 
 ## The waves
 
-| Wave | Criterion | State |
+| Wave | Criterion | Evidence and limits |
 |---|---|---|
-| **W0** — integrity and architecture | C15, C16, C17, C18 | **in progress** — the verdict, the keys and the pipeline of the local path are fixed |
-| **W1** — the complete local loop | C8, C19 | **in progress** — the cycle runs end to end and the work leaves the machine as a pull request; the same protocol in the other environments is not yet proven |
-| **W2** — reliable execution and governance | C20, C21 | **in progress** — the rights of the machine are a configuration and the work can be stopped; the limits of the network and the resources are not yet the limits of a container |
-| **W3** — evidence, evaluation and economics | C11, C12, C24 | **done** — the outcome is measured, the machine can say that it did not pay, the comparison of two ways of working says who won and whether the difference is real, and the context of every step says what was taken and what was left |
-| **W4** — release and deployment | C5 | **in progress** — the release is a task with the attestation and the way back; the release does not yet go out by itself |
-| **W5** — production operations and learning | C6, C7, C10 | **in progress** — the watch opens an incident that names the release and an alarm that becomes a task; the observation of a running release is not yet automatic |
-| **W6** — team and extensions | C22 | **in progress** — the machine answers as a server of the tools and every contract carries its version; the extensions of the third party are not yet promised by a contract |
-| **W7** — intelligence and optimization | C24 | **in progress** — one boundary before the model and the choice of the way by what came of it; the machine does not yet run the comparison by itself |
-| **W4** — release and deployment | C5 | not started |
-| **W5** — production operations and learning | C6, C7, C10 | not started |
-| **W6** — distributed and team engineering | C8, C9, C13, C14, C22 | not started |
-| **W7** — intelligence and optimization | C13, C23, C24 | not started |
-
-The order is not a list of features: it is the order in which a **working
-engineering system** is obtained. Before the system is scaled to several
-executors and several people, it must do **one** thing properly.
+| W0 | C15–C18 | Typed runs, operations and evidence, locked registry updates, executable criteria |
+| W1 | C8, C19 | Offline Git lifecycle, evidence, refusal, retry, approval and scoped delivery |
+| W2 | C20, C21 | Linux sandbox, broker protocol, isolated local corporate and cloud profiles, disposable kind. External installations remain untested. |
+| W3 | C11, C12 | Context, experiment and outcome reporting |
+| W4 | C5 | Attestation and rollback plan with human release control |
+| W5 | C6, C7, C10 | Observations, release incidents and alarm tasks |
+| W6 | C9, C13, C14, C22 | MCP interface and versioned contracts |
+| W7 | C23, C24 | Reviewed comparable outcomes, owner risk and budget limits, opt-in paired verification |
 
 ## Fixed in this wave so far
 
@@ -146,11 +128,19 @@ executors and several people, it must do **one** thing properly.
       an incident that names the release — and an alarm that becomes a
       task in the plan with the other work. The rules of the alarms are
       in the registry of the machine.
+- [x] **The autonomy is a test (W1, W2):** the whole cycle runs on a
+      tree of its own with a harness of its own — no model of the cloud,
+      no tracker, no forge, no key of anybody. The checks of the project
+      are a configuration and not a part of the core: the core was bound
+      to the project of the machine, and every check of this project was
+      missing in another tree, and every one of them made the work
+      unproved.
 - [x] **The work is bounded (W2):** the time, the memory, the processor,
       the files and the size of the work place are all bounded, and the
       bounds are set in the child — a bound that is set in the parent
       would bound the parent too, and the parent is the machine of the
-      person.
+      person. The environment of the agent is built and not inherited,
+      and the key of the run is short-lived: the agent receives a scoped broker socket only in an explicitly authorized profile.
 - [x] **The registry has one writer at a time (W0):** the change of the
       registry is made under a lock and is a merge, and not a rewrite: a
       writer that read the file and wrote it back would lose whatever

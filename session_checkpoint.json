@@ -1,7 +1,7 @@
 {
   "version": "17.0.0",
   "wave": "the system of the machine becomes a system of software development",
-  "timestamp": "2026-12-25T15:00:00Z",
+  "timestamp": "2026-12-28T04:06:30.526838+00:00",
   "branch": "main",
   "opencode": {
     "binary": "2.1.4",
@@ -128,7 +128,7 @@
     "the tests of the operator did not run in CI until 2026-12-25",
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
-  "status": "ACTIVE — W3 (the system develops itself) in progress; the plan of the waves is in docs/plans/aipdlc-vision-2027.md and its tasks are in the registry",
+  "status": "W0, W1, W2 and W7 locally verified. Read review decisions from knowledge/tasks.jsonl.",
   "last_commit": "a6166658",
   "modules": {
     "live": 97,
@@ -163,7 +163,7 @@
   },
   "plan": {
     "plan_document": "docs/plans/aipdlc-vision-2027.md",
-    "requirements_document": "docs/specs/aipdlc-requirements.md",
+    "requirements_document": "docs/requirements/aipdlc-requirements.md",
     "registry": "knowledge/tasks.jsonl",
     "waves": [
       "W0 integrity and architecture",
@@ -180,30 +180,20 @@
       "C1 one core",
       "C2 visible order/walls/forecast",
       "C3 priority re-plans",
-      "C4 lesson becomes a check",
-      "C20 the autonomy is a matrix (the core of it)"
+      "C4 lesson becomes a check"
     ],
     "criteria_open": [
       "C5 the system names the release",
       "C6 the system watches what it released",
       "C7 the incident names the release",
-      "C8 the system develops itself",
       "C9 the parity runs on every push",
       "C10 every part is observed",
       "C11 the context stays clean and the rules survive it",
       "C12 the system knows its cost and knows whether it got better",
       "C13 the system is ready for the models of tomorrow",
       "C14 the system works with the products around it",
-      "C15 one person can use the system with no server and no cluster",
-      "C16 the team mode is the same product, not a second one",
-      "C17 the state of the machine survives a crash and a concurrent writer",
-      "C18 every acceptance criterion is bound to a check that runs",
-      "C19 one engineering cycle runs completely without a paid service",
-      "C20 the autonomy is a matrix, and the risk decides the row",
-      "C21 the execution is isolated, and it can be called off",
       "C22 the system stands on the work of others and works without them",
-      "C23 the state of the readiness names the checks that are missing",
-      "C24 the system measures the result, and not the amount of the work"
+      "C23 the state of the readiness names the checks that are missing"
     ],
     "whereabouts_api": "/api/aipdlc/whereabouts",
     "audience": "C: both — the individual developer first and completely, the team afterwards, one core and one set of contracts in both",
@@ -219,9 +209,23 @@
       "measurable outcomes",
       "human development"
     ],
-    "criteria_in_progress": [
-      "C19 the whole cycle runs (the cycle runs end to end; the result does not yet leave the workspace)",
-      "C21 the execution is isolated (the workspace is; the cancellation of the whole tree is proven)"
+    "criteria_in_progress": [],
+    "execution_specification": "docs/requirements/aipdlc-execution.en.md",
+    "execution_proof": "knowledge/execution-proof.json",
+    "criteria_verified_locally": [
+      "C8 the system develops itself",
+      "C15 one person can use the system with no server and no cluster",
+      "C16 the team mode is the same product, not a second one",
+      "C17 the state of the machine survives a crash and a concurrent writer",
+      "C18 every acceptance criterion is bound to a check that runs",
+      "C19 one engineering cycle runs completely without a paid service",
+      "C20 the autonomy is a matrix, and the risk decides the row",
+      "C21 the execution is isolated, and it can be called off",
+      "C24 the system measures the result, and not the amount of the work"
+    ],
+    "verification_limits": [
+      "Corporate and cloud profiles were exercised locally. External deployments remain untested.",
+      "The broker tests use a local fixture. No live credential was issued."
     ]
   },
   "notes": "The engineering cycle runs end to end: requirement with criteria, task, plan, execution in an isolated workspace, the checks of the project, the check of every criterion by its own check, the evidence with its digest and its trustworthiness, the decision of a person, and the state of the task. The reference test walks the whole path with no model, no cluster and no paid service. The Go tests of the core run in the pipeline for the first time."

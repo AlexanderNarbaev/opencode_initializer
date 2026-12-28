@@ -1,0 +1,78 @@
+{
+  "version": "1.0.0",
+  "description": "The checks of the project. The machine runs them before it says that the work is proved.\n\nA check that is here and is missing is a check that the work is not proved by: the machine says so, and it does not invent a verdict. A check that is not here is not run.\n\nThe order is the order of the pipeline: the cheapest that says the most goes first.",
+  "gates": [
+    {
+      "name": "version",
+      "script": "scripts/check-version-consistency.sh",
+      "needed": true,
+      "needs": "jq"
+    },
+    {
+      "name": "knowledge",
+      "script": "scripts/check-knowledge-consistency.sh",
+      "needed": true,
+      "needs": "python3"
+    },
+    {
+      "name": "bash-3.2",
+      "script": "scripts/check-bash-compat.sh",
+      "needed": true,
+      "needs": "bash"
+    },
+    {
+      "name": "doc-counts",
+      "script": "scripts/check-doc-counts.sh",
+      "needed": true,
+      "needs": "jq"
+    },
+    {
+      "name": "tool-versions",
+      "script": "scripts/check-tool-versions.sh",
+      "needed": true,
+      "needs": "python3"
+    },
+    {
+      "name": "doc-links",
+      "script": "scripts/check-doc-links.sh",
+      "needed": false,
+      "needs": "python3"
+    },
+    {
+      "name": "action-pinning",
+      "script": "scripts/check-action-pinning.sh",
+      "needed": false,
+      "needs": "gh"
+    },
+    {
+      "name": "image-pins",
+      "script": "scripts/check-image-pins.sh",
+      "needed": false,
+      "needs": "python3"
+    },
+    {
+      "name": "security-rules",
+      "script": "scripts/check-security-rules.sh",
+      "needed": false,
+      "needs": "python3"
+    },
+    {
+      "name": "contracts",
+      "script": "scripts/check-contracts.sh",
+      "needed": false,
+      "needs": "python3"
+    },
+    {
+      "name": "mcp-servers",
+      "script": "scripts/check-mcp-servers.sh",
+      "needed": false,
+      "needs": "python3"
+    },
+    {
+      "name": "plan-consistency",
+      "script": "scripts/check-plan-consistency.sh",
+      "needed": false,
+      "needs": "python3"
+    }
+  ]
+}

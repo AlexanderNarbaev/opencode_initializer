@@ -133,6 +133,10 @@ for row in entries:
 # The candidates wait for a person.
 for row in candidates:
     rid = row.get("id", "?")
+    if row.get("status") == "rejected":
+        if not all(row.get(key) for key in ("rejected_reason", "approved_at", "approved_by")):
+            problems.append(f"rejection of {rid} lacks a reviewer, reason or date")
+        continue
     if row.get("status") != "candidate":
         problems.append(f"the lesson {rid} is a candidate but its state is {row.get('status')}")
     if row.get("approved_by"):
@@ -192,14 +196,11 @@ for row in requirements + tasks:
             problems.append(
                 f"the criterion {cid} of {owner} names no check — the presence "
                 f"of a file is not the proof of the acceptance")
-        if criterion.get("check") and not criterion.get("expected"):
-            # The check that answers with a verdict needs no expected
-            # answer; the check that answers with a value needs one.
-            if not any(word in str(criterion.get("check")).lower()
-                       for word in ("test", "check", "verify", "assert", "grep")):
-                problems.append(
-                    f"the criterion {cid} of {owner} names a check that answers "
-                    f"with a value and says no expected answer")
+        if not str(criterion.get("expected") or "").strip():
+            problems.append(f"the criterion {cid} of {owner} has no expected answer")
+        check = pathlib.Path(criterion.get("check") or "")
+        if check.is_absolute() or ".." in check.parts or not (root / check).is_file():
+            problems.append(f"the criterion {cid} of {owner} lacks its project check")
 
 # The evidence names the attempt it came from, and the attempt is known.
 for row in evidence:
@@ -287,7 +288,7 @@ for row in releases:
 # The contract is a promise to the things that read it, and a record
 # without a version is a promise that can be broken without anybody
 # noticing.
-for name in ["tasks", "runs", "verdicts", "incidents", "lessons", "requirements",
+for name in ["tasks", "runs", "verdicts", "operations", "incidents", "candidates", "entries", "requirements",
              "evidence", "approvals", "pull-requests", "releases", "experiments",
              "agents", "artifacts", "tasksources"]:
     path = knowledge / f"{name}.jsonl"
@@ -316,6 +317,37 @@ for row in requirements + read_jsonl(knowledge / "tasks.jsonl"):
     for criterion in row.get("criteria", []):
         if criterion.get("id"):
             criterion_ids.add(criterion["id"])
+
+operations = read_jsonl(knowledge / "operations.jsonl")
+for records in (operations, runs, verdicts, evidence, approvals, requirements):
+    identities = [r.get("id") for r in records]
+    if len(set(identities)) != len(identities) or any(not rid for rid in identities):
+        problems.append("duplicate or missing registry identity")
+by_run = {r["id"]: r for r in runs if r.get("id")}
+by_verdict = {r["id"]: r for r in verdicts if r.get("id")}
+by_operation = {r["id"]: r for r in operations if r.get("id")}
+by_evidence = {r["id"]: r for r in evidence if r.get("id")}
+for run in runs:
+    rid = run.get("id")
+    if run.get("task_ref") not in task_ids:
+        problems.append(f"unknown task of {rid}")
+    if run.get("status") == "running":
+        continue
+    if by_operation.get(run.get("operation_ref"), {}).get("run_ref") != rid:
+        problems.append(f"unknown operation of {rid}")
+    verdict = by_verdict.get(run.get("verdict_ref"), {})
+    refs = run.get("evidence_refs", [])
+    if verdict.get("run_ref") != rid or not refs or refs != verdict.get("evidence_refs"):
+        problems.append(f"unbound verdict or evidence of {rid}")
+    if any(by_evidence.get(ref, {}).get("run_ref") != rid for ref in refs):
+        problems.append(f"missing evidence of {rid}")
+for decision in approvals:
+    if decision.get("subject_kind") == "task":
+        run = by_run.get(decision.get("run_ref"), {})
+        if (run.get("task_ref") != decision.get("subject_ref") or run.get("status") != "succeeded"
+                or decision.get("verdict_ref") != run.get("verdict_ref")
+                or by_verdict.get(run.get("verdict_ref"), {}).get("status") != "pass"):
+            problems.append(f"invalid task decision {decision.get('id')}")
 
 for row in verdicts:
     vid = row.get("id", "?")

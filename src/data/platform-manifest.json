@@ -36,11 +36,11 @@
     "count": 103
   },
   "tests": {
-    "test_files": "185",
+    "test_files": "190",
     "suites": {
-      "unit": "167",
-      "integration": 12,
-      "e2e": 6
+      "unit": "168",
+      "integration": 15,
+      "e2e": 7
     }
   },
   "providers": {

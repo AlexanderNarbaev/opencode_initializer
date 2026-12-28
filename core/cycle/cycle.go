@@ -12,12 +12,12 @@
 package cycle
 
 import (
-	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -29,6 +29,7 @@ import (
 
 // Request is what the cycle is asked to do.
 type Request struct {
+	Context context.Context
 	// Task is the task the cycle is for.
 	Task types.Task
 
@@ -106,15 +107,9 @@ type Result struct {
 // The cycle is refused at the first step that cannot be done, and the
 // reason is carried with the result: a cycle that stops without a reason
 // is a cycle that looks broken.
-func Run(request Request) (Result, error) {
-	result := Result{}
-
-	// The policy is asked first.
-	//
-	// The machine does not do what it may not do, and the decision of
-	// the policy carries the reason: the person of the machine reads
-	// why the system chose that amount of autonomy.
-	decision := policy.Decide(policy.Request{
+// Authorize must run before dispatch as well as before accepting a result.
+func Authorize(request Request) policy.Decision {
+	return policy.Decide(policy.Request{
 		Capability: types.CapabilityCode,
 		Rights:     request.Rights,
 		Labels:     request.Task.Labels,
@@ -127,6 +122,16 @@ func Run(request Request) (Result, error) {
 		Verifiable: verifiableOf(request),
 		Executor:   request.Run.Executor,
 	})
+}
+func Run(request Request) (Result, error) {
+	result := Result{}
+
+	// The policy is asked first.
+	//
+	// The machine does not do what it may not do, and the decision of
+	// the policy carries the reason: the person of the machine reads
+	// why the system chose that amount of autonomy.
+	decision := Authorize(request)
 	result.Policy = decision
 
 	if !decision.Allowed {
@@ -151,6 +156,15 @@ func Run(request Request) (Result, error) {
 	// The checks run in the workspace of the attempt, when there is one:
 	// the work happened there, and the checks of the work must see the
 	// files the work left, not the files of the tree before the work.
+	if request.ExitCode != 0 || request.Run.ExitCode != 0 || request.Run.Status == "failed" || request.Run.Status == "cancelled" {
+		result.Status = "failed"
+		if request.Run.Status == "cancelled" {
+			result.Status = "cancelled"
+		}
+		result.Verdict = types.Verdict{ID: "V-" + request.Run.ID, RunRef: request.Run.ID, Status: "fail", DecidedAt: types.Now(), DecidedBy: "executor", Checks: []types.CheckResult{{Name: "execution", Status: "fail", Detail: fmt.Sprintf("%s (exit %d)", request.Run.Status, request.ExitCode)}}}
+		result.Evidence = collectEvidence(request, result.Verdict, criteriaOutcome{}, request.Run.Workspace)
+		return result, nil
+	}
 	place := request.Root
 	if request.Run.Workspace != "" {
 		place = request.Run.Workspace
@@ -172,10 +186,23 @@ func Run(request Request) (Result, error) {
 	// The presence of a file is not the proof of a criterion: the
 	// criterion names a check, the check runs, and the answer of the
 	// check is the answer of the criterion.
-	criteria := criteriaOf(request)
+	criteria := Criteria(request)
 	criteriaEvidence := checkCriteria(request, criteria, place)
 	verdict.Checks = append(verdict.Checks, criteriaEvidence.checks...)
 	if criteriaEvidence.decided {
+		if request.Verifier != nil && verdict.Status == "unverified" && len(criteriaEvidence.checks) > 0 {
+			canPass := true
+			// A real criterion can supply the first executable check. Never override
+			// a missing required gate or a failed check.
+			for _, check := range verdict.Checks[:len(verdict.Checks)-len(criteriaEvidence.checks)] {
+				if check.Status != "skip" && check.Status != "pass" {
+					canPass = false
+				}
+			}
+			if canPass {
+				verdict.Status = "pass"
+			}
+		}
 		verdict.Status = decideWithCriteria(verdict.Status, criteriaEvidence)
 	}
 
@@ -204,18 +231,29 @@ type criteriaOutcome struct {
 	decided bool
 }
 
-// criteriaOf reads the criteria of the task.
-//
-// The criteria of the task are the criteria of the requirement it
-// carries, and the task may carry them itself.
-func criteriaOf(request Request) []types.AcceptanceCriterion {
-	if len(request.Task.Criteria) > 0 {
-		return request.Task.Criteria
-	}
+// Criteria keeps requirement checks even if a task adds more of its own.
+func Criteria(request Request) []types.AcceptanceCriterion {
+	var out []types.AcceptanceCriterion
 	if request.Requirement != nil {
-		return request.Requirement.Criteria
+		out = append(out, request.Requirement.Criteria...)
 	}
-	return nil
+	for _, c := range request.Task.Criteria {
+		duplicate := false
+		for _, prior := range out {
+			if prior.ID == c.ID && prior.Text == c.Text && prior.Check == c.Check && prior.Expected == c.Expected {
+				duplicate = true
+			}
+		}
+		if !duplicate {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// CheckCriteria is also used by standalone verification.
+func CheckCriteria(request Request) []types.CheckResult {
+	return checkCriteria(request, Criteria(request), request.Root).checks
 }
 
 // checkCriteria runs the check of every criterion.
@@ -225,12 +263,15 @@ func criteriaOf(request Request) []types.AcceptanceCriterion {
 func checkCriteria(request Request, criteria []types.AcceptanceCriterion, place string) criteriaOutcome {
 	out := criteriaOutcome{}
 
+	seen := map[string]bool{}
 	for _, criterion := range criteria {
-		if criterion.Check == "" {
+		invalid := seen[criterion.ID] || strings.TrimSpace(criterion.ID) == "" || !filepath.IsLocal(criterion.Check) || strings.TrimSpace(criterion.Expected) == "" || strings.TrimSpace(criterion.Text) == ""
+		seen[criterion.ID] = true
+		if invalid {
 			out.checks = append(out.checks, types.CheckResult{
 				Name:   criterion.ID,
 				Status: "unverified",
-				Detail: "the criterion names no check, and a criterion without a check is not met: " + criterion.Text,
+				Detail: "missing check, expectation or unique criterion: " + criterion.Text,
 			})
 			continue
 		}
@@ -267,7 +308,7 @@ func runCriterionCheck(request Request, criterion types.AcceptanceCriterion, pla
 		return strings.TrimSpace(output), "fail"
 	}
 
-	if criterion.Expected != "" && !strings.Contains(output, criterion.Expected) {
+	if strings.TrimSpace(output) != strings.TrimSpace(criterion.Expected) {
 		return fmt.Sprintf("the check answered %q and the criterion expects %q",
 			strings.TrimSpace(output), criterion.Expected), "fail"
 	}
@@ -282,11 +323,11 @@ func runCriterionCheck(request Request, criterion types.AcceptanceCriterion, pla
 // project are green.
 func decideWithCriteria(status string, outcome criteriaOutcome) string {
 	for _, check := range outcome.checks {
-		switch check.Status {
-		case "fail", "error", "timeout":
+		if check.Status == "fail" || status == "fail" {
 			return "fail"
-		case "unverified":
-			return "unverified"
+		}
+		if check.Status != "pass" {
+			status = "unverified"
 		}
 	}
 	return status
@@ -353,6 +394,7 @@ func collectEvidence(request Request, verdict types.Verdict, criteria criteriaOu
 			RunRef:    request.Run.ID,
 			Method:    "check",
 			Trust:     trust,
+			Digest:    digestOfText(check.Status + ": " + check.Detail),
 			Detail:    check.Status + ": " + check.Detail,
 			CreatedAt: types.Now(),
 		})
@@ -376,6 +418,7 @@ func collectEvidence(request Request, verdict types.Verdict, criteria criteriaOu
 			CriterionRef: check.Name,
 			Method:       "check",
 			Trust:        trust,
+			Digest:       digestOfText(check.Status + ": " + check.Detail),
 			Detail:       check.Status + ": " + check.Detail,
 			CreatedAt:    types.Now(),
 		})
@@ -532,22 +575,26 @@ func verifiableOf(request Request) int {
 // is run the way the checks of the project are run: the answer of the
 // script is the answer of the check.
 func runScript(request Request, path string, place string) (string, int, error) {
-	command := exec.Command(path)
-	command.Dir = place
-	command.Env = append(os.Environ(), "AIPDLC_ROOT="+place)
-
-	var buffer bytes.Buffer
-	command.Stdout = &buffer
-	command.Stderr = &buffer
-
-	err := command.Run()
-	code := 0
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			code = exitErr.ExitCode()
-		} else {
-			return buffer.String(), -1, err
-		}
+	timeout := request.Timeout
+	if timeout <= 0 {
+		timeout = time.Minute
 	}
-	return buffer.String(), code, nil
+	parent := request.Context
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer cancel()
+	rel, err := filepath.Rel(place, path)
+	if err != nil {
+		return "", -1, err
+	}
+	output, err := executor.RunCheck(ctx, place, rel)
+	if err == nil {
+		return string(output), 0, nil
+	}
+	if errors.Is(err, context.DeadlineExceeded) || len(output) == 0 {
+		return "", -1, err
+	}
+	return string(output), 1, nil
 }

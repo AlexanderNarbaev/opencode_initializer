@@ -31,8 +31,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
   fi
   if command -v npm &>/dev/null; then
     if ! npm ping --registry https://registry.npmjs.org 2>/dev/null; then
-      npm config set strict-ssl false 2>/dev/null || true
-      warn "npm: TLS verification disabled (registry connectivity issue)"
+      warn "npm registry unavailable. Check the network and trusted CA settings."
     fi
   fi
   log "System packages OK ($PKG_MANAGER)"

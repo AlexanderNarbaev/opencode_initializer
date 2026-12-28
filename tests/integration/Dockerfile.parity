@@ -1,0 +1,7 @@
+# One read-only fixture and the exact executable exercised by all local profiles.
+FROM debian@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+COPY --chown=65532:65532 aipdlc /aipdlc/aipdlc
+COPY --chown=65532:65532 project/ /scenario/
+WORKDIR /scenario
+ENV AIPDLC_ROOT=/scenario
+USER 65532:65532

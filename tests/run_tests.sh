@@ -76,6 +76,20 @@ sandbox_init
 sandbox_activate
 trap sandbox_cleanup EXIT
 
+# A shim prevents elevation, but user-level installers also write to HOME.
+if [ "$RUN_PRIVILEGED" != 1 ]; then
+  if command -v go >/dev/null 2>&1; then
+    GOMODCACHE="$(go env GOMODCACHE)"
+    GOCACHE="$(go env GOCACHE)"
+    export GOMODCACHE GOCACHE
+  fi
+  test_home="$(mktemp -d "${TMPDIR:-/tmp}/oc-tests-home.XXXXXXXX")"
+  trap 'sandbox_cleanup; rm -rf "$test_home"' EXIT
+  export HOME="$test_home"
+  unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME
+  unset SECRETS_FILE SETUP_CONF AIPDLC_ROOT AIPDLC_HARNESS AIPDLC_EXECUTION_POLICY
+fi
+
 # timeout(1) is coreutils; macOS ships gtimeout. Fall back to no timeout.
 TIMEOUT_BIN=""
 for _candidate in timeout gtimeout; do
@@ -158,7 +172,12 @@ run_test_file() {
   file_timeout="$(_test_file_timeout "$file")"
   before="$(sandbox_log_lines)"
   output=$(run_with_timeout "$file_timeout" bash "$file" 2>&1) && rc=0 || rc=$?
-  if [ "$rc" -eq 0 ]; then
+  if [ "$rc" -eq 77 ] && [[ "${output##*$'\n'}" == 'SKIP: '* ]]; then
+    # A test may explicitly report an unavailable optional environment.
+    echo "SKIP"
+    SKIP=$((SKIP + 1))
+    printf '    %s\n' "${output##*$'\n'}"
+  elif [ "$rc" -eq 0 ]; then
     echo "PASS"
     PASS=$((PASS + 1))
   elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then

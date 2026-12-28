@@ -1,14 +1,18 @@
 package executor
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 )
 
 // Delivery is what came out of the work into the tree of the project.
@@ -51,268 +55,225 @@ type DeliveryFile struct {
 	Changed string
 }
 
-// Deliver brings the work of the attempt back into the tree of the
-// project.
-//
-// The tree of the project was not touched by the attempt, and the work
-// that the checks proved comes back into it here — and only here.
-//
-// The old way of this was that the agent worked in the tree of the
-// project directly: the work of a failed attempt was left in the tree of
-// the person, and the person did not know which of the files were his.
-//
-// The delivery is made of the files that changed, and the change itself
-// is the evidence: the diff says what the attempt did, and the digest of
-// the diff says that the change that the person reads is the change that
-// happened.
+// Deliver computes a deterministic, content-bound manifest. No project Git
+// hooks, filters or diff drivers are ever run in the host environment.
 func Deliver(workspace, root string, deliver bool) (Delivery, error) {
-	delivery := Delivery{Workspace: workspace}
+	return deliverTree(workspace, root, deliver, "")
+}
+
+// DeliverVerified refuses to apply changes that differ from the reviewed set.
+func DeliverVerified(workspace, root, expected string) (Delivery, error) {
+	if workspace == "" || expected == "" {
+		return Delivery{}, errors.New("delivery requires the verified workspace and digest")
+	}
+	return deliverTree(workspace, root, true, expected)
+}
+
+type fileState struct {
+	info   os.FileInfo
+	digest string
+}
+
+func (f fileState) signature() string {
+	if f.info == nil {
+		return "absent"
+	}
+	return fmt.Sprintf("%04o:%s", f.info.Mode().Perm(), f.digest)
+}
+
+func deliverTree(workspace, root string, apply bool, expected string) (Delivery, error) {
+	d := Delivery{Workspace: workspace}
 	if workspace == "" {
-		return delivery, nil
+		return d, nil
 	}
-
-	changes, err := changedFiles(workspace, root)
+	src, err := openTree(workspace)
 	if err != nil {
-		return delivery, err
+		return d, err
 	}
-
-	for _, change := range changes {
-		full := filepath.Join(workspace, change)
-		info, err := os.Stat(full)
-		if err != nil {
-			// The file is gone in the workspace: the work removed it.
-			delivery.Files = append(delivery.Files, DeliveryFile{
-				Path:    change,
-				Changed: "removed",
-			})
-			continue
-		}
-		delivery.Files = append(delivery.Files, DeliveryFile{
-			Path:    change,
-			Digest:  digestOf(full),
-			Bytes:   info.Size(),
-			Changed: kindOf(change, root),
-		})
-	}
-
-	// The change itself is the evidence of the work.
-	diff, err := diffOf(workspace, root)
+	defer src.Close()
+	dst, err := openTree(root)
 	if err != nil {
-		return delivery, err
+		return d, err
 	}
-	delivery.Diff = diff
-	delivery.DiffDigest = digestOfText(diff)
-
-	// The files are copied back into the tree of the project.
-	//
-	// The copy happens after the diff is written down: the person of the
-	// machine can see what the work did before the work is in the tree.
-	if deliver {
-		if err := copyBack(workspace, root, changes); err != nil {
-			return delivery, err
-		}
+	defer dst.Close()
+	if _, err := src.Lstat(".aipdlc-pending"); !os.IsNotExist(err) {
+		return d, errors.New("an incomplete or unsuccessful attempt cannot be delivered")
 	}
-	return delivery, nil
-}
-
-// changedFiles says which files the work touched.
-//
-// The files are compared by their content and not by their time: a file
-// that the work copied without changing it is not a change, and the
-// delivery of it would be noise.
-func changedFiles(workspace, root string) ([]string, error) {
-	seen := map[string]bool{}
-	var out []string
-
-	// The files that are in the workspace and are not in the tree.
-	err := filepath.Walk(workspace, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
-		}
-		relative, err := filepath.Rel(workspace, path)
-		if err != nil || relative == "." {
-			return nil
-		}
-		if info.IsDir() {
-			return nil
-		}
-		if skip(relative) {
-			return nil
-		}
-		original := filepath.Join(root, relative)
-		if sameContent(path, original) {
-			return nil
-		}
-		if !seen[relative] {
-			seen[relative] = true
-			out = append(out, relative)
-		}
-		return nil
-	})
+	after, err := filesIn(src, true)
 	if err != nil {
-		return nil, err
+		return d, err
 	}
-
-	// The files that are in the tree and are not in the workspace: the
-	// work removed them.
-	tree, err := treeFiles(root)
+	before, err := filesIn(dst, false)
 	if err != nil {
-		return nil, err
+		return d, err
 	}
-	for _, relative := range tree {
-		if _, err := os.Stat(filepath.Join(workspace, relative)); err == nil {
-			continue
-		}
-		if skip(relative) {
-			continue
-		}
-		if !seen[relative] {
-			seen[relative] = true
-			out = append(out, relative)
+	var paths []string
+	for name, f := range after {
+		if before[name].signature() != f.signature() {
+			paths = append(paths, name)
 		}
 	}
-
-	sort.Strings(out)
-	return out, nil
-}
-
-// treeFiles says the files of the tree of the project.
-func treeFiles(root string) ([]string, error) {
-	var out []string
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return nil
+	for name := range before {
+		if _, ok := after[name]; !ok {
+			paths = append(paths, name)
 		}
-		relative, err := filepath.Rel(root, path)
-		if err != nil || relative == "." {
-			return nil
+	}
+	sort.Strings(paths)
+	var diff strings.Builder
+	for _, name := range paths {
+		if err := validateTarget(dst, name); err != nil {
+			return d, err
 		}
-		if info.IsDir() {
-			return nil
-		}
-		if skip(relative) {
-			return nil
-		}
-		out = append(out, relative)
-		return nil
-	})
-	return out, err
-}
-
-// sameContent says whether the two files hold the same thing.
-//
-// The comparison is by the digest and not by the time of the file: a
-// file that was copied without a change is not a change.
-func sameContent(a, b string) bool {
-	infoA, err := os.Stat(a)
-	if err != nil {
-		return false
-	}
-	infoB, err := os.Stat(b)
-	if err != nil {
-		return false
-	}
-	if infoA.Size() != infoB.Size() {
-		return false
-	}
-	return digestOf(a) == digestOf(b)
-}
-
-// kindOf says what happened to the file.
-func kindOf(relative, root string) string {
-	if _, err := os.Stat(filepath.Join(root, relative)); err != nil {
-		return "added"
-	}
-	return "changed"
-}
-
-// copyBack brings the files of the work back into the tree of the
-// project.
-//
-// The files that the work removed are removed here too, and the files
-// that the work added are added. The tree of the project is the result
-// of the work — after the checks have said that the work is good.
-func copyBack(workspace, root string, changes []string) error {
-	for _, relative := range changes {
-		source := filepath.Join(workspace, relative)
-		target := filepath.Join(root, relative)
-
-		info, err := os.Stat(source)
-		if err != nil {
-			// The file is gone in the workspace: the work removed it.
-			if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
-				return err
+		prev, next := before[name], after[name]
+		item := DeliveryFile{Path: name, Digest: next.digest, Changed: "changed"}
+		if next.info == nil {
+			item.Changed = "removed"
+		} else {
+			item.Bytes = next.info.Size()
+			if prev.info == nil {
+				item.Changed = "added"
 			}
-			continue
 		}
-		if info.IsDir() {
-			continue
+		d.Files = append(d.Files, item)
+		fmt.Fprintf(&diff, "%s %q %s -> %s\n", item.Changed, name, prev.signature(), next.signature())
+	}
+	d.Diff = diff.String()
+	d.DiffDigest = fmt.Sprintf("%x", sha256.Sum256([]byte(d.Diff)))
+	if expected != "" && expected != d.DiffDigest {
+		return d, errors.New("the reviewed change has been modified")
+	}
+	if !apply || len(paths) == 0 {
+		return d, nil
+	}
+	if info, err := src.Lstat(".aipdlc-base"); err == nil {
+		if !info.Mode().IsRegular() || info.Size() != 64 {
+			return d, errors.New("invalid input fingerprint")
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return err
+		raw, err := src.ReadFile(".aipdlc-base")
+		if err != nil || string(raw) != fingerprint(before) {
+			return d, errors.New("the project changed during execution")
 		}
-		data, err := os.ReadFile(source)
+	} else if !os.IsNotExist(err) {
+		return d, err
+	}
+	for _, name := range paths {
+		if err := replaceFile(src, dst, name, after[name]); err != nil {
+			return d, err
+		}
+	}
+	return d, nil
+}
+
+func fingerprint(files map[string]fileState) string {
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	h := sha256.New()
+	for _, name := range names {
+		fmt.Fprintf(h, "%q %s\n", name, files[name].signature())
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func filesIn(tree *os.Root, strict bool) (map[string]fileState, error) {
+	files := make(map[string]fileState)
+	err := fs.WalkDir(tree.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		mode := info.Mode().Perm()
-		if mode == 0 {
-			mode = 0o644
+		if skip(name) {
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
-		if err := os.WriteFile(target, data, mode); err != nil {
+		if entry.IsDir() {
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
 			return err
+		}
+		if !info.Mode().IsRegular() {
+			if strict {
+				return fmt.Errorf("unsupported delivery file: %q", name)
+			}
+			return nil
+		}
+		digest, err := hashFile(tree, name, info)
+		if err != nil {
+			return err
+		}
+		files[name] = fileState{info, digest}
+		return nil
+	})
+	return files, err
+}
+
+func hashFile(tree *os.Root, name string, info os.FileInfo) (string, error) {
+	f, err := tree.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	current, err := f.Stat()
+	if err != nil || !current.Mode().IsRegular() || !os.SameFile(info, current) {
+		return "", errors.New("file changed during inspection")
+	}
+	h := sha256.New()
+	if _, err := io.CopyN(h, f, info.Size()); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// Reject links at every component, including links to protected paths inside
+// the project. Preflight all targets before the first write.
+func validateTarget(dst *os.Root, name string) error {
+	path := "."
+	for _, part := range strings.Split(name, "/") {
+		path = filepath.Join(path, part)
+		info, err := dst.Lstat(path)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if (path != name && !info.IsDir()) || (path == name && !info.Mode().IsRegular()) {
+			return fmt.Errorf("unsafe delivery target: %q", path)
 		}
 	}
 	return nil
 }
 
-// diffOf says the change the work made.
-//
-// The change is said by the tool of the machine itself — git, when the
-// tree is a git tree — and by the comparison of the files, when it is
-// not. The change is the evidence of the work, and it must be the
-// change and not a story about the change.
-func diffOf(workspace, root string) (string, error) {
-	if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
-		out, err := exec.Command("git", "-C", workspace, "diff", "--no-color", "HEAD").CombinedOutput()
-		if err == nil {
-			return string(out), nil
-		}
+// Stage each replacement under a fresh name, check its digest and rename.
+// Writing in place would follow hard links to unrelated files.
+func replaceFile(src, dst *os.Root, name string, file fileState) error {
+	if err := validateTarget(dst, name); err != nil {
+		return err
 	}
-
-	// The tree is not a git tree: the change is said by the comparison
-	// of the files themselves.
-	var b strings.Builder
-	changes, err := changedFiles(workspace, root)
+	if file.info == nil {
+		return dst.Remove(name)
+	}
+	parent := filepath.Dir(name)
+	if err := dst.MkdirAll(parent, 0755); err != nil {
+		return err
+	}
+	temp := filepath.Join(parent, ".aipdlc-"+rand.Text())
+	if err := copyRegular(src, dst, name, temp, file.info); err != nil {
+		return err
+	}
+	defer dst.Remove(temp)
+	info, err := dst.Lstat(temp)
 	if err != nil {
-		return "", err
+		return err
 	}
-	for _, relative := range changes {
-		source := filepath.Join(workspace, relative)
-		if _, err := os.Stat(source); err != nil {
-			b.WriteString("- " + relative + "\n")
-			continue
-		}
-		data, err := os.ReadFile(source)
-		if err != nil {
-			continue
-		}
-		b.WriteString("+ " + relative + " (" + fmt.Sprintf("%d", len(data)) + " bytes)\n")
+	sum, err := hashFile(dst, temp, info)
+	if err != nil || sum != file.digest {
+		return fmt.Errorf("file changed during delivery: %q", name)
 	}
-	return b.String(), nil
-}
-
-// digestOf says the digest of a file.
-func digestOf(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	return digestOfText(string(data))
-}
-
-// digestOfText says the digest of a text.
-func digestOfText(text string) string {
-	sum := sha256.Sum256([]byte(text))
-	return hex.EncodeToString(sum[:])[:16]
+	return dst.Rename(temp, name)
 }

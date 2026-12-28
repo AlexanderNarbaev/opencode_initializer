@@ -5,7 +5,11 @@
   "description": "The manifest is the record of what the context of a step was made of.\n\nIt says what was taken, why it was taken, and what was left behind. A compaction that does not say what it dropped cannot be checked, and a compaction that cannot be checked is a guess.\n\nThe parts that were left keep their digests, so that a step that finds it needs something can ask for it back: the compaction is recoverable.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["step", "taken", "left"],
+  "required": [
+    "step",
+    "taken",
+    "left"
+  ],
   "properties": {
     "version": {
       "type": "string",
@@ -20,12 +24,16 @@
     "taken": {
       "type": "array",
       "description": "The parts of the memory that the step got.",
-      "items": { "$ref": "#/$defs/part" }
+      "items": {
+        "$ref": "#/$defs/part"
+      }
     },
     "left": {
       "type": "array",
       "description": "The parts that were not taken.\n\nThey keep their digests: the compaction is recoverable, and a step that needs one of them can ask for it back.",
-      "items": { "$ref": "#/$defs/part" }
+      "items": {
+        "$ref": "#/$defs/part"
+      }
     },
     "taken_weight": {
       "type": "integer",
@@ -37,7 +45,9 @@
     },
     "rules": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "The rules that chose, named for each part.\n\nThe rules are named so that a person who does not like the choice can say which rule to change."
     },
     "made_at": {
@@ -49,15 +59,47 @@
     "part": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "kind", "weight"],
+      "required": [
+        "id",
+        "kind",
+        "weight"
+      ],
       "properties": {
-        "id": { "type": "string", "description": "The identity of the part." },
-        "kind": { "type": "string", "description": "What kind of thing it is: task, requirement, incident, lesson, file, note." },
-        "title": { "type": "string", "description": "What it is, in one line." },
-        "weight": { "type": "integer", "description": "How much it weighs. The weight is the cost of carrying it, and the machine measures it rather than guessing." },
-        "digest": { "type": "string", "description": "The digest of the part. The digest says that the part is the same part that was there before." },
-        "ref": { "type": "string", "description": "Where the part is: the task, the file, the record." },
-        "tags": { "type": "array", "items": { "type": "string" }, "description": "The words that say when the part is relevant." }
+        "id": {
+          "type": "string",
+          "description": "The identity of the part."
+        },
+        "kind": {
+          "type": "string",
+          "description": "What kind of thing it is: task, requirement, incident, lesson, file, note."
+        },
+        "title": {
+          "type": "string",
+          "description": "What it is, in one line."
+        },
+        "weight": {
+          "type": "integer",
+          "description": "How much it weighs. The weight is the cost of carrying it, and the machine measures it rather than guessing."
+        },
+        "digest": {
+          "type": "string",
+          "description": "The digest of the part. The digest says that the part is the same part that was there before."
+        },
+        "ref": {
+          "type": "string",
+          "description": "Where the part is: the task, the file, the record."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The words that say when the part is relevant."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Keep this part when the context is compacted."
+        }
       }
     }
   }

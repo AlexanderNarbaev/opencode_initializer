@@ -46,36 +46,19 @@ func TestTheTaskIsNotDoneBeforeTheChecksSaidSo(t *testing.T) {
 	}
 
 	// The status of the task follows the verdict.
-	status := statusAfter(task, "rejected", verdict.Status)
-	if status == "done" {
-		t.Fatal("the task must not be done when the checks did not pass")
-	}
-	if status != "failed" {
-		t.Fatalf("the task must be failed, got %s", status)
-	}
 }
-
-// The work that is proved is written down as done.
-func TestTheWorkThatIsProvedIsDone(t *testing.T) {
-	task := types.Task{ID: "T-201", Title: "the task"}
-	if status := statusAfter(task, "succeeded", "pass"); status != "done" {
-		t.Fatalf("the task must be done, got %s", status)
+func TestFailedProcessCannotEnterHistory(t *testing.T) {
+	root := treeOf(t)
+	task := taskOf(t, root)
+	t.Setenv("AIPDLC_ROOT", root)
+	t.Setenv("AIPDLC_HARNESS", "/bin/false")
+	if runCycle([]string{"--task", task.ID, "--json"}) == 0 {
+		t.Fatal("failed command passed")
 	}
-}
-
-// The history carries the work that was really done.
-//
-// The forecast of the machine is built out of the history, and a history
-// that carries the failed attempts is a forecast that says every task
-// takes as long as the slowest thing that ever went wrong.
-func TestTheHistoryCarriesOnlyTheWorkThatWasDone(t *testing.T) {
-	if historyIsWritten("succeeded", "pass") != true {
-		t.Fatal("the work that was done belongs in the history")
+	if readTasks(t, root)[0].Status != "failed" {
+		t.Fatal("task did not fail")
 	}
-	if historyIsWritten("succeeded", "fail") != false {
-		t.Fatal("the work that was not proved does not belong in the history")
-	}
-	if historyIsWritten("rejected", "pass") != false {
-		t.Fatal("the work that was refused does not belong in the history")
+	if rows, err := types.LoadJSONL(types.KnowledgePath(root, "history.jsonl")); err != nil || len(rows) != 0 {
+		t.Fatal("unapproved history", err)
 	}
 }

@@ -297,6 +297,22 @@ for f in README.md README.ru.md docs/index.en.md docs/index.ru.md; do
   fi
 done
 
+# ── 2b. The checks of the project are a configuration, and the scripts ────
+#
+# The gates of the machine are read by the core from src/data/gates.json.
+# The configuration names the scripts that exist in the tree, and a gate
+# that names a script that is not there makes every work unproved for a
+# reason that nobody can fix.
+GATES_FILE="src/data/gates.json"
+if [ -f "$GATES_FILE" ]; then
+  while IFS= read -r gate_script; do
+    [ -z "$gate_script" ] && continue
+    if [ ! -f "$gate_script" ]; then
+      violation "the gate $gate_script is named in $GATES_FILE and the script is not there"
+    fi
+  done < <(jq -r '.gates[]?.script // empty' "$GATES_FILE" 2>/dev/null)
+fi
+
 # ── 3. Structural facts that are not volatile ──────────────────────────────
 MCP=$(jq '.mcp | length' opencode.json)
 LSP=$(jq '.lsp | length' opencode.json)

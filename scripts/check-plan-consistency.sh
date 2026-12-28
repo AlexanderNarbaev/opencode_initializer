@@ -90,14 +90,35 @@ for criterion in $criteria; do
 done
 
 # ── 4: every task of the registry is in a wave that the plan knows ────────
-if [ -f "$REGISTRY" ]; then
-  task_waves="$(grep -oE '"id": "T-W[0-9]+' "$REGISTRY" | grep -oE 'W[0-9]+' | sort -u || true)"
-  for wave in $task_waves; do
-    if ! printf '%s\n' "$plan_waves" | grep -qx "$wave"; then
-      say_fail "the registry has tasks of the wave $wave, and the plan of the waves does not have it"
-    fi
-  done
-  echo "the waves of the registry:      $(echo "$task_waves" | tr '\n' ' ')"
+if ! python3 - "$REGISTRY" "$PLAN" "$REQUIREMENTS" <<'PYPLAN'
+import json, pathlib, re, sys
+registry, plan, spec = (pathlib.Path(arg).read_text(encoding="utf-8") for arg in sys.argv[1:])
+rows = [json.loads(line) for line in registry.splitlines() if line.strip()]
+ids = [r["id"] for r in rows if re.fullmatch(r"T-W\d+-\d+", r["id"])]
+waves = set(re.findall(r"^### (W\d+)", plan, re.M))
+if {tid.split("-")[1] for tid in ids} != waves:
+    raise SystemExit("registry waves disagree with plan")
+if len(ids) != len(set(ids)):
+    raise SystemExit("duplicate wave task ID")
+for name, doc in (("plan", plan), ("requirements", spec)):
+    listed = set(re.findall(r"\bT-W\d+-\d+\b", doc))
+    if set(ids) != listed:
+        raise SystemExit(f"{name} disagrees with registry: {sorted(set(ids)^listed)}")
+for row in rows:
+    if row["id"] not in ids:
+        continue
+    criteria = row.get("criteria", [])
+    if not criteria or [ac.get("text") for ac in criteria] != row.get("acceptance"):
+        raise SystemExit(f"unbound acceptance for {row['id']}")
+    if any(not ac.get("required") or not ac.get("expected") or not ac.get("check") for ac in criteria):
+        raise SystemExit(f"incomplete criterion for {row['id']}")
+    if not row.get("checks"):
+        raise SystemExit(f"no checks for {row['id']}")
+    if any(not (pathlib.Path(sys.argv[1]).parent.parent / f).is_file() for f in row["checks"]):
+        raise SystemExit(f"missing check for {row['id']}")
+PYPLAN
+then
+  say_fail "task inventory or verification paths differ"
 fi
 
 if [ "$fail" -gt 0 ]; then

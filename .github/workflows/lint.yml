@@ -49,6 +49,9 @@ jobs:
       - name: The requirements, the plan and the registry say the same thing
         run: bash scripts/check-plan-consistency.sh
 
+      - name: Match AIPDLC verification to the tested sources
+        run: bash scripts/check-aipdlc-evidence.sh
+
       - name: The pins of the images are current
         run: bash scripts/check-image-pins.sh
 
@@ -121,14 +124,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          # The dependencies of the operator (golang.org/x/net v0.65.0
-          # and its neighbours) declare go 1.26.0, so a runner with an
-          # older toolchain cannot build the operator at all — the tests
-          # of the operator would fail on the version and not on the
-          # code.
-          go-version: '1.26'
+      - uses: ./.github/actions/setup-aipdlc
 
       - name: gofmt
         run: |

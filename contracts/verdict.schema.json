@@ -79,6 +79,13 @@
     "decided_by": {
       "type": "string",
       "description": "Who decided. The machine, or a person."
+    },
+    "evidence_refs": {
+      "type": "array",
+      "description": "Evidence collected for this verdict.",
+      "items": {
+        "type": "string"
+      }
     }
   }
 }
