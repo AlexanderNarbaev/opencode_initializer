@@ -59,10 +59,11 @@ details .row{margin-top:14px}
 'use strict';
 const data=/*DATA*/null;
 const byId=id=>document.getElementById(id);
-let en=false,refs=true,source=data.monitor,notice='embedded',revision=0;
+let en=false,refs=true,notice='embedded',revision=0;
 const txt=(ru,enText)=>en?enText:ru, pair=a=>a[en?0:1];
 const labels=()=>({
  all:txt('Все записи','All entries'),
+ changes:txt('Изменения между отчётами','Differences between reports'),
  unchanged:txt('Метаданные совпали','Metadata match'),
  review:txt('Нужна сверка','Review needed'),
  unavailable:txt('Нет ответа','Unavailable'),
@@ -74,26 +75,47 @@ const labels=()=>({
 });
 function readReport(obj){
  if(!obj || !/^\d{4}-\d{2}-\d{2}$/.test(obj.date)|| !Array.isArray(obj.observations))throw Error();
- const map=new Map();
+ if(!Number.isFinite(Date.parse(obj.date))||new Date(obj.date).toISOString().slice(0,10)!==obj.date)throw Error();
+ const map=new Map(), fingerprints=new Map();
  for(const [rows,retry] of [[obj.observations,false],[obj.timeout_recheck??[],true]]){
   if(!Array.isArray(rows))throw Error();
   const seen=new Set();
   for(const r of rows){
    if(typeof r?.url!=='string'||!['review','unavailable','unchanged'].includes(r.status)||seen.has(r.url)||(retry&&!map.has(r.url)))throw Error();
+   for(const value of [r.title_sha256,r.headings_sha256]){
+    if(value!=null && (typeof value!=='string'||!/^[0-9a-f]{64}$/.test(value)))throw Error();
+   }
    seen.add(r.url);map.set(r.url,r.status);
+   fingerprints.set(r.url,r.title_sha256 ? [r.title_sha256,r.headings_sha256||''].join('/') : '');
   }
  }
  const matched=data.references.filter(r=>map.has(r.url)).length;
  if(!matched)throw Error();
- return {date:obj.date,map,matched};
+ return {date:obj.date,map,matched,fingerprints};
 }
-let report=readReport(source);
+const embedded=readReport(data.monitor),previous=readReport(data.previous);
+let report=embedded;
+function baseline(){return report===embedded?previous:embedded}
+function difference(url){
+ const b=baseline();
+ if(!report.map.has(url)||!b.map.has(url))return false;
+ if(report.map.get(url)!==b.map.get(url))return true;
+ const aKey=b.fingerprints.get(url),bKey=report.fingerprints.get(url);
+ return Boolean(aKey && bKey && aKey!==bKey);
+}
+function matches(r,key){
+ if(key==='all')return true;
+ if(key==='changes')return difference(r.url);
+ if(key==='initial')return r.initial;
+ return key===(refs?report.map.get(r.url)||'unknown':r.priority);
+}
 function message(){
  const n=byId('notice');
  n.dataset.state=notice;
  n.textContent=(notice==='error'?txt('Файл отклонён. Сохранены прежние данные. ','Invalid input. Previous data retained. '):
  notice==='loading'?txt('Чтение… ','Reading… '):notice==='ok'?txt('Данные из файла. ','Imported report. '):txt('Встроенный отчёт. ','Built-in report. '))+
- report.date+' · '+txt('Источников в отчёте ','Matched sources ')+report.matched+'/'+data.references.length;
+ report.date+' · '+txt('Источников в отчёте ','Matched sources ')+report.matched+'/'+data.references.length+
+ ' · '+txt('Различий с отчётом ','Differences from ')+baseline().date+' — '+data.references.filter(r=>difference(r.url)).length;
 }
 function render(){
  const list=byId('list'),set=refs?data.references:data.candidates,filter=byId('state').value,lang=en?'en':'ru';
@@ -105,7 +127,7 @@ function render(){
  }
  for(const r of set){
   const status=refs?report.map.get(r.url)||'unknown':r.priority;
-  if(filter!=='all' && (filter==='initial'?!r.initial:filter!==status))continue;
+  if(!matches(r,filter))continue;
   const role=refs?pair(r.area):r.topic;
   const name=refs?r.name:r.url.slice('https://github.com/'.length);
   const trial=refs?pair(r.trial):r[lang],detail=refs?pair(r.overlap):'';
@@ -116,6 +138,10 @@ function render(){
   add(col,'small',role);
   add(col,'span',names[status],['unavailable','review'].includes(status)?'tag warn':'tag');
   if(r.initial)add(col,'small',names.initial);
+  if(refs && difference(r.url)){
+   const before=baseline().map.get(r.url);
+   add(col,'small',before===status?txt('Сменились метаданные','Metadata differs'):txt('Было: ','Previously: ')+names[before]);
+  }
   if(refs){
    const body=add(row,'div');
    add(body,'strong',txt('Пересечение','Overlap'));
@@ -135,7 +161,7 @@ function refresh(reset){
  byId('title').textContent=txt('С чем сравнить AIPDLC','What to compare with AIPDLC');
  byId('hint').textContent=txt('Выберите знакомый команде инструмент и одно изменение с независимой проверкой. Сценарии основаны на описаниях проектов. Совместимость ещё предстоит проверить. Ссылки открывают внешние сайты.','Pick a familiar tool and one change with an independent check. Trials are based on project descriptions. Compatibility still needs testing. Links open external sites.');
  byId('uploadTitle').textContent=txt('Сверить отчёт мониторинга','Inspect a monitoring report');
- byId('info').textContent=txt('Откройте observations.json из GitHub Actions или source-status.json из поставки. Файл остаётся в этой вкладке. Статус отражает метаданные страницы на момент проверки. Первый автоматический снимок требует ручной сверки.','Open observations.json from GitHub Actions or source-status.json from the pilot. Data stays in this tab. Status describes page metadata at the time of the check. A first capture needs manual confirmation.');
+ byId('info').textContent=txt('Встроенные отчёты сравниваются по общим адресам. Откройте observations.json из GitHub Actions, чтобы сравнить его со встроенным снимком. Файл остаётся в этой вкладке. Статус отражает метаданные страницы на момент проверки. Первый автоматический снимок требует ручной сверки.','The built-in reports compare shared URLs. Open observations.json from GitHub Actions to compare it with the embedded snapshot. Data stays in this tab. Status describes page metadata at the time of the check. A first capture needs manual confirmation.');
  byId('choose').textContent=txt('Выбрать JSON','Choose JSON');
  byId('reset').textContent=txt('Вернуть встроенный отчёт','Restore built-in report');
  byId('references').textContent=txt('Каталог','Catalog')+' · '+data.references.length;
@@ -148,9 +174,8 @@ function refresh(reset){
  select.setAttribute('aria-label',txt('Отбор','Filter'));
  const prev=select.value;select.replaceChildren();
  const names=labels();
- for(const key of refs?['all','review','initial','unavailable','unchanged','unknown']:['all','compare','partner','defer']){
-  const count=(refs?data.references:data.candidates).filter(r=>key==='all' ||
-    (key==='initial'?r.initial:key===(refs?report.map.get(r.url)||'unknown':r.priority))).length;
+ for(const key of refs?['all','changes','review','initial','unavailable','unchanged','unknown']:['all','compare','partner','defer']){
+  const count=(refs?data.references:data.candidates).filter(r=>matches(r,key)).length;
   select.add(new Option(names[key]+' · '+count,key));
  }
  if(reset)search.value='';else select.value=prev;
@@ -160,7 +185,7 @@ byId('search').oninput=render;byId('state').oninput=render;
 byId('lang').onclick=()=>{en=!en;refresh(false)};
 byId('references').onclick=()=>{refs=true;refresh(true)};
 byId('candidates').onclick=()=>{refs=false;refresh(true)};
-byId('reset').onclick=()=>{revision++;notice='embedded';report=readReport(source);refs=true;refresh(true)};
+byId('reset').onclick=()=>{revision++;notice='embedded';report=embedded;refs=true;refresh(true)};
 byId('file').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;
  const request=++revision;

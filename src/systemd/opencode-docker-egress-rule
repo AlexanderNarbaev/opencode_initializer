@@ -34,7 +34,7 @@ DOCKER_SOURCE="172.16.0.0/12"
 TABLE_MAIN="main"
 
 has_rule() {
-  ip rule show 2>/dev/null | grep -q "from ${DOCKER_SOURCE} lookup ${TABLE_MAIN}"
+  ip rule show 2>/dev/null | grep -F "from ${DOCKER_SOURCE} lookup ${TABLE_MAIN}" >/dev/null
 }
 
 apply_rule() {
@@ -51,14 +51,14 @@ apply_rule() {
 
 remove_rule() {
   # Nothing to do when the rule is absent - that is a success, not a failure.
-  if ! ip rule show 2>/dev/null | grep -q "^${RULE_PRIORITY}:"; then
+  if ! ip rule show 2>/dev/null | grep "^${RULE_PRIORITY}:" >/dev/null; then
     echo "rule is not present"
     return 0
   fi
   # A rule is removed by priority, not by selector. The loop must terminate:
   # a failed delete has to break out, otherwise it spins forever.
   local guard=0
-  while ip rule show 2>/dev/null | grep -q "^${RULE_PRIORITY}:"; do
+  while ip rule show 2>/dev/null | grep "^${RULE_PRIORITY}:" >/dev/null; do
     guard=$((guard + 1))
     if [ "$guard" -gt 10 ]; then
       echo "could not remove the rule - root privileges are required" >&2
@@ -79,7 +79,7 @@ check_rule() {
   fi
   echo "FAIL docker egress rule missing"
   # Report the symptom when the rule is absent.
-  if ip rule show 2>/dev/null | grep -q 'lookup 2022'; then
+  if ip rule show 2>/dev/null | grep -F 'lookup 2022' >/dev/null; then
     echo "     a split-route VPN table is active and may swallow the docker subnets"
     if ip route get 8.8.8.8 from 172.17.0.2 iif docker0 2>/dev/null | grep -q 'browbox-tun\|lookup 2022'; then
       echo "     container traffic is routed into the VPN tunnel"

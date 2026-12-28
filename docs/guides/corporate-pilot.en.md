@@ -2,11 +2,11 @@
 
 Use an isolated directory to test dispatch, output, tamper detection and review. Clear the Linux tools with an administrator first. Use a standard account on Linux with merged `/usr`, Bash, Git, Python 3.10+, Bubblewrap with `--disable-userns` and `prlimit`.
 
-## Download the W9 distribution
+## W10 kit for Linux x86-64
 
-Sign in to GitHub and open [Tests runs](https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml). Choose a successful run for the intended revision. Under Artifacts download `aipdlc-w9-linux-amd64` and unpack the ZIP into an empty directory. Open `README.en.md` there. Compare the SHA-256 with the build log in the `pilot` job through a trusted channel. Stop on a mismatch.
+Obtain the ZIP and an independently verified checksum from the builder. For a published build, open [Tests runs](https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml) and find a successful run of the intended revision with the `aipdlc-w10-linux-amd64` artifact. Compare the inner archive SHA-256 with the `pilot` log or trusted build record. Stop on mismatch.
 
-The Linux x86-64 archive includes the CLI, a sample, the interactive catalog and the review form. Run the example once from `aipdlc-w9` following `START.en.md`. After `ready / awaiting_approval`, inspect the result. Extract a fresh copy for another trial. Transfer the same archive to both sites.
+Unzip into an empty directory. Start with `README.en.md`. After `ready / awaiting_approval` see `aipdlc-w10/START.en.md` and the [outcome guide](outcomes.en.md). Extract a fresh copy to repeat. Use the same archive at both sites. Run `bash site.sh` from `aipdlc-w10` for C1. Keep records inside each site.
 
 ## Prepare a private copy
 

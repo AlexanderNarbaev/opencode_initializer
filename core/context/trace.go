@@ -18,8 +18,10 @@ import (
 const MaxBudget = 120000
 
 type Fragment struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID       string   `json:"id"`
+	Text     string   `json:"text"`
+	Required bool     `json:"required,omitempty"`
+	Requires []string `json:"requires,omitempty"`
 }
 
 type Instruction struct {
@@ -60,6 +62,69 @@ type Trace struct {
 	Steps     []Step `json:"steps"`
 }
 
+// requiredParts follows the dependencies of each selected fragment. Validate
+// the complete graph even for the full control and unselected branches.
+func (p Plan) requiredParts(refs []string) (map[string]bool, error) {
+	parts := make(map[string]Fragment, len(p.Parts))
+	required := make(map[string]bool)
+	for _, f := range p.Parts {
+		if strings.TrimSpace(f.ID) == "" || parts[f.ID].ID != "" || !validText(f.ID) || !validText(f.Text) {
+			return nil, errors.New("invalid or duplicate fragment")
+		}
+		parts[f.ID] = f
+		if f.Required {
+			required[f.ID] = true
+		}
+	}
+
+	// Visit parents before their dependencies. Each shared dependency is
+	// propagated once and the original list still controls the prompt order.
+	incoming := make(map[string]int, len(parts))
+	for _, f := range p.Parts {
+		seen := map[string]bool{}
+		for _, id := range f.Requires {
+			if parts[id].ID == "" || seen[id] {
+				return nil, errors.New("unknown or duplicate fragment dependency")
+			}
+			seen[id] = true
+			incoming[id]++
+		}
+	}
+	direct := map[string]bool{}
+	for _, id := range refs {
+		if parts[id].ID == "" || direct[id] {
+			return nil, errors.New("unknown or duplicate fragment reference")
+		}
+		direct[id], required[id] = true, true
+	}
+	var queue []string
+	for _, f := range p.Parts {
+		if incoming[f.ID] == 0 {
+			queue = append(queue, f.ID)
+		}
+	}
+	for i := 0; i < len(queue); i++ {
+		parent := queue[i]
+		for _, id := range parts[parent].Requires {
+			if required[parent] {
+				required[id] = true
+			}
+			incoming[id]--
+			if incoming[id] == 0 {
+				queue = append(queue, id)
+			}
+		}
+	}
+	if len(queue) != len(parts) {
+		return nil, errors.New("cyclic fragment dependencies")
+	}
+	return required, nil
+}
+
+func validText(text string) bool {
+	return utf8.ValidString(text) && !strings.ContainsRune(text, 0)
+}
+
 func (p Plan) Prepare(i int, required string) (Step, error) {
 	var s Step
 	if p.Budget < 1 || p.Budget > MaxBudget || i < 0 || i >= len(p.Steps) || len(p.Steps) > 64 {
@@ -67,41 +132,48 @@ func (p Plan) Prepare(i int, required string) (Step, error) {
 	}
 	ins := p.Steps[i]
 	s.ID = ins.ID
-	if ins.ID == "" || slices.ContainsFunc(p.Steps[:i], func(v Instruction) bool { return v.ID == ins.ID }) {
+	if strings.TrimSpace(ins.ID) == "" || !validText(ins.ID) || slices.ContainsFunc(p.Steps[:i], func(v Instruction) bool { return v.ID == ins.ID }) {
 		return s, errors.New("invalid or duplicate context step")
 	}
-	s.Prompt = required
-	if ins.Text != "" {
-		s.Prompt += "\n\n" + ins.Text
+	if !validText(required) || !validText(ins.Text) {
+		return s, errors.New("invalid step text")
 	}
-	s.Relevant = len(s.Prompt)
+	needed, err := p.requiredParts(ins.Refs)
+	if err != nil {
+		return s, err
+	}
+
+	// Account for every separator and UTF-8 byte before building the prompt.
+	blocks := []string{required}
+	s.Relevant = len(required)
+	if ins.Text != "" {
+		blocks = append(blocks, ins.Text)
+		s.Relevant += 2 + len(ins.Text)
+	}
 	s.FullBytes = s.Relevant
-	seen := map[string]bool{}
 	for _, f := range p.Parts {
-		if f.ID == "" || seen[f.ID] {
-			return s, errors.New("invalid or duplicate fragment")
-		}
-		seen[f.ID] = true
 		size := 2 + len(f.Text)
 		s.FullBytes += size
-		if slices.Contains(ins.Refs, f.ID) {
+		if needed[f.ID] {
+			if strings.TrimSpace(f.Text) == "" {
+				return s, errors.New("empty required fragment")
+			}
 			s.Relevant += size
 		} else if !p.Full {
 			s.Omitted = append(s.Omitted, f.ID)
 			continue
 		}
-		s.Prompt += "\n\n" + f.Text
+		blocks = append(blocks, f.Text)
 		s.Taken = append(s.Taken, f.ID)
 	}
-	for _, ref := range ins.Refs {
-		if !seen[ref] {
-			return s, fmt.Errorf("unknown fragment %q", ref)
-		}
+	s.Bytes = s.Relevant
+	if p.Full {
+		s.Bytes = s.FullBytes
 	}
-	s.Bytes = len(s.Prompt)
-	if s.Bytes > p.Budget || !utf8.ValidString(s.Prompt) || strings.ContainsRune(s.Prompt, 0) {
-		return s, fmt.Errorf("step %q requires valid text within budget (%d of %d bytes)", s.ID, s.Bytes, p.Budget)
+	if s.Bytes > p.Budget {
+		return s, fmt.Errorf("step %q requires %d bytes, budget is %d", s.ID, s.Bytes, p.Budget)
 	}
+	s.Prompt = strings.Join(blocks, "\n\n")
 	return s, nil
 }
 

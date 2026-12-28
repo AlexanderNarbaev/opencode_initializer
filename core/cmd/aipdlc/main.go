@@ -54,6 +54,8 @@ func main() {
 	}
 
 	switch command {
+	case "interop":
+		os.Exit(runInterop(args))
 	case "extension":
 		os.Exit(runExtension(args))
 	case "site":
@@ -84,6 +86,8 @@ func main() {
 		os.Exit(runRights(args))
 	case "readiness":
 		os.Exit(runReadiness(args))
+	case "outcomes":
+		os.Exit(runOutcomes(args))
 	case "measure":
 		os.Exit(runMeasure(args))
 	case "experiment":
@@ -128,7 +132,8 @@ func usage() {
 
   extension     list | check | migrate [--github OWNER/REPO] | offline
   site          record | status --kit-sha256 DIGEST (C1 owner decisions)
-  team          history | pull [--replace SHA256] | push --revision N
+  interop       jira | youtrack | junit | prometheus --manifest FILE --sha256 DIGEST --input FILE [--apply]
+  team          identity | history | pull [--replace SHA256] | push --revision N
   plan          the order of the work, with the forecast
                 (--explain says why every task is where it is)
   tasks         the tasks of the work
@@ -140,9 +145,10 @@ func usage() {
   running       inspect the active attempt
   cancel        stop the active attempt
   deliver, pr   inspect delivery or prepare a reviewed pull request
-  choose        explain a selection, use --task for the execution policy
+  choose        replay --study FILE --json or explain a selection, use --task for the execution policy
   readiness     show readiness evidence and missing checks by profile
   measure       report outcomes and costs
+  outcomes      aggregate learning and paired costs [--template | --assessment FILE] [--json]
   experiment    compare measured alternatives
   rights        inspect policy
   release       prepare or inspect releases

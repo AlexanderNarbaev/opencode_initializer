@@ -302,7 +302,7 @@ function readAipdlcChecklist() {
 
 // Only the core evaluates evidence. A missing binary or stale receipt is visible.
 function readAipdlcReport(command) {
-  if (command !== 'measure' && command !== 'readiness') throw new Error('Unknown report');
+  if (command !== 'measure' && command !== 'readiness' && command !== 'outcomes') throw new Error('Unknown report');
   const root = projectRoot();
   const result = spawnSync(path.join(root, 'core', 'bin', 'aipdlc'), [command, '--json'], {
     cwd: root, encoding: 'utf8', timeout: COMMAND_TIMEOUT_SHORT,
@@ -550,9 +550,10 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (api === '/aipdlc/measure' || api === '/aipdlc/whereabouts') {
+  if (['/aipdlc/measure', '/aipdlc/whereabouts', '/aipdlc/outcomes'].includes(api)) {
     try {
-      json(res, readAipdlcReport(api === '/aipdlc/measure' ? 'measure' : 'readiness'));
+      const name = api === '/aipdlc/outcomes' ? 'outcomes' : api === '/aipdlc/measure' ? 'measure' : 'readiness';
+      json(res, readAipdlcReport(name));
     } catch {
       res.writeHead(503, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({error: 'Check the core binary and local evidence.'}));

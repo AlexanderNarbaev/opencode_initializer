@@ -92,6 +92,8 @@ plugins:
             Integrations: Интеграции
             Deploy and roll back: Выпуск и откат
             W9 acceptance: Приёмка W9
+            W10 validation: Локальная проверка W10
+            Team outcomes: Польза для команды
             Reproduce the checks: Воспроизведение проверок
             AIPDLC architecture: Архитектура AIPDLC
             Historical integration design: История интеграций
@@ -175,9 +177,11 @@ nav:
       - Evaluate AI: guides/ai-evaluation.md
       - Context and costs: guides/aipdlc-context.md
       - Team registry: guides/aipdlc-team.md
+      - Team outcomes: guides/outcomes.md
       - Integrations: guides/integrations.md
       - Deploy and roll back: guides/aipdlc-release.md
       - W9 acceptance: requirements/aipdlc-w9.md
+      - W10 validation: requirements/aipdlc-w10.md
       - Reproduce the checks: requirements/aipdlc-execution.md
   - User Guide: user-guide/index.md
   - Advanced Guide: advanced/index.md

@@ -34,6 +34,13 @@
     q('#file').dispatchEvent(new Event('change'));
     for (let i=0;i<100 && q('#notice').dataset.state==='loading';i++) await new Promise(r=>setTimeout(r,20));
   };
+  change('#state','changes');
+  assert(q('#state').value==='changes' && list().length>0 && list().length<data.references.length,'dated observation differences');
+  fit();
+  const n=list().length;
+  await send({date:'2026-02-31',observations:[{url:data.references[0].url,status:'review'}]});
+  assert(q('#notice').dataset.state==='error' && list().length===n,'invalid calendar date retained');
+  change('#state','all');
   const item={url:list()[0].querySelector('a').getAttribute('href'),status:'unavailable'};
   await send({date:'2026-12-28',observations:[item],timeout_recheck:[{...item,status:'review'}]});
   assert(q('#notice').dataset.state==='ok','valid upload');
@@ -43,8 +50,16 @@
   assert(q('#notice').dataset.state==='error' && list().length===1,'duplicate or lost previous input');
   await send({date:'2026-12-28',observations:[{url:'https://example.org/no',status:'review'}]});
   assert(q('#notice').dataset.state==='error' && list().length===1,'unrelated input');
+  const changed=data.monitor.observations.find(r=>r.status==='unchanged');
+  await send({date:'2026-12-29',observations:[{...changed,headings_sha256:'e'.repeat(64)}]});
+  change('#state','changes');
+  assert(list().length===1 && list()[0].querySelector('a').href===new URL(changed.url).href,'heading changed with same label');
+  await send({date:'2026-12-30',observations:[{...changed,title_sha256:'invalid'}]});
+  assert(q('#notice').dataset.state==='error' && list().length===1,'bad digest rejected');
   q('#reset').click();
   assert(list().length===data.references.length,'restore embedded data');
+  change('#state','changes');
+  assert(list().length===n,'restored previous comparisons');
   fit();
   return {width:innerWidth,checks:'filters, languages, no overflow, imports, restore'};
 })()

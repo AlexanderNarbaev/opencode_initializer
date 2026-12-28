@@ -16,7 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'deploy/aipdlc/w9'
-BUNDLE = 'aipdlc-w9'
+EXTRA = ROOT / 'deploy/aipdlc/w10'
+BUNDLE = 'aipdlc-w10'
 ANALYSIS = ('baseline.py', 'test_baseline.py', 'replay.py', 'results.json',
             'before.txt', 'after.txt', 'README.en.md', 'README.ru.md')
 
@@ -44,7 +45,8 @@ def catalog(dest):
         for key in ('source', 'url'):
             if key in row and not re.fullmatch('https://[a-zA-Z0-9.-]+/[^ <>]*', row[key]):
                 raise ValueError('invalid public reference')
-    payload = dict(references=references, candidates=candidates, monitor=monitor)
+    payload = dict(references=references, candidates=candidates, monitor=monitor,
+                   previous=json.loads((EXTRA / 'previous.json').read_text()))
     js = json.dumps(payload, ensure_ascii=False).replace('<', r'\u003c').replace('>', r'\u003e').replace('&', r'\u0026')
     page = (DATA / 'compare.template').read_text()
     if page.count('/*DATA*/null') != 1:
@@ -63,6 +65,11 @@ def populate(dest, revision):
             name = f'{page}.{lang}.md'
             shutil.copyfile(DATA / name, dest / name)
         shutil.copyfile(ROOT / f'docs/comparison.{lang}.md', dest / f'comparison.{lang}.md')
+        for topic, target in (('aipdlc-team', 'Team'), ('aipdlc-context', 'Context'),
+                              ('integrations', 'Integrations')):
+            text = (ROOT / f'docs/guides/{topic}.{lang}.md').read_text()
+            text = text.replace(f'ai-evaluation.{lang}.md', f'Costs.{lang}.md')
+            (dest / f'{target}.{lang}.md').write_text(text)
         costs = (ROOT / f'docs/guides/ai-evaluation.{lang}.md').read_text()
         section = '## Review privately' if lang == 'en' else '## Оценка внутри компании'
         notice = ('Run the commands from the extracted aipdlc-pilot directory.' if lang == 'en' else
@@ -70,6 +77,11 @@ def populate(dest, revision):
         (dest / f'Costs.{lang}.md').write_text(costs[costs.index(section)+1:].replace('\n\n', '\n\n'+notice+'\n\n', 1))
     shutil.copyfile(ROOT / "LICENSE", dest / "LICENSE")
     catalog(dest)
+    shutil.copyfile(EXTRA / 'previous.json', dest / 'previous.json')
+    site = (EXTRA / 'site.sh').read_text()
+    if site.count('__MANIFEST__') != 1:
+        raise ValueError('missing pinned site manifest')
+    (dest / 'site.sh').write_text(site.replace('__MANIFEST__', sha(kit / 'SHA256SUMS')))
     (dest / 'analysis').mkdir()
     for name in ANALYSIS:
         shutil.copyfile(DATA / 'analysis' / name, dest / 'analysis' / name)
@@ -77,7 +89,7 @@ def populate(dest, revision):
     checks = dest / 'checks'
     (checks / 'tests/ci').mkdir(parents=True)
     shutil.copyfile(DATA / 'handoff.sh', checks / 'handoff.sh')
-    for name in ('context.sh', 'release.sh', 'interop.sh', 'validate_records.py'):
+    for name in ('context.sh', 'release.sh', 'interop.sh', 'interop_exports.py', 'learning.py', 'validate_records.py'):
         shutil.copyfile(ROOT / 'tests/ci' / name, checks / 'tests/ci' / name)
     shutil.copytree(kit / 'contracts', checks / 'contracts')
     shutil.copytree(kit / 'src', checks / 'src')
@@ -113,23 +125,23 @@ def archive(directory, target):
 def instructions(output, revision, digest):
     for lang in ('ru', 'en'):
         ru = lang == 'ru'
-        intro = ('Сверьте ревизию и SHA-256 с доверенным журналом задания pilot. При расхождении остановитесь. '
+        intro = ('Сверьте ревизию и SHA-256 с независимым протоколом сборки или журналом задания pilot. При расхождении остановитесь. '
                  'Перенесите всю папку по правилам компании. На Linux x86-64 откройте терминал в этой папке. '
                  'Используйте обычную учётную запись и пустую папку для распаковки. '
                  'Нужны Bash, Git, tar, gzip, sha256sum, Python 3.10+, prlimit, объединённый /usr, '
                  'Bubblewrap с --disable-userns и доступные пространства имён пользователей.' if ru else
-                 'Check the revision and SHA-256 against the trusted pilot job log. Stop on mismatch. '
+                 'Check the revision and SHA-256 against the independent build record or trusted pilot job log. Stop on mismatch. '
                  'Transfer this entire directory as permitted by your organization. Open a terminal here on '
                  'Linux x86-64. Use a standard account and a fresh extraction directory. '
                  'Requires Bash, Git, tar, gzip, sha256sum, Python 3.10+, prlimit, merged /usr, '
                  'Bubblewrap with --disable-userns and enabled user namespaces.')
         after = ('Ожидайте `ready / awaiting_approval`. Откройте `START.ru.md` и `Compare.html` в папке '
-                 '`aipdlc-w9`. Для первого запуска сеть, ключи и сборка не нужны. Оставьте протоколы внутри компании.'
+                 '`aipdlc-w10`. Для первого запуска сеть, ключи и сборка не нужны. Оставьте протоколы внутри компании.'
                  if ru else 'Expect `ready / awaiting_approval`. See `START.en.md` and `Compare.html` in '
-                 '`aipdlc-w9`. No network, credentials or compilation needed for the example. Keep site records internal.')
-        text = (f'# AIPDLC W9 · Linux x86-64\n\nGit `{revision}`\n\nSHA-256 `{digest}`\n\n{intro}\n\n'
-                f'```bash\ntest ! -e aipdlc-w9 &&\nsha256sum -c {output.name}.sha256 &&\n'
-                f'tar -xzf {output.name} &&\ncd aipdlc-w9 &&\nbash start.sh\n```\n\n{after}\n')
+                 '`aipdlc-w10`. No network, credentials or compilation needed for the example. Keep site records internal.')
+        text = (f'# AIPDLC W10 · Linux x86-64\n\nGit `{revision}`\n\nSHA-256 `{digest}`\n\n{intro}\n\n'
+                f'```bash\ntest ! -e aipdlc-w10 &&\nsha256sum -c {output.name}.sha256 &&\n'
+                f'tar -xzf {output.name} &&\ncd aipdlc-w10 &&\nbash start.sh\n```\n\n{after}\n')
         (output.parent / f'README.{lang}.md').write_text(text)
 
 

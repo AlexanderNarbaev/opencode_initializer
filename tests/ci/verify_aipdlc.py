@@ -33,10 +33,10 @@ COMMANDS = {
 def inputs():
     patterns = ("core/**/*.go", "core/go.mod", "operator/**/*.go", "operator/go.*",
                 "operator/config/**/*.yaml", "operator/Dockerfile*", "contracts/*.schema.json",
-                "scripts/pii-guard.py", "tests/unit/test_pii_output.py", "docs/guides/ai-evaluation.*.md",
+                ".github/workflows/lint.yml", "mkdocs.yml", "scripts/pii-guard.py", "tests/unit/test_pii_output.py", "docs/guides/ai-evaluation.*.md",
                 "scripts/aipdlc.py", "dev.sh", "scripts/check-aipdlc-evidence.sh",
-                "scripts/check-w8-*.sh", "scripts/check-w9-*.sh", "scripts/aipdlc-*.py",
-                "knowledge/change-study.json", "knowledge/tracker-study.json", "deploy/aipdlc/*", "deploy/aipdlc/w9/**/*", "LICENSE",
+                "scripts/check-w8-*.sh", "scripts/check-w9-*.sh", "scripts/check-w10-*.sh", "scripts/aipdlc-*.py",
+                "knowledge/change-study.json", "knowledge/tracker-study.json", "deploy/aipdlc/*", "deploy/aipdlc/w9/**/*", "deploy/aipdlc/w10/**/*", "docs/guides/outcomes.*.md", "docs/requirements/aipdlc-w10.*.md", "LICENSE",
                 "src/data/landscape.json", "src/data/task-sources.json", "src/data/aipdlc-extensions.json",
                 "src/data/alarms.json", "scripts/landscape.py", ".github/workflows/landscape.yml",
                 "docs/guides/aipdlc-context.*.md", "docs/guides/aipdlc-team.*.md", "docs/guides/aipdlc-release.*.md",
@@ -62,7 +62,7 @@ def main():
             raise SystemExit(result.returncode)
         # Record stable result lines only. All other output stays off the registry.
         lines = [line.strip() for line in result.stdout.splitlines()
-                 if line.startswith(("ok\t", "ok  ", "--- PASS: Test", "PASS: local/", "Public Git lifecycle",
+                 if line.startswith(("TEAM_METRICS ", "ok\t", "ok  ", "--- PASS: Test", "PASS: local/", "Public Git lifecycle",
                                      "Offline CLI", "PASS:", "RESULTS:", "Results:", "PASS "))]
         if name == "kind":
             # Compare actual compiler output across the exported pilot and kind jobs on this host.

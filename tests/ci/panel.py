@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as home:
             except OSError:
                 time.sleep(0.05)
         client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        for cmd, endpoint in (("readiness", "whereabouts"), ("measure", "measure"), ("plan", "plan")):
+        for cmd, endpoint in (("outcomes", "outcomes"), ("readiness", "whereabouts"), ("measure", "measure"), ("plan", "plan")):
             result = json.loads(subprocess.check_output([core, cmd, "--json"], cwd=ROOT, env=env))
             with client.open(f"http://127.0.0.1:{port}/api/aipdlc/{endpoint}", timeout=20) as response:
                 actual = json.load(response)

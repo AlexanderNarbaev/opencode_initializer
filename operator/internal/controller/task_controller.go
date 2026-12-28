@@ -17,10 +17,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -88,23 +88,9 @@ type TaskReconciler struct {
 	// which is gone when the pod is gone.
 	Recorder record.EventRecorder
 
-	// Rules are the rules of the machine that the checks of the task
-	// get.
-	//
-	// Rules are the rules of the machine that the checks of the task
-	// get.
-	//
-	// The rules are read when the operator starts and again from time to
-	// time: a rule that a person confirmed after the operator started is
-	// a rule that the cluster applies, and the checks of the next task
-	// have to know it.
-	Rules string
-
-	// rulesMu guards the rules.
-	rulesMu sync.RWMutex
-
-	// lastRulesRead is when the rules were read the last time.
-	lastRulesRead time.Time
+	// Only a per-job copy carries the current, validated rules.
+	Rules        string
+	lessonReader client.Reader
 
 	// Clientset is the plain client of the cluster.
 	//
@@ -129,12 +115,6 @@ type TaskReconciler struct {
 func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
-	// The rules of the machine are read from time to time.
-	if time.Since(r.lastRulesRead) > rulesReadEvery {
-		r.lastRulesRead = time.Now()
-		r.refreshRules(ctx)
-	}
-
 	task := &v1alpha1.Task{}
 	if err := r.Get(ctx, request.NamespacedName, task); err != nil {
 		if apierrors.IsNotFound(err) {
@@ -148,22 +128,15 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 		return ctrl.Result{}, r.cleanup(ctx, task)
 	}
 
-	// The task of the machine is not the task of the cluster: the
-	// executor says where the work is done, and the controller of the
-	// cluster does not touch the work of the machine.
-	if task.Spec.Executor == "local" {
-		return ctrl.Result{}, r.mark(ctx, task, "pending", "the task is done on the machine of the person")
-	}
-
-	// The place of the task in the order of the work.
-	//
-	// The order is read out of the tasks of the cluster every time it is
-	// asked for, and the order is the priority: the smaller the
-	// priority, the earlier the task is taken. The person of the machine
-	// changes the priority at any moment, and the order changes with it
-	// — at once, without anybody asking the cluster to change anything.
+	// Both executors contribute to the plan. Only cluster tasks get jobs.
 	if err := r.placeInOrder(ctx, task); err != nil {
 		return ctrl.Result{}, err
+	}
+	if task.Spec.Executor == "local" {
+		if task.Status.Phase == "done" || task.Status.Phase == "cancelled" {
+			return ctrl.Result{}, nil
+		}
+		return ctrl.Result{}, r.mark(ctx, task, "pending", "the task is done on the machine of the person")
 	}
 
 	job := &batchv1.Job{}
@@ -469,7 +442,11 @@ func (r *TaskReconciler) ensureWorkVolume(ctx context.Context, task *v1alpha1.Ta
 
 // startJob makes the job that does the work.
 func (r *TaskReconciler) startJob(ctx context.Context, task *v1alpha1.Task) error {
-	job := r.jobFor(ctx, task)
+	builder, err := r.withRules(ctx)
+	if err != nil {
+		return err
+	}
+	job := builder.jobFor(ctx, task)
 	if err := r.Create(ctx, job); err != nil && !apierrors.IsAlreadyExists(err) {
 		return err
 	}
@@ -590,7 +567,11 @@ func (r *TaskReconciler) verdictJobFor(ctx context.Context, task *v1alpha1.Task)
 
 // startVerdict makes the pod that verifies the work.
 func (r *TaskReconciler) startVerdict(ctx context.Context, task *v1alpha1.Task) error {
-	job := r.verdictJobFor(ctx, task)
+	builder, err := r.withRules(ctx)
+	if err != nil {
+		return err
+	}
+	job := builder.verdictJobFor(ctx, task)
 	if err := r.Create(ctx, job); err != nil && !apierrors.IsAlreadyExists(err) {
 		return err
 	}
@@ -828,18 +809,12 @@ func (r *TaskReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		return err
 	}
 
+	r.lessonReader = mgr.GetAPIReader()
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1alpha1.Task{}).
 		Owns(&batchv1.Job{}).
 		Complete(r)
 }
-
-// rulesReadEvery is how often the rules of the machine are read.
-//
-// The rules are read when the operator starts and once a minute after
-// that: a person confirms a lesson, and the rule of the lesson reaches
-// the checks of the next task.
-const rulesReadEvery = time.Minute
 
 // The finalizer of the task is the name of the mark that the operator
 // leaves on the task while it cleans up after it.
@@ -1078,54 +1053,49 @@ func (r *TaskReconciler) artifactsInWork(ctx context.Context, task *v1alpha1.Tas
 	return found
 }
 
-// refreshRules reads the rules of the machine out of the cluster.
-//
-// The rules are read again from time to time: a person may confirm a
-// lesson after the operator started, and the rule of that lesson is a
-// rule that the cluster applies.
-func (r *TaskReconciler) refreshRules(ctx context.Context) {
-	rules := r.rulesOfMachine(ctx)
-
-	r.rulesMu.Lock()
-	r.Rules = rules
-	r.rulesMu.Unlock()
-}
-
-// rulesOfMachine reads the rules of the machine out of the cluster.
-//
-// The rules are the lessons that people confirmed, and the cluster
-// holds them as lessons. The checks of the task get them in their
-// environment, and the core of the system reads them from there.
-//
-// The rules are the rules of the whole machine, and not the rules of
-// one task: a rule that holds for one task holds for every task, and a
-// rule that the cluster does not know is a rule that the cluster does
-// not apply.
-func (r *TaskReconciler) rulesOfMachine(ctx context.Context) string {
-	lessons := &v1alpha1.LessonList{}
-	if err := r.List(ctx, lessons, client.InNamespace(r.namespace())); err != nil {
-		return ""
+// Read the API directly at each job boundary. A stale cache must not hide an
+// approval or a revocation, and a failed read must not silently remove checks.
+func (r *TaskReconciler) withRules(ctx context.Context) (*TaskReconciler, error) {
+	reader := r.lessonReader
+	if reader == nil {
+		reader = r.Client
 	}
-
+	lessons := &v1alpha1.LessonList{}
+	if err := reader.List(ctx, lessons, client.InNamespace(r.namespace())); err != nil {
+		return nil, fmt.Errorf("read project lessons: %w", err)
+	}
+	sort.Slice(lessons.Items, func(i, j int) bool { return lessons.Items[i].Name < lessons.Items[j].Name })
 	var lines []string
 	for _, lesson := range lessons.Items {
-		if lesson.Status.Phase != "approved" {
+		if lesson.Status.Phase != "approved" || !lesson.DeletionTimestamp.IsZero() || len(lesson.Spec.Rules) == 0 {
 			continue
 		}
+		if strings.TrimSpace(lesson.Status.ApprovedBy) == "" || lesson.Status.ApprovedAt.IsZero() || lesson.Spec.IncidentRef == "" {
+			return nil, fmt.Errorf("lesson %s has incomplete approval evidence", lesson.Name)
+		}
+		incident := strings.ReplaceAll(strings.ToLower(lesson.Spec.IncidentRef), "_", "-")
+		key := client.ObjectKey{Namespace: r.namespace(), Name: incident}
+		if err := reader.Get(ctx, key, &v1alpha1.Incident{}); err != nil {
+			return nil, fmt.Errorf("lesson %s references an unavailable incident: %w", lesson.Name, err)
+		}
+		script := lesson.Spec.Script
+		if script != "" && (!filepath.IsLocal(script) || strings.ContainsAny(script, "|\r\n") || strings.TrimSpace(script) != script) {
+			return nil, fmt.Errorf("lesson %s has an invalid check", lesson.Name)
+		}
 		for _, rule := range lesson.Spec.Rules {
-			// The rule travels with the check it names.
-			//
-			// The check of the rule is the check of the lesson, and
-			// the lesson of the cluster is the lesson of the machine.
-			script := lesson.Spec.Script
-			if script == "" {
-				lines = append(lines, rule)
-				continue
+			// The verifier consumes a single name and optional script per line.
+			if strings.TrimSpace(rule) == "" || strings.ContainsAny(rule, "|\r\n") {
+				return nil, fmt.Errorf("lesson %s has an ambiguous rule", lesson.Name)
 			}
-			lines = append(lines, rule+" | "+script)
+			if script != "" {
+				rule += " | " + script
+			}
+			lines = append(lines, rule)
 		}
 	}
-	return strings.Join(lines, "\n")
+	builder := *r
+	builder.Rules = strings.ReplaceAll(strings.Join(lines, "\n"), "$", "$$")
+	return &builder, nil
 }
 
 // placeInOrder says where the task is in the order of the work.
@@ -1141,11 +1111,28 @@ func (r *TaskReconciler) placeInOrder(ctx context.Context, task *v1alpha1.Task) 
 		return err
 	}
 
-	// The order is by the priority, and the name breaks the tie: two
-	// tasks of the same priority have no order between them, and the
-	// name is the only thing that says which one is named first.
+	// Keep the same partitions as the CLI plan. Missing prerequisites
+	// block a task even when no existing object can appear in waitsFor.
+	phases := make(map[string]string, len(tasks.Items))
+	for _, item := range tasks.Items {
+		phases[item.Name] = item.Status.Phase
+	}
+	group := func(item *v1alpha1.Task) int {
+		if item.Status.Phase == "done" || item.Status.Phase == "cancelled" {
+			return 2
+		}
+		for _, dep := range item.Spec.DependsOn {
+			if phases[dep] != "done" {
+				return 1
+			}
+		}
+		return 0
+	}
 	sort.SliceStable(tasks.Items, func(i, j int) bool {
-		left, right := tasks.Items[i], tasks.Items[j]
+		left, right := &tasks.Items[i], &tasks.Items[j]
+		if l, r := group(left), group(right); l != r {
+			return l < r
+		}
 		if left.Spec.Priority != right.Spec.Priority {
 			return left.Spec.Priority < right.Spec.Priority
 		}
@@ -1173,8 +1160,13 @@ func (r *TaskReconciler) placeInOrder(ctx context.Context, task *v1alpha1.Task) 
 		other.Status.Position = i + 1
 		other.Status.WaitsFor = otherWalls
 		other.Status.ForecastSeconds = otherForecast
+		current := task.Name == other.Name && task.Namespace == other.Namespace && task.ResourceVersion == other.ResourceVersion
 		if err := r.Status().Update(ctx, other); err != nil {
 			return err
+		}
+		if current {
+			// The next status write in this same reconciliation must retain the plan.
+			task.Status, task.ResourceVersion = other.Status, other.ResourceVersion
 		}
 	}
 	return nil

@@ -832,6 +832,12 @@ Use the [W8 acceptance specification](https://github.com/AlexanderNarbaev/openco
 
 See the [W9 specification](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-w9.en.md) for checks, scope and failure controls. The owner runs the corporate trial separately. Only explicit decisions count as acceptance.
 
+### FR-023 — Verify operation and learning on a local pilot
+
+- Wave: **W10**.
+
+Use the W10 validation guide in this directory (`aipdlc-w10.en.md` or `aipdlc-w10.ru.md`). Keep owner reviews and external results separate from local tests.
+
 ## Part 4 — The waves
 
 | Wave | Closes | What it is |
@@ -845,6 +851,7 @@ See the [W9 specification](https://github.com/AlexanderNarbaev/opencode_initiali
 | **W7** — the context and the measure | C11, C12 | the context stays clean, the rules survive, the cost and the quality are known |
 | **W8** — evidence | C1–C24 | receipts distinguish local, CI and external claims |
 | **W9** — pilot | C1, C5–C7, C9–C14, C16, C17, C22, C24 | compare live results with the W8 gaps |
+| **W10** — local operational validation | C1–C24 | test change safety, team operation, context and evidence |
 
 ## Part 5 — The rule of this specification
 
@@ -873,3 +880,4 @@ The CLI reads priorities and decisions from `knowledge/tasks.jsonl`. The executi
 | W7 | T-W7-001, T-W7-002, T-W7-003 |
 | W8 | T-W8-001, T-W8-002, T-W8-003, T-W8-004 |
 | W9 | T-W9-001, T-W9-002, T-W9-003, T-W9-004, T-W9-005, T-W9-006 |
+| W10 | T-W10-001, T-W10-002, T-W10-003, T-W10-004, T-W10-005, T-W10-006 |

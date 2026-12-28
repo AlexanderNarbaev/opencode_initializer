@@ -49,6 +49,7 @@ def build(args):
         ('tests/fixtures/aipdlc-parity/harness.sh', 'c1/scenario/harness.sh'),
         ('tests/fixtures/aipdlc-parity/scripts/check-answer.sh', 'c1/scenario/scripts/check-answer.sh'),
         ('tests/ci/team.sh', 'tests/ci/team.sh'),
+        ('tests/ci/team_load.py', 'tests/ci/team_load.py'),
     ):
         target = dest / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -59,6 +60,7 @@ def build(args):
     for lang in ('en', 'ru'):
         guide = ROOT / f'docs/guides/corporate-pilot.{lang}.md'
         shutil.copyfile(guide, dest / f'README.{lang}.md')
+        shutil.copyfile(guide.with_name(f'outcomes.{lang}.md'), dest / f'outcomes.{lang}.md')
     (dest / 'worker').write_text("""#!/bin/bash
 set -euo pipefail
 test ! -e knowledge/tasks.jsonl

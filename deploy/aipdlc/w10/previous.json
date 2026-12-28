@@ -1,0 +1,481 @@
+{
+  "date": "2026-12-28",
+  "observations": [
+    {
+      "name": "Devbox",
+      "url": "https://www.jetify.com/docs/devbox",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Nix",
+      "url": "https://nixos.org/",
+      "status": "unchanged",
+      "title_sha256": "eaa17f5ab6ea53363948e442789a2fd9ce867d36e947f5fea26e0cd5291e93a4",
+      "headings_sha256": "411e21c6e88a20b257445d9c509e4017f31df57686be3acadc2653afaa22a2e7"
+    },
+    {
+      "name": "devenv",
+      "url": "https://devenv.sh/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "mise",
+      "url": "https://mise.jdx.dev/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "chezmoi",
+      "url": "https://www.chezmoi.io/",
+      "status": "unchanged",
+      "title_sha256": "aa9ded773b44891a4443fea9473a1d100a681cdca2327d59ab053925634c468e",
+      "headings_sha256": "a1b5671c0ae4f8c17193880eaafd1579578b26196394c187bd0183b05c97aeb0"
+    },
+    {
+      "name": "Bazel",
+      "url": "https://bazel.build/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Dev Containers",
+      "url": "https://containers.dev/",
+      "status": "unchanged",
+      "title_sha256": "8a88d7c1e271cf18c76130a0b6662e370f8ac6ddf29d3dfe6193356ab9fb6124",
+      "headings_sha256": "8ce50921aa404e347562382ad21fe8e5151535790d4ebf7802b6cd04b7b09b5b"
+    },
+    {
+      "name": "DevPod",
+      "url": "https://devpod.sh/docs/what-is-devpod",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Coder",
+      "url": "https://coder.com/docs",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Codespaces",
+      "url": "https://docs.github.com/en/codespaces/about-codespaces/what-are-codespaces",
+      "status": "unchanged",
+      "title_sha256": "adc2d4b7b08c42dcace06f7d252e604b06ac00fe1c635e6641b1f0bd1eb02510",
+      "headings_sha256": "dffcfc5189daac65bc849f5ecefe62873a0b59f100ba47a65c2e8d7089dbe7d3"
+    },
+    {
+      "name": "OpenCode",
+      "url": "https://opencode.ai/docs/",
+      "status": "unchanged",
+      "title_sha256": "763677cc68b2be64f2e7932c32e193ffe0fefab000acb5282e6b589620861efd",
+      "headings_sha256": "4eb0ffc6b86fdaa113e9248ba022a09a08eebaa15d32f46c00bcab66c5e6126e"
+    },
+    {
+      "name": "DeepSeek Harness",
+      "url": "https://github.com/deepseek-ai/DeepSeek-Harness",
+      "status": "unchanged",
+      "title_sha256": "a33835740feb9d6cd3d62162ea771366dbe20180a6f6f663f0ca52091a5e994c",
+      "headings_sha256": "b67ad20035e47c50ae976d7dc4f578d15394cea6e91b16f4b909e73ce03dc18e"
+    },
+    {
+      "name": "Claude Code",
+      "url": "https://code.claude.com/docs/en/overview",
+      "status": "unchanged",
+      "title_sha256": "30da6760be828dbae7f56610b65cfd992e43b9174456073b479ce5ac48b88bee",
+      "headings_sha256": "085b02b2d23f8bab3be992f3b4ba07c26a71f28da784977f3eaea1e2942ed231"
+    },
+    {
+      "name": "Codex",
+      "url": "https://github.com/openai/codex",
+      "status": "unchanged",
+      "title_sha256": "4fd4ce571a13c20d7ce7b8fbf9c46f6ef5ce0cc86ced96cab1bab398eafee6fc",
+      "headings_sha256": "926c7364781c7e182c07e28b3c6e5df717e709d6ade7b30363114f3f6bff7c15"
+    },
+    {
+      "name": "Gemini CLI",
+      "url": "https://geminicli.com/docs/",
+      "status": "unchanged",
+      "title_sha256": "6192954fe7cb6d2e6d8380407f9036656976fdd8ddeb3931444528d95dcf6f26",
+      "headings_sha256": "c70b73eb72068077dbb4d0ab4d6f3a64d98d286daf3d30ec24cda8983e3996f7"
+    },
+    {
+      "name": "Aider",
+      "url": "https://aider.chat/docs/",
+      "status": "unchanged",
+      "title_sha256": "754af7a519230638b250cfeca49f613446a4b1de800d0f21fe8f219bd72d46be",
+      "headings_sha256": "dc8773b916037befe3b06d46d8fa44c93c2ca0a92f4e23c2c5aad2c28c10ff92"
+    },
+    {
+      "name": "Goose",
+      "url": "https://github.com/aaif-goose/goose",
+      "status": "unchanged",
+      "title_sha256": "3dd4e1196fe518ae15b4e6fce1ecf7640596a174ed452385aa6b517559c79572",
+      "headings_sha256": "41f6c4086eed253e51697e3591cc9b9193aeae8b26879cc997685912edc53602"
+    },
+    {
+      "name": "Cursor",
+      "url": "https://github.com/cursor/cursor",
+      "status": "unchanged",
+      "title_sha256": "58479230cdc4d2a4e73d6aa07ee5fc055fb6d2ecf70a98639363e61204f17d10",
+      "headings_sha256": "9a9d4c9d5f3faf1f0448ff66ac8e2ef6a388799dbb584dac1f935505dafcbb36"
+    },
+    {
+      "name": "Zed",
+      "url": "https://zed.dev/docs/ai/overview",
+      "status": "unchanged",
+      "title_sha256": "d0da3ce7de89586ecc1b4afa253b3978d1bed686ac715a1674a1599a25755625",
+      "headings_sha256": "7fcc11ee328eff10038ffc095146de6ae6875efcc01ecd409eaab6e9a0dc1d00"
+    },
+    {
+      "name": "Continue",
+      "url": "https://docs.continue.dev/",
+      "status": "unchanged",
+      "title_sha256": "0361e45f76b967fe0da2268cabe8bcf147dbf9b4834cfbc07158992a0705fd41",
+      "headings_sha256": "4e4847382495c093b6b526bf714de54e73132d6e66210c6d635b1d9a7ca9a3ab"
+    },
+    {
+      "name": "Cline",
+      "url": "https://github.com/cline/cline",
+      "status": "unchanged",
+      "title_sha256": "5f7548a58d877177e63755014ae8777cf1a96604215ccb445bba00dc0b5f8adc",
+      "headings_sha256": "b27c733ab69b1bdf40f14bdfa618312cffc35d18bba2e5210134bc6f8ad8af52"
+    },
+    {
+      "name": "Roo Code",
+      "url": "https://github.com/RooCodeInc/Roo-Code",
+      "status": "unchanged",
+      "title_sha256": "88bbfcf72d4bd455bcb3dbc92520377044a00748d82f6a58a9cccf69fc4a17cb",
+      "headings_sha256": "083c95fd9ca2f3939986e70b12a7a85c1cb340cee71b83579ef0526897ffe434"
+    },
+    {
+      "name": "Tabby",
+      "url": "https://github.com/TabbyML/tabby",
+      "status": "unchanged",
+      "title_sha256": "59a8d1ad16113f9b62d03522b68f73ad4379cac0ff55203f8940677a37a4ed32",
+      "headings_sha256": "4f88e5fa3ff103f4f3ca46437b054dd6f5179e567d61f9c71faccb5aae918c5b"
+    },
+    {
+      "name": "Amazon Q Developer",
+      "url": "https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/what-is.html",
+      "status": "unchanged",
+      "title_sha256": "2766fc2b3bc92c0e171978e3214674dc3bd2a70b511d9a8b99fd2edbd4ca040d",
+      "headings_sha256": "be9fb785f82c94694028c450c1ae6e4795d6c20e5e96e0468a4c915deb93d3ea"
+    },
+    {
+      "name": "Cascade (legacy)",
+      "url": "https://docs.devin.ai/desktop/cascade",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "GitHub Copilot",
+      "url": "https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github",
+      "status": "unchanged",
+      "title_sha256": "02fee94d644a9e2df44d3695bf68a1b7f5512d6c53e5789ffe3b44b5185c463b",
+      "headings_sha256": "2b4941c302da60ab96a4ab40066437517e0e484b5c86c1ec3c3884f3fc79ce08"
+    },
+    {
+      "name": "GitLab Duo",
+      "url": "https://docs.gitlab.com/user/duo_agent_platform/",
+      "status": "unchanged",
+      "title_sha256": "9227084a64d19ec102e3e4559dc60b0198963a46f7eefc022cfccda50de2da81",
+      "headings_sha256": "11acf87656b89541ef74727bb7050a8c5a08df19b82c6344ee71e800906c985a"
+    },
+    {
+      "name": "OpenHands",
+      "url": "https://docs.openhands.dev/overview/introduction",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Devin",
+      "url": "https://docs.devin.ai/get-started/devin-intro",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "SWE agent",
+      "url": "https://github.com/SWE-agent/SWE-agent",
+      "status": "unchanged",
+      "title_sha256": "888fde12b6f61bababf6845da54f56ffbbebeb2c6ac2ec0e088a76c04238a4fc",
+      "headings_sha256": "3ef022844ef405d67351b07f8491111382fff87fb70acaed2a23cea50160b719"
+    },
+    {
+      "name": "Kilo",
+      "url": "https://github.com/Kilo-Org/kilocode",
+      "status": "unchanged",
+      "title_sha256": "ea93e1ad842c236c1ea8ef9abe207b4817baeebd99dd003a5c7ccd13d50397c9",
+      "headings_sha256": "e76fdd921cbee15c5263be440e82aa5be93f776b2829eae1e2a4e4eb299d2230"
+    },
+    {
+      "name": "Kiro",
+      "url": "https://kiro.dev/docs/specs/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Spec Kit",
+      "url": "https://github.com/github/spec-kit",
+      "status": "unchanged",
+      "title_sha256": "8fa92a328909e9ba44a69debf0f356837956d6a56d88f4ef764e7c5521460154",
+      "headings_sha256": "d654492133822889738f2ff25fe9d3c8b054cbe6629167a2b1c0d359c4638d4f"
+    },
+    {
+      "name": "OpenSpec",
+      "url": "https://github.com/Fission-AI/OpenSpec",
+      "status": "unchanged",
+      "title_sha256": "f0a7f18c2528f172b07a920687f00334aed4586610a2ea6496ef332f6f0f403b",
+      "headings_sha256": "b0df658844192e7453b9b68365a1194455a9a6cf64ca4e49a2986e8fbb946f21"
+    },
+    {
+      "name": "AGENTS.md",
+      "url": "https://agents.md/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "AutoGen",
+      "url": "https://github.com/microsoft/autogen",
+      "status": "unchanged",
+      "title_sha256": "076e97ff39d9e1b24d14f3e9ca681b544f2489c5a6e6b857be032376e481ae03",
+      "headings_sha256": "e90a86088c26da368207c52f2583d108f7f803f3815c7f294bed3d7741eab77a"
+    },
+    {
+      "name": "LangGraph",
+      "url": "https://github.com/langchain-ai/langgraph",
+      "status": "unchanged",
+      "title_sha256": "52f611bac21373903401b28596447c49eb22bff97b5fc17e961d8f3bd7b93c1a",
+      "headings_sha256": "615f00f37333d96245f8874abe329411e46960f3653b0b4b8214feb698d8ba3c"
+    },
+    {
+      "name": "CrewAI",
+      "url": "https://github.com/crewAIInc/crewAI",
+      "status": "unchanged",
+      "title_sha256": "5a241bef10545d1be159266e9ad1d7812ab2116f1ec3d1b7b3315d6bc07c665a",
+      "headings_sha256": "8985a8d27dc586ff62395756a658eb2b488f904cb9211dfbfee4bddae1a27e18"
+    },
+    {
+      "name": "MCP",
+      "url": "https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro",
+      "status": "unchanged",
+      "title_sha256": "4de85f48a9b56999adb4efa96dac0878d617d2aca071a8875dbc546651857a63",
+      "headings_sha256": "bf351fd5f1f909a54db22aa7305a3054273fe57d1510f90665c3a17beae4e75c"
+    },
+    {
+      "name": "Backstage",
+      "url": "https://backstage.io/docs/overview/what-is-backstage/",
+      "status": "unchanged",
+      "title_sha256": "0c5a06ca6ead01a78aa0e503656dcd853f0202fef9b2f50e0c9b488d117c54e0",
+      "headings_sha256": "318153f1a3af72088d3a756ba8e865c4524a7b6809af9638e2d34451aab03fd2"
+    },
+    {
+      "name": "Port",
+      "url": "https://docs.port.io/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Jira",
+      "url": "https://www.atlassian.com/software/jira",
+      "status": "unchanged",
+      "title_sha256": "e073d8a235d2dc1bb04fc7f3fb2065b9aab69fc1ff3c128d7a50f48364f4221e",
+      "headings_sha256": "329996b5034afd472e56eacb6d220fbf3a9c1bf8b6869c2fb46d15fa973e6d6c"
+    },
+    {
+      "name": "Linear",
+      "url": "https://linear.app/docs",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Jenkins",
+      "url": "https://www.jenkins.io/doc/",
+      "status": "unchanged",
+      "title_sha256": "7fc58a92dbaa57a3b275276f9bdee101e1eb5e0169d341c455e6672b0f85cf66",
+      "headings_sha256": "2cf92e803d8e0379846b76afd2eeff399c594b108ab3231350732fd028413061"
+    },
+    {
+      "name": "Argo CD",
+      "url": "https://argo-cd.readthedocs.io/en/stable/",
+      "status": "unchanged",
+      "title_sha256": "f9c365bc2a5d23e70f3a978ec21b90f8865d137b3055ed15fa6f8540c0bff85b",
+      "headings_sha256": "d1ce35bc7be9255325c58489724519c8a9ed73278e20eb5bbe38edd66aeabf7f"
+    },
+    {
+      "name": "SonarQube",
+      "url": "https://docs.sonarsource.com/sonarqube-server",
+      "status": "unchanged",
+      "title_sha256": "75597d46161d1edf36f3ccbc741ce5bca96efe5c57d5eec6a2d8c2ef880df1e6",
+      "headings_sha256": "fcc4409d0f145d75316ba73a4836c9245d7a85e786c27519f608ed1a96ea3514"
+    },
+    {
+      "name": "Codacy",
+      "url": "https://docs.codacy.com/",
+      "status": "unchanged",
+      "title_sha256": "641ff3496f246c07804aa9b34bd57df9f4a35276aec7ccc8dfe5470001f24088",
+      "headings_sha256": "b102ae04b7cacfa0196cdc231230177eafecf1d3c7a00e2b2104bc69ca803ec1"
+    },
+    {
+      "name": "Snyk",
+      "url": "https://docs.snyk.io/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Renovate",
+      "url": "https://docs.renovatebot.com/",
+      "status": "unchanged",
+      "title_sha256": "bac5d5ddedb11ebab4cbd158d06f870030d82a57f554789d976c2b6671c823f3",
+      "headings_sha256": "0902011aa619e363b973e233bfd044ef678da259ff817e4a78babeb73cf7984f"
+    },
+    {
+      "name": "OpenRewrite",
+      "url": "https://docs.openrewrite.org/",
+      "status": "unchanged",
+      "title_sha256": "3788d855b955c6b4f331d4a6fe52c11b3f826e795724b96d00dd25e59bbebbe5",
+      "headings_sha256": "3447a7dad4e25b535385bab8c84c8ebe8a957b2460f09b0a96d5472b8fe8b57b"
+    },
+    {
+      "name": "OpenTelemetry",
+      "url": "https://opentelemetry.io/docs/",
+      "status": "unchanged",
+      "title_sha256": "b3b79475cd5ab3dcf0afe2b29ee36af4cbb832a8862561ae8bd2ba1693bcf2bb",
+      "headings_sha256": "092c8ffea7388c4dc9361f4b1f965db1a89ff12123bb841981422356d16d9a29"
+    },
+    {
+      "name": "DORA",
+      "url": "https://dora.dev/guides/dora-metrics/",
+      "status": "unchanged",
+      "title_sha256": "a014c44482933911a3ef0863545b2c0b9034ae6ed9253a93b3b10cb7b607ca69",
+      "headings_sha256": "f40bbb842f09394a7ec91780051d2b7f56865706a8d94ed3854bb0b7cd53a11f"
+    },
+    {
+      "name": "Harness SEI",
+      "url": "https://developer.harness.io/engineering-insights-classic",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "GigaCode Desktop",
+      "url": "https://gitverse.ru/features/gigacode/",
+      "status": "review",
+      "title_sha256": "8214e8b60f84c0a933ac90a477779d3944fbe430fff028fdbcb2de7ddffe1df5",
+      "headings_sha256": "155f1a7165d86d99a7e2a794ef6dffec65788228c41f948aca05b81c0184b175"
+    },
+    {
+      "name": "JetBrains Junie",
+      "url": "https://junie.jetbrains.com/docs/junie-cli-jetbrains-ide-integration.html",
+      "status": "unavailable",
+      "error": "HTTPError"
+    },
+    {
+      "name": "Qoder",
+      "url": "https://docs.qoder.com/qoder/overview",
+      "status": "review",
+      "title_sha256": "c87d84c1ecdf043dd387c0e7bc904517538262e2e3b036d6835f9a327b7ee443",
+      "headings_sha256": "2c7991dbe9eca04e23645bfd77ac0a0d7cca58b8f4004fabd154bfc2a2308a51"
+    },
+    {
+      "name": "Sourcecraft Code Assistant",
+      "url": "https://sourcecraft.dev/portal/code-assistant/",
+      "status": "review",
+      "title_sha256": "de694db55a19f3f668dd2cca21f1be724eae230cebd1835af4cacd5deb34cf8b",
+      "headings_sha256": "a4f902b0d3508b0ac1fbcef9a4262ac67582b0a141463d0b3fe1566fa78668ca"
+    }
+  ],
+  "timeout_recheck": [
+    {
+      "name": "Devbox",
+      "url": "https://www.jetify.com/docs/devbox",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "devenv",
+      "url": "https://devenv.sh/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "mise",
+      "url": "https://mise.jdx.dev/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Bazel",
+      "url": "https://bazel.build/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "DevPod",
+      "url": "https://devpod.sh/docs/what-is-devpod",
+      "status": "review",
+      "title_sha256": "6c976779b32e4edc99dec4a8eea0f9327ac3cd617febf0c5b5342296bb4a7e2a",
+      "headings_sha256": "da307cf73fa4ece0a77676b9290ac81e1117d1b0ec0e5c82f92ca9c8a625f7f7"
+    },
+    {
+      "name": "Coder",
+      "url": "https://coder.com/docs",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Cascade (legacy)",
+      "url": "https://docs.devin.ai/desktop/cascade",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "OpenHands",
+      "url": "https://docs.openhands.dev/overview/introduction",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Devin",
+      "url": "https://docs.devin.ai/get-started/devin-intro",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Kiro",
+      "url": "https://kiro.dev/docs/specs/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "AGENTS.md",
+      "url": "https://agents.md/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Port",
+      "url": "https://docs.port.io/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Linear",
+      "url": "https://linear.app/docs",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Snyk",
+      "url": "https://docs.snyk.io/",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    },
+    {
+      "name": "Harness SEI",
+      "url": "https://developer.harness.io/engineering-insights-classic",
+      "status": "unavailable",
+      "error": "TimeoutError"
+    }
+  ]
+}

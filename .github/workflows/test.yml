@@ -110,18 +110,18 @@ jobs:
           bash tests/ci/pilot.sh
           python3 -I scripts/aipdlc-changes.py --controls
           python3 -I scripts/aipdlc-changes.py --replay
-      - name: Build and test the downloadable W9 distribution
+      - name: Build and test the downloadable W10 distribution
         if: github.server_url == 'https://github.com'
         run: |
           set -euo pipefail
-          python3 -I -B scripts/aipdlc-bundle.py "$RUNNER_TEMP/w9-dist"
-          python3 -I -B tests/ci/bundle.py "$RUNNER_TEMP/w9-dist/"*.tar.gz
+          python3 -I -B scripts/aipdlc-bundle.py "$RUNNER_TEMP/w10-dist"
+          python3 -I -B tests/ci/bundle.py "$RUNNER_TEMP/w10-dist/"*.tar.gz
       - name: Upload verified Linux pilot and instructions
         if: github.server_url == 'https://github.com'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: aipdlc-w9-linux-amd64
-          path: ${{ runner.temp }}/w9-dist/*
+          name: aipdlc-w10-linux-amd64
+          path: ${{ runner.temp }}/w10-dist/*
           if-no-files-found: error
           retention-days: 90
           compression-level: 0

@@ -23,7 +23,7 @@
 | Моя задача | С чего начать | Что оценивать |
 |---|---|---|
 | Опробовать процесс | [Автономный пример](docs/guides/aipdlc-usage.ru.md) | Что получает проверяющий |
-| Сравнить помощников | [Затраты и качество](docs/guides/ai-evaluation.ru.md) | Переделки и стоимость принятого результата |
+| Сравнить помощников | [Затраты и качество](docs/guides/ai-evaluation.ru.md) · [Польза для команды](docs/guides/outcomes.ru.md) | Переделки и стоимость принятого результата |
 | Работать вместе | [Реестр PostgreSQL](docs/guides/aipdlc-team.ru.md) · [Интеграции](docs/guides/integrations.ru.md) | Кто публикует изменения и как разрешаются конфликты |
 | Проверить восстановление | [Изолированный выпуск](docs/guides/aipdlc-release.ru.md) | Какая сборка работает и как её откатить |
 | Выбрать инструменты | [Альтернативы и сочетания](docs/comparison.ru.md) | Какие средства уже решают задачу |
@@ -85,7 +85,7 @@ bash dev.sh aipdlc readiness --profile production --require
 | `knowledge/` | Задачи, инциденты, подтверждения и история проекта |
 | `src/gui/` | Представление плана, измерений и доказательств |
 
-[Архитектура AIPDLC](docs/architecture/aipdlc.ru.md) · [Приёмка W9](docs/requirements/aipdlc-w9.ru.md) · [История решений](docs/guides/project-origins.ru.md) · [Автономная установка](docs/guides/airgap-offline.ru.md) · [Документация](https://alexandernarbaev.github.io/opencode_initializer/ru/)
+[Архитектура AIPDLC](docs/architecture/aipdlc.ru.md) · [Приёмка W9](docs/requirements/aipdlc-w9.ru.md) · [Проверка W10](docs/requirements/aipdlc-w10.ru.md) · [История решений](docs/guides/project-origins.ru.md) · [Автономная установка](docs/guides/airgap-offline.ru.md) · [Документация](https://alexandernarbaev.github.io/opencode_initializer/ru/)
 
 ## Режимы
 

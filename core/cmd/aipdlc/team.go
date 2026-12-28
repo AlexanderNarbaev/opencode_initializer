@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"opencode-initializer/core/types"
@@ -27,36 +28,46 @@ func teamQuery(sql string) ([]byte, error) {
 	cmd.Stdin = bytes.NewBufferString(sql + ";\n")
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("team transaction refused or unreachable (check revision, database and role)")
+		return nil, fmt.Errorf("team transaction refused or unreachable (check revision, database, role and identity binding)")
 	}
 	return bytes.TrimSpace(out), nil
 }
+
 func runTeam(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "team history | pull [--replace SHA256] | push --revision N")
+		fmt.Fprintln(os.Stderr, "team identity | history | pull [--replace SHA256] | push --revision N")
 		return 2
 	}
 	f := flag.NewFlagSet("team", flag.ContinueOnError)
-	revision := f.Int64("revision", -1, "expected parent from team history")
-	replace := f.String("replace", "", "confirm replacement of exactly this local snapshot")
-	if f.Parse(args[1:]) != nil || f.NArg() != 0 {
+	var revision int64
+	var replace, query string
+	switch args[0] {
+	case "identity":
+		query = "SELECT aipdlc.principal()"
+	case "history":
+		query = "SELECT * FROM aipdlc.recent()"
+	case "pull":
+		f.StringVar(&replace, "replace", "", "confirm replacement of exactly this local snapshot")
+	case "push":
+		f.Int64Var(&revision, "revision", -1, "expected parent from team history")
+	default:
+		return 2
+	}
+	if f.Parse(args[1:]) != nil || f.NArg() != 0 || revision < 0 {
 		return 2
 	}
 	if os.Getenv("ISOLATED_CIRCUIT") == "true" {
 		fmt.Fprintln(os.Stderr, "team access disabled in isolation")
 		return 1
 	}
-	if args[0] == "history" {
-		data, err := teamQuery("SELECT json_build_object('revision',revision,'author',author,'at',committed_at) FROM aipdlc.history ORDER BY revision DESC LIMIT 100")
+	if query != "" {
+		data, err := teamQuery(query)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
 		fmt.Println(string(data))
 		return 0
-	}
-	if args[0] != "pull" && args[0] != "push" || args[0] == "push" && *revision < 0 {
-		return 2
 	}
 	dir := filepath.Join(openStore().Root, "knowledge")
 	var result string
@@ -70,11 +81,17 @@ func runTeam(args []string) int {
 				return fmt.Errorf("empty team project")
 			}
 			// Send data through stdin. Only hex digits appear in the SQL literal.
-			out, e := teamQuery(fmt.Sprintf("SELECT aipdlc.publish(%d,convert_from(decode('%s','hex'),'UTF8')::jsonb)", *revision, hex.EncodeToString(data)))
+			out, e := teamQuery(fmt.Sprintf("SELECT aipdlc.publish_snapshot(%d,convert_from(decode('%s','hex'),'UTF8')::jsonb)", revision, hex.EncodeToString(data)))
+			if e != nil {
+				return e
+			}
+			if string(out) != strconv.FormatInt(revision+1, 10) {
+				return fmt.Errorf("unexpected publication result. Check team history before retrying")
+			}
 			result = string(out)
-			return e
+			return nil
 		}
-		raw, e := teamQuery("SELECT json_build_object('revision',revision,'files',snapshot) FROM aipdlc.history ORDER BY revision DESC LIMIT 1")
+		raw, e := teamQuery("SELECT aipdlc.latest()")
 		if e != nil {
 			return e
 		}
@@ -91,7 +108,7 @@ func runTeam(args []string) int {
 			if !ok {
 				return fmt.Errorf("missing table %s", name)
 			}
-			if len(old) > 0 && !bytes.Equal(next, old) && *replace != digest {
+			if len(old) > 0 && !bytes.Equal(next, old) && replace != digest {
 				return fmt.Errorf("local changes protected. Back up first. To replace this snapshot supply --replace %s", digest)
 			}
 			files[name] = next

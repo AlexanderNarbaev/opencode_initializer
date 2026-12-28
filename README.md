@@ -23,7 +23,7 @@ You can also use the engineering workflow independently of the installer. **AIPD
 | I want to | Start here | What to look for |
 |---|---|---|
 | Try the process | [Offline walkthrough](docs/guides/aipdlc-usage.en.md) | Which changes reach a reviewer |
-| Compare assistants | [Cost and quality](docs/guides/ai-evaluation.en.md) | Rework and cost per accepted result |
+| Compare assistants | [Cost and quality](docs/guides/ai-evaluation.en.md) · [Team outcomes](docs/guides/outcomes.en.md) | Rework and cost per accepted result |
 | Work together | [PostgreSQL registry](docs/guides/aipdlc-team.en.md) · [Integrations](docs/guides/integrations.en.md) | Who can publish, how conflicts are handled |
 | Practice recovery | [Isolated release](docs/guides/aipdlc-release.en.md) | Which build is running and how to roll it back |
 | Decide what to keep | [Alternatives and integrations](docs/comparison.en.md) | Which tools already solve the problem |
@@ -85,7 +85,7 @@ The final command returns a nonzero exit code while required evidence is missing
 | `knowledge/` | Tasks, incidents, decisions and project history |
 | `src/gui/` | Plans, measurements and evidence |
 
-[AIPDLC architecture](docs/architecture/aipdlc.en.md) · [W9 acceptance](docs/requirements/aipdlc-w9.en.md) · [Design history](docs/guides/project-origins.en.md) · [Offline installation](docs/guides/airgap-offline.en.md) · [Documentation](https://alexandernarbaev.github.io/opencode_initializer/)
+[AIPDLC architecture](docs/architecture/aipdlc.en.md) · [W9 acceptance](docs/requirements/aipdlc-w9.en.md) · [W10 validation](docs/requirements/aipdlc-w10.en.md) · [Design history](docs/guides/project-origins.en.md) · [Offline installation](docs/guides/airgap-offline.en.md) · [Documentation](https://alexandernarbaev.github.io/opencode_initializer/)
 
 ## Modes
 

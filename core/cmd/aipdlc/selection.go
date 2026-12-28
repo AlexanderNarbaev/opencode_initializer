@@ -118,19 +118,28 @@ func selectWay(s *store.Store, task types.Task, env, route, forced string, netwo
 	if preferred == nil {
 		return plan, fmt.Errorf("unknown default route")
 	}
+	trace, err := prepareTaskContext(s, task)
+	if err != nil {
+		return plan, err
+	}
+	maxStepBytes := 0
+	for _, step := range trace.Steps {
+		maxStepBytes = max(maxStepBytes, step.Bytes)
+	}
+	customContext := os.Getenv("AIPDLC_CONTEXT_PLAN") != ""
 	handoff := false
 	for _, w := range cfg.Ways {
 		if w.ID == "" || seen[w.ID] || w.Risk < 0 || w.Risk > 100 || w.MaxCostUSD < 0 || w.MaxCostUSD > 1e6 {
 			return plan, fmt.Errorf("invalid or duplicate way %q", w.ID)
 		}
 		seen[w.ID] = true
-		if max(w.Risk, risk) > cfg.RiskBound || w.Network && !network || route != "" && w.Route != route {
+		if max(w.Risk, risk) > cfg.RiskBound || w.Network && (!network || customContext) || route != "" && w.Route != route {
 			continue
 		}
 		if w.Network && (w.MaxCostUSD <= 0 || w.Model == "" || w.Route == "") {
 			return plan, fmt.Errorf("unbounded provider way %s", w.ID)
 		}
-		allowed, e := capable(cfg, w, task)
+		allowed, e := capable(cfg, w, task, maxStepBytes)
 		if e != nil {
 			return plan, e
 		}

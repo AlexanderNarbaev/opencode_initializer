@@ -52,3 +52,7 @@ awk '
   END { exit !(runs && good && bad && phases) }
 ' "$work/metrics"
 echo 'PASS: operator metrics include runs, phases and both verdicts'
+
+# Exercise replanning and the synthetic incident/lesson cycle only on this new node.
+AIPDLC_KIND_CONTEXT="kind-$cluster" AIPDLC_PARITY_REQUIRED=1 \
+  python3 -I -B "$root/tests/ci/kind_learning.py" "$work"

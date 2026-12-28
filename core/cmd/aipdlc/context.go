@@ -21,6 +21,9 @@ import (
 // taken, and what was left behind — a compaction that does not say what
 // it dropped cannot be checked.
 func runContext(args []string) int {
+	if len(args) > 0 && args[0] == "preview" {
+		return previewContext(args[1:])
+	}
 	if len(args) > 0 && args[0] == "pod" {
 		if len(args) < 2 || args[1] != "--" {
 			return 2
@@ -122,6 +125,54 @@ func runContext(args []string) int {
 
 	fmt.Print(context.Say(manifest))
 	return 0
+}
+
+// Preview the actual local plan without dispatch, private text or a new
+// manifest. Execution still requires the owner's route and rights checks.
+func previewContext(args []string) int {
+	flags := flag.NewFlagSet("context preview", flag.ContinueOnError)
+	id := flags.String("task", "", "registered task")
+	asJSON := flags.Bool("json", false, "print fragment IDs and byte counts")
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || *id == "" {
+		return 2
+	}
+	s := openStore()
+	tasks, err := s.Tasks()
+	if err != nil {
+		return failCycle(err)
+	}
+	for _, task := range tasks {
+		if task.ID != *id {
+			continue
+		}
+		trace, err := prepareTaskContext(s, task)
+		if err != nil {
+			return failCycle(err)
+		}
+		type entry struct {
+			ID       string   `json:"id"`
+			Taken    []string `json:"taken,omitempty"`
+			Omitted  []string `json:"omitted,omitempty"`
+			Bytes    int      `json:"bytes"`
+			Relevant int      `json:"relevant_bytes"`
+			Full     int      `json:"full_bytes"`
+		}
+		var steps []entry
+		for _, step := range trace.Steps {
+			steps = append(steps, entry{step.ID, step.Taken, step.Omitted, step.Bytes, step.Relevant, step.FullBytes})
+			if !*asJSON {
+				fmt.Printf("%s  %d/%d bytes, required %d, full %d, included %q, omitted %q\n",
+					step.ID, step.Bytes, trace.Plan.Budget, step.Relevant, step.FullBytes, step.Taken, step.Omitted)
+			}
+		}
+		if *asJSON {
+			if err := json.NewEncoder(os.Stdout).Encode(map[string]any{"budget_bytes": trace.Plan.Budget, "steps": steps}); err != nil {
+				return failCycle(err)
+			}
+		}
+		return 0
+	}
+	return failCycle(fmt.Errorf("unknown task"))
 }
 
 // partsOfMemory reads the parts of the memory of the machine.

@@ -18,6 +18,10 @@ import (
 // The outcome is of one task, and it is the answer of three questions:
 // how long it took, what it cost, and what it brought.
 type Outcome struct {
+	// Private comparison keys are omitted from the public measurement report.
+	AssessmentKey string `json:"-"`
+	Reviewed      bool   `json:"-"`
+
 	// TaskRef is the task the outcome is of.
 	TaskRef string `json:"task_ref"`
 

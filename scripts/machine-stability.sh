@@ -280,7 +280,7 @@ EOF
   if have ip; then
     local DOCKER_RULE_PRIORITY=8999
     local DOCKER_SOURCE="172.16.0.0/12"
-    if ip rule show 2>/dev/null | grep -q "from ${DOCKER_SOURCE} lookup main"; then
+    if ip rule show 2>/dev/null | grep -F "from ${DOCKER_SOURCE} lookup main" >/dev/null; then
       ok "docker source rule already present (priority ${DOCKER_RULE_PRIORITY})"
     else
       ip rule add priority "$DOCKER_RULE_PRIORITY" from "$DOCKER_SOURCE" lookup main >/dev/null 2>&1 \
@@ -347,7 +347,7 @@ fix_egress_root() {
 
   if have ip; then
     ip rule add priority 8999 from 172.16.0.0/12 lookup main >/dev/null 2>&1
-    if ip rule show 2>/dev/null | grep -q "from 172.16.0.0/12 lookup main"; then
+    if ip rule show 2>/dev/null | grep -F "from 172.16.0.0/12 lookup main" >/dev/null; then
       ok "docker egress rule in place (priority 8999 from 172.16.0.0/12 lookup main)"
     else
       warn "could not add the docker egress rule"

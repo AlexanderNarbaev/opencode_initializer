@@ -1,4 +1,4 @@
-# Additional W9 checks
+# Additional W10 checks
 
 [Start](START.en.md) · [Русский](Checks.ru.md) · [Evidence](evidence.json)
 
@@ -16,6 +16,8 @@ Run each block from the directory containing this file. Use a verified copy on L
   cd checks
   bash tests/ci/context.sh "$kit/aipdlc"
   bash tests/ci/interop.sh "$kit/aipdlc"
+  python3 -I -B tests/ci/interop_exports.py "$kit/aipdlc"
+  python3 -I -B tests/ci/learning.py "$kit/aipdlc"
 )
 ```
 

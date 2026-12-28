@@ -18,23 +18,44 @@ provider broker. Keep the file away from the agent and out of version control.
 {
   "budget_bytes": 4096,
   "full": false,
-  "parts": [{"id": "input", "text": "The input is 41."}],
+  "parts": [
+    {"id": "rule", "text": "Use the highest risk floor.", "required": true},
+    {"id": "type", "text": "Labels []string"},
+    {"id": "example", "text": "for _, label := range request.Task.Labels { ... }", "requires": ["type"]},
+    {"id": "input", "text": "func riskFloorOf(request Request) int", "requires": ["example"]}
+  ],
   "steps": [
-    {"id": "read", "text": "Read the input.", "refs": ["input"]},
-    {"id": "write", "text": "Use the saved result to write answer.txt."}
+    {"id": "edit", "text": "Implement this function.", "refs": ["input"]},
+    {"id": "verify", "text": "Run the checks."}
   ]
 }
 ```
 
-Each step takes only its named fragments, in source order. Its instruction and
-the mandatory rules must fit alongside them. An unknown reference, a duplicate
-identifier or an impossible budget stops the plan before the first invocation.
-The offline control uses `full: true` and enough room for all fragments.
-The comparison requires identical output bytes and all the same passing checks.
-A regression or a skipped check fails it.
+The short W9 prompt omitted a slice iteration example. One edit used an
+index where a string was needed. Here the owner links the signature to the
+example and the example to the type. The `required` rule survives every
+step. For `edit`, the step's `refs` and all transitive `requires` also retain
+the type, example and signature. Each fragment appears once in source
+order. The core relies on declared dependencies. It cannot infer missing
+ones from the source code.
+
+Use `context preview` to inspect the fragment IDs and the required, selected
+and full UTF-8 byte counts per step, including separators. The preview keeps
+the text private and neither invokes the harness nor creates a run record.
+Use `choose --task` to check a configured route. Its window must fit the
+longest step, including criteria from the linked requirement. The executor
+checks the limit again before dispatch.
+
+An empty required fragment, an unknown or repeated reference, a cycle,
+a duplicate ID or an impossible budget on any step stops the plan before
+the first invocation. The offline control uses `full: true` and enough room
+for all fragments. The test requires identical output bytes and all the
+same passing checks. A skipped check fails it.
 
 ```bash
 bash tests/ci/context.sh /path/to/aipdlc
+AIPDLC_CONTEXT_PLAN=/private/plan.json dev aipdlc context preview --task T-EXAMPLE --json
+AIPDLC_CONTEXT_PLAN=/private/plan.json dev aipdlc choose --task T-EXAMPLE --json
 AIPDLC_CONTEXT_PLAN=/private/plan.json dev aipdlc cycle --task T-EXAMPLE --json
 dev aipdlc context restore --digest "$CONTEXT_DIGEST" --part input > /private/input.txt
 ```
@@ -65,3 +86,45 @@ figures exclude fixed subscription fees. The forecast requires a distinct
 run, proof, matching duration and human approval. Overrides, full controls
 and unbound imported durations are excluded. The offline comparison exercises
 the pod entrypoint locally. Live kind parity is a separate check.
+
+## Comparing routes without new requests
+
+From the project root, replay the choices on recorded W9 attempts. W9
+completed each edit check before issuing the next request. Use `--serial`
+only for this protocol. Overlapping intervals are rejected. Otherwise
+supply an RFC 3339 `verified_at` per attempt. A result with unknown timing
+contributes to totals and cannot influence later choices.
+
+```bash
+dev aipdlc choose replay --study knowledge/change-study.json --serial --json
+dev aipdlc choose replay --study knowledge/change-study.json --serial --review /private/review.json --json
+```
+
+The second command uses [private reviews](ai-evaluation.en.md). Preserve
+each attempt's `identity` and provide its `accepted` decision, reviewer
+in `by` and the actual RFC 3339 decision time in `decided_at`. Review follows
+verification. Later decisions cannot change earlier choices. Reviews without
+a name or time do not count. An answer that failed verification cannot be
+accepted. The owner supplies reviewer names and times. The command checks
+their association with the attempt and cannot authenticate the reviewer.
+
+Use one revision, declared `fixed` and `default` models, zero surcharge
+and one attempt per arm on the same task snapshot and prompt within each
+context mode. Restrict the model names with a comma-separated `--allow` list.
+Replay makes no new calls, writes no registry and leaves live routing unchanged.
+
+The `checks` simulation uses project checks. The `human` simulation uses
+per-answer decisions. Within each context mode, both results of a prior
+pair must be available strictly before the current pair starts. Until
+`--min-samples` pairs are available (default 2), the policy uses `fixed`.
+Switching requires a success-rate gain above `--noise` (default 0.05).
+On an exact tie with some successes, relative savings in total tokens must
+exceed the same threshold. Totals include failures. The separate
+`after_warmup_totals` cover choices with sufficient prior evidence.
+
+An observed adaptive advantage requires complete human reviews, enough
+distinct tasks for both decisions after warmup and an acceptance-rate
+gain above the threshold over both constant routes. W9 had no per-answer
+reviews. Both check-based switches concerned the same task. A null
+`winner` leaves the advantage unconfirmed. This retrospective exercise
+cannot establish learning by the live router or a return on investment.

@@ -111,7 +111,11 @@ type Result struct {
 // is a cycle that looks broken.
 // Authorize must run before dispatch as well as before accepting a result.
 func Authorize(request Request) policy.Decision {
-	return policy.Decide(policy.Request{
+	inferred := outputLabels(request)
+	if len(inferred) > 0 {
+		request.Task.Labels = append(append([]string{}, request.Task.Labels...), inferred...)
+	}
+	d := policy.Decide(policy.Request{
 		Capability: types.CapabilityCode,
 		Rights:     request.Rights,
 		Labels:     request.Task.Labels,
@@ -124,6 +128,10 @@ func Authorize(request Request) policy.Decision {
 		Verifiable: verifiableOf(request),
 		Executor:   request.Run.Executor,
 	})
+	if len(inferred) > 0 {
+		d.Reason = fmt.Sprintf("sensitive output (%s): %s", strings.Join(inferred, ", "), d.Reason)
+	}
+	return d
 }
 func Run(request Request) (Result, error) {
 	result := Result{}

@@ -202,6 +202,8 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
   <div class="card">
     <h3>Delivery outcomes and cost</h3>
     <div id="aipdlc-measure">Loading...</div>
+    <h3>Review and learning</h3>
+    <div id="aipdlc-outcomes" class="small">Loading...</div>
   </div>
   <div class="card">
     <h3>Releases and recorded deployments</h3>
@@ -935,7 +937,22 @@ async function loadAipdlcRunning(){
   }
 }
 
+async function loadAipdlcOutcomes(){
+  const el=document.getElementById('aipdlc-outcomes');
+  try {
+    const response=await fetch(API+'/aipdlc/outcomes');
+    if (!response.ok) throw Error();
+    const o=await response.json();
+    el.textContent='Reviewed tasks '+o.reviewed+' / '+o.tasks+' · Accepted on the first attempt '+o.accepted_first_attempt+
+      ' · Reworked '+o.reworked+' · Linked incidents '+o.linked_incidents+
+      ' · Confirmed lessons '+o.confirmed_lessons+' · Pending lessons '+o.candidate_lessons+
+      '. Run aipdlc outcomes --template locally to compare costs and unassisted follow-up work.';
+  } catch {
+    el.textContent='Local outcome report unavailable.';
+  }
+}
 async function loadAipdlcMeasure(){
+  loadAipdlcOutcomes();
   try{
     const response=await fetch(API+'/aipdlc/measure');
     if(!response.ok) throw Error();

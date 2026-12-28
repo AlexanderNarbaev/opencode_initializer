@@ -1,6 +1,7 @@
 """Exercise the exact quick start and offline tools in an extracted distribution."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -39,6 +40,32 @@ def exercise(directory):
         with tempfile.TemporaryDirectory() as tmp:
             cmd = ['node', ROOT / 'tests/ci/review-browser.mjs', browser, directory, tmp, str(width), 'compare']
             assert json.loads(subprocess.check_output(cmd, timeout=45))['width'] == width
+    env = dict(os.environ, AIPDLC_ROOT=str(trial), ISOLATED_CIRCUIT='true')
+    status = json.loads(subprocess.check_output([binary, 'status', '--json'], env=env))
+    assert status['mode'] == 'standalone' and status['registry'] == 'local working copy'
+    assert isinstance(status['disabled_sources'], list)
+    assert (directory / 'checks/tests/ci/learning.py').is_file()
+    print('PASS: standalone status reports local registry and disabled sources')
+    template = json.loads(subprocess.check_output([binary, 'outcomes', '--template'], env=env))
+    assert template['cases'][0]['task'] == 'T-PILOT'
+    assert json.loads(subprocess.check_output([binary, 'outcomes', '--json'], env=env))['impact'] is None
+    assert (directory/'checks/tests/ci/interop_exports.py').is_file()
+    assert (binary.parent/'tests/ci/team_load.py').is_file()
+    script = directory/'site.sh'
+    with tempfile.TemporaryDirectory(prefix='site test ') as private:
+        env = dict(os.environ, HOME=private, C1_PYTHON='/nonexistent/python')
+        failed = subprocess.run(['bash', script], env=env, capture_output=True, timeout=15)
+        assert failed.returncode and not list(Path(private).iterdir())
+        for py in (sys.executable, '/usr/bin/python3'):
+            if subprocess.run([py,'-I','-B','-c','import jsonschema'],capture_output=True).returncode==0:
+                env['C1_PYTHON']=py
+                break
+        output = subprocess.check_output(['bash', script], env=env, timeout=120, stderr=subprocess.STDOUT)
+        assert output.count(b'PASS: C1 local execution') == 2
+        folders = list(Path(private).glob('w10-c1.*/records'))
+        assert len(folders)==1 and folders[0].stat().st_mode & 0o077 == 0
+        assert not (directory/'records').exists()
+    print('PASS: private C1, assessment worksheet and offline comparison history')
     page = directory / 'Compare.html'
     page.write_text('damaged')
     result = subprocess.run(['bash', 'start.sh'], cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -50,7 +77,7 @@ def check(archive):
         target = Path(work).resolve()
         subprocess.run(['sha256sum', '-c', archive.name + '.sha256'], cwd=archive.parent, check=True)
         subprocess.run(['tar', '-xzf', archive, '-C', target], check=True)
-        evidence = json.loads((target / 'aipdlc-w9/evidence.json').read_text())
+        evidence = json.loads((target / 'aipdlc-w10/evidence.json').read_text())
         commands = []
         for lang in ('en', 'ru'):
             text = (archive.parent / f'README.{lang}.md').read_text()
@@ -62,7 +89,7 @@ def check(archive):
                 shutil.copyfile(archive.parent / name, Path(clean) / name)
             output = subprocess.check_output(['bash', '-euc', commands[0]], cwd=clean, timeout=120)
             assert b'ready / awaiting_approval' in output
-        exercise(target / 'aipdlc-w9')
+        exercise(target / 'aipdlc-w10')
     print('PASS: verified distribution, bilingual start, offline browser, baseline and damage controls')
 
 

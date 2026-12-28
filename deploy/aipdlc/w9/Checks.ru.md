@@ -1,4 +1,4 @@
-# Дополнительные проверки W9
+# Дополнительные проверки W10
 
 [Начало](START.ru.md) · [English](Checks.en.md) · [Свидетельства](evidence.json)
 
@@ -16,6 +16,8 @@
   cd checks
   bash tests/ci/context.sh "$kit/aipdlc"
   bash tests/ci/interop.sh "$kit/aipdlc"
+  python3 -I -B tests/ci/interop_exports.py "$kit/aipdlc"
+  python3 -I -B tests/ci/learning.py "$kit/aipdlc"
 )
 ```
 

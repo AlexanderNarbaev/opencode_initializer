@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 
@@ -67,6 +68,7 @@ func measurementReport(s *store.Store) (measure.Report, error) {
 	if err != nil {
 		return empty, err
 	}
+	tokens := 0
 	runs := map[string][]types.Run{}
 	for _, row := range rows {
 		r, err := types.FromMap[types.Run](row)
@@ -80,6 +82,10 @@ func measurementReport(s *store.Store) (measure.Report, error) {
 		case "running":
 			continue
 		case "succeeded", "failed", "cancelled":
+			if r.TokensIn > math.MaxInt-tokens || r.TokensOut > math.MaxInt-tokens-r.TokensIn {
+				return empty, fmt.Errorf("runs.jsonl: total tokens exceed capacity at %s", r.ID)
+			}
+			tokens += r.TokensIn + r.TokensOut
 			runs[r.TaskRef] = append(runs[r.TaskRef], r)
 		default:
 			return empty, fmt.Errorf("runs.jsonl: invalid status for %s", r.ID)
@@ -106,7 +112,7 @@ func measurementReport(s *store.Store) (measure.Report, error) {
 			if r.Attempt >= latest.Attempt {
 				latest = r
 			}
-			if r.ContextDigest != "" && r.Status == "succeeded" {
+			if r.ProofDigest != "" || (r.ContextDigest != "" && r.Status == "succeeded") {
 				if _, err := historicalProof(s, r); err != nil {
 					return empty, err
 				}
@@ -126,12 +132,14 @@ func measurementReport(s *store.Store) (measure.Report, error) {
 			if proof.verdict.Status != "pass" || latest.ExitCode != 0 {
 				return empty, fmt.Errorf("decision %s references an unsuccessful attempt", a.ID)
 			}
+			out.Reviewed = (task.Status == "done" && a.Decision == "approved") || (task.Status == "failed" && a.Decision == "rejected")
 			out.ReviewSeconds = measure.Elapsed(task.FinishedAt, a.DecidedAt)
 			out.Accepted = a.Decision == "approved" && task.Status == "done"
 			if out.Accepted {
 				out.LeadSeconds = measure.Elapsed(task.CreatedAt, a.DecidedAt)
 			}
 		}
+		out.AssessmentKey = digest([]any{task, attempts, a, out.Defects})
 		outcomes = append(outcomes, out)
 	}
 	if len(runs) != 0 {
