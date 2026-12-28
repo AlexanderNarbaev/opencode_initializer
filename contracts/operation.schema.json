@@ -78,6 +78,21 @@
       "description": "Output token count",
       "type": "integer"
     },
+    "public_context": {
+      "description": "Opt-in replay from the run task, approved requirement and project rules.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["duration_ms", "synthetic"],
+      "properties": {
+        "duration_ms": {"type": "integer", "minimum": 0},
+        "synthetic": {"type": "boolean"}
+      }
+    },
+    "context_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the private step trace and recoverable source fragments."
+    },
     "usage_measured": {
       "description": "Source of usage",
       "type": "string"

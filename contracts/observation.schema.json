@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/observation.schema.json",
+  "title": "Live observation window for an isolated deployment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "scope", "deployment", "rule", "first_at", "last", "count", "status"],
+  "if": {"properties": {"status": {"const": "confirmed"}}},
+  "then": {"required": ["confirmed_by", "incident_ref", "task_ref"]},
+  "properties": {
+    "version": {"type": "string"},
+    "id": {"type": "string", "pattern": "^OBS-[0-9]+$"},
+    "scope": {"enum": ["local", "ci"]},
+    "deployment": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "first_at": {"type": "string", "format": "date-time"},
+    "count": {"type": "integer", "minimum": 1},
+    "status": {"enum": ["healthy", "pending", "proposed", "confirmed", "expired", "recovered"]},
+    "confirmed_by": {"type": "string", "minLength": 1},
+    "incident_ref": {"type": "string", "pattern": "^INC-[0-9A-Za-z._-]+$"},
+    "task_ref": {"type": "string", "pattern": "^T-[0-9A-Za-z._-]+$"},
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "signal", "kind", "expected", "enabled", "release_required", "probe", "duration", "max_gap"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string"},
+        "signal": {"type": "string", "minLength": 1},
+        "kind": {"const": "availability"},
+        "expected": {"type": "string"},
+        "threshold": {"type": "string"},
+        "severity": {"enum": ["critical", "high", "medium", "low"]},
+        "enabled": {"const": true},
+        "release_required": {"const": true},
+        "probe": {"const": "docker-http"},
+        "duration": {"type": "string"},
+        "max_gap": {"type": "string"}
+      }
+    },
+    "last": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "signal", "expected", "observed", "release_ref", "watched_at"],
+      "properties": {
+        "kind": {"const": "availability"},
+        "signal": {"type": "string", "minLength": 1},
+        "expected": {"type": "string"},
+        "threshold": {"type": "string"},
+        "observed": {"enum": ["0%", "100%"]},
+        "release_ref": {"type": "string", "pattern": "^REL-[0-9A-Za-z._-]+$"},
+        "watched_at": {"type": "string", "format": "date-time"}
+      }
+    }
+  }
+}

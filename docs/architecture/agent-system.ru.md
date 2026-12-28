@@ -50,4 +50,4 @@ OpenCode Initializer использует многоагентную архит�
 
 - [Роли агентов 2026](agent-roles-2026.md) — детальные определения ролей
 - [Модель безопасности](security-model-2026.md) — архитектура безопасности
-- [Интеграция AIPDLC](aipdlc-integration-guide.md) — жизненный цикл разработки
+- [Интеграция AIPDLC](../guides/integrations.ru.md) — жизненный цикл разработки

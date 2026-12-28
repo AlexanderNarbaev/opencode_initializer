@@ -134,13 +134,24 @@ function readAipdlcPullRequests() {
   return readJsonl(path.join(projectRoot(), 'knowledge', 'pull-requests.jsonl'));
 }
 
-// The releases of the machine.
-//
-// A release is a task: the same work of the machine as everything else.
-// What is different is that it carries what goes out into the world, and
-// that what goes out can be taken back.
+// Fold the local event history. Only a live probe can establish what is running.
 function readAipdlcReleases() {
-  return readJsonl(path.join(projectRoot(), 'knowledge', 'releases.jsonl'));
+  const dir = path.join(projectRoot(), 'knowledge');
+  const releases = new Map();
+  for (const row of readJsonl(path.join(dir, 'releases.jsonl'))) {
+    if (!row.id) continue;
+    releases.delete(row.id);
+    releases.set(row.id, row);
+  }
+  for (const event of readJsonl(path.join(dir, 'deployments.jsonl'))) {
+    const release = releases.get(event.candidate?.release_ref);
+    if (!release) continue;
+    release.deployment = {
+      id: event.id, digest: event.candidate?.artifact?.digest,
+      deployed_at: event.deployed_at, rolled_back_at: event.rolled_back_at
+    };
+  }
+  return Array.from(releases.values());
 }
 
 // The work that is running now.

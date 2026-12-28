@@ -1041,13 +1041,9 @@ func workVolume(task *v1alpha1.Task) corev1.Volume {
 // not a line of a shell: a command of a shell is a command that the
 // shell has to read, and the shell is a thing that is not there.
 func agentCommand(task *v1alpha1.Task) []string {
-	if len(task.Spec.Command) > 0 {
-		return task.Spec.Command
-	}
-	// The default is the harness of the agent: it is the thing that
-	// does the work of a task on the machine of the person, and it is
-	// the same thing that does it in the cluster.
-	return []string{"dsh", "headless", "--permission-mode", "workspace-write"}
+	// Pass the command as distinct argv elements. With no explicit command
+	// the pod entrypoint runs the default harness with the governed prompt.
+	return append([]string{"/aipdlc/aipdlc", "context", "pod", "--"}, task.Spec.Command...)
 }
 
 // artifactsInWork says which of the artifacts of the task are in the

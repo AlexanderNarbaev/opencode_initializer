@@ -38,21 +38,21 @@ func runMCPServer(args []string) int {
 	}
 
 	s := openStore()
-	reader := bufio.NewReader(os.Stdin)
+	reader := bufio.NewScanner(os.Stdin)
+	reader.Buffer(make([]byte, 4096), 1<<20)
 	writer := bufio.NewWriter(os.Stdout)
 	defer writer.Flush()
 
-	for {
-		line, err := reader.ReadString('\n')
-		if strings.TrimSpace(line) != "" {
-			if !answerMCP(s, writer, line) {
-				return 0
-			}
-		}
-		if err != nil {
+	for reader.Scan() {
+		line := strings.TrimSpace(reader.Text())
+		if line != "" && !answerMCP(s, writer, line) {
 			return 0
 		}
 	}
+	if err := reader.Err(); err != nil {
+		return failCycle(err)
+	}
+	return 0
 }
 
 // answerMCP answers one message of the protocol.
@@ -227,12 +227,9 @@ func mcpPlan(s *store.Store) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	history, err := s.History()
+	history, err := forecastHistory(s)
 	if err != nil {
 		history = nil
-	}
-	if cluster, err := tasksFromCluster(); err == nil && len(cluster) > 0 {
-		tasks = mergeTasks(tasks, cluster)
 	}
 	plan := planJSON(completePlan(tasks, history))
 

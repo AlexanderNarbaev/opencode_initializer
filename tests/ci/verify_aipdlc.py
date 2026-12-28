@@ -18,10 +18,14 @@ COMMANDS = {
     "standalone": (".", ["bash", "tests/integration/test_aipdlc_standalone.sh"]),
     "git-cycle": (".", ["bash", "tests/e2e/test_aipdlc.sh"]),
     "coverage": (".", ["bash", "tests/unit/test_ci_coverage.sh"]),
+    "privacy": (".", ["python3", "-m", "pytest", "-q", "tests/unit/test_pii_output.py"]),
     "services": (".", ["python3", "tests/ci/services.py"]),
     "study": (".", ["python3", "-I", "tests/ci/study_controls.py"]),
     "lifecycle": (".", ["bash", "tests/unit/test_aipdlc_cycle.sh"]),
     "lesson": (".", ["bash", "tests/unit/test_aipdlc.sh"]),
+    "pilot": (".", ["bash", "tests/ci/pilot.sh"]),
+    "replay": (".", ["python3", "-I", "scripts/aipdlc-changes.py", "--replay"]),
+    "reference": (".", ["python3", "-I", "scripts/aipdlc-changes.py", "--controls"]),
     "kind": (".", ["bash", "tests/ci/run_aipdlc_kind.sh"]),
 }
 
@@ -29,8 +33,14 @@ COMMANDS = {
 def inputs():
     patterns = ("core/**/*.go", "core/go.mod", "operator/**/*.go", "operator/go.*",
                 "operator/config/**/*.yaml", "operator/Dockerfile*", "contracts/*.schema.json",
+                "scripts/pii-guard.py", "tests/unit/test_pii_output.py", "docs/guides/ai-evaluation.*.md",
                 "scripts/aipdlc.py", "dev.sh", "scripts/check-aipdlc-evidence.sh",
-                "scripts/check-w8-*.sh", "knowledge/readiness.json", "knowledge/route-study.json",
+                "scripts/check-w8-*.sh", "scripts/check-w9-*.sh", "scripts/aipdlc-*.py",
+                "knowledge/change-study.json", "knowledge/tracker-study.json", "deploy/aipdlc/*",
+                "src/data/landscape.json", "src/data/task-sources.json", "src/data/aipdlc-extensions.json",
+                "src/data/alarms.json", "scripts/landscape.py", ".github/workflows/landscape.yml",
+                "docs/guides/aipdlc-context.*.md", "docs/guides/aipdlc-team.*.md", "docs/guides/aipdlc-release.*.md",
+                "docs/guides/integrations.*.md", "docs/comparison.*.md", "docs/guides/corporate-pilot.*.md", "knowledge/readiness.json", "knowledge/route-study.json",
                 "scripts/aipdlc-study.py", "src/gui/server.js", "src/gui/index.html",
                 "tests/unit/test_aipdlc*.sh", "tests/unit/test_aipdlc_parity.py", "tests/unit/test_ci_coverage.sh", "tests/check_pytest.py",
                 "tests/integration/test_infra_containers.py", "tests/run_tests.sh", ".github/workflows/test.yml",
@@ -54,6 +64,16 @@ def main():
         lines = [line.strip() for line in result.stdout.splitlines()
                  if line.startswith(("ok\t", "ok  ", "--- PASS: Test", "PASS: local/", "Public Git lifecycle",
                                      "Offline CLI", "PASS:", "RESULTS:", "Results:", "PASS "))]
+        if name == "kind":
+            # Compare actual compiler output across the exported pilot and kind jobs on this host.
+            digests = [line.split("=", 1)[1] for line in result.stdout.splitlines() if line.startswith("core sha256=")]
+            if len(digests) != 1 or "PASS: pilot binary " + digests[0] not in results["pilot"]["output"]:
+                raise SystemExit("kind and pilot binary digests differ")
+            lines.append("PASS: kind binary " + digests[0])
+        if name == "privacy":
+            lines = ["PASS: scanner diagnostics and nested input"] if any(
+                line.startswith("2 passed in ") for line in result.stdout.splitlines()
+            ) else []
         if name in ("core", "operator"):
             events = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
             if any(e["Action"] == "skip" and e.get("Test") for e in events):

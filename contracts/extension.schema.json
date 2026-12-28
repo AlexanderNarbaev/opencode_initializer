@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/extension.schema.json",
+  "title": "AIPDLC extension contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "core",
+    "capability",
+    "permissions",
+    "failure",
+    "idempotency",
+    "audit"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "enum": [
+        "broker",
+        "docker",
+        "forge",
+        "git",
+        "github-issues",
+        "inbox",
+        "kubernetes",
+        "local-sandbox",
+        "manual",
+        "mcp-server",
+        "team-postgres",
+        "watch"
+      ]
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "core": {
+      "const": "1.0.0"
+    },
+    "capability": {
+      "type": "string",
+      "enum": [
+        "answer-core-queries",
+        "exchange-team-registry",
+        "execute-isolated-task",
+        "import-proposals",
+        "import-public-issues",
+        "operate-task-jobs",
+        "place-approved-artifact",
+        "prepare-worktree",
+        "read-local-tasks",
+        "read-observations",
+        "request-model",
+        "submit-reviewed-pull-request"
+      ]
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "broker.request",
+          "checks.run",
+          "container.manage",
+          "forge.pull-request.create",
+          "git.read",
+          "github.public.read",
+          "inbox.read",
+          "jobs.manage",
+          "observations.read",
+          "registry.read",
+          "tasks.propose",
+          "tasks.read",
+          "tasks.sync",
+          "team.publish",
+          "team.read",
+          "workspace.write",
+          "worktree.write"
+        ]
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "failure": {
+      "type": "string",
+      "enum": [
+        "abort",
+        "explicit-only",
+        "protocol-error",
+        "reject-conflict"
+      ]
+    },
+    "idempotency": {
+      "type": "string",
+      "enum": [
+        "branch",
+        "digest",
+        "observation-id",
+        "read-only",
+        "repository-number",
+        "revision",
+        "run-id",
+        "source-id",
+        "task-id"
+      ]
+    },
+    "audit": {
+      "type": "string",
+      "enum": [
+        "database-history",
+        "job-status",
+        "operations.jsonl",
+        "placements.jsonl",
+        "pull-requests.jsonl",
+        "pull-summary",
+        "request-id",
+        "runs.jsonl",
+        "signals.jsonl"
+      ]
+    }
+  }
+}

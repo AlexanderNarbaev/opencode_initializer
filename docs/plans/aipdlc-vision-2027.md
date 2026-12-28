@@ -517,6 +517,10 @@ the waves, and `aipdlc plan` prints them in the order they are taken.
 
 Use the [W8 acceptance specification](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-w8.en.md). Read the current state with `dev aipdlc readiness`. The project registry keeps local checks, historical CI jobs and external observations separate.
 
+### W9 — Corporate pilot (C1, C5, C6, C7, C9, C10, C11, C12, C13, C14, C16, C17, C22, C24)
+
+See the [W9 specification](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-w9.en.md) for checks, scope and failure controls. The owner runs the corporate trial separately. Only explicit decisions count as acceptance.
+
 ## Executable wave registry
 
 The CLI reads priorities and decisions from `knowledge/tasks.jsonl`. The execution specification describes the [acceptance checks](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-execution.en.md).
@@ -532,3 +536,4 @@ The CLI reads priorities and decisions from `knowledge/tasks.jsonl`. The executi
 | W6 | T-W6-001, T-W6-002, T-W6-003, T-W6-004 |
 | W7 | T-W7-001, T-W7-002, T-W7-003 |
 | W8 | T-W8-001, T-W8-002, T-W8-003, T-W8-004 |
+| W9 | T-W9-001, T-W9-002, T-W9-003, T-W9-004, T-W9-005, T-W9-006 |

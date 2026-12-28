@@ -74,7 +74,8 @@ type Cost struct {
 	Seconds int `json:"seconds,omitempty"`
 
 	// Money is what the work cost, in the money of the organization.
-	Money float64 `json:"money,omitempty"`
+	Money          float64  `json:"money,omitempty"`
+	EstimatedMoney *float64 `json:"estimated_money,omitempty"`
 
 	// Currency is the money the cost is in.
 	Currency      string   `json:"currency,omitempty"`
@@ -133,8 +134,12 @@ func AttemptCost(run types.Run) Cost {
 	if run.Currency != "" {
 		c.Currency = run.Currency
 		c.CostPer1k = &run.CostPer1k
-		if run.UsageMeasured == "harness" {
-			c.Money = (float64(run.TokensIn) + float64(run.TokensOut)) * run.CostPer1k / 1000
+		amount := (float64(run.TokensIn) + float64(run.TokensOut)) * run.CostPer1k / 1000
+		switch run.UsageMeasured {
+		case "harness":
+			c.Money = amount
+		case "estimated":
+			c.EstimatedMoney = &amount
 		}
 	}
 	return c
@@ -147,7 +152,14 @@ func TotalCost(costs []Cost) Cost {
 		return Cost{UsageMeasured: "unknown"}
 	}
 	total := Cost{Currency: costs[0].Currency, CostPer1k: costs[0].CostPer1k, UsageMeasured: costs[0].UsageMeasured}
+	var estimated float64
+	completeEstimate := true
 	for _, c := range costs {
+		if c.EstimatedMoney == nil {
+			completeEstimate = false
+		} else {
+			estimated += *c.EstimatedMoney
+		}
 		total.TokensIn += c.TokensIn
 		total.TokensOut += c.TokensOut
 		total.Seconds += c.Seconds
@@ -170,6 +182,9 @@ func TotalCost(costs []Cost) Cost {
 	}
 	if total.Currency == "" || total.UsageMeasured != "harness" {
 		total.Money = 0
+	}
+	if total.Currency != "" && total.UsageMeasured == "estimated" && completeEstimate {
+		total.EstimatedMoney = &estimated
 	}
 	return total
 }
@@ -262,6 +277,9 @@ func Say(r Report) string {
 	}
 	if r.Cost.Currency != "" && r.Cost.UsageMeasured == "harness" {
 		fmt.Fprintf(&b, "  usage cost: %.6f %s\n", r.Cost.Money, r.Cost.Currency)
+	}
+	if r.Cost.EstimatedMoney != nil {
+		fmt.Fprintf(&b, "  estimated token charge: %.6f %s\n", *r.Cost.EstimatedMoney, r.Cost.Currency)
 	}
 	if r.CostPerAccepted != nil {
 		fmt.Fprintf(&b, "  usage cost per accepted task: %.6f %s\n", *r.CostPerAccepted, r.Cost.Currency)

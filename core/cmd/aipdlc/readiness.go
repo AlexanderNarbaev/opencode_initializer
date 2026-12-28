@@ -104,7 +104,7 @@ func validateReadiness(reg readinessRegistry, proof receipt, root *os.Root) erro
 			}
 		}
 		for _, ref := range c.External {
-			if ref != "knowledge/route-study.json" || proof.Files[ref] == "" {
+			if !slices.Contains([]string{"knowledge/route-study.json", "knowledge/change-study.json", "knowledge/tracker-study.json"}, ref) || proof.Files[ref] == "" {
 				return fmt.Errorf("%s: unbound external record", c.ID)
 			}
 		}

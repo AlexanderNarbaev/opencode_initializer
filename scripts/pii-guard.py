@@ -41,14 +41,38 @@ def pii_scan(text: str) -> tuple:
     redacted = text
 
     for pattern, ptype in PATTERNS:
-        matches = re.findall(pattern, redacted, re.IGNORECASE)
-        if matches:
-            for match in set(matches):  # unique matches
-                placeholder = f'[REDACTED:{ptype}]'
-                redacted = redacted.replace(str(match), placeholder)
-            found.append({'type': ptype, 'count': len(matches), 'sample': str(matches[0])[:20]})
+        redacted, count = re.subn(pattern, f'[REDACTED:{ptype}]', redacted, flags=re.IGNORECASE)
+        if count:
+            found.append({'type': ptype, 'count': count})
 
     return redacted, sum(f['count'] for f in found), found
+
+
+def sanitize(value, details):
+    if isinstance(value, str):
+        cleaned, _, hits = pii_scan(value)
+        details.extend(hits)
+        return cleaned
+    if isinstance(value, list):
+        return [sanitize(item, details) for item in value]
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            name = sanitize(key, details)
+            # Preserve separate values when two keys match the same detector.
+            unique = name
+            index = 1
+            while unique in result:
+                index += 1
+                unique = f'{name}_{index}'
+            result[unique] = sanitize(item, details)
+        return result
+    if isinstance(value, int) or isinstance(value, float):
+        cleaned, count, hits = pii_scan(str(value))
+        details.extend(hits)
+        if count:
+            return cleaned
+    return value
 
 
 def main():
@@ -59,50 +83,15 @@ def main():
         print(json.dumps({'status': 'empty', 'pii_found': 0, 'redacted': ''}))
         sys.exit(0)
 
-    # Detect mode: JSON input (for websearch sanitizer) vs text (for hook gate)
     try:
         data = json.loads(raw)
-        is_json = True
-    except (json.JSONDecodeError, ValueError):
-        data = {'text': raw}
-        is_json = False
-
-    if is_json and isinstance(data, dict):
-        # Recursive sanitize: scan all string values
-        found_total = 0
-        details_all = []
-        redacted_data = {}
-
-        for key, value in data.items():
-            if isinstance(value, str):
-                cleaned, count, details = pii_scan(value)
-                redacted_data[key] = cleaned
-                found_total += count
-                details_all.extend(details)
-            elif isinstance(value, (list, dict)):
-                # Deep sanitize nested structures via re-serialization
-                serialized = json.dumps(value, ensure_ascii=False)
-                cleaned, count, details = pii_scan(serialized)
-                redacted_data[key] = json.loads(cleaned) if count > 0 else value
-                found_total += count
-                details_all.extend(details)
-            else:
-                redacted_data[key] = value
-
-        result = {
-            'status': 'sanitized' if found_total > 0 else 'clean',
-            'pii_found': found_total,
-            'details': details_all[:20],  # cap at 20 details
-            'redacted': redacted_data,
-        }
-    else:
-        cleaned, count, details = pii_scan(raw)
-        result = {
-            'status': 'sanitized' if count > 0 else 'clean',
-            'pii_found': count,
-            'details': details[:20],
-            'redacted': cleaned,
-        }
+    except ValueError:
+        data = raw
+    details = []
+    redacted = sanitize(data if isinstance(data, (dict, list, str)) else raw, details)
+    total = sum(d['count'] for d in details)
+    result = {'status': 'sanitized' if total else 'clean', 'pii_found': total,
+              'details': details[:20], 'redacted': redacted}
 
     print(json.dumps(result, ensure_ascii=False))
 

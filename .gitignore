@@ -65,3 +65,5 @@ core/bin/
 # AIPDLC registry locks
 knowledge/*.lock
 knowledge/rules/*.lock
+knowledge/.aipdlc-transaction
+/.aipdlc/context/

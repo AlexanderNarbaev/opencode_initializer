@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import shutil
 import subprocess
 import tempfile
 import time
@@ -30,11 +31,36 @@ with tempfile.TemporaryDirectory() as home:
                 actual = json.load(response)
             if actual != ({"plan": result} if cmd == "plan" else result):
                 raise SystemExit(f"CLI and API disagree on {cmd}")
-        for profile, code in (("demo", 0), ("production", 1)):
+        for profile, code in (("demo", 0), ("pilot", 0), ("production", 1)):
             rc = subprocess.run([core, "readiness", "--profile", profile, "--require"],
                                 cwd=ROOT, env=env, stdout=subprocess.DEVNULL).returncode
             if rc != code:
                 raise SystemExit(f"unexpected {profile} status")
+        # Run the real HTTP API against a separate append-only release history.
+        history = Path(home) / "knowledge"
+        history.mkdir()
+        (history / "releases.jsonl").write_text(
+            '{"id":"REL-a","status":"planned"}\n{"id":"REL-a","status":"released"}\n')
+        deployment = {"id": "a" * 64, "candidate": {"release_ref": "REL-a", "artifact": {"digest": "b" * 64}}}
+        (history / "deployments.jsonl").write_text(json.dumps(deployment) + "\n" +
+            json.dumps(dict(deployment, rolled_back_at="2026-12-28T00:00:00Z")) + "\n")
+        gui = Path(home) / "src/gui"
+        gui.mkdir(parents=True)
+        shutil.copy(ROOT / "src/gui/server.js", gui)
+        server.terminate()
+        server.wait(timeout=10)
+        server = subprocess.Popen(["node", "src/gui/server.js"], cwd=home, env=dict(env, GUI_PORT=str(port)))
+        for _ in range(100):
+            try:
+                with client.open(f"http://127.0.0.1:{port}/api/aipdlc/cycle", timeout=2) as response:
+                    releases = json.load(response)["releases"]
+                break
+            except OSError:
+                time.sleep(0.05)
+        else:
+            raise SystemExit("release API unavailable")
+        assert len(releases) == 1 and releases[0]["status"] == "released"
+        assert releases[0]["deployment"]["rolled_back_at"] and releases[0]["deployment"]["digest"] == "b" * 64
     finally:
         server.terminate()
         server.wait(timeout=10)

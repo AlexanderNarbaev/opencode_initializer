@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>AIPDLC · W9</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#182e32;font:16px/1.53 system-ui,sans-serif}
+header{background:#122e33;color:white}nav,main{max-width:1120px;margin:auto;padding:19px 24px}
+nav,.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+nav strong{font-size:17px;letter-spacing:.09em}nav span{color:#83dcbd}main{padding-block:34px 60px}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.04em;line-height:1.17}
+h2{font-size:21px;line-height:1.3}h3{font-size:15px}p,small{color:#465d61}small{font-size:14px}
+button,.file{border:1px solid #adbfbe;background:white;color:#183f44;padding:10px 15px;font:inherit;font-size:14px;font-weight:600;border-radius:7px;cursor:pointer}
+button:hover,.file:hover{border-color:#037658;color:#03664d}.file{position:relative;display:inline-block}
+.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+:focus-visible,.file:focus-within{outline:3px solid #e6a125;outline-offset:3px}
+#save{background:#00614f;color:white;border:1px solid #00614f}
+.panel{background:white;border:1px solid #d6e0df;border-radius:12px;padding:21px;margin-block:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr));gap:12px 16px}
+label{font-size:14px;display:flex;flex-direction:column;justify-content:end;gap:5px;font-weight:500}
+input,select{background:white;border:1px solid #baccc9;border-radius:6px;font:inherit;color:inherit;padding:9px;width:100%;min-width:0}
+input:disabled{background:#ebefef}input:invalid{border-color:#b83a14}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;background:#eef4f2;padding:16px;font:14px/1.45 ui-monospace,monospace}
+#counter{font-weight:600;letter-spacing:.02em}details{margin-block:14px}summary{cursor:pointer;font-size:14px;color:#076952}
+#list{display:grid;gap:5px;max-height:645px;overflow:auto;padding:4px}
+#list button{text-align:left;display:flex;justify-content:space-between;align-items:center;border:1px solid transparent;background:transparent;gap:8px}
+#list button[aria-current=true]{background:#e2f2eb;border-color:#68a996}#list small{font-size:12px;display:block}
+code{overflow-wrap:anywhere}.work{display:grid;grid-template-columns:minmax(232px,28%) 1fr;gap:18px}
+.work>.panel{min-width:0;margin:0;padding:15px}article{overflow-wrap:anywhere}
+.badge{font-size:13px;padding:4px 10px;border-radius:5px;background:#d3f1df;color:#175944;font-weight:600}.err{color:#93340e;background:#ffede3}
+#notice{font-weight:600;min-height:1.45em;color:#a3370c}.controls{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:700px){.work{grid-template-columns:1fr}#list{max-height:175px}main{padding:22px 12px}nav{padding:12px}.panel{padding:14px}}
+</style>
+<header><nav><strong>AIPDLC <span> / W9</span></strong><button id="language">English</button></nav></header>
+<main>
+<h1 id="heading"></h1><p id="intro"></p>
+<div class="row"><div class="controls"><label class="file"><span id="studyLabel"></span><input type="file" id="study" accept=".json"></label>
+<label class="file"><span id="reviewLabel"></span><input type="file" id="review" accept=".json"></label></div><button id="save"></button></div>
+<div id="notice" role="status"></div>
+<section class="panel" style="margin-top:0"><h2 id="baseline"></h2><p id="note"></p><div class="grid" id="base"></div></section>
+<div class="work"><aside class="panel"><div class="row"><div id="counter"></div><small id="source"></small></div><div id="list"></div></aside>
+<article class="panel"><div class="row"><strong id="task"></strong><span id="check" class="badge"></span></div>
+<h2 id="model"></h2><small id="stats"></small>
+<details><summary id="answerLabel"></summary><pre id="answer"></pre></details>
+<div class="grid" id="fields"></div><div class="row" style="margin-top:18px"><button id="prev"></button><button id="next"></button></div></article></div>
+<section class="panel"><h2 id="report"></h2><p id="how"></p><pre id="cmd"></pre><small id="privacy"></small></section>
+</main>
+<script id="sample" type="application/json">__PUBLIC_STUDY__</script>
+<script>
+'use strict';
+const by=id=>document.getElementById(id);
+const t=(a,b)=>document.documentElement.lang==='ru'?a:b;
+const labels={
+ author_minutes:['Работа автора, мин','Author minutes'],review_minutes:['Проверка, мин','Review minutes'],
+ rework_minutes:['Переделки, мин','Rework minutes'],hourly_cost:['Ставка в час','Hourly cost'],
+ provider_cost:['Провайдер','Provider cost'],allocated_cost:['Доля подписки и среды','Allocated costs'],
+ defect_cost:['Расходы на дефекты','Defect cost'],delivered_value:['Ценность результата','Delivered value'],
+ escaped_defects:['Пропущено дефектов','Escaped defects'],accepted:['Решение человека','Human decision'],
+ cause:['Причина сбоя','Failure cause'],cost:['Полные затраты','Total cost'],value:['Ценность','Value'],
+ defects:['Пропущено дефектов','Escaped defects'],currency:['Валюта','Currency']
+};
+const numbers=Object.keys(labels).slice(0,9);
+const causes={unknown:['Не установлена','Unknown'],prompt:['Постановка','Prompt'],missing_context:['Не хватило данных','Missing context'],
+ tooling:['Инструменты','Tools'],model:['Модель','Model'],project:['Проект','Project'],other:['Другое','Other']};
+const sample=JSON.parse(by('sample').textContent).attempts;
+let attempts=sample, data, current=0, dirty=false;
+const identity=a=>['task','source_sha256','input_sha256','answer_sha256','model','context','arm',
+ 'verified','tokens_in','tokens_out','duration_ms','edited_sha256','started_at'].map(k=>a[k]??null);
+async function answerDigest(text){
+ if(typeof text!=='string')throw Error();
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+ return [...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,'0')).join('');
+}
+const key=(a,i)=>a.answer_sha256+'-'+i;
+function template(rows){
+ const cases=new Map();
+ const reviews=Object.create(null);
+ for(const [i,a] of rows.entries()){
+   for(const k of ['task','arm','model','context','source_sha256','answer_sha256','input_sha256'])
+     if(typeof a[k]!=='string'||!a[k].trim()||[...a[k]].length>250)throw Error();
+   for(const k of ['source_sha256','answer_sha256','input_sha256'])
+     if(!/^[a-f0-9]{64}$/.test(a[k]))throw Error();
+   if(typeof a.verified!=='boolean'||![a.tokens_in,a.tokens_out,a.duration_ms].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error();
+   if(a.edited_sha256!=null&&(typeof a.edited_sha256!=='string'||!/^[a-f0-9]{64}$/.test(a.edited_sha256)))throw Error();
+   if(a.started_at!=null&&(typeof a.started_at!=='string'||!a.started_at.trim()))throw Error();
+   cases.set(JSON.stringify([a.task,a.source_sha256]),{task:a.task,source_sha256:a.source_sha256});
+   reviews[key(a,i)]={identity:identity(a),...Object.fromEntries(numbers.map(k=>[k,null])),accepted:null,cause:'unknown'};
+ }
+ const base=[...cases.values()].sort((a,b)=>a.task===b.task?(a.source_sha256<b.source_sha256?-1:1):(a.task<b.task?-1:1));
+ return {currency:'USD',baseline:{cost:null,value:null,defects:null,cases:base},reviews};
+}
+function valid(x,integer=false){
+ return x===null||typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1e12&&(!integer||Number.isInteger(x));
+}
+function validate(d){
+ const expected=template(attempts);
+ if(!/^[A-Z]{3}$/.test(d.currency)||Object.keys(d.reviews).length!==attempts.length||
+    !['cost','value','defects'].every(k=>valid(d.baseline[k],k==='defects'))||
+    d.baseline.cases.length!==expected.baseline.cases.length||
+    !expected.baseline.cases.every((c,i)=>c.task===d.baseline.cases[i].task&&c.source_sha256===d.baseline.cases[i].source_sha256))throw Error();
+ for(const [i,a] of attempts.entries()){
+   const r=d.reviews[key(a,i)];
+   if(!Array.isArray(r.identity)||JSON.stringify(r.identity)!==JSON.stringify(identity(a)))throw Error();
+   if(![null,true,false].includes(r.accepted)||r.accepted&&!a.verified||r.delivered_value&&!r.accepted||
+     !numbers.every(k=>valid(r[k],k==='escaped_defects'))||!Object.hasOwn(causes,r.cause))throw Error();
+ }
+}
+function field(parent,record,k,options){
+ const l=document.createElement('label'); l.textContent=t(...labels[k]);
+ const el=document.createElement(options?'select':'input');el.id=k;
+ if(options)for(const [value,label]of options)el.add(new Option(label,value));
+ else if(k==='currency'){el.type='text';el.maxLength=3;el.pattern='[A-Z]{3}';el.required=true}
+ else{el.type='number';el.step=['defects','escaped_defects'].includes(k)?'1':'any';el.min='0';el.max='1000000000000';el.placeholder='—'}
+ el.value=record[k]===null?'':String(record[k]);
+ if(k==='delivered_value')el.disabled=record.accepted!==true;
+ el.oninput=()=>{
+  dirty=true; by('notice').textContent='';
+  if(k==='currency')el.value=el.value.toUpperCase();
+  record[k]=el.value===''?null:k==='accepted'?el.value==='true':k==='currency'||k==='cause'?el.value:el.valueAsNumber;
+  if(k==='accepted'){
+    by('delivered_value').disabled=record.accepted!==true;
+    if(record.accepted!==true){record.delivered_value=record.accepted===false?0:null;by('delivered_value').value=record.delivered_value??''}
+    refresh();
+  }
+ };
+ l.append(el);by(parent).append(l);
+}
+function refresh(){
+ const n=Object.values(data.reviews).filter(r=>r.accepted!==null).length;
+ by('counter').textContent=t('Решения ','Decisions ')+n+' / '+attempts.length;
+ by('list').replaceChildren();
+ attempts.forEach((a,i)=>{
+   const b=document.createElement('button'), line=document.createElement('div'), sub=document.createElement('small');
+   line.textContent=a.task;sub.textContent=a.model+' · '+a.context;line.append(sub);
+   const answer=data.reviews[key(a,i)].accepted;
+   const mark=answer===null?(a.verified?'·':'!'):answer?'✓':'×';
+   b.append(line,mark);b.setAttribute('aria-current',i===current?'true':'false');b.onclick=()=>go(i);by('list').append(b);
+ });
+}
+function checkFields(){for(const el of document.querySelectorAll('input:not([type=file])'))if(!el.reportValidity())return false;return true}
+function go(i){
+ if(!checkFields())return;
+ current=i;render();by('list').children[i].scrollIntoView({block:'nearest'});
+}
+function render(){
+ const a=attempts[current],r=data.reviews[key(a,current)];
+ const fixed={
+ heading:['Оценка изменений','Change review'],language:['English','Русский'],
+ intro:['Проверьте каждую попытку. Пустое поле означает, что измерения нет. Ноль указывайте только для известных нулевых затрат.',
+ 'Review every attempt. A blank means unknown. Enter zero only for measured zeroes.'],
+ studyLabel:['Выбрать исследование','Load study'],reviewLabel:['Продолжить оценку','Resume review'],save:['Сохранить JSON','Save JSON'],
+ baseline:['Та же работа без ИИ','Same work without AI'],note:['Укажите общие показатели за тот же набор задач. Время автора, проверки и переделок учитывайте отдельно, без двойного счёта.',
+ 'Enter totals for the same tasks. Keep authoring, review and rework minutes separate.'],
+ source:attempts===sample?['Пример W9','W9 example']:['Свой файл','Local file'],
+ answerLabel:['Посмотреть ответ','Inspect response'],prev:['Назад','Previous'],next:['Далее','Next'],
+ report:['Как получить отчёт','Get the report'],how:['Сохраните JSON в закрытый каталог. Выполните команду из корня комплекта, подставив пути к своим файлам.',
+ 'Save JSON to a private directory. From the distribution root, run this command with your file paths.'],
+ privacy:['Данные остаются во вкладке до закрытия. Браузер сохраняет файл только по вашей команде. Решение в этой форме относится к исследованию и не меняет реестр задач.',
+ 'Entries remain in this tab until closed. Save a file explicitly to keep them. These study decisions do not update the task registry.']
+ };
+ for(const [k,words] of Object.entries(fixed))by(k).textContent=t(...words);
+ by('base').replaceChildren();field('base',data,'currency');
+ for(const k of ['cost','value','defects'])field('base',data.baseline,k);
+ by('task').textContent=(current+1)+' / '+attempts.length+' · '+a.task;
+ by('check').className=a.verified?'badge':'badge err';
+ by('check').textContent=a.verified?t('Проверки пройдены','Checks passed'):t('Проверки провалены','Checks failed');
+ by('model').textContent=a.model+' · '+a.context+' · '+a.arm;
+ by('stats').textContent=t('Токены входа / выхода ','Input / output tokens ')+a.tokens_in+' / '+a.tokens_out+' · '+a.duration_ms+' ms';
+ let body=a.answer;
+ try{body=JSON.parse(body).body||body}catch{}
+ by('answer').textContent=typeof body==='string'?body:t('Сверьте с оригиналом внутри компании.','Use your internal copy.');
+ by('fields').replaceChildren();
+ const opts=[['',t('Ожидается','Pending')],['false',t('Отклонить','Reject')]];
+ if(a.verified)opts.push(['true',t('Принять','Accept')]);
+ field('fields',r,'accepted',opts);field('fields',r,'cause',Object.entries(causes).map(([k,v])=>[k,t(...v)]));
+ for(const k of numbers)field('fields',r,k);
+ by('prev').disabled=current===0;by('next').disabled=current===attempts.length-1;
+ by('cmd').textContent='python3 -I scripts/aipdlc-value.py '+(attempts===sample?'':'--study "$HOME/study.json" ')+'--review "$HOME/review.json"';
+ refresh();
+}
+function failed(){by('notice').textContent=t('Проверьте файл, суммы и порядок попыток. Для старой оценки без identity заполните новую форму.','Check the file, amounts and attempt order. Start a new review for legacy data without identity.')}
+by('language').onclick=()=>{if(checkFields()){document.documentElement.lang=t('en','ru');render()}};
+by('prev').onclick=()=>go(current-1);by('next').onclick=()=>go(current+1);
+for(const id of ['study','review'])by(id).onchange=async event=>{
+ const file=event.target.files[0];event.target.value='';
+ if(!file||dirty&&!confirm(t('Заменить несохранённые данные?','Replace unsaved edits?')))return;
+ try{
+  by('study').disabled=by('review').disabled=true;
+  document.querySelector('main').inert=true;
+  if(file.size>8*1024*1024)throw Error();
+  const value=JSON.parse(await file.text());
+  if(id==='study'){
+   const rows=value.attempts;if(!Array.isArray(rows)||!rows.length||rows.length>500)throw Error();
+   const fresh=template(rows);
+   for(const a of rows){
+     if(Object.hasOwn(a,'answer')&&await answerDigest(a.answer)!==a.answer_sha256)throw Error();
+   }
+   attempts=rows;data=fresh;
+  }else{validate(value);data=value}
+  dirty=false;current=0;by('notice').textContent='';render();
+ }catch{failed()}finally{
+  by('study').disabled=by('review').disabled=false;
+  document.querySelector('main').inert=false;
+ }
+};
+by('save').onclick=()=>{
+ if(!checkFields())return;
+ try{
+   validate(data);
+   const link=document.createElement('a');
+   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+   link.href=url;link.download='review.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+   dirty=false;
+ }catch{failed()}
+};
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+data=template(sample);render();
+</script>
+</html>

@@ -88,7 +88,7 @@ def registry_writer(*paths: Path):
             if getattr(args, "in_cluster", False):
                 return function(args)
             with ExitStack() as locks:
-                for path in paths:
+                for path in sorted(paths):
                     if path == REQUIREMENTS and getattr(args, "requirement", None) is None:
                         continue
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -103,6 +103,8 @@ def registry_writer(*paths: Path):
                             if time.monotonic() >= deadline:
                                 die(f"timed out waiting for the registry lock on {path}")
                             time.sleep(0.02)
+                    if (path.parent / ".aipdlc-transaction").exists():
+                        die("Pending registry transaction. Run aipdlc tasks to recover.")
                     if path.is_symlink() or (path.exists() and not path.is_file()):
                         die(f"{path}: expected a regular registry file")
                 return function(args)
@@ -144,6 +146,8 @@ def check_identity(path: Path, number: int, row: dict, seen: set[str]) -> None:
 
 
 def read_jsonl(path: Path) -> list[dict]:
+    if (path.parent / ".aipdlc-transaction").exists():
+        die("Pending registry transaction. Run aipdlc tasks to recover.")
     try:
         data = path.read_bytes()
     except FileNotFoundError:

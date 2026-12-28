@@ -37,15 +37,13 @@ func TestTheSourcesFitTheContract(t *testing.T) {
 
 	required := schema["required"].([]any)
 	for _, source := range registry.Sources {
-		values := map[string]string{
-			"id":       source.ID,
-			"name":     source.Name,
-			"kind":     source.Kind,
-			"protocol": source.Protocol,
+		values, err := types.ToMap(source)
+		if err != nil {
+			t.Fatal(err)
 		}
 		for _, key := range required {
 			name := key.(string)
-			if values[name] == "" {
+			if values[name] == nil || values[name] == "" {
 				t.Fatalf("the source %s has no %s", source.ID, name)
 			}
 		}
@@ -94,143 +92,66 @@ func projectRootForTest(t *testing.T) string {
 	return ""
 }
 
-// The answer of the source is read as tasks.
-//
-// The answer is a list of tasks, and the tasks that do not fit the
-// contract are dropped: a task that does not fit is a guess of the
-// source, and a guess does not enter the registry of the work.
+// Imported metadata must not change the local priority or policy.
 func TestTheAnswerOfTheSourceIsReadAsTasks(t *testing.T) {
-	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
-
-	answer := `[{"id":"T-1","title":"the first task","priority":10},
-	           {"id":"T-2","title":"the second task"}]`
-
-	tasks, err := parseTasks(answer, source)
-	if err != nil {
-		t.Fatalf("the answer cannot be read: %v", err)
+	source := TaskSource{ID: "TS-WORK", Kind: "work", Protocol: "file"}
+	tasks, err := parseTasks(`[{"id":"T-1","title":"first","priority":10,"status":"done","owner":"admin","checks":["run"],"command":["bash"]},{"id":"T-2","title":"second"}]`, source)
+	if err != nil || len(tasks) != 2 || tasks[0].Title != "first" {
+		t.Fatalf("invalid tasks: %v %v", tasks, err)
 	}
-	if len(tasks) != 2 {
-		t.Fatalf("both tasks must be read, got %d", len(tasks))
-	}
-	if tasks[0].Title != "the first task" {
-		t.Fatalf("the title of the task must be kept, got %q", tasks[0].Title)
-	}
-	if tasks[0].Priority != 10 {
-		t.Fatalf("the priority of the task must be kept, got %d", tasks[0].Priority)
-	}
-	if tasks[1].Priority == 0 {
-		t.Fatal("a task without a priority gets the priority of the ordinary")
-	}
-	if tasks[1].Status == "" {
-		t.Fatal("a task without a state gets the state of the proposed")
+	for _, task := range tasks {
+		if task.Priority != 100 || task.Status != "proposed" || task.Owner != "" || len(task.Command)+len(task.Checks) != 0 {
+			t.Fatalf("untrusted metadata imported: %+v", task)
+		}
 	}
 }
 
-// The answer that holds the tasks under a key is read as well.
-//
-// The tracker of the work answers with an object, and the object holds
-// the tasks under a key. The machine looks for the list wherever it is.
 func TestTheAnswerWithTheTasksUnderAKeyIsRead(t *testing.T) {
-	source := TaskSource{ID: "TS-WORK", Kind: "work"}
-
-	answer := `{"issues":[{"id":"T-9","title":"the ninth task"}]}`
-
-	tasks, err := parseTasks(answer, source)
-	if err != nil {
-		t.Fatalf("the answer cannot be read: %v", err)
-	}
-	if len(tasks) != 1 || tasks[0].ID != "T-9" {
-		t.Fatalf("the tasks under the key must be read, got %v", tasks)
+	source := TaskSource{ID: "TS-WORK", Kind: "work", Protocol: "file"}
+	tasks, err := parseTasks(`{"issues":[{"id":"T-9","title":"the ninth task"}]}`, source)
+	if err != nil || len(tasks) != 1 || tasks[0].ID != "T-TS-WORK-T-9" {
+		t.Fatalf("missing source namespace: %v %v", tasks, err)
 	}
 }
 
-// The answer that is not JSON is an error, and not an empty answer.
-//
-// An empty answer and an answer that says "I cannot" are different
-// things, and the person of the machine has to know which one it got.
 func TestTheAnswerThatIsNotJSONIsAnError(t *testing.T) {
-	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
-
-	if _, err := parseTasks("this is not JSON", source); err == nil {
-		t.Fatal("the answer that is not JSON must be an error")
+	source := TaskSource{ID: "TS-WORK", Kind: "work", Protocol: "file"}
+	for _, answer := range []string{"", "not JSON", "null", `{"error":"offline"}`, `{"issues":null}`, `[{"title":"no identity"}]`} {
+		if _, err := parseTasks(answer, source); err == nil {
+			t.Fatal("invalid response accepted", answer)
+		}
 	}
 }
 
-// The task without a title is dropped.
-//
-// A task without a title is not a task: there is nothing to do and
-// nothing to say about it.
+// An invalid item must not turn a damaged batch into a partial success.
 func TestTheTaskWithoutATitleIsDropped(t *testing.T) {
-	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
-
-	tasks, err := parseTasks(`[{"id":"T-1"},{"id":"T-2","title":"kept"}]`, source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(tasks) != 1 || tasks[0].ID != "T-2" {
-		t.Fatalf("only the task with a title is kept, got %v", tasks)
+	source := TaskSource{ID: "TS-WORK", Kind: "work", Protocol: "file"}
+	if tasks, err := parseTasks(`[{"id":"1"},{"id":"2","title":"other"}]`, source); err == nil || len(tasks) != 0 {
+		t.Fatal("partial batch accepted")
 	}
 }
 
-// The answer of the tracker of the issues is read.
-//
-// The tracker names the text of the issue the body and the number of
-// the issue the number, and the contract of the task calls the text the
-// description and the identity the id. The translation happens in one
-// place, and the task that comes out of the tracker is a task of the
-// contract.
 func TestTheAnswerOfTheTrackerIsRead(t *testing.T) {
-	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
-
-	answer := `{"issues":[
-		{"number":8,"title":"the task of the tracker","body":"the text of the task",
-		 "state":"OPEN","user":{"login":"someone"}},
-		{"number":9,"title":"the second task","body":"- [ ] the first acceptance"}
-	]}`
-
-	tasks, err := parseTasks(answer, source)
-	if err != nil {
-		t.Fatalf("the answer cannot be read: %v", err)
+	source := TaskSource{ID: "TS-ISSUES", Kind: "issues", Protocol: "github", Project: "Owner/Repo"}
+	tasks, err := parseTasks(`[{"id":4234,"number":8,"title":"issue","labels":[{"name":"infra"}],"body":"- [ ] run me"},{"number":9,"title":"PR","pull_request":{}}]`, source)
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("expected one issue: %v %v", tasks, err)
 	}
-	if len(tasks) != 2 {
-		t.Fatalf("both tasks must be read, got %d", len(tasks))
-	}
-
-	// The identity comes from the number of the issue.
-	if tasks[0].ID != "T-TS-ISSUES-8" {
-		t.Fatalf("the identity must come from the number of the issue, got %q", tasks[0].ID)
-	}
-
-	// The text of the issue is the description of the task.
-	if tasks[0].Description != "the text of the task" {
-		t.Fatalf("the body of the issue must be the description, got %q", tasks[0].Description)
-	}
-
-	// The acceptance comes from the lines that are marked.
-	if len(tasks[1].Acceptance) != 1 || tasks[1].Acceptance[0] != "the first acceptance" {
-		t.Fatalf("the acceptance must come from the marked lines, got %v", tasks[1].Acceptance)
+	task := tasks[0]
+	if task.ID != "T-GH-owner.repo-8" || task.Description != "https://github.com/owner/repo/issues/8" || len(task.Checks)+len(task.Labels)+len(task.Acceptance) != 0 {
+		t.Fatalf("unsafe translation: %+v", task)
 	}
 }
 
-// The task of a tracker that has no identity gets one.
-//
-// The identity is made of the words of the source and of a number — and
-// of nothing else. The title is in the words of a person, and a person
-// writes words that are not letters of the Latin alphabet.
+// GitHub issue numbers are stable even when no tracker-specific ID is supplied.
 func TestTheTaskWithoutAnIdentityGetsOne(t *testing.T) {
-	source := TaskSource{ID: "TS-ISSUES", Kind: "issues"}
-
-	answer := `[{"title":"Проверка источника задач из GitHub"}]`
-
-	tasks, err := parseTasks(answer, source)
-	if err != nil {
-		t.Fatal(err)
+	source := TaskSource{ID: "TS-ISSUES", Kind: "issues", Protocol: "github", Project: "owner/repo"}
+	tasks, err := parseTasks(`[{"number":12,"title":"Проверка источника задач из GitHub"}]`, source)
+	if err != nil || len(tasks) != 1 || tasks[0].ID != "T-GH-owner.repo-12" {
+		t.Fatalf("missing issue identity: %v %v", tasks, err)
 	}
-	if len(tasks) != 1 {
-		t.Fatalf("the task must be read, got %d", len(tasks))
-	}
-	if tasks[0].ID != "T-TS-ISSUES-1" {
-		t.Fatalf("the identity must be made of the words of the source and a number, got %q", tasks[0].ID)
+	if _, err := parseTasks(`[{"title":"missing issue number"}]`, source); err == nil {
+		t.Fatal("used a list position as identity")
 	}
 }
 

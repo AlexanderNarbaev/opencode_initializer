@@ -13,10 +13,10 @@ section "CI/CD Headless Mode — Minimal AI Agent Setup"
 if [ "${DRY_RUN:-false}" = "true" ]; then
   log "dry-run mode active — preview only, no changes will be made"
 fi
-log "CI mode: OpenCode CLI + Bun + essential MCPs only"
+log "CI mode: OpenCode CLI + Bun + essential MCPs and plugins"
 log "Skipping: ZSH, Docker, Chrome, GUI tools, LLM runtimes, RAG"
 
-export TOTAL_STEPS=6
+export TOTAL_STEPS=5
 
 # Only install what CI/CD needs
 export INTERACTIVE_DO_SYSTEM=false
@@ -44,64 +44,24 @@ _run_step step_node "Node.js" "$SCRIPT_DIR/src/lib/06-node.sh" || true
 _run_step step_python "Python" "$SCRIPT_DIR/src/lib/07-python.sh" || true
 _run_step step_opencode "OpenCode CLI" "$SCRIPT_DIR/src/lib/11-opencode.sh" || true
 
-# ── Step 4: Essential MCPs only (filesystem, context7) ───────────────────
-_info_ci() { info "[CI] $1"; }
-
-CI_MCPS=(
-  "@modelcontextprotocol/server-filesystem"
-  "@upstash/context7-mcp"
-)
-
-if [ "${DRY_RUN:-false}" = "true" ]; then
-  for pkg in "${CI_MCPS[@]}"; do
-    _info_ci "[DRY] would add MCP package: $pkg"
-  done
-elif command -v bun &>/dev/null; then
-  for pkg in "${CI_MCPS[@]}"; do
-    if [ -d "$HOME/.bun/install/global/node_modules/$pkg" ]; then
-      log "MCP: $pkg (already installed)"
-      continue
-    fi
-    _info_ci "Installing $pkg..."
-    # The install of Bun is given a bound.
-    #
-    # Bun does not read the bound of npm, and a machine behind a proxy
-    # that does not answer waited for the package until the wait was
-    # the length of the install.
-    _timeout "${BUN_INSTALL_TIMEOUT:-120}" bun add -g "$pkg" 2>/dev/null \
-      && log "MCP: $pkg" || warn "MCP: $pkg failed (non-fatal)"
-  done
-fi
-
-# ── Step 4b: The plugins of the agent ─────────────────────────────────────
-#
-# The mode of the runner of a pipeline installed the agent and the
-# servers that matter, and no plugin: the agent of the pipeline had no
-# record of what it spent and no way to go on when the provider that
-# was chosen was gone.
-#
-# The plugins of the channel of the version of the agent are installed
-# here - the same list that the full installation installs, so the two
-# installations do not differ in what the agent can do.
-if [ "${DRY_RUN:-false}" != "true" ] && [ "${CI_MODE:-false}" = "true" ]; then
-  export INTERACTIVE_DO_MCP=true
-  _run_step step_mcp "MCP + LSP + Plugins" "$SCRIPT_DIR/src/lib/12-mcp-lsp.sh" || true
-fi
+# Essential servers use the same bounded npm installer and Bun fallback as a full install.
+export INTERACTIVE_DO_MCP=true
+_run_step step_mcp_ci "Essential MCP servers and plugins" "$SCRIPT_DIR/src/lib/12-mcp-lsp.sh" || true
 
 # ── Step 5: Minimal opencode.json (CI-optimized) ────────────────────────
 if [ "${DRY_RUN:-false}" = "true" ]; then
-  _info_ci "[DRY] would generate minimal opencode.json for CI/CD (skipped)"
+  info "[CI] [DRY] would generate minimal opencode.json for CI/CD (skipped)"
   log "CI/CD headless dry-run complete — no changes made"
   exit 0
 fi
 # Never clobber an existing full config with the minimal CI one (data-loss guard).
 _ci_cfg="${HOME}/.config/opencode/opencode.json"
 if [ -f "$_ci_cfg" ] && grep -qE '"(permission|lsp|agent)"[[:space:]]*:' "$_ci_cfg"; then
-  _info_ci "Existing full opencode.json detected — keeping it (CI minimal config not written)"
+  info "[CI] Existing full opencode.json detected — keeping it (CI minimal config not written)"
   log "CI/CD headless setup complete"
   exit 0
 fi
-_info_ci "Generating minimal opencode.json for CI/CD..."
+info "[CI] Generating minimal opencode.json for CI/CD..."
 
 python3 -c "
 import json, os

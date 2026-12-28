@@ -29,6 +29,7 @@
       "type": "string",
       "enum": [
         "task",
+        "release",
         "requirement",
         "run"
       ],

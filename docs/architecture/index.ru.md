@@ -2,7 +2,7 @@
 
 ## Контекст системы
 
-OpenCode Initializer — это одно-командный, AI-нативный бутстрап для development машин.
+OpenCode Initializer готовит рабочее место разработчика. Для работы с требованиями, попытками и приёмкой откройте [архитектуру AIPDLC](aipdlc.ru.md).
 
 ```mermaid
 C4Context
@@ -55,4 +55,4 @@ C4Container
 
 - [Система агентов](agent-system.ru.md) — многоагентная архитектура
 - [Основы LLM](llm-fundamentals-2026.md) — основы LLM и оптимизация
-- [Интеграция AIPDLC](aipdlc-integration-guide.md) — жизненный цикл разработки
+- [Интеграция AIPDLC](../guides/integrations.ru.md) — жизненный цикл разработки

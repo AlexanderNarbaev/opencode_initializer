@@ -1,4 +1,6 @@
-# AIPDLC Integration Guide
+# Historical integration design
+
+> This document preserves earlier terminology and proposals. For current behavior, supported adapters and verification boundaries, see the [AIPDLC architecture](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/architecture/aipdlc.en.md) and the [integration guide](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/guides/integrations.en.md).
 
 > **AIPDLC** — AI-Powered Development Lifecycle. A methodology for running the full software
 > lifecycle (specify → plan → implement → review → ship) as an *orchestrated, auditable, isolated

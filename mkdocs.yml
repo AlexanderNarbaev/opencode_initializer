@@ -1,5 +1,5 @@
 site_name: OpenCode Initializer
-site_description: One-command AI-native bootstrap for development machines — 6 language toolchains, Docker infra, 24 MCP servers, 21 OpenCode plugins, governed agent harness.
+site_description: Prepare a Linux workstation and evaluate AI-assisted engineering with project checks, human review and a private pilot.
 site_author: Alexander Narbaev
 site_url: https://alexandernarbaev.github.io/opencode_initializer/
 copyright: "&copy; 2025-2026 Alexander Narbaev. MIT License."
@@ -35,7 +35,6 @@ theme:
     - navigation.tabs
     - navigation.tabs.sticky
     - navigation.sections
-    - navigation.expand
     - navigation.path
     - navigation.indexes
     - navigation.top
@@ -79,6 +78,36 @@ plugins:
         - locale: ru
           name: Русский
           build: true
+          nav_translations:
+            Home: Главная
+            Start here: Начало работы
+            Workstation setup: Установка
+            Corporate pilot: Корпоративный пилот
+            Choose tools: Сравнение инструментов
+            Troubleshooting: Решение проблем
+            Work on a task: Работа с задачей
+            Evaluate AI: Оценка ИИ
+            Context and costs: Контекст и затраты
+            Team registry: Командный реестр
+            Integrations: Интеграции
+            Deploy and roll back: Выпуск и откат
+            W9 acceptance: Приёмка W9
+            Reproduce the checks: Воспроизведение проверок
+            AIPDLC architecture: Архитектура AIPDLC
+            Historical integration design: История интеграций
+            Agent System: Система агентов
+            Overview: Обзор
+            User Guide: Руководство пользователя
+            Advanced Guide: Расширенные настройки
+            Architecture: Архитектура
+            Reference: Справочник
+            Guides: Инструкции
+            Operations: Эксплуатация
+            Modules: Модули
+            Working Documents: Рабочие документы
+            Changelog: Изменения
+            Tags: Метки
+            Contributing: Участие в проекте
   - social:
       cards: true
       cards_layout: default
@@ -136,15 +165,28 @@ markdown_extensions:
 
 nav:
   - Home: index.md
-  - Getting Started: getting-started/index.md
+  - Start here:
+      - Workstation setup: getting-started/index.md
+      - Corporate pilot: guides/corporate-pilot.md
+      - Choose tools: comparison.md
+      - Troubleshooting: faq/index.md
+  - AIPDLC:
+      - Work on a task: guides/aipdlc-usage.md
+      - Evaluate AI: guides/ai-evaluation.md
+      - Context and costs: guides/aipdlc-context.md
+      - Team registry: guides/aipdlc-team.md
+      - Integrations: guides/integrations.md
+      - Deploy and roll back: guides/aipdlc-release.md
+      - W9 acceptance: requirements/aipdlc-w9.md
+      - Reproduce the checks: requirements/aipdlc-execution.md
   - User Guide: user-guide/index.md
   - Advanced Guide: advanced/index.md
   - Architecture:
       - Overview: architecture/index.md
       - Agent System: architecture/agent-system.md
       - LLM Fundamentals 2026: architecture/llm-fundamentals-2026.md
-      - AIPDLC Integration Guide: architecture/aipdlc-integration-guide.md
-      - The System of the Machine (AIPDLC): architecture/aipdlc.md
+      - Historical integration design: architecture/aipdlc-integration-guide.md
+      - AIPDLC architecture: architecture/aipdlc.md
       - "ADR: The core of the system is in Go": architecture/adr/aipdlc-core-language.md
       - "ADR: The memory of the machine belongs to the project": architecture/adr/aipdlc-memory-in-project.md
       - Agent Roles 2026: architecture/agent-roles-2026.md
@@ -174,7 +216,6 @@ nav:
           - SOC2 Checklist: compliance/soc2-checklist.md
           - ISO27001 Mapping: compliance/iso27001-mapping.md
   - Guides:
-      - Working with AIPDLC: guides/aipdlc-usage.md
       - Project origins: guides/project-origins.md
       - Team Setup: guides/team-setup.md
       - Deployment Profiles: guides/deployment-profiles.md
@@ -202,18 +243,16 @@ nav:
       - Parallel: modules/parallel.md
       - Security: modules/security.md
   - Working Documents:
-      - The Requirements of the Machine: requirements/aipdlc-requirements.md
+      - Engineering requirements: requirements/aipdlc-requirements.md
       - The Protocol of the Engineering Cycle: requirements/aipdlc-cycle.md
       - W8 acceptance: requirements/aipdlc-w8.md
-      - The Plan of the Machine: plans/aipdlc-vision-2027.md
+      - Engineering roadmap: plans/aipdlc-vision-2027.md
       - Plans Index: plans/index.md
       - Research Index: research/index.md
       - Superpowers Docs: superpowers/index.md
-  - Comparison: comparison.md
   - Changelog: changelog/index.md
   - Tags: tags.md
   - Contributing: contributing/index.md
-  - FAQ: faq/index.md
 
 not_in_nav: |
   plans/*.md

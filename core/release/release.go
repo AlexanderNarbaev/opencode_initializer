@@ -104,8 +104,7 @@ func Build(request Request) (types.Release, error) {
 	// The digest of each of them is computed from the file: the release
 	// carries what is there, and not what somebody said is there.
 	for _, name := range request.Artifacts {
-		full := filepath.Join(request.Root, name)
-		info, err := os.Stat(full)
+		info, data, err := projectFile(request.Root, name)
 		if err != nil {
 			return release, fmt.Errorf("the thing that goes out is not there: %s", name)
 		}
@@ -114,7 +113,7 @@ func Build(request Request) (types.Release, error) {
 		}
 		release.Artifacts = append(release.Artifacts, types.ReleaseArtifact{
 			Name:   name,
-			Digest: digestOf(full),
+			Digest: digestOf(data),
 			Bytes:  info.Size(),
 			Kind:   kindOf(name),
 		})
@@ -174,7 +173,7 @@ func SubjectDigest(artifacts []types.ReleaseArtifact) string {
 		b.WriteString("\n")
 	}
 	sum := sha256.Sum256([]byte(b.String()))
-	return hex.EncodeToString(sum[:])[:16]
+	return hex.EncodeToString(sum[:])
 }
 
 // Verify says whether the things that go out are the things that were
@@ -190,20 +189,19 @@ func Verify(release types.Release, root string) (bool, string) {
 	}
 
 	for _, artifact := range release.Artifacts {
-		full := filepath.Join(root, artifact.Name)
-		info, err := os.Stat(full)
+		info, data, err := projectFile(root, artifact.Name)
 		if err != nil {
 			return false, fmt.Sprintf("the thing that goes out is not there: %s", artifact.Name)
 		}
 		if info.Size() != artifact.Bytes {
 			return false, fmt.Sprintf("the thing that goes out changed: %s", artifact.Name)
 		}
-		if digestOf(full) != artifact.Digest {
+		if !matchesDigest(digestOf(data), artifact.Digest) {
 			return false, fmt.Sprintf("the thing that goes out changed: %s", artifact.Name)
 		}
 	}
 
-	if SubjectDigest(release.Artifacts) != release.Attestation.SubjectDigest {
+	if !matchesDigest(SubjectDigest(release.Artifacts), release.Attestation.SubjectDigest) {
 		return false, "the set of the things that go out changed"
 	}
 	return true, ""
@@ -246,12 +244,35 @@ func kindOf(name string) string {
 	return "file"
 }
 
-// digestOf says the digest of a file.
-func digestOf(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
+// The old registry kept only a prefix. Live deployments require full digests.
+func matchesDigest(actual, expected string) bool {
+	return actual == expected || len(expected) == 16 && strings.HasPrefix(actual, expected)
+}
+
+func projectFile(root, name string) (os.FileInfo, []byte, error) {
+	if !filepath.IsLocal(name) {
+		return nil, nil, fmt.Errorf("expected project path")
 	}
+	if root == "" {
+		root = "."
+	}
+	tree, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tree.Close()
+	info, err := tree.Lstat(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, nil, fmt.Errorf("expected regular artifact")
+	}
+	data, err := tree.ReadFile(name)
+	return info, data, err
+}
+
+func digestOf(data []byte) string {
 	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])[:16]
+	return hex.EncodeToString(sum[:])
 }

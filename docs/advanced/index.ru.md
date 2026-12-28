@@ -223,7 +223,7 @@ npm config set registry https://registry.npmmirror.com
 ```yaml
 - name: Setup Dev Environment
   run: |
-    curl -fsSL https://raw.githubusercontent.com/AlexanderNarbaev/opencode_initializer/main/setup.sh | bash -s -- --reinit
+    bash setup.sh --reinit
 ```
 
 ### Pre-commit хуки

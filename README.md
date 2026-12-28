@@ -14,9 +14,21 @@
 
 **OpenCode Initializer prepares a development environment on Linux and WSL2.** The installer checks available tools, sets up language toolchains, Docker and OpenCode, and records progress so you can resume after an interruption.
 
-Once the environment works, you can manage engineering tasks in the same repository. **AIPDLC** (Adaptive AI-native Engineering Lifecycle Platform) records requirements, attempts, check results and human decisions. A local workflow uses Git, the Go core and an isolated executor. It can run without a model subscription or a cluster.
+You can also use the engineering workflow independently of the installer. **AIPDLC** (Adaptive AI-native Engineering Lifecycle Platform) records requirements, attempts, check results and human decisions. A local workflow uses Git, the Go core and an isolated executor. It can run without a model subscription or a cluster.
 
-## Choose a starting point
+## Evaluate a change with your team
+
+**Start with one change your team already knows how to check.** The [corporate pilot](docs/guides/corporate-pilot.en.md) runs in a separate directory. It needs no workstation installation, cloud account or model key. Keep the test result, human decision and business value separate.
+
+| I want to | Start here | What to look for |
+|---|---|---|
+| Try the process | [Offline walkthrough](docs/guides/aipdlc-usage.en.md) | Which changes reach a reviewer |
+| Compare assistants | [Cost and quality](docs/guides/ai-evaluation.en.md) | Rework and cost per accepted result |
+| Work together | [PostgreSQL registry](docs/guides/aipdlc-team.en.md) · [Integrations](docs/guides/integrations.en.md) | Who can publish, how conflicts are handled |
+| Practice recovery | [Isolated release](docs/guides/aipdlc-release.en.md) | Which build is running and how to roll it back |
+| Decide what to keep | [Alternatives and integrations](docs/comparison.en.md) | Which tools already solve the problem |
+
+## Set up a workstation
 
 | Goal | Command | What to inspect |
 |---|---|---|
@@ -55,7 +67,7 @@ For an existing project, save your work in Git and back up local settings that G
 Follow the [offline example](docs/guides/aipdlc-usage.en.md) in a temporary repository. The executor runs in a Linux sandbox without network access. Each criterion specifies a check and an expected result. After verification the task waits for a human decision. Approving a lesson with an executable check changes the checks applied to future work.
 
 ```bash
-bash dev.sh aipdlc readiness --profile demo
+bash dev.sh aipdlc readiness --profile pilot --require
 bash dev.sh aipdlc measure --json
 bash dev.sh aipdlc readiness --profile production --require
 ```
@@ -73,7 +85,7 @@ The final command returns a nonzero exit code while required evidence is missing
 | `knowledge/` | Tasks, incidents, decisions and project history |
 | `src/gui/` | Plans, measurements and evidence |
 
-[AIPDLC architecture](docs/architecture/aipdlc.en.md) · [W8 criteria](docs/requirements/aipdlc-w8.en.md) · [Design history](docs/guides/project-origins.en.md) · [Offline installation](docs/guides/airgap-offline.en.md) · [Documentation](https://alexandernarbaev.github.io/opencode_initializer/)
+[AIPDLC architecture](docs/architecture/aipdlc.en.md) · [W9 acceptance](docs/requirements/aipdlc-w9.en.md) · [Design history](docs/guides/project-origins.en.md) · [Offline installation](docs/guides/airgap-offline.en.md) · [Documentation](https://alexandernarbaev.github.io/opencode_initializer/)
 
 ## Modes
 
@@ -82,7 +94,7 @@ The final command returns a nonzero exit code while required evidence is missing
 | Full | `--full` (default) | Install the selected toolchains and services |
 | Reinit | `--reinit` | Reinstall tools, preserve data |
 | New Project | `--new <dir>` | Initialize new project only |
-| CI/CD | `--ci` | Headless CI: OpenCode CLI + essential MCPs |
+| CI/CD | `--ci` | OpenCode CLI, essential MCP servers and registry plugins. Skips workstation tools and model downloads. |
 | Health | `--health` | Full diagnostics |
 | Update | `--update` | Update installed tools |
 | Upgrade | `--upgrade` | Full system upgrade chain |
@@ -98,160 +110,9 @@ Use `--keys-file` with a private file outside the repository. Restrict it to the
 
 For a packaged installation, use the [release assets](https://github.com/AlexanderNarbaev/opencode_initializer/releases). Verify the archive checksum and the signing identity against the [release workflow](.github/workflows/release.yml) before extracting it.
 
-### Deployment Profiles
+## Daily operation
 
-```bash
-# Corporate environment — point to existing infrastructure
-DEPLOYMENT_PROFILE=corporate \
-  POSTGRES_MODE=external POSTGRES_EXTERNAL_URL=pg.internal:5432 \
-  GRAFANA_MODE=external EXTERNAL_GRAFANA_URL=https://grafana.company.com \
-  PROMETHEUS_MODE=external EXTERNAL_PROMETHEUS_URL=https://prom.internal:9090 \
-  OTEL_EXPORTER_ENABLED=true OTEL_EXPORTER_ENDPOINT=otel-collector:4317 \
-  bash setup.sh --full
-
-# Air-gapped — local LLMs only
-bash setup.sh --isolated --full
-```
-
-### Interactive
-
-```bash
-bash setup.sh --interactive     # Choose what to install
-bash setup.sh --dry-run --full  # Preview without changes
-```
-
-### Post-Install CLI
-
-```bash
-dev health              # Full diagnostics
-dev list                # List installed components
-dev update              # Update everything + migrations
-dev self-update         # Update the installer itself
-dev version-check       # Compare installed vs latest versions
-dev config              # Edit setup config file
-dev provider-check      # Check AI provider connectivity
-dev autoupdate          # Run topgrade full system update
-# dev remove java       # Optional removal
-dev plugins list        # Show installed plugins
-dev stability           # Diagnose freezes: GPU hang, container egress, storage
-dev credentials         # Verify provider keys across the credential stores
-
-# Observability
-dev observability status    # Prometheus + Grafana status
-dev observability reload    # Regenerate prometheus.yml + restart
-dev metrics start           # Start metrics exporter
-dev metrics status          # View real-time metrics
-
-# Infrastructure
-dev infra up                # Start all Docker services
-dev infra status            # Container health overview
-dev infra down              # Stop all services
-
-# Isolated Circuit (air-gapped LLM)
-dev isolated on              # Enable local-only mode
-dev isolated status          # Check current state
-
-# Model Management
-dev models coding            # Get model recommendation for coding
-dev models install qwen3:32b # Download local model
-dev models list-local        # List installed local models
-
-# GUI & Cockpit
-dev gui start                # Start Web GUI (http://localhost:4200)
-cockpit                      # Launch TUI (or run 'dev install cockpit')
-
-# Backup
-dev backup create            # Backup all configs
-dev backup list              # Show available backups
-dev backup restore <file>    # Restore from backup
-
-# Add components later
-dev install llm              # Add GPU/LLM support
-dev install docker           # Install Docker Engine
-```
-
-## Observability Stack
-
-### Components
-
-| Component | Port | Description | Auto-Start |
-|-----------|------|-------------|------------|
-| **Prometheus** | 9090 | Metrics collection & storage | systemd `opencode-infra.service` |
-| **Grafana** | 3001 | Dashboards (infrastructure + agent performance) | systemd `opencode-infra.service` |
-| **Node Exporter** | 9100 | System metrics (CPU, RAM, disk, uptime) | Docker `unless-stopped` |
-| **OpenCode Metrics** | 9464 | Sessions, WAL, containers, models, config | systemd `opencode-metrics.service` |
-
-### Dashboards
-
-- **Infrastructure Overview** (`/d/opencode-infra`): Container status, PostgreSQL connections, Redis memory, Qdrant collections, service uptime
-- **Agent Performance** (`/d/opencode-tokens`): Token usage, cost estimates, active sessions, model distribution, provider costs
-
-### Access
-
-```bash
-# Web GUI Metrics tab
-http://localhost:4200  →  Metrics tab (Grafana iframe)
-
-# Cockpit TUI
-cockpit → Tab 8 (Grafana) → Press 'o' to open in browser
-
-# Direct
-http://localhost:3001  →  Grafana (admin/admin)
-http://localhost:9090  →  Prometheus
-http://localhost:9464/metrics  →  OpenCode metrics
-```
-
-## Port Management
-
-All service ports are configurable via environment variables or `~/.config/opencode-setup/setup.conf`:
-
-```bash
-# Override default ports
-POSTGRES_PORT=5433
-GRAFANA_PORT=3002
-METRICS_EXPORTER_PORT=9465
-
-# Or use auto-detection (set to 0)
-POSTGRES_PORT=0   # Finds first free port ≥ 5432
-
-# Service modes
-POSTGRES_MODE=external  POSTGRES_EXTERNAL_URL=pg.internal:5432
-REDIS_MODE=disabled
-```
-
-## Options
-
-| Flag | Description |
-|------|-------------|
-| `-k, --api-key <key>` | OpenCode Go API key |
-| `--deepseek-key <key>` | DeepSeek API key |
-| `--isolated` | Enable Isolated Circuit Mode (local LLM only) |
-| `--zai-key <key>` | z.ai GLM API key |
-| `--openrouter-key <key>` | OpenRouter API key |
-| `--alibaba-key <key>` | Alibaba Qwen API key |
-| `--deepinfra-key <key>` | DeepInfra API key |
-| `--with-observability` | Enable Prometheus + Grafana |
-| `--with-grafana` | Enable Grafana dashboards |
-| `--with-prometheus` | Enable Prometheus monitoring |
-| `--with-all-infra` | Enable all infrastructure services |
-| `--github-token <token>` | GitHub personal access token |
-| `--gitlab-token <token>` | GitLab personal access token |
-| `--google-maps-key <key>` | Google Maps API key |
-| `-s, --sudo-pass <pass>` | **[DEPRECATED]** Use `SUDO_PASS` env or interactive `read -s` |
-| `-p, --project-dir <dir>` | Project directory (default: ~/Projects) |
-| `-n, --git-name <name>` | Git user name |
-| `-e, --git-email <email>` | Git user email |
-
-## Platform Support
-
-| Package Manager | Distributions | Arch |
-|----------------|---------------|------|
-| apt | Ubuntu, Debian, Mint, Pop!_OS | amd64, arm64 |
-| dnf | Fedora, RHEL, CentOS Stream | amd64, arm64 |
-| pacman | Arch, Manjaro, EndeavourOS | amd64 |
-| apk | Alpine Linux | amd64, arm64 |
-| zypper | openSUSE | amd64 |
-| brew | macOS, Linuxbrew | amd64, arm64 |
+Use the [CLI reference](docs/reference/index.en.md) for flags, the [user guide](docs/user-guide/index.en.md) for tools and services and the [runbook](docs/runbook/operations-runbook.md) for recovery. Linux and WSL2 are the primary systems. Support for macOS is limited. Native Windows does not run the Linux sandbox.
 
 ## Documentation
 

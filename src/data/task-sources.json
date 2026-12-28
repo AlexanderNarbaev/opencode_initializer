@@ -1,59 +1,30 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "sources": [
     {
       "id": "TS-MANUAL",
-      "name": "The tasks that the person of the machine writes down",
+      "name": "Local task registry",
       "kind": "manual",
       "protocol": "file",
       "enabled": true,
-      "priority_of_source": 10,
-      "labels": [
-        "manual"
-      ]
+      "priority_of_source": 10
     },
     {
       "id": "TS-ISSUES",
-      "name": "The issues of the project on GitHub",
+      "name": "Public GitHub Issues",
       "kind": "issues",
-      "protocol": "mcp",
-      "server": "github",
-      "tool": "list_issues",
-      "enabled": true,
-      "priority_of_source": 20,
-      "labels": [
-        "issues"
-      ],
-      "arguments": {
-        "owner": "AlexanderNarbaev",
-        "repo": "opencode_initializer",
-        "state": "OPEN"
-      }
+      "protocol": "github",
+      "project": "alexandernarbaev/opencode_initializer",
+      "enabled": false,
+      "priority_of_source": 20
     },
     {
       "id": "TS-WORK",
-      "name": "The tracker of the work of the team",
+      "name": "Local tracker export",
       "kind": "work",
-      "protocol": "mcp",
-      "server": "",
-      "tool": "",
+      "protocol": "file",
       "enabled": false,
-      "priority_of_source": 30,
-      "labels": [
-        "work"
-      ]
-    },
-    {
-      "id": "TS-BUILDS",
-      "name": "The queue of the builds of the project",
-      "kind": "builds",
-      "protocol": "http",
-      "enabled": false,
-      "priority_of_source": 40,
-      "labels": [
-        "builds",
-        "ci"
-      ]
+      "priority_of_source": 30
     }
   ]
 }

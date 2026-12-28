@@ -103,6 +103,9 @@ func Build(request Request, parts []Part) Manifest {
 	// first among the equals: the small thing that matters is worth
 	// more than the big thing that does not.
 	sort.SliceStable(scored, func(i, j int) bool {
+		if scored[i].part.Required != scored[j].part.Required {
+			return scored[i].part.Required
+		}
 		if scored[i].score != scored[j].score {
 			return scored[i].score > scored[j].score
 		}

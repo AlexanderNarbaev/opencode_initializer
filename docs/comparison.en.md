@@ -1,114 +1,33 @@
----
-title: Why OpenCode Initializer?
----
+# Where AIPDLC fits
 
-# Why OpenCode Initializer?
+Start with a problem your team can reproduce. If the bottleneck is setting up a workstation, try the installer on its own. If it is deciding whether a change is safe to release, follow one requirement through verification, approval, deployment and rollback. Keep existing tools when they already answer the question.
 
-OpenCode Initializer fills a unique niche: no other tool combines **system-level bootstrap** with **AI tooling**, **local LLM runtimes**, **multi-language support**, and **CI/CD mode** in a single command.
+Sources reviewed on 2026-12-28. The sources describe products, protocols and methods with overlapping roles. The last column proposes a joint trial. A listing does not imply a working connector or a measured ranking. The inventory is open-ended.
 
-## Comparison at a Glance
+| Need | Official sources | Overlap | Trial |
+|---|---|---|---|
+| Developer environments | [Devbox](https://www.jetify.com/docs/devbox), [Nix](https://nixos.org/), [devenv](https://devenv.sh/), [mise](https://mise.jdx.dev/), [chezmoi](https://www.chezmoi.io/), [Bazel](https://bazel.build/) | Reproduce tools, configuration or builds. | Keep the project lockfile. Compare a clean build with a resumed install. |
+| Remote workspaces | [Dev Containers](https://containers.dev/), [DevPod](https://devpod.sh/docs/what-is-devpod), [Coder](https://coder.com/docs), [Codespaces](https://docs.github.com/en/codespaces/about-codespaces/what-are-codespaces) | Provision a development environment. | Run the same task in the existing workspace. Confirm namespace support first. |
+| Local coding agents | [OpenCode](https://opencode.ai/docs/), [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness), [Claude Code](https://code.claude.com/docs/en/overview), [Codex](https://github.com/openai/codex), [Gemini CLI](https://geminicli.com/docs/), [Aider](https://aider.chat/docs/), [Goose](https://github.com/aaif-goose/goose) | Take a code task through a CLI or extensible runtime. | Test one harness at a time. Preserve checks, prompt and cost limits. |
+| Editor assistants | [Cursor](https://github.com/cursor/cursor), [Zed](https://zed.dev/docs/ai/overview), [Continue](https://docs.continue.dev/), [Cline](https://github.com/cline/cline), [Roo Code](https://github.com/RooCodeInc/Roo-Code), [Tabby](https://github.com/TabbyML/tabby), [Amazon Q Developer](https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/what-is.html), [Cascade (legacy)](https://docs.devin.ai/desktop/cascade) | Help edit or inspect code. Check the supported client and lifecycle before adoption. | Let developers review the diff in their IDE. Measure rework and escaped defects. |
+| Issue to change | [GitHub Copilot](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github), [GitLab Duo](https://docs.gitlab.com/user/duo_agent_platform/), [OpenHands](https://docs.openhands.dev/overview/introduction), [Devin](https://docs.devin.ai/get-started/devin-intro), [SWE agent](https://github.com/SWE-agent/SWE-agent), [Kilo](https://github.com/Kilo-Org/kilocode) | Overlap with delegation, code changes or review. | Compare issue intake, approval boundaries and traceability to a deployed version. |
+| Specifications | [Kiro](https://kiro.dev/docs/specs/), [Spec Kit](https://github.com/github/spec-kit), [OpenSpec](https://github.com/Fission-AI/OpenSpec), [AGENTS.md](https://agents.md/) | Structure requirements or instructions. | Turn a requirement into an executable criterion and test a failing example. |
+| Agent infrastructure | [AutoGen](https://github.com/microsoft/autogen), [LangGraph](https://github.com/langchain-ai/langgraph), [CrewAI](https://github.com/crewAIInc/crewAI), [MCP](https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro) | Compose agent workflows or expose tools. | Exercise a read-only adapter. Reject unsupported capabilities. |
+| Platform and work intake | [Backstage](https://backstage.io/docs/overview/what-is-backstage/), [Port](https://docs.port.io/), [Jira](https://www.atlassian.com/software/jira), [Linear](https://linear.app/docs) | Catalog software or organize team work. | Keep the upstream ID. Import proposals twice and check for duplicates. |
+| Delivery and quality | [Jenkins](https://www.jenkins.io/doc/), [Argo CD](https://argo-cd.readthedocs.io/en/stable/), [SonarQube](https://docs.sonarsource.com/sonarqube-server), [Codacy](https://docs.codacy.com/), [Snyk](https://docs.snyk.io/), [Renovate](https://docs.renovatebot.com/), [OpenRewrite](https://docs.openrewrite.org/) | Build, deploy, inspect or update software. | Reuse existing checks and release identifiers. Inject a failure before trusting the verdict. |
+| Observation and outcomes | [OpenTelemetry](https://opentelemetry.io/docs/), [DORA](https://dora.dev/guides/dora-metrics/), [Harness SEI](https://developer.harness.io/engineering-insights-classic) | Define telemetry or measure delivery performance. | Join incidents with releases. Review lead time together with cost and stability. |
 
-| Feature | OpenCode Initializer | Manual Setup | Devbox/Nix | DevPod/Coder | Docker Dev Containers | Other Bootstrap Scripts |
-|---------|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Time to working env** | 15-20 min | 2-3 days | 30-60 min | 10-15 min | 20-40 min | 10-30 min |
-| **6 languages auto-installed** | :white_check_mark: | :x: | :white_check_mark: (via nixpkgs) | :x: (manual per project) | :x: (manual Dockerfile) | :white_check_mark: |
-| **MCP servers** | :white_check_mark: auto | :x: | :x: | :x: | :x: (manual config) | :x: |
-| **OpenCode plugins** | :white_check_mark: auto | :x: | :x: | :x: | :x: | :x: |
-| **LSP servers** | :white_check_mark: auto | :x: (manual) | :white_check_mark: (nixpkgs) | :x: (per IDE) | :x: (per IDE) | :x: |
-| **Local LLM runtimes** | :white_check_mark: GPU-aware | :x: | :x: | :x: | :x: | :x: |
-| **SearXNG web search** | :white_check_mark: | :x: | :x: | :x: | :x: | :x: |
-| **LLM providers** | :white_check_mark: dynamic | :x: | :x: | :x: | :x: | :x: |
-| **AI agent memory (Muninn)** | :white_check_mark: | :x: | :x: | :x: | :x: | :x: |
-| **Team dotfiles (chezmoi)** | :white_check_mark: | :x: | :white_check_mark: (nix home-manager) | :x: | :x: | :x: |
-| **multi-distro support** | :white_check_mark: 6 PMs | N/A | :white_check_mark: (Nix) | :white_check_mark: (any) | :white_check_mark: (any) | Varies |
-| **WSL2 optimized** | :white_check_mark: auto | :x: (hours of tuning) | :white_check_mark: | :white_check_mark: | :white_check_mark: | :x: |
-| **CI/CD headless mode** | :white_check_mark: `--ci` | :x: | :x: | :x: | :white_check_mark: | :x: |
-| **Idempotent/progress tracked** | :white_check_mark: | :x: | :white_check_mark: (declarative) | :white_check_mark: (declarative) | :white_check_mark: (declarative) | Varies |
-| **GPU auto-detection** | :white_check_mark: NVIDIA/AMD/Intel | :x: | :x: | :x: | :x: | :x: |
-| **RAG system** | :white_check_mark: optional | :x: | :x: | :x: | :x: | :x: |
-| **One-command install** | :white_check_mark: `curl\|bash` | :x: | :white_check_mark: (flakes) | :white_check_mark: | :white_check_mark: | :white_check_mark: |
+## Pending source review
 
-## Detailed Comparisons
+- [GigaCode Desktop](https://gitverse.ru/features/gigacode/) (HTTPS timeout)
+- [JetBrains Junie](https://junie.jetbrains.com/docs/junie-cli-jetbrains-ide-integration.html) (HTTPS timeout)
+- [Qoder](https://docs.qoder.com/qoder/overview) (HTTPS timeout)
+- [Sourcecraft Code Assistant](https://sourcecraft.dev/portal/code-assistant/) (HTTPS timeout)
 
-### vs Manual Setup (2-3 days → 20 minutes)
+The weekly report flags changes to page titles, descriptions and headings, new candidate repositories and unavailable pages. A maintainer reviews the source, records the proposed experiment and regenerates both pages. Use the following commands from the repository root. Only the last command accesses the network.
 
-Setting up a development machine manually means:
-- Installing each language compiler/runtime one by one
-- Configuring shell (ZSH, plugins, themes) manually
-- Setting up Docker, Chrome, and system tools
-- Installing and configuring MCP and LSP servers for AI-assisted coding
-- Setting up local LLM runtimes with GPU acceleration
-- Configuring API keys for multiple AI providers
-
-OpenCode Initializer does all of this automatically in a single command.
-
-### vs Devbox / Nix
-
-[Devbox](https://www.jetify.com/devbox) and [Nix](https://nixos.org/) provide declarative, reproducible environments. They excel at per-project isolation and reproducible builds.
-
-**Where OpenCode Initializer adds value:**
-- AI tooling integration: MCP servers, OpenCode plugins, LSP servers are auto-configured
-- Local LLM runtimes: Ollama, vLLM, SGLang, Open WebUI with GPU auto-detection
-- Memory and RAG: ChromaDB + Muninn for persistent AI memory
-- SearXNG web search for AI agents
-- WSL2-specific optimizations (DNS, memory, .wslconfig)
-
-**Devbox/Nix is better for:** purely declarative package management and per-project isolated environments.
-
-### vs DevPod / Coder
-
-[DevPod](https://devpod.sh/) and [Coder](https://coder.com/) provide container-based or remote development environments. They focus on infrastructure management and remote access.
-
-**Where OpenCode Initializer adds value:**
-- Local-first: everything runs on your machine (no cloud dependency)
-- Full AI stack: MCP, LSP, LLM runtimes, providers — not just a container
-- GPU acceleration: auto-detects and configures local GPU
-- Offline-capable: once installed, works without internet
-- Zero ongoing costs: no cloud fees, no workspace limits
-
-**DevPod/Coder is better for:** organizations needing remote, centrally-managed dev environments.
-
-### vs Docker Dev Containers
-
-[Docker Development Containers](https://containers.dev/) provide reproducible, containerized environments. They're excellent for team consistency.
-
-**Where OpenCode Initializer adds value:**
-- MCP and LSP servers are auto-configured
-- OpenCode plugins pre-installed and configured
-- LLM providers (cloud and local) with dynamic registration
-- Hardware-aware: GPU auto-detection, optimal backend selection
-- No container overhead: native performance
-- System-level tools: Chrome, ZSH with plugins, system services
-- `dev` CLI for post-install management
-
-**Docker Dev Containers are better for:** strict environment isolation and exact reproduction across teams.
-
-### vs Other Bootstrap Scripts
-
-Many bootstrap scripts exist (Laptop, thoughtbot/laptop, omakub, etc.). They typically install system packages and language runtimes.
-
-**Where OpenCode Initializer adds value:**
-- AI-native: MCP servers, LSP servers, OpenCode plugins, LLM providers
-- Infrastructure: Docker, ChromaDB, SearXNG
-- GPU-aware LLM runtimes with auto-detection
-- AI agent memory (Muninn + ChromaDB)
-- RAG system for corporate knowledge
-- Team features: chezmoi dotfiles, Devbox environments
-- CI/CD headless mode
-- `dev` CLI for post-install management and updates
-
-**Other bootstrap scripts are better for:** minimal setups where only system packages and basic languages are needed.
-
-## When to Use What
-
-| Scenario | Best Tool |
-|----------|-----------|
-| Fast AI-enhanced dev machine | **OpenCode Initializer** |
-| Strict reproducibility | Nix / Devbox |
-| Remote/cloud dev environments | DevPod / Coder |
-| Team-wide container consistency | Docker Dev Containers |
-| Minimal, basic setup | Other bootstrap scripts |
-
-## Philosophy
-
-OpenCode Initializer doesn't aim to replace these tools — many of them are excellent at what they do. Instead, it adds the **AI layer** that none of them provide: MCP servers, LSP servers, LLM runtimes, API gateways, web search, agent memory, and multi-provider configurations — all pre-configured and ready to use.
+```bash
+python3 scripts/landscape.py --render
+python3 scripts/landscape.py --check
+python3 scripts/landscape.py --observe
+```

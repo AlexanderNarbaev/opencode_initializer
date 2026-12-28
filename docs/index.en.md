@@ -2,9 +2,21 @@
 
 **OpenCode Initializer prepares a development environment on Linux and WSL2.** The installer checks available tools, sets up language toolchains, Docker and OpenCode, and records progress so you can resume after an interruption.
 
-Once the environment works, you can manage engineering tasks in the same repository. **AIPDLC** (Adaptive AI-native Engineering Lifecycle Platform) records requirements, attempts, check results and human decisions. A local workflow uses Git, the Go core and an isolated executor. It can run without a model subscription or a cluster.
+You can also use the engineering workflow independently of the installer. **AIPDLC** (Adaptive AI-native Engineering Lifecycle Platform) records requirements, attempts, check results and human decisions. A local workflow uses Git, the Go core and an isolated executor. It can run without a model subscription or a cluster.
 
-## Choose a starting point
+## Evaluate a change with your team
+
+**Start with one change your team already knows how to check.** The [corporate pilot](guides/corporate-pilot.en.md) runs in a separate directory. It needs no workstation installation, cloud account or model key. Keep the test result, human decision and business value separate.
+
+| I want to | Start here | What to look for |
+|---|---|---|
+| Try the process | [Offline walkthrough](guides/aipdlc-usage.en.md) | Which changes reach a reviewer |
+| Compare assistants | [Cost and quality](guides/ai-evaluation.en.md) | Rework and cost per accepted result |
+| Work together | [PostgreSQL registry](guides/aipdlc-team.en.md) · [Integrations](guides/integrations.en.md) | Who can publish, how conflicts are handled |
+| Practice recovery | [Isolated release](guides/aipdlc-release.en.md) | Which build is running and how to roll it back |
+| Decide what to keep | [Alternatives and integrations](comparison.en.md) | Which tools already solve the problem |
+
+## Set up a workstation
 
 | Goal | Command | What to inspect |
 |---|---|---|
@@ -43,7 +55,7 @@ For an existing project, save your work in Git and back up local settings that G
 Follow the [offline example](guides/aipdlc-usage.en.md) in a temporary repository. The executor runs in a Linux sandbox without network access. Each criterion specifies a check and an expected result. After verification the task waits for a human decision. Approving a lesson with an executable check changes the checks applied to future work.
 
 ```bash
-bash dev.sh aipdlc readiness --profile demo
+bash dev.sh aipdlc readiness --profile pilot --require
 bash dev.sh aipdlc measure --json
 bash dev.sh aipdlc readiness --profile production --require
 ```
@@ -61,6 +73,6 @@ The final command returns a nonzero exit code while required evidence is missing
 | `knowledge/` | Tasks, incidents, decisions and project history |
 | `src/gui/` | Plans, measurements and evidence |
 
-[AIPDLC architecture](architecture/aipdlc.en.md) · [W8 criteria](requirements/aipdlc-w8.en.md) · [Design history](guides/project-origins.en.md) · [Offline installation](guides/airgap-offline.en.md)
+[AIPDLC architecture](architecture/aipdlc.en.md) · [W9 acceptance](requirements/aipdlc-w9.en.md) · [Design history](guides/project-origins.en.md) · [Offline installation](guides/airgap-offline.en.md)
 
 [GitHub](https://github.com/AlexanderNarbaev/opencode_initializer) · [MIT](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/LICENSE)

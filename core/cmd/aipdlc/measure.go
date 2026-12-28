@@ -63,14 +63,6 @@ func measurementReport(s *store.Store) (measure.Report, error) {
 			linked[taskID] = append(linked[taskID], incident.ID)
 		}
 	}
-	history, err := s.History()
-	if err != nil {
-		return empty, err
-	}
-	legacy := map[string]types.HistoryEntry{}
-	for _, row := range history {
-		legacy[row.TaskRef] = row
-	}
 	rows, err := types.LoadJSONL(types.KnowledgePath(s.Root, "runs.jsonl"))
 	if err != nil {
 		return empty, err
@@ -97,8 +89,7 @@ func measurementReport(s *store.Store) (measure.Report, error) {
 	for _, task := range tasks {
 		attempts := runs[task.ID]
 		delete(runs, task.ID)
-		entry, fromHistory := legacy[task.ID]
-		if len(attempts) == 0 && !fromHistory {
+		if len(attempts) == 0 {
 			continue
 		}
 		out := measure.Outcome{
@@ -108,14 +99,17 @@ func measurementReport(s *store.Store) (measure.Report, error) {
 		}
 		if elapsed := measure.Elapsed(task.StartedAt, task.FinishedAt); elapsed != nil {
 			out.CycleSeconds = *elapsed
-		} else if fromHistory && len(attempts) == 0 {
-			out.CycleSeconds = entry.Seconds
 		}
 		var latest types.Run
 		costs := make([]measure.Cost, 0, len(attempts))
 		for _, r := range attempts {
 			if r.Attempt >= latest.Attempt {
 				latest = r
+			}
+			if r.ContextDigest != "" && r.Status == "succeeded" {
+				if _, err := historicalProof(s, r); err != nil {
+					return empty, err
+				}
 			}
 			costs = append(costs, measure.AttemptCost(r))
 		}

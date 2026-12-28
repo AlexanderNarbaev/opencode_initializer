@@ -194,6 +194,11 @@ func severityOf(observation Observation) string {
 // are written by the person of the machine: the machine watches the
 // signals they named, and it opens the incidents they asked for.
 type Rule struct {
+	// Live probes require a duration and a bound on gaps between observations.
+	Probe    string `json:"probe,omitempty"`
+	Duration string `json:"duration,omitempty"`
+	MaxGap   string `json:"max_gap,omitempty"`
+
 	// ID is the identity of the rule.
 	ID string `json:"id"`
 

@@ -1,10 +1,6 @@
-# Specification: the system of software development (AIPDLC)
+# AIPDLC product requirements
 
-> **Date:** 2026-12-25
-> **Status:** the requirements of the system; the waves of
-> [the plan](../plans/aipdlc-vision-2027.md) are the work that closes them
-> **Replaces:** `docs/research/requirements-specification.md` (2026-07) — that
-> one described the requirements of an *installer* of machines
+The current evidence for each criterion is available through `bash dev.sh aipdlc readiness --json`. Dated implementation notes describe their original trials. See the [W9 scope](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-w9.en.md) and the [wave plan](../plans/aipdlc-vision-2027.md) for acceptance boundaries.
 
 ## Why this specification exists
 
@@ -68,9 +64,7 @@ that has no way back written down is refused **before** it goes out — the
 release that nobody could take back is the release that nobody should
 have made.
 
-**What is not done:** the release does not yet go out by itself — the
-place that receives it is named by the person, and the command that
-sends it there is written down with it.
+**W9 evidence.** An approved static artifact can be placed in the local Docker pilot. The operator verifies the running digest and rehearses rollback. See the [release procedure](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/guides/aipdlc-release.en.md).
 
 - Wave: **W4**. Criterion: **C5**.
 
@@ -212,11 +206,7 @@ cannot be checked is a guess. And the compaction is **recoverable**: the
 parts that were left keep their digests, so that a step that finds it
 needs something can ask for it back.
 
-**What is not done:** the manifest is written down per step, and the
-**rules of the machine are not yet re-injected verbatim** at every step —
-the confirmed lessons and the checklist are still chosen by the same
-rules as everything else, and a rule that is dropped is a lesson that is
-forgotten.
+**W9 evidence.** The [controlled context trial](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/guides/aipdlc-context.en.md) retains mandatory rules and restores omitted inputs by digest. Its result applies to controlled steps. A separate focused model prompt produced a compile error.
 
 - Wave: **W3**.
 
@@ -318,9 +308,7 @@ the threshold that was crossed. The person of the machine writes that
 file, and the machine reads the expectation of the signal out of it —
 the command line only names the signal.
 
-**What is not done:** the watch of a running release is not yet
-automatic — the answer of the signal is given by the person, and the
-machine does not yet ask the place that knows.
+**W9 evidence.** The pilot polls its local Docker target for a bounded interval. Sustained failure produces a proposal. A reviewer confirms the incident and assigns the follow-up.
 
 - Wave: **W5**. Criterion: **C10**.
 
@@ -348,9 +336,7 @@ The server is registered in the configuration of the machine as
 `aipdlc`, and it is the core of the machine that serves it: one product
 in every environment.
 
-**What is not done:** the extensions of the system are not yet versioned
-by contract — a third party that wants to add a tool does not yet have
-a promise that its tool will keep working.
+**W9 evidence.** [Versioned extension contracts](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/guides/integrations.en.md) cover the declared adapters. Compatibility with arbitrary third-party clients remains unverified.
 - The registry of the knowledge MUST be shareable with the team.
 - Checks: an agent of another system asks a question and gets the answer of
   the core; the source that is off is said in the lines of the pull.
@@ -615,9 +601,7 @@ rewrite.
 — no tracker, no CI, no model, no cluster. The base of the system is
 local and complete.
 
-**What is not done:** the contracts of the extensions are not yet
-written, and the source of the work is still only the registry of the
-machine.
+**W9 evidence.** An independent client reads the MCP interface. The optional public tracker imports proposed tasks. [Team snapshots](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/guides/aipdlc-team.en.md) use a separate PostgreSQL role.
 
 - Wave: **W6**.
 - Criterion: **C22**.
@@ -832,7 +816,7 @@ bound that is written down; the tokens are fewer. *(FR-007, FR-008)*
 | C23 | The state of the readiness names the checks that are missing | FR-019 | the missing checks are named | `dev aipdlc readiness` |
 | C24 | The system measures the result, and not the amount of the work | FR-020 | reviewed outcomes and bounded comparisons | `dev aipdlc readiness` |
 
-Four are closed. Twenty are open, and they are in eight waves.
+Read the current findings and supporting tests with `bash dev.sh aipdlc readiness`.
 
 ---
 
@@ -841,6 +825,12 @@ Four are closed. Twenty are open, and they are in eight waves.
 - Wave: **W8**.
 
 Use the [W8 acceptance specification](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-w8.en.md). Read the current state with `dev aipdlc readiness`. The project registry keeps local checks, historical CI jobs and external observations separate.
+
+### FR-022 — Evaluate the system on an isolated corporate pilot
+
+- Wave: **W9**.
+
+See the [W9 specification](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-w9.en.md) for checks, scope and failure controls. The owner runs the corporate trial separately. Only explicit decisions count as acceptance.
 
 ## Part 4 — The waves
 
@@ -853,24 +843,8 @@ Use the [W8 acceptance specification](https://github.com/AlexanderNarbaev/openco
 | **W5** — the alarms | C10 | a failure that lasts is a task the person sees |
 | **W6** — the peers and the models | C13, C14 | MCP to other agents, trackers, the boundary before the model |
 | **W7** — the context and the measure | C11, C12 | the context stays clean, the rules survive, the cost and the quality are known |
-
-The waves above are the whole of the waves: **W1 through W7**. A wave that
-is not in this table is not a wave, and a requirement that names a wave
-that is not in this table is a requirement that names nothing.
-
-**W7 is new** and was written because of the requirement of the context.
-The modules of the context (`52-context-selector`, `55-context-bundle`,
-`57-context-guard`, `60-caching`) exist in the project and are reachable,
-but **the core of the system does not use them**: the run of a task sends
-the context of the harness as it is, measures nothing, and the verdict
-knows nothing about the tokens or the quality. The measuring exists
-(`scripts/eval-runner.sh`) but is called only from tests.
-
-The order of the waves is the order of what they make possible: the
-release before the watch, the watch before the alarms, the context before
-the measure of the quality.
-
----
+| **W8** — evidence | C1–C24 | receipts distinguish local, CI and external claims |
+| **W9** — pilot | C1, C5–C7, C9–C14, C16, C17, C22, C24 | compare live results with the W8 gaps |
 
 ## Part 5 — The rule of this specification
 
@@ -898,3 +872,4 @@ The CLI reads priorities and decisions from `knowledge/tasks.jsonl`. The executi
 | W6 | T-W6-001, T-W6-002, T-W6-003, T-W6-004 |
 | W7 | T-W7-001, T-W7-002, T-W7-003 |
 | W8 | T-W8-001, T-W8-002, T-W8-003, T-W8-004 |
+| W9 | T-W9-001, T-W9-002, T-W9-003, T-W9-004, T-W9-005, T-W9-006 |

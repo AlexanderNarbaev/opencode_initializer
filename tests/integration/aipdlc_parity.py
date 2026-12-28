@@ -57,6 +57,17 @@ def observation(phase, verdict, checks, artifacts, sha, number):
     return dict(phase=phase, verdict=verdict, checks=checks, artifacts=artifacts, sha256=sha)
 
 
+def measurement(run, executor, task_id):
+    expect(run["task_ref"], task_id, "measurement task")
+    expect(run["executor"], executor, "measurement executor")
+    expect(run["status"], "succeeded", "agent status")
+    expect(run["usage_measured"], "estimated", "offline usage")
+    if not re.fullmatch(r"[0-9a-f]{64}", run["context_digest"]):
+        raise AssertionError("missing context digest")
+    if run["tokens_in"] <= 0 or run["tokens_out"] <= 0 or run["finished_at"] < run["started_at"]:
+        raise AssertionError("missing or invalid counters")
+
+
 def local(work, profile, task_id, number):
     home = work / f"{profile}-{number}"
     root = home / "project"
@@ -72,6 +83,19 @@ def local(work, profile, task_id, number):
                              "--task", task_id, "--timeout", "30"], cwd=root, env=env, timeout=60)
     expect(result.returncode, 0 if number == 41 else 1, "cycle exit code")
     run = read_one(registry, "runs")
+    if os.environ.get("AIPDLC_PARITY_REQUIRED") == "1" or os.environ.get("AIPDLC_VALIDATE_CONTRACTS") == "1":
+        import jsonschema
+        for name in ("task", "run", "operation", "verdict", "evidence"):
+            schema = json.loads((root / "contracts" / f"{name}.schema.json").read_text())
+            rows = (registry / f"{name}s.jsonl").read_text().splitlines() if name != "evidence" else (
+                registry / "evidence.jsonl").read_text().splitlines()
+            if not rows:
+                raise AssertionError(f"no {name} evidence")
+            for line in rows:
+                jsonschema.validate(json.loads(line), schema, format_checker=jsonschema.FormatChecker())
+    measurement(run, "local", task_id)
+    trace = root / ".aipdlc/context" / (run["context_digest"] + ".json")
+    expect(digest(trace.read_bytes()), run["context_digest"], "private trace bytes")
     operation = read_one(registry, "operations")
     verdict = read_one(registry, "verdicts")
     state = read_one(registry, "tasks")
@@ -190,7 +214,11 @@ def cluster(node, image, core_sha, task_id, number):
             outcome = "failed" if suffix and number != 41 else "succeeded"
             expect(job["status"].get(outcome), 1, f"{name}{suffix} {outcome}")
         # Read what the agent actually wrote independently from what the check read on the PVC.
-        binary_sha, binary, sha, artifact = kube(node, "logs", f"job/{name}", "-c", "agent").split()
+        logs = kube(node, "logs", f"job/{name}", "-c", "agent")
+        body, marker, payload = logs.rpartition("AIPDLC_MEASUREMENT=")
+        expect(marker, "AIPDLC_MEASUREMENT=", "operator measurement")
+        measurement(json.loads(payload), "k8s", name)
+        binary_sha, binary, sha, artifact = body.split()
         expect((binary_sha, binary), (core_sha, "/aipdlc/aipdlc"), "same core binary")
         expect(artifact, "answer.txt", "agent output")
         print(f"environment=kind executor=k8s uid={uid} sha256={sha}", flush=True)

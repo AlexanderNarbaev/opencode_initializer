@@ -1,8 +1,8 @@
 {
   "version": "17.0.0",
-  "wave": "W8",
-  "timestamp": "2026-12-28T05:12:04Z",
-  "branch": "main",
+  "wave": "W9",
+  "timestamp": "2026-12-28T07:20:53Z",
+  "branch": "feature/w9-corporate-pilot",
   "opencode": {
     "binary": "2.1.4",
     "global_config": "~/.config/opencode/opencode.json",
@@ -92,7 +92,8 @@
   "tests": {
     "receipt": "knowledge/execution-proof.json",
     "command": "bash tests/run_tests.sh --e2e --container --require-all",
-    "ci": ".github/workflows/test.yml"
+    "ci": ".github/workflows/test.yml",
+    "host": "python3 tests/ci/verify_aipdlc.py"
   },
   "gates": {
     "version_consistency": "scripts/check-version-consistency.sh",
@@ -119,8 +120,8 @@
     "The route study covers short public code tasks and cannot establish adaptive benefit or business value.",
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
-  "status": "W8 accepted by AlexanderNarbaev. The approved scope is recorded in the task registry.",
-  "last_commit": "efe1a0ded57ef4f2fa3ef68994987d6296f71c77",
+  "status": "W9 local checks passed. Human review pending.",
+  "last_commit": "524909ca809809b3bbdd4bd6d944d98e5f6271b2",
   "modules": {
     "live": 97,
     "removed": 64,
@@ -165,7 +166,8 @@
       "W5 production operations and learning",
       "W6 distributed and team engineering",
       "W7 intelligence and optimization",
-      "W8 readiness audit, mandatory CI coverage, local delivery measurements and a paired route study"
+      "W8 readiness audit, mandatory CI coverage, local delivery measurements and a paired route study",
+      "W9 isolated corporate pilot and measured public change trials"
     ],
     "whereabouts_api": "/api/aipdlc/whereabouts",
     "audience": "Individual developers and teams share the core and contracts.",
@@ -184,12 +186,16 @@
     "execution_specification": "docs/requirements/aipdlc-execution.en.md",
     "execution_proof": "knowledge/execution-proof.json",
     "verification_limits": [
-      "Local corporate and cloud profiles, disposable kind. No external deployment.",
-      "Subscription study limited to code comprehension, without human acceptance or business valuation."
+      "Company and cloud profiles ran locally. An external company trial is reserved for the owner.",
+      "Public changes used bounded edits. The model study has no human decisions or business valuation."
     ],
     "readiness_registry": "knowledge/readiness.json",
     "route_study": "knowledge/route-study.json",
-    "acceptance_registry": "knowledge/approvals.jsonl"
+    "acceptance_registry": "knowledge/approvals.jsonl",
+    "change_study": "knowledge/change-study.json",
+    "tracker_study": "knowledge/tracker-study.json",
+    "pilot": "docs/guides/corporate-pilot.en.md",
+    "pilot_ru": "docs/guides/corporate-pilot.ru.md"
   },
-  "notes": "The review covers W8 deliverables. It is separate from acceptance of model answers, production readiness and evidence of business return."
+  "notes": "The last_commit field identifies the pre-W9 baseline. Verify CI for the delivered Git revision separately. A task decision is independent of model acceptance, production readiness and economic return."
 }

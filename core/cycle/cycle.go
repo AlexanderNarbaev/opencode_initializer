@@ -167,6 +167,13 @@ func Run(request Request) (Result, error) {
 		result.Evidence = collectEvidence(request, result.Verdict, criteriaOutcome{}, request.Run.Workspace)
 		return result, nil
 	}
+	if request.Run.OperationRef != "" || request.Run.ContextDigest != "" {
+		if err := executor.CheckTrace(request.Root, request.Run); err != nil {
+			result.Status = "failed"
+			result.Verdict = types.Verdict{ID: "V-" + request.Run.ID, RunRef: request.Run.ID, Status: "fail", DecidedAt: types.Now(), DecidedBy: "context", Checks: []types.CheckResult{{Name: "context", Status: "fail", Detail: "missing or inconsistent execution trace"}}}
+			return result, err
+		}
+	}
 	place := request.Root
 	if request.Run.Workspace != "" {
 		place = request.Run.Workspace

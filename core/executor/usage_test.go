@@ -54,7 +54,7 @@ func TestTheUsageThatIsNotSaidIsCounted(t *testing.T) {
 func TestTheTrackerIsTheHonestNumber(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "tokens.jsonl")
-	if err := os.WriteFile(path, []byte("{\"tokens_in\":900,\"tokens_out\":300}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\"model\":\"fixture\",\"tokens_in\":900,\"tokens_out\":300}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -149,5 +149,28 @@ func TestThePriceThatIsNotKnownIsNotInvented(t *testing.T) {
 	price, _ := priceOf("the-provider/the-model", "the-provider")
 	if price != 0 {
 		t.Fatalf("the price that is not known must not be invented, got %f", price)
+	}
+}
+
+func TestCounterfeitPartialAndAmbiguousUsage(t *testing.T) {
+	for _, s := range []string{
+		`{"type":"message","usage":{"inputTokens":17,"outputTokens":2}}`,
+		`{"type":"usage","usage":{"inputTokens":17,"outputTokens":-2}}`,
+		`{"type":"usage","usage":{"inputTokens":17}}`,
+		"{\"type\":\"usage\",\"tokens\":{\"input\":10,\"output\":2}}\n{\"type\":\"usage\",\"tokens\":{\"input\":17,\"output\":4}}",
+	} {
+		if u := UsageOf("input", s, true); u.Measured != UsageEstimated {
+			t.Fatalf("untrusted totals: %+v", u)
+		}
+	}
+}
+
+func TestTrackerNeverCombinesTwoPartialRows(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tracker")
+	if err := os.WriteFile(path, []byte("{\"tokens_in\":15}\n{\"tokens_out\":7}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if u := UsageFromFile(path, "input", "output"); u.Measured != UsageEstimated {
+		t.Fatalf("joined unrelated usage: %+v", u)
 	}
 }

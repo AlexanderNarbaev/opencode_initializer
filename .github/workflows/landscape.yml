@@ -1,0 +1,30 @@
+name: Ecosystem review
+on:
+  schedule:
+    - cron: '21 7 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ecosystem-review
+  cancel-in-progress: true
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 -I scripts/landscape.py --observe > "$RUNNER_TEMP/observations.json"
+      - name: Summarize changes for review
+        run: |
+          jq -r '.observations[] | select(.status != "unchanged") | [.name, .status] | @tsv' \
+            "$RUNNER_TEMP/observations.json" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.discovery | to_entries[] | [.key, (if (.value|type) == "array" then (.value|length|tostring) else "unavailable" end)] | @tsv' \
+            "$RUNNER_TEMP/observations.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ecosystem-review
+          path: ${{ runner.temp }}/observations.json
+          retention-days: 30

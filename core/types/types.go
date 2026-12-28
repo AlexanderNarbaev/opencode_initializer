@@ -146,6 +146,7 @@ type Agent struct {
 // several workspaces: the run of the second attempt of a task is not the
 // run of the first, and the identity says which attempt it is.
 type Run struct {
+	ContextDigest   string `json:"context_digest,omitempty"`
 	WayDigest       string `json:"way_digest,omitempty"`
 	OperationRef    string `json:"operation_ref,omitempty"`
 	Way             string `json:"way,omitempty"`
@@ -411,6 +412,7 @@ type Rule struct {
 
 // HistoryEntry is what one finished run teaches the forecast.
 type HistoryEntry struct {
+	RunRef  string   `json:"run_ref,omitempty"`
 	TaskRef string   `json:"task_ref"`
 	Labels  []string `json:"labels,omitempty"`
 	Seconds int      `json:"seconds"`
@@ -458,6 +460,9 @@ func KnowledgePath(root, name string) string {
 // LoadJSONL accepts only complete registries. A partial result must never
 // become the source of a replacement or of an approval.
 func LoadJSONL(path string) ([]map[string]any, error) {
+	if err := recoverGroup(filepath.Dir(path)); err != nil {
+		return nil, err
+	}
 	raw, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil, nil

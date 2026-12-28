@@ -39,3 +39,16 @@ sed "s|image: aipdlc-operator:dev|image: $operator_image|" "$root/operator/confi
 kube rollout status deployment/aipdlc-operator --namespace=aipdlc --timeout=120s
 
 AIPDLC_KIND_CONTEXT="kind-$cluster" AIPDLC_PARITY_REQUIRED=1 bash "$root/tests/integration/test_aipdlc_parity.sh"
+
+# Query the controller that ran both scenarios via the private cluster API.
+metrics="/api/v1/namespaces/aipdlc/services/http:aipdlc-operator-metrics:metrics/proxy/metrics"
+kube get --raw "$metrics" > "$work/metrics"
+grep '^aipdlc_' "$work/metrics"
+awk '
+  /^aipdlc_runs_total\{executor="k8s"\}/ && $2 >= 2 { runs=1 }
+  /^aipdlc_verdicts_total\{verdict="pass"\}/ && $2 >= 1 { good=1 }
+  /^aipdlc_verdicts_total\{verdict="fail"\}/ && $2 >= 1 { bad=1 }
+  /^aipdlc_tasks_by_phase\{phase="running"\}/ && $2 >= 0 { phases=1 }
+  END { exit !(runs && good && bad && phases) }
+' "$work/metrics"
+echo 'PASS: operator metrics include runs, phases and both verdicts'

@@ -60,7 +60,8 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^A-[0-9A-Za-z._-]+$"
+        "description": "Project-relative output path or artifact identifier.",
+        "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000\\r\\n]+$"
       }
     },
     "verdict_ref": {
@@ -111,6 +112,11 @@
     "tokens_out": {
       "type": "integer",
       "description": "The tokens the model wrote."
+    },
+    "context_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the private step trace and recoverable source fragments."
     },
     "usage_measured": {
       "type": "string",

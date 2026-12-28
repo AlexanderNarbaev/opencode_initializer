@@ -12,6 +12,60 @@ if [ -f "$SCRIPT_DIR/src/lib/12a-plugin-cache.sh" ]; then
   source "$SCRIPT_DIR/src/lib/12a-plugin-cache.sh" 2>/dev/null || true
 fi
 
+_install_registry_plugins() {
+  local _plugin_registry _plugin_list _plugin_name
+  section "Plugins"
+  _plugin_registry="$SCRIPT_DIR/src/data/plugins.json"
+  if [ -f "$_plugin_registry" ]; then
+    _plugin_list="$(python3 - "$_plugin_registry" <<'PYPLUGINS' 2>/dev/null || true
+import json, sys
+try:
+    with open(sys.argv[1]) as handle:
+        data = json.load(handle)
+except Exception:
+    sys.exit(0)
+items = data if isinstance(data, list) else data.get("plugins", [])
+for item in items:
+    if not isinstance(item, dict):
+        continue
+    if str(item.get("channel")) != "v2":
+        continue
+    name = item.get("name") or ""
+    if name:
+        print(name)
+PYPLUGINS
+)"
+    if [ -n "$_plugin_list" ]; then
+      while IFS= read -r _plugin_name; do
+        [ -n "$_plugin_name" ] || continue
+
+        if _npm_install_global "${_plugin_name}@latest" 2>/dev/null; then
+          log "Plugin: $_plugin_name"
+        else
+          warn "Plugin FAILED: $_plugin_name"
+        fi
+      done <<< "$_plugin_list"
+
+      # The cache of the plugins of OpenCode is cleared of the versions
+      # that are not the ones that are installed.
+      #
+      # OpenCode installs the plugins of its configuration into a cache
+      # of its own, and it loads the plugin from that cache as well as
+      # from the global installation. A cache that holds an older
+      # version loads the older version too - and the agent ran two
+      # copies of the same plugin, one of them from a version that was
+      # replaced weeks ago.
+      #
+      # The cache keeps what the machine has and nothing else.
+      _prune_plugin_cache
+    else
+      warn "The registry of the plugins named none that load on this version of OpenCode."
+    fi
+  else
+    warn "The registry of the plugins is not there — no plugin is installed."
+  fi
+}
+
 if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || [ "$MODE" = "airgap" ] || [ "${CI_MODE:-false}" = "true" ]) && _gate "INTERACTIVE_DO_MCP"; then
   section "MCP servers & plugins"
   set +e # tolerate individual component failures
@@ -46,6 +100,13 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
     for name in "${MCP_NAMES[@]}"; do
       _mcp "$(_mcp_lookup "$name")" "$name" || true
     done
+  fi
+
+  # The CI checkpoint cannot stand in for a full workstation install.
+  if [ "${CI_MODE:-false}" = "true" ]; then
+    _install_registry_plugins
+    _step_done step_mcp_ci
+    return 0
   fi
 
   # The server of the memory of the vectors.
@@ -156,65 +217,7 @@ if ([ "$MODE" = "full" ] || [ "$MODE" = "reinit" ] || [ "$MODE" = "update" ] || 
 
   command -v ollama &>/dev/null && ollama pull mxbai-embed-large 2>/dev/null || true
 
-  # Plugins.
-  #
-  # The list comes from the registry of the project, and the registry
-  # says which of them load on the version of OpenCode that is
-  # installed. The list used to be written here, and it named the
-  # plugins of the first version - nine of them do not load on the
-  # second one, and each of them is an error in the log of the agent
-  # and nothing else.
-  section "Plugins"
-  _plugin_registry="$SCRIPT_DIR/src/data/plugins.json"
-  if [ -f "$_plugin_registry" ]; then
-    _plugin_list="$(python3 - "$_plugin_registry" <<'PYPLUGINS' 2>/dev/null || true
-import json, sys
-try:
-    with open(sys.argv[1]) as handle:
-        data = json.load(handle)
-except Exception:
-    sys.exit(0)
-items = data if isinstance(data, list) else data.get("plugins", [])
-for item in items:
-    if not isinstance(item, dict):
-        continue
-    if str(item.get("channel")) != "v2":
-        continue
-    name = item.get("name") or ""
-    if name:
-        print(name)
-PYPLUGINS
-)"
-    if [ -n "$_plugin_list" ]; then
-      while IFS= read -r _plugin_name; do
-        [ -n "$_plugin_name" ] || continue
-
-        if _npm_install_global "${_plugin_name}@latest" 2>/dev/null; then
-          log "Plugin: $_plugin_name"
-        else
-          warn "Plugin FAILED: $_plugin_name"
-        fi
-      done <<< "$_plugin_list"
-
-      # The cache of the plugins of OpenCode is cleared of the versions
-      # that are not the ones that are installed.
-      #
-      # OpenCode installs the plugins of its configuration into a cache
-      # of its own, and it loads the plugin from that cache as well as
-      # from the global installation. A cache that holds an older
-      # version loads the older version too - and the agent ran two
-      # copies of the same plugin, one of them from a version that was
-      # replaced weeks ago.
-      #
-      # The cache keeps what the machine has and nothing else.
-      _prune_plugin_cache
-    else
-      warn "The registry of the plugins named none that load on this version of OpenCode."
-    fi
-  else
-    warn "The registry of the plugins is not there — no plugin is installed."
-  fi
-
+  _install_registry_plugins
 
   # Context7 official MCP (replaces community c7-mcp-server)
   _npm_install_global @upstash/context7-mcp@latest 2>/dev/null && log "MCP: context7-official" || {

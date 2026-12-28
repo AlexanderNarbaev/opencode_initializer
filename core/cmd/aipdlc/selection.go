@@ -22,24 +22,28 @@ import (
 )
 
 type wayConfig struct {
-	ID         string  `json:"id"`
-	Route      string  `json:"route"`
-	Model      string  `json:"model"`
-	Harness    string  `json:"harness"`
-	Network    bool    `json:"network"`
-	MaxCostUSD float64 `json:"max_cost_usd"`
-	Risk       int     `json:"risk"`
+	Capabilities []string `json:"capabilities,omitempty"`
+	Labels       []string `json:"task_labels,omitempty"`
+	Window       int      `json:"max_input_bytes,omitempty"`
+	ID           string   `json:"id"`
+	Route        string   `json:"route"`
+	Model        string   `json:"model"`
+	Harness      string   `json:"harness"`
+	Network      bool     `json:"network"`
+	MaxCostUSD   float64  `json:"max_cost_usd"`
+	Risk         int      `json:"risk"`
 }
 type selectionPolicy struct {
-	Project   string      `json:"project"`
-	Broker    string      `json:"broker"`
-	Default   string      `json:"default"`
-	RiskBound int         `json:"risk_bound"`
-	Minimum   int         `json:"min_samples"`
-	Noise     float64     `json:"noise"`
-	Compare   bool        `json:"compare"`
-	Budget    float64     `json:"comparison_budget_usd"`
-	Ways      []wayConfig `json:"ways"`
+	Required  map[string][]string `json:"require_capabilities,omitempty"`
+	Project   string              `json:"project"`
+	Broker    string              `json:"broker"`
+	Default   string              `json:"default"`
+	RiskBound int                 `json:"risk_bound"`
+	Minimum   int                 `json:"min_samples"`
+	Noise     float64             `json:"noise"`
+	Compare   bool                `json:"compare"`
+	Budget    float64             `json:"comparison_budget_usd"`
+	Ways      []wayConfig         `json:"ways"`
 }
 type executionPlan struct {
 	primary                          wayConfig
@@ -105,6 +109,16 @@ func selectWay(s *store.Store, task types.Task, env, route, forced string, netwo
 	candidates := map[string]wayConfig{}
 	seen := map[string]bool{}
 	var ways []choose.Way
+	var preferred *wayConfig
+	for i := range cfg.Ways {
+		if cfg.Ways[i].ID == cfg.Default {
+			preferred = &cfg.Ways[i]
+		}
+	}
+	if preferred == nil {
+		return plan, fmt.Errorf("unknown default route")
+	}
+	handoff := false
 	for _, w := range cfg.Ways {
 		if w.ID == "" || seen[w.ID] || w.Risk < 0 || w.Risk > 100 || w.MaxCostUSD < 0 || w.MaxCostUSD > 1e6 {
 			return plan, fmt.Errorf("invalid or duplicate way %q", w.ID)
@@ -115,6 +129,16 @@ func selectWay(s *store.Store, task types.Task, env, route, forced string, netwo
 		}
 		if w.Network && (w.MaxCostUSD <= 0 || w.Model == "" || w.Route == "") {
 			return plan, fmt.Errorf("unbounded provider way %s", w.ID)
+		}
+		allowed, e := capable(cfg, w, task)
+		if e != nil {
+			return plan, e
+		}
+		if !allowed {
+			if w.ID == cfg.Default {
+				handoff = true
+			}
+			continue
 		}
 		w.Harness, err = externalPath(s.Root, w.Harness)
 		if err != nil {
@@ -128,6 +152,19 @@ func selectWay(s *store.Store, task types.Task, env, route, forced string, netwo
 	if forced != "" {
 		id = forced
 		plan.reason = "explicit owner-authorized way"
+	} else if handoff {
+		id = ""
+		for _, way := range ways {
+			alternate := candidates[way.ID]
+			if alternate.Network == preferred.Network && alternate.MaxCostUSD <= preferred.MaxCostUSD {
+				id = way.ID
+				plan.reason = "authorized handoff: task capability, label or input limit"
+				break
+			}
+		}
+		if id == "" {
+			return plan, fmt.Errorf("no capable executor within the approved budget and network scope, owner review required")
+		}
 	} else {
 		scores, err := observations(s, task, env, candidates, cfg.Minimum)
 		if err != nil {
@@ -239,7 +276,7 @@ func observations(s *store.Store, task types.Task, env string, ways map[string]w
 			score.Accepted++
 		}
 		score.Seconds += secondsBetween(r.StartedAt, r.FinishedAt)
-		score.Money += float64(r.TokensIn+r.TokensOut) * r.CostPer1k / 1000
+		score.Money += measure.AttemptCost(r).Money
 		scores[w.ID] = score
 	}
 	var out []choose.Score
@@ -292,7 +329,9 @@ func runComparison(s *store.Store, req cycle.Request, primary types.Run, plan ex
 	local.Harness = w.Harness
 	local.Route = w.Route
 	local.Broker = plan.broker
-	result, err := local.Run(executor.Request{Task: req.Task, Root: plan.snapshot, Environment: primary.Environment, Attempt: primary.Attempt, Timeout: req.Timeout, Isolated: true, Model: w.Model, Network: w.Network, MaxCostUSD: w.MaxCostUSD})
+	executionTask := req.Task
+	executionTask.Criteria = cycle.Criteria(req)
+	result, err := local.Run(executor.Request{Task: executionTask, PolicyRoot: s.Root, Root: plan.snapshot, Environment: primary.Environment, Attempt: primary.Attempt, Timeout: req.Timeout, Isolated: true, Model: w.Model, Network: w.Network, MaxCostUSD: w.MaxCostUSD, MaxInputBytes: w.Window})
 	if result.Run.Workspace != "" {
 		defer os.RemoveAll(result.Run.Workspace)
 	}
@@ -320,7 +359,7 @@ func runComparison(s *store.Store, req cycle.Request, primary types.Run, plan ex
 		way := []wayConfig{plan.primary, w}[i]
 		verdict := []types.Verdict{out.Verdict, control.Verdict}[i]
 		exp.Variants = append(exp.Variants, experiment.Variant{ID: way.ID, Name: way.ID, Model: way.Model, Executor: "local", Harness: way.Harness, Profile: primary.Environment})
-		outcome := measure.Outcome{TaskRef: arm.TaskRef, Model: arm.Model, CycleSeconds: secondsBetween(arm.StartedAt, arm.FinishedAt), Business: "verification: " + verdict.Status, Cost: measure.Cost{TokensIn: arm.TokensIn, TokensOut: arm.TokensOut, Currency: arm.Currency, Money: float64(arm.TokensIn+arm.TokensOut) * arm.CostPer1k / 1000}}
+		outcome := measure.Outcome{TaskRef: arm.TaskRef, Model: arm.Model, CycleSeconds: secondsBetween(arm.StartedAt, arm.FinishedAt), Business: "verification: " + verdict.Status, Cost: measure.AttemptCost(arm)}
 		exp.Runs = append(exp.Runs, experiment.Run{CaseRef: primary.ID, VariantRef: way.ID, Outcome: outcome})
 	}
 	return writeExperiment(s.Root, exp)

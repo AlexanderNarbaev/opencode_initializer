@@ -1,0 +1,155 @@
+{
+  "version": "1.0.0",
+  "extensions": [
+    {
+      "id": "manual",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "read-local-tasks",
+      "permissions": [
+        "tasks.read"
+      ],
+      "failure": "abort",
+      "idempotency": "task-id",
+      "audit": "pull-summary"
+    },
+    {
+      "id": "inbox",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "import-proposals",
+      "permissions": [
+        "inbox.read",
+        "tasks.propose"
+      ],
+      "failure": "abort",
+      "idempotency": "source-id",
+      "audit": "pull-summary"
+    },
+    {
+      "id": "github-issues",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "import-public-issues",
+      "permissions": [
+        "github.public.read",
+        "tasks.propose"
+      ],
+      "failure": "abort",
+      "idempotency": "repository-number",
+      "audit": "pull-summary"
+    },
+    {
+      "id": "mcp-server",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "answer-core-queries",
+      "permissions": [
+        "registry.read"
+      ],
+      "failure": "protocol-error",
+      "idempotency": "read-only",
+      "audit": "request-id"
+    },
+    {
+      "id": "forge",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "submit-reviewed-pull-request",
+      "permissions": [
+        "forge.pull-request.create"
+      ],
+      "failure": "explicit-only",
+      "idempotency": "branch",
+      "audit": "pull-requests.jsonl"
+    },
+    {
+      "id": "team-postgres",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "exchange-team-registry",
+      "permissions": [
+        "team.read",
+        "team.publish"
+      ],
+      "failure": "reject-conflict",
+      "idempotency": "revision",
+      "audit": "database-history"
+    },
+    {
+      "id": "git",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "prepare-worktree",
+      "permissions": [
+        "git.read",
+        "worktree.write"
+      ],
+      "failure": "abort",
+      "idempotency": "revision",
+      "audit": "runs.jsonl"
+    },
+    {
+      "id": "local-sandbox",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "execute-isolated-task",
+      "permissions": [
+        "workspace.write",
+        "checks.run"
+      ],
+      "failure": "abort",
+      "idempotency": "run-id",
+      "audit": "runs.jsonl"
+    },
+    {
+      "id": "broker",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "request-model",
+      "permissions": [
+        "broker.request"
+      ],
+      "failure": "abort",
+      "idempotency": "run-id",
+      "audit": "operations.jsonl"
+    },
+    {
+      "id": "kubernetes",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "operate-task-jobs",
+      "permissions": [
+        "tasks.sync",
+        "jobs.manage"
+      ],
+      "failure": "abort",
+      "idempotency": "task-id",
+      "audit": "job-status"
+    },
+    {
+      "id": "docker",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "place-approved-artifact",
+      "permissions": [
+        "container.manage"
+      ],
+      "failure": "abort",
+      "idempotency": "digest",
+      "audit": "deployments.jsonl"
+    },
+    {
+      "id": "watch",
+      "version": "1.0.0",
+      "core": "1.0.0",
+      "capability": "read-observations",
+      "permissions": [
+        "observations.read"
+      ],
+      "failure": "abort",
+      "idempotency": "observation-id",
+      "audit": "observations.jsonl"
+    }
+  ]
+}

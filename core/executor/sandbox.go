@@ -25,12 +25,14 @@ find git grep head id jq ln ls mkdir mktemp mv printf python3 readlink realpath 
 seq sha256sum sleep sort stat tail tee test touch tr true uname uniq wc xargs yes`
 
 type sandbox struct {
-	limits    Limits
-	source    string
-	workspace string
-	harness   string
-	socket    string
-	env       []string
+	limits       Limits
+	source       string
+	workspace    string
+	outputDir    string
+	continuation bool
+	harness      string
+	socket       string
+	env          []string
 }
 
 func (s sandbox) command(ctx context.Context, argv []string) *exec.Cmd {
@@ -149,12 +151,14 @@ func (s sandbox) start(ctx context.Context, cmd *exec.Cmd) (*os.Root, error) {
 	if err := copySnapshot(ctx, source, work, s.limits.MaxWorkspaceBytes, false); err != nil {
 		return work, err
 	}
-	files, err := filesIn(work, true)
-	if err != nil {
-		return work, err
-	}
-	if err := writePrivate(s.workspace, ".aipdlc-base", []byte(fingerprint(files))); err != nil {
-		return work, err
+	if !s.continuation {
+		files, err := filesIn(work, true)
+		if err != nil {
+			return work, err
+		}
+		if err := writePrivate(s.workspace, ".aipdlc-base", []byte(fingerprint(files))); err != nil {
+			return work, err
+		}
 	}
 	if err := WritePID(s.workspace, cmd.Process.Pid); err != nil {
 		return work, err
@@ -200,7 +204,11 @@ func (s sandbox) run(ctx context.Context, argv []string) ([]byte, int, error) {
 		return nil, 126, errors.New("sandbox output exceeded the evidence size limit")
 	}
 	if work != nil {
-		dst, err := openTree(s.workspace)
+		dir := s.outputDir
+		if dir == "" {
+			dir = s.workspace
+		}
+		dst, err := openTree(dir)
 		if err != nil {
 			return log.buf.Bytes(), 126, err
 		}

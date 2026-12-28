@@ -1,113 +1,33 @@
----
-title: Почему OpenCode Initializer?
----
+# Где полезен AIPDLC
 
-# Почему OpenCode Initializer?
+Начните с проблемы, которую команда может воспроизвести. Если время уходит на настройку рабочего места, попробуйте отдельно установщик. Если трудно решить, можно ли выпускать изменение, проследите одно требование от проверки и согласования до развёртывания и отката. Сохраните действующие инструменты там, где они уже решают задачу.
 
-OpenCode Initializer занимает уникальную нишу: ни один другой инструмент не объединяет **системный bootstrap** с **AI-инструментарием**, **локальными LLM-рантаймами**, **поддержкой множества языков** и **CI/CD-режимом** в одной команде.
+Источники проверены 2026-12-28. В таблице собраны продукты, протоколы и методы со смежными функциями. Последний столбец предлагает совместное испытание. Наличие строки не подтверждает готовый адаптер или место в рейтинге. Каталог можно дополнять.
 
-## Сравнение
+| Задача | Официальные источники | Пересечение | Что проверить |
+|---|---|---|---|
+| Среды разработки | [Devbox](https://www.jetify.com/docs/devbox), [Nix](https://nixos.org/), [devenv](https://devenv.sh/), [mise](https://mise.jdx.dev/), [chezmoi](https://www.chezmoi.io/), [Bazel](https://bazel.build/) | Воспроизводят набор инструментов, настройки или сборку. | Сохранить проектный файл версий. Сравнить чистую сборку с продолжением установки. |
+| Удалённые рабочие места | [Dev Containers](https://containers.dev/), [DevPod](https://devpod.sh/docs/what-is-devpod), [Coder](https://coder.com/docs), [Codespaces](https://docs.github.com/en/codespaces/about-codespaces/what-are-codespaces) | Предоставляют окружение разработчику. | Запустить ту же задачу на имеющемся рабочем месте. Сначала проверить поддержку пространств имён. |
+| Агенты разработки | [OpenCode](https://opencode.ai/docs/), [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness), [Claude Code](https://code.claude.com/docs/en/overview), [Codex](https://github.com/openai/codex), [Gemini CLI](https://geminicli.com/docs/), [Aider](https://aider.chat/docs/), [Goose](https://github.com/aaif-goose/goose) | Получают задачу через терминал или расширяемую среду. | Сравнить по одному исполнителю за раз. Зафиксировать проверки, запрос и лимиты. |
+| Помощники в редакторе | [Cursor](https://github.com/cursor/cursor), [Zed](https://zed.dev/docs/ai/overview), [Continue](https://docs.continue.dev/), [Cline](https://github.com/cline/cline), [Roo Code](https://github.com/RooCodeInc/Roo-Code), [Tabby](https://github.com/TabbyML/tabby), [Amazon Q Developer](https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/what-is.html), [Cascade (legacy)](https://docs.devin.ai/desktop/cascade) | Помогают читать и менять код. До внедрения проверить клиент и статус поддержки. | Оставить просмотр изменений в привычной IDE. Считать переделки и пропущенные дефекты. |
+| От задачи к изменению | [GitHub Copilot](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github), [GitLab Duo](https://docs.gitlab.com/user/duo_agent_platform/), [OpenHands](https://docs.openhands.dev/overview/introduction), [Devin](https://docs.devin.ai/get-started/devin-intro), [SWE agent](https://github.com/SWE-agent/SWE-agent), [Kilo](https://github.com/Kilo-Org/kilocode) | Пересекаются с делегированием, подготовкой или проверкой изменений. | Сопоставить импорт задачи, границы согласования и прослеживаемость до запущенной версии. |
+| Спецификации | [Kiro](https://kiro.dev/docs/specs/), [Spec Kit](https://github.com/github/spec-kit), [OpenSpec](https://github.com/Fission-AI/OpenSpec), [AGENTS.md](https://agents.md/) | Структурируют требования или инструкции. | Связать требование с исполняемой проверкой и воспроизвести отрицательный пример. |
+| Инфраструктура агентов | [AutoGen](https://github.com/microsoft/autogen), [LangGraph](https://github.com/langchain-ai/langgraph), [CrewAI](https://github.com/crewAIInc/crewAI), [MCP](https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro) | Организуют взаимодействие агентов или предоставляют инструменты. | Проверить адаптер чтения и отказ при неподдерживаемой операции. |
+| Платформа и учёт работы | [Backstage](https://backstage.io/docs/overview/what-is-backstage/), [Port](https://docs.port.io/), [Jira](https://www.atlassian.com/software/jira), [Linear](https://linear.app/docs) | Ведут каталог ПО или организуют работу команды. | Сохранить исходный идентификатор. Дважды импортировать предложения и проверить дубликаты. |
+| Поставка и качество | [Jenkins](https://www.jenkins.io/doc/), [Argo CD](https://argo-cd.readthedocs.io/en/stable/), [SonarQube](https://docs.sonarsource.com/sonarqube-server), [Codacy](https://docs.codacy.com/), [Snyk](https://docs.snyk.io/), [Renovate](https://docs.renovatebot.com/), [OpenRewrite](https://docs.openrewrite.org/) | Собирают, развёртывают, анализируют или обновляют ПО. | Использовать существующие проверки и идентификаторы выпусков. Испытать отказ до принятия результата. |
+| Наблюдение и результаты | [OpenTelemetry](https://opentelemetry.io/docs/), [DORA](https://dora.dev/guides/dora-metrics/), [Harness SEI](https://developer.harness.io/engineering-insights-classic) | Определяют телеметрию или измеряют результаты поставки. | Связать инциденты с выпусками. Сравнить срок поставки, расходы и стабильность. |
 
-| Возможность | OpenCode Initializer | Ручная настройка | Devbox/Nix | DevPod/Coder | Docker Dev Containers | Другие bootstrap-скрипты |
-|-------------|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Время до готового окружения** | 15-20 мин | 2-3 дня | 30-60 мин | 10-15 мин | 20-40 мин | 10-30 мин |
-| **6 языков автоустановка** | :white_check_mark: | :x: | :white_check_mark: (nixpkgs) | :x: (вручную на проект) | :x: (вручную Dockerfile) | :white_check_mark: |
-| **MCP-серверы** | :white_check_mark: авто | :x: | :x: | :x: | :x: (ручная настройка) | :x: |
-| **Плагины OpenCode** | :white_check_mark: авто | :x: | :x: | :x: | :x: | :x: |
-| **LSP-серверы** | :white_check_mark: авто | :x: (вручную) | :white_check_mark: (nixpkgs) | :x: (на IDE) | :x: (на IDE) | :x: |
-| **Локальные LLM-рантаймы** | :white_check_mark: GPU-aware | :x: | :x: | :x: | :x: | :x: |
-| **SearXNG веб-поиск** | :white_check_mark: | :x: | :x: | :x: | :x: | :x: |
-| **LLM-провайдеры** | :white_check_mark: динамически | :x: | :x: | :x: | :x: | :x: |
-| **Память AI-агента (Muninn)** | :white_check_mark: | :x: | :x: | :x: | :x: | :x: |
-| **Командные dotfiles (chezmoi)** | :white_check_mark: | :x: | :white_check_mark: (nix home-manager) | :x: | :x: | :x: |
-| **Поддержка дистрибутивов** | :white_check_mark: 6 ПМ | N/A | :white_check_mark: (Nix) | :white_check_mark: (любые) | :white_check_mark: (любые) | Разное |
-| **Оптимизация WSL2** | :white_check_mark: авто | :x: (часы настройки) | :white_check_mark: | :white_check_mark: | :white_check_mark: | :x: |
-| **CI/CD headless режим** | :white_check_mark: `--ci` | :x: | :x: | :x: | :white_check_mark: | :x: |
-| **Идемпотентность/прогресс** | :white_check_mark: | :x: | :white_check_mark: (декларативно) | :white_check_mark: (декларативно) | :white_check_mark: (декларативно) | Разное |
-| **Автоопределение GPU** | :white_check_mark: NVIDIA/AMD/Intel | :x: | :x: | :x: | :x: | :x: |
-| **RAG система** | :white_check_mark: опционально | :x: | :x: | :x: | :x: | :x: |
-| **Однокомандная установка** | :white_check_mark: `curl\|bash` | :x: | :white_check_mark: (flakes) | :white_check_mark: | :white_check_mark: | :white_check_mark: |
+## Ожидают проверки источника
 
-## Детальное сравнение
+- [GigaCode Desktop](https://gitverse.ru/features/gigacode/) (HTTPS timeout)
+- [JetBrains Junie](https://junie.jetbrains.com/docs/junie-cli-jetbrains-ide-integration.html) (HTTPS timeout)
+- [Qoder](https://docs.qoder.com/qoder/overview) (HTTPS timeout)
+- [Sourcecraft Code Assistant](https://sourcecraft.dev/portal/code-assistant/) (HTTPS timeout)
 
-### Против ручной настройки (2-3 дня → 20 минут)
+Еженедельный отчёт отмечает изменения названий страниц, описаний и заголовков, новые репозитории и недоступные страницы. Сопровождающий проверяет источник, описывает эксперимент и обновляет обе страницы. Запускайте команды из корня репозитория. Сеть использует только последняя команда.
 
-Ручная настройка dev-машины означает:
-- Установку каждого компилятора/рантайма по одному
-- Настройку оболочки (ZSH, плагины, темы) вручную
-- Настройку Docker, Chrome и системных инструментов
-- Установку и настройку MCP и LSP серверов для AI-кодинга
-- Настройку локальных LLM-рантаймов с GPU-ускорением
-- Конфигурацию API-ключей для множества AI-провайдеров
-
-OpenCode Initializer делает всё это автоматически одной командой.
-
-### Против Devbox / Nix
-
-[Devbox](https://www.jetify.com/devbox) и [Nix](https://nixos.org/) предоставляют декларативные, воспроизводимые окружения. Они отлично подходят для изоляции проектов и воспроизводимых сборок.
-
-**Где OpenCode Initializer добавляет ценность:**
-- AI-инструментарий: MCP-серверы, плагины OpenCode, LSP-серверы настраиваются автоматически
-- Локальные LLM-рантаймы: Ollama, vLLM, SGLang, Open WebUI с автоопределением GPU
-- Память и RAG: ChromaDB + Muninn для постоянной памяти AI
-- SearXNG веб-поиск для AI-агентов
-- Оптимизации WSL2 (DNS, память, .wslconfig)
-
-**Devbox/Nix лучше для:** чисто декларативного управления пакетами и изолированных окружений.
-
-### Против DevPod / Coder
-
-[DevPod](https://devpod.sh/) и [Coder](https://coder.com/) предоставляют контейнерные или удалённые окружения. Они фокусируются на управлении инфраструктурой и удалённом доступе.
-
-**Где OpenCode Initializer добавляет ценность:**
-- Локально: всё работает на вашей машине (без зависимости от облака)
-- Полный AI-стек: MCP, LSP, LLM-рантаймы, провайдеры — не просто контейнер
-- GPU-ускорение: автоопределение и настройка GPU
-- Офлайн-работа: после установки не требует интернета
-- Нулевые текущие расходы: нет оплаты облака, нет лимитов воркспейсов
-
-**DevPod/Coder лучше для:** организаций, которым нужны удалённые, централизованно управляемые окружения.
-
-### Против Docker Dev Containers
-
-[Docker Development Containers](https://containers.dev/) предоставляют воспроизводимые контейнеризованные окружения. Отлично подходят для командной согласованности.
-
-**Где OpenCode Initializer добавляет ценность:**
-- MCP и LSP серверы настраиваются автоматически
-- Плагины OpenCode предустановлены и настроены
-- Аппаратно-осведомлённый: автоопределение GPU, оптимальный выбор бэкенда
-- Без накладных расходов контейнера: нативная производительность
-- Системные инструменты: Chrome, ZSH с плагинами, системные сервисы
-- `dev` CLI для управления после установки
-
-**Docker Dev Containers лучше для:** строгой изоляции окружения и точного воспроизведения в командах.
-
-### Против других bootstrap-скриптов
-
-Существует много bootstrap-скриптов (Laptop, thoughtbot/laptop, omakub и др.). Обычно они устанавливают системные пакеты и рантаймы языков.
-
-**Где OpenCode Initializer добавляет ценность:**
-- AI-нативный: MCP-серверы, LSP-серверы, плагины OpenCode, 22 LLM-провайдера
-- Инфраструктура: Docker, ChromaDB, SearXNG
-- GPU-aware LLM-рантаймы с автоопределением
-- Память AI-агента (Muninn + ChromaDB)
-- RAG система для корпоративных знаний
-- Командные функции: chezmoi dotfiles, Devbox окружения
-- CI/CD headless режим
-- `dev` CLI для управления и обновлений
-
-**Другие bootstrap-скрипты лучше для:** минимальной настройки, где нужны только системные пакеты и базовые языки.
-
-## Когда что использовать
-
-| Сценарий | Лучший инструмент |
-|----------|-------------------|
-| Быстрая AI-усиленная dev-машина | **OpenCode Initializer** |
-| Строгая воспроизводимость | Nix / Devbox |
-| Удалённые/облачные окружения | DevPod / Coder |
-| Командная контейнерная согласованность | Docker Dev Containers |
-| Минимальная базовая настройка | Другие bootstrap-скрипты |
-
-## Философия
-
-OpenCode Initializer не стремится заменить эти инструменты — многие из них отличны в своём деле. Вместо этого он добавляет **AI-слой**, который никто из них не предоставляет: MCP-серверы, LSP-серверы, LLM-рантаймы, API-шлюзы, веб-поиск, память агента и конфигурации множества провайдеров — всё предварительно настроено и готово к использованию.
+```bash
+python3 scripts/landscape.py --render
+python3 scripts/landscape.py --check
+python3 scripts/landscape.py --observe
+```

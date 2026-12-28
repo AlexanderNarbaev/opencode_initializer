@@ -22,13 +22,16 @@ type Result struct {
 }
 
 type Request struct {
-	Task        types.Task
-	Root        string
-	Timeout     time.Duration
-	Prompt      string
-	Environment string
-	Attempt     int
-	Model       string
+	MaxInputBytes int
+	Task          types.Task
+	Root          string
+	Timeout       time.Duration
+	Prompt        string
+	PolicyRoot    string
+	ClusterRules  string
+	Environment   string
+	Attempt       int
+	Model         string
 	// Retained for callers of the old API. All attempts are now isolated.
 	Isolated bool
 	// Network enables a single brokered provider session. It never enables host networking.
@@ -143,15 +146,15 @@ func (e *LocalExecutor) RunContext(parent context.Context, request Request) (res
 		return result, errors.New("the harness must be a regular executable file")
 	}
 
-	prompt := request.Prompt
-	if prompt == "" {
-		prompt = buildPrompt(request.Task)
+	trace, err := PrepareContext(request, *run)
+	if err != nil {
+		return result, err
 	}
 	argv := []string{"/run/harness", "--profile", e.Profile, "--permission-mode", e.PermissionMode, "--approval-policy", "never"}
 	if request.Model != "" {
 		argv = append(argv, "--model", request.Model)
 	}
-	argv = append(argv, prompt)
+
 	box := sandbox{
 		limits: limits, source: request.Root, workspace: run.Workspace, harness: binary,
 		env: []string{"AIPDLC_ROUTE=" + e.Route, "AIPDLC_MODEL=" + request.Model},
@@ -170,13 +173,40 @@ func (e *LocalExecutor) RunContext(parent context.Context, request Request) (res
 		box.env = append(box.env, "AIPDLC_PROVIDER_SOCKET=/run/provider.sock",
 			fmt.Sprintf("AIPDLC_MAX_COST_USD=%g", request.MaxCostUSD))
 	}
-	output, code, err := box.run(ctx, argv)
-	result.Output, result.ExitCode = string(output), code
-	if err == nil && code == 0 {
+	for i := range trace.Steps {
+		step := &trace.Steps[i]
+		box.outputDir = run.Workspace
+		if i < len(trace.Steps)-1 {
+			next, err := newWorkspace(request)
+			if err != nil {
+				return result, err
+			}
+			defer os.RemoveAll(next)
+			box.outputDir = next
+		}
+		startedStep := time.Now()
+		output, code, stepErr := box.run(ctx, append(argv, step.Prompt))
+		result.Output, result.ExitCode, err = string(output), code, stepErr
+		RecordStep(run, step, startedStep, code, result.Output, e.Events)
+		if err != nil || code != 0 {
+			trace.Steps = trace.Steps[:i+1]
+			break
+		}
+		box.source = box.outputDir
+		box.continuation = true
+	}
+	root := request.PolicyRoot
+	if root == "" {
+		root = request.Root
+	}
+	var saveErr error
+	run.ContextDigest, saveErr = trace.Save(root)
+	if saveErr != nil {
+		return result, errors.Join(err, saveErr)
+	}
+	if err == nil && result.ExitCode == 0 {
 		err = os.Remove(pending)
 	}
-	usage := UsageOf(prompt, result.Output, e.Events)
-	run.TokensIn, run.TokensOut, run.UsageMeasured = usage.TokensIn, usage.TokensOut, usage.Measured
 	run.CostPer1k, run.Currency = priceOf(run.Model, e.Route)
 	return result, err
 }
@@ -227,6 +257,9 @@ func buildPrompt(task types.Task) string {
 			b.WriteString("\n- ")
 			b.WriteString(item)
 		}
+	}
+	for _, criterion := range task.Criteria {
+		b.WriteString("\n\n" + criterion.ID + "\n" + criterion.Text + "\n" + criterion.Check + "\n" + criterion.Expected)
 	}
 	return b.String()
 }

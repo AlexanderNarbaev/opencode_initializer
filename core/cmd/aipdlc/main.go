@@ -48,8 +48,16 @@ func main() {
 	}
 	command := os.Args[1]
 	args := os.Args[2:]
+	if err := guardExtensions(command); err != nil {
+		fmt.Fprintln(os.Stderr, "aipdlc:", err)
+		os.Exit(1)
+	}
 
 	switch command {
+	case "extension":
+		os.Exit(runExtension(args))
+	case "team":
+		os.Exit(runTeam(args))
 	case "plan":
 		os.Exit(runPlan(args))
 	case "tasks":
@@ -116,6 +124,8 @@ func main() {
 func usage() {
 	fmt.Fprint(os.Stderr, `aipdlc — the console of the system of the machine
 
+  extension     list | check | migrate [--github OWNER/REPO] | offline
+  team          history | pull [--replace SHA256] | push --revision N
   plan          the order of the work, with the forecast
                 (--explain says why every task is where it is)
   tasks         the tasks of the work
@@ -240,9 +250,9 @@ func runPlan(args []string) int {
 		tasks = mergeTasks(tasks, clusterTasks)
 	}
 
-	history, err := s.History()
+	history, err := forecastHistory(s)
 	if err != nil {
-		history = nil
+		return failCycle(err)
 	}
 	plan := completePlan(tasks, history)
 
@@ -506,7 +516,7 @@ func runHistory(args []string) int {
 	flags.Parse(args)
 
 	s := openStore()
-	history, err := s.History()
+	history, err := forecastHistory(s)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "aipdlc: the history cannot be read: %v\n", err)
 		return 1

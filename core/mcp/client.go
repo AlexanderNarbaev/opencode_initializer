@@ -79,7 +79,7 @@ type Client struct {
 
 	process *exec.Cmd
 	stdin   io.WriteCloser
-	reader  *bufio.Reader
+	reader  *bufio.Scanner
 	nextID  int
 	timeout time.Duration
 }
@@ -128,7 +128,8 @@ func (c *Client) Start(ctx context.Context) error {
 	}
 	c.process = command
 	c.stdin = stdin
-	c.reader = bufio.NewReader(stdout)
+	c.reader = bufio.NewScanner(stdout)
+	c.reader.Buffer(make([]byte, 4096), 4<<20)
 
 	// The handshake.
 	result, err := c.call(ctx, "initialize", map[string]any{
@@ -143,10 +144,19 @@ func (c *Client) Start(ctx context.Context) error {
 		c.Stop()
 		return fmt.Errorf("the server of the tools did not answer the hello: %w", err)
 	}
-	_ = result
+	var hello struct {
+		ProtocolVersion string `json:"protocolVersion"`
+	}
+	if json.Unmarshal(result, &hello) != nil || hello.ProtocolVersion != "2024-11-05" {
+		c.Stop()
+		return fmt.Errorf("unsupported MCP protocol version")
+	}
 
 	// The server is told that the hello is over.
-	_ = c.notify(ctx, "notifications/initialized", map[string]any{})
+	if err := c.notify(ctx, "notifications/initialized", map[string]any{}); err != nil {
+		c.Stop()
+		return err
+	}
 	return nil
 }
 
@@ -158,7 +168,7 @@ func (c *Client) Stop() {
 	if c.process.Process != nil {
 		_ = c.process.Process.Kill()
 	}
-	_, _ = c.process.Process.Wait()
+	_ = c.process.Wait()
 	c.process = nil
 }
 
@@ -239,11 +249,10 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	// on the same stream.
 	deadline := time.Now().Add(c.timeout)
 	for time.Now().Before(deadline) {
-		line, err := c.reader.ReadString('\n')
-		if err != nil {
-			return nil, fmt.Errorf("the answer of the server did not come: %w", err)
+		if !c.reader.Scan() {
+			return nil, fmt.Errorf("missing or oversized MCP response")
 		}
-		line = strings.TrimSpace(line)
+		line := strings.TrimSpace(c.reader.Text())
 		if line == "" {
 			continue
 		}
@@ -254,6 +263,9 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 		}
 		if response.ID == nil || *response.ID != id {
 			continue
+		}
+		if response.JSONRPC != "2.0" {
+			return nil, fmt.Errorf("invalid JSON-RPC version")
 		}
 		if response.Error != nil {
 			return nil, fmt.Errorf("%s: %s", method, response.Error.Message)

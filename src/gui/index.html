@@ -200,11 +200,11 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <div id="aipdlc-running">Loading...</div>
   </div>
   <div class="card">
-    <h3>Did the Machine Pay</h3>
+    <h3>Delivery outcomes and cost</h3>
     <div id="aipdlc-measure">Loading...</div>
   </div>
   <div class="card">
-    <h3>What Goes Out Into the World</h3>
+    <h3>Releases and recorded deployments</h3>
     <div id="aipdlc-releases">Loading...</div>
   </div>
 </div>
@@ -986,7 +986,7 @@ async function loadAipdlcReleases(){
     const list=d.releases||[];
     if(!list.length){
       document.getElementById('aipdlc-releases').innerHTML=
-        '<div class="small">Nothing has gone out into the world yet.</div>';
+        '<div class="small">No releases recorded.</div>';
       return;
     }
     const rows=list.slice(-20).map(r=>{
@@ -994,16 +994,17 @@ async function loadAipdlcReleases(){
         ?'<span class="badge badge-ok">released</span>'
         :'<span class="badge badge-warn">'+esc(r.status||'planned')+'</span>';
       const artifacts=(r.artifacts||[]).length;
-      const back=r.rollback?'the way back is written down':'THE WAY BACK IS NOT WRITTEN DOWN';
-      const who=r.approval_ref?'accepted':'waits for a person';
-      return `<tr><td>${state}</td><td><span class="small">${esc(r.id||'')}</span></td>`+
-        `<td>${esc(r.title||'')}</td>`+
-        `<td><span class="small">${artifacts} thing(s)</span></td>`+
-        `<td><span class="small">${who}</span></td>`+
-        `<td><span class="small">${esc(back)}</span></td></tr>`;
+      const event=r.deployment;
+      const back=r.rollback?.method||'No rollback recorded';
+      const who=r.approval_ref?'Approved':'Awaiting review';
+      const recorded=event ? (event.rolled_back_at?'Rolled back':'Deployed')+
+        ' · '+String(event.id||'').slice(0,12)+' · SHA256 '+String(event.digest||'').slice(0,12) : 'No deployment';
+      return `<tr><td>${state}</td><td>${esc(r.id||'')}</td><td>${esc(r.title||'')}</td>`+
+        `<td>${artifacts}</td><td>${who}</td><td>${esc(back)}</td><td>${esc(recorded)}</td></tr>`;
     }).join('');
     document.getElementById('aipdlc-releases').innerHTML=
-      '<table><thead><tr><th>State</th><th>#</th><th>What went out</th><th>Things</th><th>Who accepted</th><th>The way back</th></tr></thead>'+
+      '<div class="small">Local history. To check a live pilot, use aipdlc release running --id REL-ID --target docker-pilot.</div>'+
+      '<table><thead><tr><th>State</th><th>ID</th><th>Title</th><th>Artifacts</th><th>Approval</th><th>Rollback</th><th>Last event</th></tr></thead>'+
       '<tbody>'+rows+'</tbody></table>';
   }catch(e){
     document.getElementById('aipdlc-releases').innerHTML=
