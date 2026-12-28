@@ -48,8 +48,20 @@ func main() {
 	}
 	command := os.Args[1]
 	args := os.Args[2:]
+	if err := guardExtensions(command); err != nil {
+		fmt.Fprintln(os.Stderr, "aipdlc:", err)
+		os.Exit(1)
+	}
 
 	switch command {
+	case "interop":
+		os.Exit(runInterop(args))
+	case "extension":
+		os.Exit(runExtension(args))
+	case "site":
+		os.Exit(runSite(args))
+	case "team":
+		os.Exit(runTeam(args))
 	case "plan":
 		os.Exit(runPlan(args))
 	case "tasks":
@@ -74,6 +86,8 @@ func main() {
 		os.Exit(runRights(args))
 	case "readiness":
 		os.Exit(runReadiness(args))
+	case "outcomes":
+		os.Exit(runOutcomes(args))
 	case "measure":
 		os.Exit(runMeasure(args))
 	case "experiment":
@@ -116,6 +130,10 @@ func main() {
 func usage() {
 	fmt.Fprint(os.Stderr, `aipdlc — the console of the system of the machine
 
+  extension     list | check | migrate [--github OWNER/REPO] | offline
+  site          record | status --kit-sha256 DIGEST (C1 owner decisions)
+  interop       jira | youtrack | junit | prometheus --manifest FILE --sha256 DIGEST --input FILE [--apply]
+  team          identity | history | pull [--replace SHA256] | push --revision N
   plan          the order of the work, with the forecast
                 (--explain says why every task is where it is)
   tasks         the tasks of the work
@@ -127,9 +145,10 @@ func usage() {
   running       inspect the active attempt
   cancel        stop the active attempt
   deliver, pr   inspect delivery or prepare a reviewed pull request
-  choose        explain a selection, use --task for the execution policy
+  choose        replay --study FILE --json or explain a selection, use --task for the execution policy
   readiness     show readiness evidence and missing checks by profile
   measure       report outcomes and costs
+  outcomes      aggregate learning and paired costs [--template | --assessment FILE] [--json]
   experiment    compare measured alternatives
   rights        inspect policy
   release       prepare or inspect releases
@@ -240,9 +259,9 @@ func runPlan(args []string) int {
 		tasks = mergeTasks(tasks, clusterTasks)
 	}
 
-	history, err := s.History()
+	history, err := forecastHistory(s)
 	if err != nil {
-		history = nil
+		return failCycle(err)
 	}
 	plan := completePlan(tasks, history)
 
@@ -506,7 +525,7 @@ func runHistory(args []string) int {
 	flags.Parse(args)
 
 	s := openStore()
-	history, err := s.History()
+	history, err := forecastHistory(s)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "aipdlc: the history cannot be read: %v\n", err)
 		return 1

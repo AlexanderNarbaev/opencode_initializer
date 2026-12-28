@@ -376,11 +376,11 @@ func TestTheAgentRunsWhatTheTaskSays(t *testing.T) {
 	}
 
 	command := agentCommand(task)
-	if len(command) != 3 {
+	if len(command) != 7 || command[1] != "context" || command[2] != "pod" || command[3] != "--" {
 		t.Fatalf("the agent must run the command of the task, got %v", command)
 	}
-	if command[2] != "echo работа" {
-		t.Fatalf("the command of the task must be the command of the task, got %q", command[2])
+	if command[6] != "echo работа" {
+		t.Fatalf("the command of the task must be the command of the task, got %q", command[6])
 	}
 }
 
@@ -399,7 +399,7 @@ func TestTheTaskWithoutACommandHasTheHarnessOfTheAgent(t *testing.T) {
 	if len(command) == 0 {
 		t.Fatal("the agent must have something to run")
 	}
-	if command[0] != "dsh" {
+	if len(command) != 4 || command[0] != "/aipdlc/aipdlc" || command[2] != "pod" || command[3] != "--" {
 		t.Fatalf("the agent must run the harness of the agent, got %q", command[0])
 	}
 }

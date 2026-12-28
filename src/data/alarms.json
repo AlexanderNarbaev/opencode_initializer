@@ -3,6 +3,20 @@
   "description": "The rules of the alarms of the machine. A signal is watched, its answer is compared with what is expected, and a degradation opens an incident that names the release — and a task that is in the plan with the other work.",
   "alarms": [
     {
+      "id": "AL-PILOT-HTTP",
+      "name": "The approved static artifact is not served on the pilot loopback",
+      "kind": "availability",
+      "signal": "pilot_http",
+      "expected": "100%",
+      "threshold": "100%",
+      "severity": "critical",
+      "release_required": true,
+      "enabled": true,
+      "probe": "docker-http",
+      "duration": "2s",
+      "max_gap": "15s"
+    },
+    {
       "id": "AL-AVAILABILITY",
       "name": "The thing that went out is not there",
       "kind": "availability",

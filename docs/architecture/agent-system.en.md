@@ -50,4 +50,4 @@ Each agent operates with:
 
 - [Agent Roles 2026](agent-roles-2026.md) — Detailed role definitions
 - [Security Model](security-model-2026.md) — Security architecture
-- [AIPDLC Integration](aipdlc-integration-guide.md) — Development lifecycle
+- [AIPDLC Integration](../guides/integrations.en.md) — Development lifecycle

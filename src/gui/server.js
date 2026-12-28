@@ -134,13 +134,24 @@ function readAipdlcPullRequests() {
   return readJsonl(path.join(projectRoot(), 'knowledge', 'pull-requests.jsonl'));
 }
 
-// The releases of the machine.
-//
-// A release is a task: the same work of the machine as everything else.
-// What is different is that it carries what goes out into the world, and
-// that what goes out can be taken back.
+// Fold the local event history. Only a live probe can establish what is running.
 function readAipdlcReleases() {
-  return readJsonl(path.join(projectRoot(), 'knowledge', 'releases.jsonl'));
+  const dir = path.join(projectRoot(), 'knowledge');
+  const releases = new Map();
+  for (const row of readJsonl(path.join(dir, 'releases.jsonl'))) {
+    if (!row.id) continue;
+    releases.delete(row.id);
+    releases.set(row.id, row);
+  }
+  for (const event of readJsonl(path.join(dir, 'deployments.jsonl'))) {
+    const release = releases.get(event.candidate?.release_ref);
+    if (!release) continue;
+    release.deployment = {
+      id: event.id, digest: event.candidate?.artifact?.digest,
+      deployed_at: event.deployed_at, rolled_back_at: event.rolled_back_at
+    };
+  }
+  return Array.from(releases.values());
 }
 
 // The work that is running now.
@@ -291,7 +302,7 @@ function readAipdlcChecklist() {
 
 // Only the core evaluates evidence. A missing binary or stale receipt is visible.
 function readAipdlcReport(command) {
-  if (command !== 'measure' && command !== 'readiness') throw new Error('Unknown report');
+  if (command !== 'measure' && command !== 'readiness' && command !== 'outcomes') throw new Error('Unknown report');
   const root = projectRoot();
   const result = spawnSync(path.join(root, 'core', 'bin', 'aipdlc'), [command, '--json'], {
     cwd: root, encoding: 'utf8', timeout: COMMAND_TIMEOUT_SHORT,
@@ -539,9 +550,10 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (api === '/aipdlc/measure' || api === '/aipdlc/whereabouts') {
+  if (['/aipdlc/measure', '/aipdlc/whereabouts', '/aipdlc/outcomes'].includes(api)) {
     try {
-      json(res, readAipdlcReport(api === '/aipdlc/measure' ? 'measure' : 'readiness'));
+      const name = api === '/aipdlc/outcomes' ? 'outcomes' : api === '/aipdlc/measure' ? 'measure' : 'readiness';
+      json(res, readAipdlcReport(name));
     } catch {
       res.writeHead(503, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({error: 'Check the core binary and local evidence.'}));

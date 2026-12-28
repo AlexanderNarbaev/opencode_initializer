@@ -49,6 +49,9 @@ func runStatus(args []string) int {
 		return 1
 	}
 	checklist, err := s.Checklist("default")
+	if err != nil && !os.IsNotExist(err) {
+		return failCycle(err)
+	}
 	if err != nil {
 		checklist = types.Checklist{Name: "default"}
 	}
@@ -68,7 +71,7 @@ func runStatus(args []string) int {
 	// are in the file of the lessons.
 	candidates, err := s.Candidates()
 	if err != nil {
-		candidates = nil
+		return failCycle(err)
 	}
 
 	confirmed := 0
@@ -85,7 +88,24 @@ func runStatus(args []string) int {
 		}
 	}
 
+	mode := "standalone"
+	if os.Getenv("PGSERVICE") != "" && os.Getenv("ISOLATED_CIRCUIT") != "true" {
+		mode = "team-configured"
+	}
+	var disabled = []string{}
+	if reg, e := readSources(s.Root); e == nil {
+		for _, source := range reg.Sources {
+			if !source.Enabled {
+				disabled = append(disabled, source.ID)
+			}
+		}
+	} else if !os.IsNotExist(e) {
+		return failCycle(e)
+	} else {
+		disabled = append(disabled, "external sources")
+	}
 	state := map[string]any{
+		"mode": mode, "registry": "local working copy", "disabled_sources": disabled,
 		"tasks":             len(tasks),
 		"tasks_by_state":    byState,
 		"lessons":           len(lessons),
@@ -102,7 +122,7 @@ func runStatus(args []string) int {
 		return 0
 	}
 
-	fmt.Println("The state of the machine:")
+	fmt.Printf("AIPDLC %s. Local registry. Disabled sources %v\n", mode, disabled)
 	fmt.Printf("  the work        %d task(s)\n", len(tasks))
 	if len(tasks) > 0 {
 		states := make([]string, 0, len(byState))
@@ -126,7 +146,7 @@ func runStatus(args []string) int {
 	// it was and how long it took. A machine that has never run and a
 	// machine that ran an hour ago are different machines, and the state
 	// of the machine says which one it is.
-	history, err := s.History()
+	history, err := forecastHistory(s)
 	if err == nil && len(history) > 0 {
 		last := history[len(history)-1]
 		fmt.Printf("  the last run   %s, %dm %ds\n",

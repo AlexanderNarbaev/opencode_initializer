@@ -111,7 +111,11 @@ type Result struct {
 // is a cycle that looks broken.
 // Authorize must run before dispatch as well as before accepting a result.
 func Authorize(request Request) policy.Decision {
-	return policy.Decide(policy.Request{
+	inferred := outputLabels(request)
+	if len(inferred) > 0 {
+		request.Task.Labels = append(append([]string{}, request.Task.Labels...), inferred...)
+	}
+	d := policy.Decide(policy.Request{
 		Capability: types.CapabilityCode,
 		Rights:     request.Rights,
 		Labels:     request.Task.Labels,
@@ -124,6 +128,10 @@ func Authorize(request Request) policy.Decision {
 		Verifiable: verifiableOf(request),
 		Executor:   request.Run.Executor,
 	})
+	if len(inferred) > 0 {
+		d.Reason = fmt.Sprintf("sensitive output (%s): %s", strings.Join(inferred, ", "), d.Reason)
+	}
+	return d
 }
 func Run(request Request) (Result, error) {
 	result := Result{}
@@ -166,6 +174,13 @@ func Run(request Request) (Result, error) {
 		result.Verdict = types.Verdict{ID: "V-" + request.Run.ID, RunRef: request.Run.ID, Status: "fail", DecidedAt: types.Now(), DecidedBy: "executor", Checks: []types.CheckResult{{Name: "execution", Status: "fail", Detail: fmt.Sprintf("%s (exit %d)", request.Run.Status, request.ExitCode)}}}
 		result.Evidence = collectEvidence(request, result.Verdict, criteriaOutcome{}, request.Run.Workspace)
 		return result, nil
+	}
+	if request.Run.OperationRef != "" || request.Run.ContextDigest != "" {
+		if err := executor.CheckTrace(request.Root, request.Run); err != nil {
+			result.Status = "failed"
+			result.Verdict = types.Verdict{ID: "V-" + request.Run.ID, RunRef: request.Run.ID, Status: "fail", DecidedAt: types.Now(), DecidedBy: "context", Checks: []types.CheckResult{{Name: "context", Status: "fail", Detail: "missing or inconsistent execution trace"}}}
+			return result, err
+		}
 	}
 	place := request.Root
 	if request.Run.Workspace != "" {

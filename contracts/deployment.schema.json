@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/deployment.schema.json",
+  "title": "Isolated static release deployment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "scope", "target", "project", "candidate", "previous", "deployed_at"],
+  "dependentRequired": {"rolled_back_by": ["rolled_back_at"], "rolled_back_at": ["rolled_back_by"]},
+  "properties": {
+    "id": {"$ref": "#/$defs/digest"},
+    "version": {"type": "string"},
+    "scope": {"enum": ["local", "ci"]},
+    "target": {"const": "docker-pilot"},
+    "project": {"$ref": "#/$defs/digest"},
+    "candidate": {"$ref": "#/$defs/build"},
+    "previous": {"$ref": "#/$defs/build"},
+    "deployed_at": {"type": "string", "format": "date-time"},
+    "rolled_back_at": {"type": "string", "format": "date-time"},
+    "rolled_back_by": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["release_ref", "release_version", "task_ref", "run_ref", "approval_ref", "artifact"],
+      "properties": {
+        "release_ref": {"type": "string", "pattern": "^REL-[0-9A-Za-z._-]+$"},
+        "release_version": {"type": "string", "minLength": 1},
+        "task_ref": {"type": "string", "pattern": "^T-[0-9A-Za-z._-]+$"},
+        "run_ref": {"type": "string", "minLength": 1},
+        "approval_ref": {"type": "string", "pattern": "^AP-[a-f0-9]{64}$"},
+        "artifact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "digest", "bytes", "kind"],
+          "properties": {
+            "name": {"type": "string", "minLength": 1},
+            "digest": {"$ref": "#/$defs/digest"},
+            "bytes": {"type": "integer", "minimum": 1, "maximum": 4194304},
+            "kind": {"type": "string"},
+            "signature": {"type": "string"}
+          }
+        }
+      }
+    }
+  }
+}

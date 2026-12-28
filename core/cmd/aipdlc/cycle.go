@@ -12,6 +12,7 @@ import (
 
 	"opencode-initializer/core/cycle"
 	"opencode-initializer/core/executor"
+	"opencode-initializer/core/measure"
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
 	"opencode-initializer/core/verifier"
@@ -52,6 +53,11 @@ func runCycle(args []string) int {
 	}
 
 	s := openStore()
+	if !*dryRun {
+		if err := pullCycleSources(s); err != nil {
+			return failCycle(err)
+		}
+	}
 	tasks, err := s.Tasks()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "aipdlc: the tasks cannot be read: %v\n", err)
@@ -78,6 +84,9 @@ func runCycle(args []string) int {
 	requirement, err := requirementFor(s, *task)
 	if err != nil {
 		return failCycle(err)
+	}
+	if (strings.HasPrefix(task.ID, "T-GH-") || strings.HasPrefix(task.ID, "T-TS-WORK-")) && requirement == nil {
+		return failCycle(fmt.Errorf("imported proposal needs an approved requirement"))
 	}
 	if requirement != nil && ((requirement.Status != "approved" && requirement.Status != "in_progress") || len(requirement.Criteria) == 0 || requirement.ApprovedBy == "") {
 		return failCycle(fmt.Errorf("requirement %s needs approval and runnable criteria", requirement.ID))
@@ -308,7 +317,7 @@ func runApprove(args []string) int {
 		}
 	}
 	if !*refuse {
-		if err := s.AppendHistory(types.HistoryEntry{TaskRef: task.ID, Labels: task.Labels, Seconds: secondsBetween(task.StartedAt, task.FinishedAt), ExecutedAt: types.Now()}); err != nil {
+		if err := s.AppendHistory(types.HistoryEntry{RunRef: approval.RunRef, TaskRef: task.ID, Labels: task.Labels, Seconds: secondsBetween(task.StartedAt, task.FinishedAt), ExecutedAt: task.FinishedAt}); err != nil {
 			return failCycle(err)
 		}
 	}
@@ -360,7 +369,7 @@ func failCycle(err error) int {
 
 func executeAttempt(s *store.Store, request cycle.Request, run types.Run, plan executionPlan, scripts []string, trusted string) (executor.Result, cycle.Result, error) {
 	local := executor.NewLocalExecutor()
-	local.Events = true
+	local.Events = os.Getenv("AIPDLC_HARNESS") == "" || plan.primary.Harness != ""
 	if plan.primary.Harness != "" {
 		local.Harness = plan.primary.Harness
 	}
@@ -370,7 +379,9 @@ func executeAttempt(s *store.Store, request cycle.Request, run types.Run, plan e
 		run.Workspace = workspace
 		return writeRun(s, run)
 	}
-	execReq := executor.Request{Root: plan.snapshot, Task: request.Task, Attempt: run.Attempt, Environment: run.Environment, Isolated: true, Timeout: request.Timeout, Model: run.Model, Network: plan.primary.Network, MaxCostUSD: plan.primary.MaxCostUSD}
+	executionTask := request.Task
+	executionTask.Criteria = cycle.Criteria(request)
+	execReq := executor.Request{Root: plan.snapshot, PolicyRoot: s.Root, Task: executionTask, Attempt: run.Attempt, Environment: run.Environment, Isolated: true, Timeout: request.Timeout, Model: run.Model, Network: plan.primary.Network, MaxCostUSD: plan.primary.MaxCostUSD, MaxInputBytes: plan.primary.Window}
 	result, err := local.Run(execReq)
 	if result.Run.ID == "" {
 		result.Run = run
@@ -454,22 +465,11 @@ func executeAttempt(s *store.Store, request cycle.Request, run types.Run, plan e
 }
 
 func secondsBetween(from, to string) int {
-	if from == "" || to == "" {
+	elapsed := measure.Elapsed(from, to)
+	if elapsed == nil {
 		return 0
 	}
-	start, err := time.Parse(time.RFC3339, from)
-	if err != nil {
-		return 0
-	}
-	end, err := time.Parse(time.RFC3339, to)
-	if err != nil {
-		return 0
-	}
-	seconds := int(end.Sub(start).Seconds())
-	if seconds < 0 {
-		return 0
-	}
-	return seconds
+	return *elapsed
 }
 
 // writeRun writes the run of the attempt into the registry.

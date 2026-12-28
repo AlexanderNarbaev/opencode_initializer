@@ -27,7 +27,7 @@
     },
     "status": {
       "type": "string",
-      "enum": ["planned", "preparing", "awaiting_approval", "released", "rolled_back", "failed"],
+      "enum": ["planned", "preparing", "awaiting_approval", "approved", "released", "rolled_back", "failed"],
       "description": "Where the release is. \"awaiting_approval\" is the state of the release that is proved and waits for a person: it is not \"released\", and the forecast of the machine does not count it."
     },
     "artifacts": {
@@ -73,7 +73,8 @@
           "description": "The digest of the whole set of things that go out."
         },
         "verified_by": {
-          "type": "string",
+          "type": "array",
+          "items": { "type": "string" },
           "description": "The checks that verified the things that go out."
         },
         "evidence_refs": {

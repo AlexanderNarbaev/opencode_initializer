@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>AIPDLC • W9</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f3;color:#152d33;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1110px,92%);margin:auto;padding:32px 0 64px}
+header,nav,.row{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #c7d2d4;padding-bottom:16px}
+header strong{font:700 1rem ui-monospace,monospace;letter-spacing:.055em}
+h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.1;letter-spacing:-.04em;margin:30px 0 12px}
+p{margin:.4em 0;max-width:80ch}
+button,label[for=file],input,select{font:inherit;color:inherit;background:white;border:1px solid #a6b7b5;padding:.55em .8em;border-radius:8px;min-width:0;max-width:100%}
+button,label[for=file],select{cursor:pointer}
+button:hover,label[for=file]:hover{background:#e0efec}
+input:focus,button:focus-visible,select:focus-visible,a:focus-visible,label:focus-within{outline:3px solid #ae5805;outline-offset:2px}
+button[aria-pressed=true]{background:#0c5454;color:white;border-color:#0c5454}
+nav{margin:25px 0 16px;gap:.5em}
+#search{flex:2 1 340px}
+#state{flex:1 1 200px}
+#count{font-weight:650;flex-shrink:0}
+#hint,#notice,#info{color:#485e60}
+#notice[data-state=error]{color:#9b3607}
+#notice,#info,.meta{font-size:.88rem}
+#list{margin-top:22px;display:grid;gap:12px}
+article{padding:19px 21px;background:#fff;border:1px solid #d7dfdf;border-radius:10px;display:grid;gap:12px 25px;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.5fr);overflow-wrap:anywhere}
+article.candidate{grid-template-columns: minmax(0,1fr) minmax(0,3fr)}
+article strong{display:block;color:#42635f;font-size:.8rem;margin-bottom:5px;letter-spacing:.025em}
+a{color:#07585b;font-size:1.08rem;font-weight:650;text-underline-offset:3px}
+small{display:block;margin-top:4px;color:#476264}
+.tag{display:inline-block;margin-top:9px;padding:.18em .6em;font-size:.82rem;background:#e3efec;border-radius:4px;color:#105348}
+.tag.warn{background:#ffedd4;color:#753500}
+details{margin-top:18px;padding:10px 0;border-bottom:1px solid #d1dbda}
+summary{cursor:pointer;font-weight:600}
+details .row{margin-top:14px}
+#file{position:absolute;clip-path:inset(50%);height:1px;width:1px;padding:0;border:0}
+#empty{margin:22px 0}
+@media(max-width:720px){main{padding-top:17px}article,article.candidate{grid-template-columns:1fr;padding:16px}nav button{flex:1}#count{font-size:.88rem}input,select{width:100%}nav{margin-top:15px}#notice{width:100%}}
+</style>
+<main>
+<header><strong>AIPDLC &nbsp; / &nbsp; W9</strong><button id="lang">English</button></header>
+<h1 id="title"></h1>
+<p id="hint"></p>
+<details id="upload"><summary id="uploadTitle"></summary>
+<p id="info"></p>
+<div class="row"><label for="file"><span id="choose"></span><input id="file" type="file" accept=".json,application/json"></label><button id="reset"></button></div>
+</details>
+<div id="notice" role="status"></div>
+<nav><button id="references"></button><button id="candidates"></button></nav>
+<div class="row"><input type="search" id="search"><select id="state"></select><span id="count" aria-live="polite"></span></div>
+<p id="empty" hidden></p>
+<div id="list"></div>
+</main>
+<script>
+'use strict';
+const data=/*DATA*/null;
+const byId=id=>document.getElementById(id);
+let en=false,refs=true,notice='embedded',revision=0;
+const txt=(ru,enText)=>en?enText:ru, pair=a=>a[en?0:1];
+const labels=()=>({
+ all:txt('Все записи','All entries'),
+ changes:txt('Изменения между отчётами','Differences between reports'),
+ unchanged:txt('Метаданные совпали','Metadata match'),
+ review:txt('Нужна сверка','Review needed'),
+ unavailable:txt('Нет ответа','Unavailable'),
+ unknown:txt('Нет наблюдения','Not in report'),
+ initial:txt('Нет эталона','No baseline'),
+ compare:txt('Сравнить','Compare'),
+ partner:txt('Проверить совместимость','Test interoperability'),
+ defer:txt('Отложить','Defer')
+});
+function readReport(obj){
+ if(!obj || !/^\d{4}-\d{2}-\d{2}$/.test(obj.date)|| !Array.isArray(obj.observations))throw Error();
+ if(!Number.isFinite(Date.parse(obj.date))||new Date(obj.date).toISOString().slice(0,10)!==obj.date)throw Error();
+ const map=new Map(), fingerprints=new Map();
+ for(const [rows,retry] of [[obj.observations,false],[obj.timeout_recheck??[],true]]){
+  if(!Array.isArray(rows))throw Error();
+  const seen=new Set();
+  for(const r of rows){
+   if(typeof r?.url!=='string'||!['review','unavailable','unchanged'].includes(r.status)||seen.has(r.url)||(retry&&!map.has(r.url)))throw Error();
+   for(const value of [r.title_sha256,r.headings_sha256]){
+    if(value!=null && (typeof value!=='string'||!/^[0-9a-f]{64}$/.test(value)))throw Error();
+   }
+   seen.add(r.url);map.set(r.url,r.status);
+   fingerprints.set(r.url,r.title_sha256 ? [r.title_sha256,r.headings_sha256||''].join('/') : '');
+  }
+ }
+ const matched=data.references.filter(r=>map.has(r.url)).length;
+ if(!matched)throw Error();
+ return {date:obj.date,map,matched,fingerprints};
+}
+const embedded=readReport(data.monitor),previous=readReport(data.previous);
+let report=embedded;
+function baseline(){return report===embedded?previous:embedded}
+function difference(url){
+ const b=baseline();
+ if(!report.map.has(url)||!b.map.has(url))return false;
+ if(report.map.get(url)!==b.map.get(url))return true;
+ const aKey=b.fingerprints.get(url),bKey=report.fingerprints.get(url);
+ return Boolean(aKey && bKey && aKey!==bKey);
+}
+function matches(r,key){
+ if(key==='all')return true;
+ if(key==='changes')return difference(r.url);
+ if(key==='initial')return r.initial;
+ return key===(refs?report.map.get(r.url)||'unknown':r.priority);
+}
+function message(){
+ const n=byId('notice');
+ n.dataset.state=notice;
+ n.textContent=(notice==='error'?txt('Файл отклонён. Сохранены прежние данные. ','Invalid input. Previous data retained. '):
+ notice==='loading'?txt('Чтение… ','Reading… '):notice==='ok'?txt('Данные из файла. ','Imported report. '):txt('Встроенный отчёт. ','Built-in report. '))+
+ report.date+' · '+txt('Источников в отчёте ','Matched sources ')+report.matched+'/'+data.references.length+
+ ' · '+txt('Различий с отчётом ','Differences from ')+baseline().date+' — '+data.references.filter(r=>difference(r.url)).length;
+}
+function render(){
+ const list=byId('list'),set=refs?data.references:data.candidates,filter=byId('state').value,lang=en?'en':'ru';
+ const needle=byId('search').value.trim().toLocaleLowerCase(),names=labels();
+ list.replaceChildren();
+ function add(parent,tag,text,cls){
+  const el=document.createElement(tag); if(cls)el.className=cls;
+  if(text)el.textContent=text;parent.append(el);return el;
+ }
+ for(const r of set){
+  const status=refs?report.map.get(r.url)||'unknown':r.priority;
+  if(!matches(r,filter))continue;
+  const role=refs?pair(r.area):r.topic;
+  const name=refs?r.name:r.url.slice('https://github.com/'.length);
+  const trial=refs?pair(r.trial):r[lang],detail=refs?pair(r.overlap):'';
+  if(![name,role,trial,detail,r.url].join(' ').toLocaleLowerCase().includes(needle))continue;
+  const row=add(list,'article','',refs?'':'candidate'),col=add(row,'div');
+  const link=add(col,'a',name+' ↗');
+  link.href=refs?r.url:r.source;link.rel='noreferrer noopener';link.target='_blank';
+  add(col,'small',role);
+  add(col,'span',names[status],['unavailable','review'].includes(status)?'tag warn':'tag');
+  if(r.initial)add(col,'small',names.initial);
+  if(refs && difference(r.url)){
+   const before=baseline().map.get(r.url);
+   add(col,'small',before===status?txt('Сменились метаданные','Metadata differs'):txt('Было: ','Previously: ')+names[before]);
+  }
+  if(refs){
+   const body=add(row,'div');
+   add(body,'strong',txt('Пересечение','Overlap'));
+   add(body,'div',detail);
+  }
+  const idea=add(row,'div');
+  add(idea,'strong',refs?txt('Проверка в пилоте','Trial'):txt('Основание и следующий шаг','Reason and next step'));
+  add(idea,'div',trial);
+ }
+ byId('count').textContent=list.childElementCount+' / '+set.length;
+ byId('empty').hidden=!!list.childElementCount;
+}
+function refresh(reset){
+ const lang=en?'en':'ru';document.documentElement.lang=lang;
+ byId('lang').textContent=txt('English','Русский');
+ document.title='AIPDLC • '+txt('Обзор решений','Landscape');
+ byId('title').textContent=txt('С чем сравнить AIPDLC','What to compare with AIPDLC');
+ byId('hint').textContent=txt('Выберите знакомый команде инструмент и одно изменение с независимой проверкой. Сценарии основаны на описаниях проектов. Совместимость ещё предстоит проверить. Ссылки открывают внешние сайты.','Pick a familiar tool and one change with an independent check. Trials are based on project descriptions. Compatibility still needs testing. Links open external sites.');
+ byId('uploadTitle').textContent=txt('Сверить отчёт мониторинга','Inspect a monitoring report');
+ byId('info').textContent=txt('Встроенные отчёты сравниваются по общим адресам. Откройте observations.json из GitHub Actions, чтобы сравнить его со встроенным снимком. Файл остаётся в этой вкладке. Статус отражает метаданные страницы на момент проверки. Первый автоматический снимок требует ручной сверки.','The built-in reports compare shared URLs. Open observations.json from GitHub Actions to compare it with the embedded snapshot. Data stays in this tab. Status describes page metadata at the time of the check. A first capture needs manual confirmation.');
+ byId('choose').textContent=txt('Выбрать JSON','Choose JSON');
+ byId('reset').textContent=txt('Вернуть встроенный отчёт','Restore built-in report');
+ byId('references').textContent=txt('Каталог','Catalog')+' · '+data.references.length;
+ byId('candidates').textContent=txt('Кандидаты','Candidates')+' · '+data.candidates.length;
+ byId('references').setAttribute('aria-pressed',String(refs));byId('candidates').setAttribute('aria-pressed',String(!refs));
+ byId('empty').textContent=txt('Нет совпадений. Измените запрос или фильтр.','No matches. Try a different query or filter.');
+ const search=byId('search'),select=byId('state');
+ search.placeholder=txt('Поиск по названию, задаче или сценарию','Search names, needs or trials');
+ search.setAttribute('aria-label',search.placeholder);
+ select.setAttribute('aria-label',txt('Отбор','Filter'));
+ const prev=select.value;select.replaceChildren();
+ const names=labels();
+ for(const key of refs?['all','changes','review','initial','unavailable','unchanged','unknown']:['all','compare','partner','defer']){
+  const count=(refs?data.references:data.candidates).filter(r=>matches(r,key)).length;
+  select.add(new Option(names[key]+' · '+count,key));
+ }
+ if(reset)search.value='';else select.value=prev;
+ message();render();
+}
+byId('search').oninput=render;byId('state').oninput=render;
+byId('lang').onclick=()=>{en=!en;refresh(false)};
+byId('references').onclick=()=>{refs=true;refresh(true)};
+byId('candidates').onclick=()=>{refs=false;refresh(true)};
+byId('reset').onclick=()=>{revision++;notice='embedded';report=embedded;refs=true;refresh(true)};
+byId('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ const request=++revision;
+ e.target.value='';notice='loading';message();
+ try{
+  if(file.size>2000000)throw Error();
+  const next=readReport(JSON.parse(await file.text()));
+  if(request!==revision)return;
+  report=next;notice='ok';refs=true;refresh(true);
+ }catch{if(request===revision){notice='error';message()}}
+};
+refresh(true);
+</script>
+</html>

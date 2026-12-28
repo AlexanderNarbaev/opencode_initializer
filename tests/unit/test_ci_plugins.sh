@@ -88,5 +88,50 @@ else
   fail "the list of the plugins is read in one place (found $plugin_reads)"
 fi
 
+# Execute the actual module with an isolated PATH. Any workstation action is a regression.
+ci_module_trial() (
+  set -eu
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  export HOME="$tmp" MODE=ci CI_MODE=true INTERACTIVE_DO_MCP=true ISOLATED_CIRCUIT=false
+  SCRIPT_DIR="$tmp/project"
+  mkdir -p "$SCRIPT_DIR/src/data" "$tmp/bin"
+  cp "$PROJECT_DIR/src/data/plugins.json" "$SCRIPT_DIR/src/data/"
+  for tool in python3 rm; do ln -s "$(command -v "$tool")" "$tmp/bin/$tool"; done
+  export PATH="$tmp/bin"
+  CI_ESSENTIAL_MCP_NAMES=(filesystem context7-official)
+  _gate() { return 0; }
+  _mcp_lookup() { echo "$1"; }
+  _npm_install() { echo "mcp $2" >> "$tmp/actions"; }
+  _npm_install_global() { echo "plugin $1" >> "$tmp/actions"; }
+  _step_done() { echo "done $1" >> "$tmp/actions"; }
+  _prune_plugin_cache() { :; }
+  section() { :; }
+  log() { :; }
+  info() { :; }
+  warn() { :; }
+  unexpected() { echo unexpected >> "$tmp/actions"; return 1; }
+  _curl() { unexpected; }
+  _retry() { unexpected; }
+  _timeout() { unexpected; }
+  # shellcheck disable=SC1091
+  source "$PROJECT_DIR/src/lib/12-mcp-lsp.sh" >/dev/null 2>&1
+  python3 - "$tmp/actions" "$SCRIPT_DIR/src/data/plugins.json" <<'PY'
+import json, pathlib, sys
+actual = pathlib.Path(sys.argv[1]).read_text().splitlines()
+plugins = json.loads(pathlib.Path(sys.argv[2]).read_text())['plugins']
+expected = ['mcp filesystem', 'mcp context7-official']
+expected += ['plugin ' + p['name'] + '@latest' for p in plugins if p['channel'] == 'v2']
+expected += ['done step_mcp_ci']
+if actual != expected:
+    raise SystemExit('Unexpected headless installation steps')
+PY
+)
+if ci_module_trial; then
+  pass "CI installs only essential servers and registry plugins, with a separate checkpoint"
+else
+  fail "CI touched workstation tools or missed a required component"
+fi
+
 echo "RESULTS: $PASS pass, $FAIL fail"
 [ "$FAIL" -eq 0 ]

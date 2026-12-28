@@ -1,7 +1,7 @@
 {
   "name": "OpenCode Initializer",
-  "version": "17.0.0",
-  "description": "AI-native development platform with 97 shell modules",
+  "version": "17.1.0",
+  "description": "Development environment and AIPDLC engineering workflow",
   "modules": {
     "core": {
       "range": "00-30",
@@ -36,9 +36,9 @@
     "count": 103
   },
   "tests": {
-    "test_files": "191",
+    "test_files": "192",
     "suites": {
-      "unit": "169",
+      "unit": "170",
       "integration": 15,
       "e2e": 7
     }

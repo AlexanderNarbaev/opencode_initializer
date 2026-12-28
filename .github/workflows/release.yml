@@ -2,264 +2,120 @@ name: Release
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
-# The rights of the workflow are the least that the job needs.
-#
-# The rights were on the workflow, and the check of the rights looks
-# at what the workflow asks for: a workflow that asks for the right to
-# write on every job asks for the right to write on the jobs that do
-# not need it.
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Release
+    if: github.ref == 'refs/heads/main' && github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: write
       id-token: write
-      # The tag of the release is made on the commit that carries the
-      # version, and that commit may carry the workflows of the project
-      # as well: a release that raises the version carries the changes
-      # of the workflows.
-      #
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          # The rights of the checkout are kept: the tag of the version
-          # is pushed from here, and the push of a tag is the release.
-          persist-credentials: true
-
-      # The tag of the version that the tree carries.
-      #
-      # The release is the tag: the tag says which version is released,
-      # and the tree of the tag says what that version is. The program
-      # of the release used to make the commit of the version itself,
-      # and the branch of the project refused that commit — the branch
-      # asks for the checks of the project, and the checks of the
-      # commit that the program made had not run yet.
-      #
-      # The tag is made on the commit that carries the version, and the
-      # release is built from the tree of the tag.
-      - name: The tag of the version
+          persist-credentials: false
+      - name: Bind each version to one revision
         id: tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          bash scripts/check-version-consistency.sh
           version="$(python3 scripts/version-tool.py show)"
           tag="v${version}"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-
-          # The tag is made once. The release of it is made as many
-          # times as it is needed: the release that exists without the
-          # files of the release is not a release.
-          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null 2>&1; then
-            echo "The tag ${tag} is already there."
-          else
-            bash scripts/ensure-release-tag.sh --push
-          fi
-
-          # The files of the release are checked on the release itself.
-          #
-          # The check is on the files and not on the tag: the release
-          # that exists without the files of the release is not a
-          # release, and the pipeline of the project is asked to make
-          # it whole.
-          missing=0
-          for asset in \
-              "opencode_initializer-${version}.tar.gz" \
-              "opencode_initializer-${version}.tar.gz.sha256" \
-              "release-notes-${version}.md"; do
-            if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
-                 --jq ".assets[].name" 2>/dev/null | grep -qx "$asset"; then
-              echo "The release ${tag} does not carry ${asset}."
-              missing=1
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git rev-parse --verify -q "refs/tags/$tag" >/dev/null; then
+            if [ "$(git rev-list -1 "$tag")" != "$GITHUB_SHA" ]; then
+              echo "$tag already identifies another revision. Preserving that release."
+              exit 0
             fi
-          done
-
-          if [ "$missing" -eq 0 ]; then
-            echo "The release ${tag} carries everything it must."
-            echo "fresh=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "$tag is already published."
+              exit 0
+            fi
           fi
+          echo 'fresh=true' >> "$GITHUB_OUTPUT"
 
-          echo "fresh=true" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup-aipdlc
+        if: steps.tag.outputs.fresh == 'true'
 
-      # The archive of the release, built from the tree of the tag.
-      - name: The archive of the release
+      - name: Build and verify the portable pilot
         if: steps.tag.outputs.fresh == 'true'
         run: |
           set -euo pipefail
-          # The archive is built from the tree of the head, and not from
-          # the tree of the tag.
-          #
-          # The tag is the name of the version, and the tree of the tag
-          # is the tree of the commit that raised the version — which is
-          # the tree as it was then, and not the tree that the person
-          # of the machine is about to install. The archive is built
-          # from the tree of the head, and the sum of it says which
-          # tree that is.
-          bash scripts/build-release-archive.sh "${{ steps.tag.outputs.version }}"
-          bash scripts/release-notes.sh --out "release-notes-${{ steps.tag.outputs.version }}.md"
+          python3 -m venv "$RUNNER_TEMP/verify"
+          "$RUNNER_TEMP/verify/bin/pip" install 'jsonschema>=4.19,<5'
+          export PATH="$RUNNER_TEMP/verify/bin:$PATH"
+          dist="$RUNNER_TEMP/w10-release"
+          python3 -I -B scripts/aipdlc-bundle.py "$dist" --zip
+          (cd "$dist" && sha256sum -c aipdlc-w10-linux-amd64.zip.sha256)
+          unzip -q "$dist/aipdlc-w10-linux-amd64.zip" -d "$RUNNER_TEMP/pilot-unpacked"
+          python3 -I -B tests/ci/bundle.py "$RUNNER_TEMP/pilot-unpacked/"*.tar.gz
 
-      # The signature.
-      #
-      # The signature is made with the key of the release, without a key
-      # that anyone can read: the identity of the signer is the identity
-      # of the workflow of the project.
-      - name: The signer
-        if: steps.tag.outputs.fresh == 'true'
-        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
-        with:
-          cosign-release: 'v2.4.3'
-
-      - name: Sign the archive
+      - name: Package verified sources and versioned notes
         if: steps.tag.outputs.fresh == 'true'
         env:
-          COSIGN_EXPERIMENTAL: 'true'
           VERSION: ${{ steps.tag.outputs.version }}
         run: |
           set -euo pipefail
-          archive="opencode_initializer-${VERSION}.tar.gz"
-          if [ -f "$archive" ]; then
-            cosign sign-blob --yes \
-              --output-signature "${archive}.sig" \
-              --output-certificate "${archive}.pem" \
-              "$archive"
-            echo "The archive of the release is signed."
-          else
-            echo "The archive of the release is not there — nothing to sign." >&2
-            exit 1
-          fi
+          bash scripts/build-release-archive.sh "$VERSION"
+          bash scripts/generate-sbom.sh "$VERSION" "sbom-$VERSION.spdx.json"
+          bash scripts/release-notes.sh --out "release-notes-$VERSION.md"
+          archive="opencode_initializer-$VERSION.tar.gz"
+          sha256sum -c "$archive.sha256"
+          python3 scripts/make-release-provenance.py "$archive" "$archive.intoto.jsonl" \
+            "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_REF"
 
-      # The provenance of the release.
-      #
-      # The provenance says where the archive of the release came from:
-      # the commit it was built from, the workflow that built it, and the
-      # identity of the person who pushed it. Without it the archive is
-      # a file on the internet, and with it the file is the one that the
-      # project says it is.
-      #
-      # The file is attached to the release under the name of the
-      # artifact with the suffix ".intoto.jsonl" — that is the name the
-      # check of the supply chain of the project looks for.
-      - name: The provenance of the release
+      - name: Package the operator image
+        if: steps.tag.outputs.fresh == 'true'
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
         run: |
           set -euo pipefail
-          version="${{ steps.tag.outputs.version }}"
-          # The file is made when it is not there.
-          #
-          # The step runs on every release, and not only on the new one:
-          # a release that was made before the project grew the file has
-          # no file, and a person who reads that release is told nothing
-          # about where it came from.
-          provenance="opencode_initializer-${version}.tar.gz.intoto.jsonl"
-          if [ ! -f "$provenance" ]; then
-            python3 scripts/make-release-provenance.py \
-              "opencode_initializer-${version}.tar.gz" \
-              "$provenance" \
-              "$(git rev-parse HEAD)" \
-              "$GITHUB_REPOSITORY" \
-              "$GITHUB_REF"
-          fi
+          docker build --file operator/Dockerfile --tag "aipdlc-operator:$VERSION" operator
+          docker save "aipdlc-operator:$VERSION" | gzip -9 > "aipdlc-operator-$VERSION.tar.gz"
+          sha256sum "aipdlc-operator-$VERSION.tar.gz" > "aipdlc-operator-$VERSION.tar.gz.sha256"
 
-      # The release itself.
-      # The release is made, or it is completed.
-      #
-      # The step runs on every release, and not only on the new one: a
-      # release that was made before the project grew the files has not
-      # all the files, and the person who reads that release is told less
-      # than the person who reads the new one. The step is careful about
-      # the files that are there: it adds what is missing and it does not
-      # touch what is already there.
-      # The image of the operator of the cluster.
-      #
-      # The image travels with the release, so that the operator of a
-      # real cluster can be started without building it: the image is
-      # loaded into the cluster and the manifests are applied.
-      - name: The image of the operator
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+        if: steps.tag.outputs.fresh == 'true'
+        with:
+          cosign-release: 'v2.4.3'
+
+      - name: Sign the source archive
+        if: steps.tag.outputs.fresh == 'true'
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
         run: |
           set -euo pipefail
-          version="${{ steps.tag.outputs.version }}"
-          docker build \
-            --file operator/Dockerfile \
-            --tag "aipdlc-operator:${version}" \
-            --tag "aipdlc-operator:latest" \
-            operator
-          # The image is saved as an archive of the layers, and the
-          # archive is what the cluster loads.
-          docker save "aipdlc-operator:${version}" \
-            | gzip -9 > "aipdlc-operator-${version}.tar.gz"
-          sha256sum "aipdlc-operator-${version}.tar.gz" \
-            > "aipdlc-operator-${version}.tar.gz.sha256"
+          archive="opencode_initializer-$VERSION.tar.gz"
+          cosign sign-blob --yes --output-signature "$archive.sig" --output-certificate "$archive.pem" "$archive"
 
-      - name: The release
+      - name: Publish one complete release at the verified revision
+        if: steps.tag.outputs.fresh == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.tag.outputs.version }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -euo pipefail
-          archive="opencode_initializer-${VERSION}.tar.gz"
-          notes="release-notes-${VERSION}.md"
-
-          assets=("$archive" "${archive}.sha256" "${archive}.sig" "${archive}.pem" \
-                  "${archive}.intoto.jsonl")
-          [ -f "sbom-${VERSION}.spdx.json" ] && assets+=("sbom-${VERSION}.spdx.json")
-
-          # The image of the operator of the cluster.
-          #
-          # The image is not signed separately: it is inside the archive
-          # of the release, and the archive is signed. The sum of the
-          # image is beside it, for the person who loads it into a
-          # cluster.
-          image="aipdlc-operator-${VERSION}.tar.gz"
-          if [ -f "$image" ]; then
-            assets+=("$image" "${image}.sha256")
-          fi
-
-          for asset in "${assets[@]}"; do
-            if [ ! -f "$asset" ]; then
-              echo "The release cannot be made: $asset is not there." >&2
-              exit 1
-            fi
-          done
-
-          # The release is made, or it is completed.
-          #
-          # The release of the tag may exist already — the tag was made
-          # before, and the release of it was made by a version of the
-          # workflow that did not carry the files. The release is
-          # completed rather than made a second time.
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "The release ${TAG} is there — it is completed."
-            gh release edit "$TAG" \
-              --title "$TAG" \
-              --notes-file "$notes" \
-              --repo "$GITHUB_REPOSITORY"
-            for asset in "${assets[@]}"; do
-              gh release upload "$TAG" "$asset" \
-                --clobber \
-                --repo "$GITHUB_REPOSITORY"
-            done
-          else
-            gh release create "$TAG" "${assets[@]}" \
-              --title "$TAG" \
-              --notes-file "$notes" \
-              --repo "$GITHUB_REPOSITORY"
-          fi
-
-          echo "The release ${TAG} carries: ${assets[*]}"
+          archive="opencode_initializer-$VERSION.tar.gz"
+          image="aipdlc-operator-$VERSION.tar.gz"
+          pilot="$RUNNER_TEMP/w10-release/aipdlc-w10-linux-amd64.zip"
+          notes="release-notes-$VERSION.md"
+          assets=("$archive" "$archive.sha256" "$archive.sig" "$archive.pem" "$archive.intoto.jsonl"
+                  "$notes" "sbom-$VERSION.spdx.json" "$image" "$image.sha256" "$pilot" "$pilot.sha256")
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          gh release create "$TAG" "${assets[@]}" --target "$GITHUB_SHA" --title "$TAG" --latest \
+            --notes-file "$notes" --repo "$GITHUB_REPOSITORY"

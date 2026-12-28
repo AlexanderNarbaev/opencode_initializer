@@ -52,6 +52,11 @@ config="$HOME/.config/opencode/opencode.json"
 test ! -e "$config"
 bash setup.sh --ci </dev/null > /tmp/ci.log 2>&1
 grep -Fq 'CI opencode.json generated' /tmp/ci.log
+grep -Fxq step_mcp_ci "$HOME/.cache/opencode-setup/progress"
+if grep -Fxq step_mcp "$HOME/.cache/opencode-setup/progress" || [ -e "$HOME/.cache/chroma/onnx_models" ]; then
+  echo "The headless install ran a workstation-only step" >&2
+  exit 1
+fi
 if grep -Eq '— FAILED |CI opencode.json generation failed' /tmp/ci.log; then
   echo "A headless setup step failed" >&2
   exit 1

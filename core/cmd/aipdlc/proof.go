@@ -3,11 +3,13 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 
+	promptctx "opencode-initializer/core/context"
 	"opencode-initializer/core/cycle"
 	"opencode-initializer/core/executor"
 	"opencode-initializer/core/store"
@@ -169,7 +171,14 @@ func saveProof(s *store.Store, run *types.Run, out *cycle.Result) error {
 	if err := appendRecord(s, "verdicts", v); err != nil {
 		return err
 	}
-	op := types.Operation{Version: types.ContractVersion, ID: run.OperationRef, RunRef: run.ID, Capability: types.CapabilityCode, Environment: run.Environment, Executor: run.Executor, Model: run.Model, Way: run.Way, Reason: run.SelectionReason, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt, Status: run.Status, Currency: run.Currency, CostPer1k: run.CostPer1k, TokensIn: run.TokensIn, TokensOut: run.TokensOut, UsageMeasured: run.UsageMeasured, Risk: out.Policy.Risk}
+	op := types.Operation{ContextDigest: run.ContextDigest, Version: types.ContractVersion, ID: run.OperationRef, RunRef: run.ID, Capability: types.CapabilityCode, Environment: run.Environment, Executor: run.Executor, Model: run.Model, Way: run.Way, Reason: run.SelectionReason, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt, Status: run.Status, Currency: run.Currency, CostPer1k: run.CostPer1k, TokensIn: run.TokensIn, TokensOut: run.TokensOut, UsageMeasured: run.UsageMeasured, Risk: out.Policy.Risk}
+	if run.Status == "succeeded" && os.Getenv("AIPDLC_PUBLIC_CONTEXT") == "1" && os.Getenv("AIPDLC_CONTEXT_PLAN") == "" {
+		trace, err := promptctx.Load(s.Root, run.ContextDigest)
+		if err != nil || len(trace.Steps) != 1 {
+			return fmt.Errorf("cannot bind public context for %s", run.ID)
+		}
+		op.PublicContext = &types.PublicContext{DurationMS: trace.Steps[0].Duration, Synthetic: trace.Synthetic}
+	}
 	if err := appendRecord(s, "operations", op); err != nil {
 		return err
 	}
@@ -178,9 +187,10 @@ func saveProof(s *store.Store, run *types.Run, out *cycle.Result) error {
 }
 
 type proof struct {
-	run      types.Run
-	verdict  types.Verdict
-	evidence []types.Evidence
+	synthetic bool
+	run       types.Run
+	verdict   types.Verdict
+	evidence  []types.Evidence
 }
 
 func verified(s *store.Store, task types.Task) (proof, error) {
@@ -253,7 +263,7 @@ func historicalProof(s *store.Store, run types.Run) (proof, error) {
 	}
 	// The digest binds the operation. Verify all duplicated measurement fields
 	// before using the run for route selection or outcome reporting.
-	if op.RunRef != run.ID || op.Status != run.Status || op.Model != run.Model || op.Way != run.Way ||
+	if op.ContextDigest != run.ContextDigest || op.RunRef != run.ID || op.Status != run.Status || op.Model != run.Model || op.Way != run.Way ||
 		op.Environment != run.Environment || op.Executor != run.Executor || op.Reason != run.SelectionReason ||
 		op.StartedAt != run.StartedAt || op.FinishedAt != run.FinishedAt ||
 		op.TokensIn != run.TokensIn || op.TokensOut != run.TokensOut || op.UsageMeasured != run.UsageMeasured ||
@@ -262,6 +272,53 @@ func historicalProof(s *store.Store, run types.Run) (proof, error) {
 		digest([]any{op, v, p.evidence, run.InputsDigest, run.ResultDigest, run.DiffDigest, run.WayDigest, run.TaskRef}) != run.ProofDigest {
 		return p, fmt.Errorf("missing or altered proof for %s", run.ID)
 	}
+	// Legacy records have no context field. Preserve their historical
+	// checks, but only traced attempts can teach the forecast.
+	if run.ContextDigest != "" && run.Status == "succeeded" {
+		err := executor.CheckTrace(s.Root, run)
+		if errors.Is(err, os.ErrNotExist) && op.PublicContext != nil {
+			if err := replayPublicContext(s, run, *op.PublicContext); err != nil {
+				return p, err
+			}
+			p.synthetic = op.PublicContext.Synthetic
+		} else if err != nil {
+			return p, err
+		} else {
+			trace, err := promptctx.Load(s.Root, run.ContextDigest)
+			if err != nil {
+				return p, err
+			}
+			p.synthetic = trace.Synthetic
+		}
+	}
 	p.run = run
 	return p, nil
+}
+
+// Rebuild only a deliberately public, single-step input. If a rule or the
+// task has changed, the original private trace is still required.
+func replayPublicContext(s *store.Store, run types.Run, receipt types.PublicContext) error {
+	tasks, err := s.Tasks()
+	if err != nil {
+		return err
+	}
+	for _, t := range tasks {
+		if t.ID != run.TaskRef {
+			continue
+		}
+		req, err := requirementFor(s, t)
+		if err != nil {
+			return err
+		}
+		t.Criteria = cycle.Criteria(cycle.Request{Task: t, Requirement: req})
+		trace, err := executor.ReplayDefault(s.Root, t, run, receipt)
+		if err != nil {
+			return err
+		}
+		if digest(trace) == run.ContextDigest {
+			return nil
+		}
+		break
+	}
+	return fmt.Errorf("missing or changed public context for %s", run.ID)
 }

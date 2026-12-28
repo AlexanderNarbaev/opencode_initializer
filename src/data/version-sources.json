@@ -18,6 +18,18 @@
       "pattern": "\"version\": \"([0-9]+\\.[0-9]+\\.[0-9]+)\""
     },
     {
+      "file": "package-lock.json",
+      "pattern": "^  \"version\": \"([0-9]+\\.[0-9]+\\.[0-9]+)\""
+    },
+    {
+      "file": "package-lock.json",
+      "pattern": "^    \"\": \\{\\s*\"name\": \"opencode-initializer\",\\s*\"version\": \"([0-9]+\\.[0-9]+\\.[0-9]+)\""
+    },
+    {
+      "file": "src/data/platform-manifest.json",
+      "pattern": "^  \"version\": \"([0-9]+\\.[0-9]+\\.[0-9]+)\""
+    },
+    {
       "file": "src/lib/00-core.sh",
       "pattern": "SCRIPT_VERSION:-v([0-9]+\\.[0-9]+\\.[0-9]+)",
       "keep_prefix": "v"

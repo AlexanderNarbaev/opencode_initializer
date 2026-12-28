@@ -21,6 +21,9 @@ import (
 // the same risk, wins — and the way that was never tried is named as a
 // candidate, because the machine does not guess.
 func runChoose(args []string) int {
+	if len(args) > 0 && args[0] == "replay" {
+		return replayChoice(args[1:])
+	}
 	flags := flag.NewFlagSet("choose", flag.ExitOnError)
 	action := flags.String("action", "show", "what to do: show, model")
 	kind := flags.String("kind", "code_generation", "the kind of the work")

@@ -1,8 +1,8 @@
 {
-  "version": "17.0.0",
-  "wave": "W8",
-  "timestamp": "2026-12-28T05:12:04Z",
-  "branch": "main",
+  "version": "17.1.0",
+  "wave": "W10",
+  "timestamp": "2026-12-28T10:19:49Z",
+  "branch": "feature/w9-corporate-pilot",
   "opencode": {
     "binary": "2.1.4",
     "global_config": "~/.config/opencode/opencode.json",
@@ -92,7 +92,8 @@
   "tests": {
     "receipt": "knowledge/execution-proof.json",
     "command": "bash tests/run_tests.sh --e2e --container --require-all",
-    "ci": ".github/workflows/test.yml"
+    "ci": ".github/workflows/test.yml",
+    "host": "python3 tests/ci/verify_aipdlc.py"
   },
   "gates": {
     "version_consistency": "scripts/check-version-consistency.sh",
@@ -119,8 +120,8 @@
     "The route study covers short public code tasks and cannot establish adaptive benefit or business value.",
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
-  "status": "W8 accepted by AlexanderNarbaev. The approved scope is recorded in the task registry.",
-  "last_commit": "efe1a0ded57ef4f2fa3ef68994987d6296f71c77",
+  "status": "AlexanderNarbaev accepted T-W10-001 through T-W10-006 in the verified local scope. External C1 and economic return remain open.",
+  "last_commit": "b5f0e82387fbc543bb3e8310cabeae5b39ccc468",
   "modules": {
     "live": 97,
     "removed": 64,
@@ -165,7 +166,9 @@
       "W5 production operations and learning",
       "W6 distributed and team engineering",
       "W7 intelligence and optimization",
-      "W8 readiness audit, mandatory CI coverage, local delivery measurements and a paired route study"
+      "W8 readiness audit, mandatory CI coverage, local delivery measurements and a paired route study",
+      "W9 isolated corporate pilot and measured public change trials",
+      "W10 local operational tests, safe delivery, learning and paired evaluation"
     ],
     "whereabouts_api": "/api/aipdlc/whereabouts",
     "audience": "Individual developers and teams share the core and contracts.",
@@ -184,12 +187,52 @@
     "execution_specification": "docs/requirements/aipdlc-execution.en.md",
     "execution_proof": "knowledge/execution-proof.json",
     "verification_limits": [
-      "Local corporate and cloud profiles, disposable kind. No external deployment.",
-      "Subscription study limited to code comprehension, without human acceptance or business valuation."
+      "Company and cloud profiles ran locally. An external company trial is reserved for the owner.",
+      "Public changes used bounded edits. The model study has no human decisions or business valuation."
     ],
     "readiness_registry": "knowledge/readiness.json",
     "route_study": "knowledge/route-study.json",
-    "acceptance_registry": "knowledge/approvals.jsonl"
+    "acceptance_registry": "knowledge/approvals.jsonl",
+    "change_study": "knowledge/change-study.json",
+    "tracker_study": "knowledge/tracker-study.json",
+    "pilot": "docs/guides/corporate-pilot.en.md",
+    "pilot_ru": "docs/guides/corporate-pilot.ru.md",
+    "w9_acceptance": {
+      "revision": "49deb9678c1c551755c81c427f84943dd603a9b2",
+      "ci": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52247356290",
+      "by": "AlexanderNarbaev",
+      "tasks": [
+        "T-W9-001",
+        "T-W9-002",
+        "T-W9-003",
+        "T-W9-004",
+        "T-W9-005",
+        "T-W9-006"
+      ],
+      "excluded": [
+        "external C1 installations",
+        "economic return",
+        "production readiness"
+      ]
+    },
+    "w10_acceptance": {
+      "revision": "b5f0e82387fbc543bb3e8310cabeae5b39ccc468",
+      "by": "AlexanderNarbaev",
+      "tasks": [
+        "T-W10-001",
+        "T-W10-002",
+        "T-W10-003",
+        "T-W10-004",
+        "T-W10-005",
+        "T-W10-006"
+      ],
+      "excluded": [
+        "external C1 installations",
+        "economic return",
+        "production readiness",
+        "model superiority"
+      ]
+    }
   },
-  "notes": "The review covers W8 deliverables. It is separate from acceptance of model answers, production readiness and evidence of business return."
+  "notes": "The last_commit field identifies the accepted W10 implementation. See the release tag and CI for packaging and publication."
 }

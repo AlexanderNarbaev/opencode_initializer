@@ -1,6 +1,7 @@
 package main
 
 import (
+	stdctx "context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 
 	"opencode-initializer/core/context"
+	"opencode-initializer/core/executor"
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
 )
@@ -19,6 +21,50 @@ import (
 // taken, and what was left behind — a compaction that does not say what
 // it dropped cannot be checked.
 func runContext(args []string) int {
+	if len(args) > 0 && args[0] == "preview" {
+		return previewContext(args[1:])
+	}
+	if len(args) > 0 && args[0] == "pod" {
+		if len(args) < 2 || args[1] != "--" {
+			return 2
+		}
+		task := taskFromEnvironment()
+		if task == nil {
+			return failCycle(fmt.Errorf("missing pod task"))
+		}
+		run, err := executor.RunPod(stdctx.Background(), executor.Request{Root: openStore().Root, Task: *task, ClusterRules: os.Getenv("AIPDLC_RULES")}, args[2:], os.TempDir())
+		data, _ := json.Marshal(run)
+		fmt.Printf("\nAIPDLC_MEASUREMENT=%s\n", data)
+		if err != nil {
+			return failCycle(err)
+		}
+		return 0
+	}
+	if len(args) > 0 && args[0] == "restore" {
+		flags := flag.NewFlagSet("context restore", flag.ExitOnError)
+		hash := flags.String("digest", "", "private trace SHA-256")
+		part := flags.String("part", "", "original fragment ID")
+		flags.Parse(args[1:])
+		trace, err := context.Load(openStore().Root, *hash)
+		if err != nil {
+			return failCycle(err)
+		}
+		if *part == "" {
+			if err := json.NewEncoder(os.Stdout).Encode(trace); err != nil {
+				return failCycle(err)
+			}
+			return 0
+		}
+		for _, f := range trace.Plan.Parts {
+			if f.ID == *part {
+				if _, err := fmt.Print(f.Text); err != nil {
+					return failCycle(err)
+				}
+				return 0
+			}
+		}
+		return failCycle(fmt.Errorf("unknown context fragment"))
+	}
 	flags := flag.NewFlagSet("context", flag.ExitOnError)
 	action := flags.String("action", "show", "what to do: show")
 	step := flags.String("step", "the work", "what the step is")
@@ -55,6 +101,9 @@ func runContext(args []string) int {
 		Now:    types.Now(),
 	}, parts)
 
+	if *budget <= 0 || manifest.TakenWeight > *budget {
+		return failCycle(fmt.Errorf("mandatory context exceeds the budget"))
+	}
 	// The manifest is written down.
 	//
 	// The manifest of a step is the record of the choice, and a record
@@ -76,6 +125,54 @@ func runContext(args []string) int {
 
 	fmt.Print(context.Say(manifest))
 	return 0
+}
+
+// Preview the actual local plan without dispatch, private text or a new
+// manifest. Execution still requires the owner's route and rights checks.
+func previewContext(args []string) int {
+	flags := flag.NewFlagSet("context preview", flag.ContinueOnError)
+	id := flags.String("task", "", "registered task")
+	asJSON := flags.Bool("json", false, "print fragment IDs and byte counts")
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || *id == "" {
+		return 2
+	}
+	s := openStore()
+	tasks, err := s.Tasks()
+	if err != nil {
+		return failCycle(err)
+	}
+	for _, task := range tasks {
+		if task.ID != *id {
+			continue
+		}
+		trace, err := prepareTaskContext(s, task)
+		if err != nil {
+			return failCycle(err)
+		}
+		type entry struct {
+			ID       string   `json:"id"`
+			Taken    []string `json:"taken,omitempty"`
+			Omitted  []string `json:"omitted,omitempty"`
+			Bytes    int      `json:"bytes"`
+			Relevant int      `json:"relevant_bytes"`
+			Full     int      `json:"full_bytes"`
+		}
+		var steps []entry
+		for _, step := range trace.Steps {
+			steps = append(steps, entry{step.ID, step.Taken, step.Omitted, step.Bytes, step.Relevant, step.FullBytes})
+			if !*asJSON {
+				fmt.Printf("%s  %d/%d bytes, required %d, full %d, included %q, omitted %q\n",
+					step.ID, step.Bytes, trace.Plan.Budget, step.Relevant, step.FullBytes, step.Taken, step.Omitted)
+			}
+		}
+		if *asJSON {
+			if err := json.NewEncoder(os.Stdout).Encode(map[string]any{"budget_bytes": trace.Plan.Budget, "steps": steps}); err != nil {
+				return failCycle(err)
+			}
+		}
+		return 0
+	}
+	return failCycle(fmt.Errorf("unknown task"))
 }
 
 // partsOfMemory reads the parts of the memory of the machine.
@@ -156,6 +253,9 @@ func partsOfMemory(s *store.Store) []context.Part {
 
 	if lessons, err := s.Lessons(); err == nil {
 		for _, lesson := range lessons {
+			if lesson.Status != "approved" || lesson.ApprovedBy == "" {
+				continue
+			}
 			parts = append(parts, context.Part{
 				ID:       lesson.ID,
 				Kind:     "lesson",

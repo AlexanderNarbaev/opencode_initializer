@@ -55,3 +55,19 @@ No implicit monthly allowance. No routing change on a tie within noise.
 A comparison runs on the same input, never delivers changes, and cannot
 substitute for human approval. Only a policy outside the repository can
 authorize a harness or budget.
+
+## Reproduce a W9 receipt
+
+Use a disposable Linux checkout with full Git history, including the baseline named in the study. Prepare Go, Node.js, Bash, Git, Bubblewrap, prlimit, jq, Docker with Compose, kind and a Python environment with pytest, jsonschema and testcontainers for PostgreSQL and Redis. Follow the versions and system prerequisites in `.github/workflows/test.yml`. Preload the container images and dependencies approved by your organization. This run uses local services, builds images and creates a disposable cluster. It replays recorded answers without calling a model.
+
+Start with a clean copy and no provider credentials. The first command replaces the local receipt only after the checks pass. Keep source files unchanged during the run.
+
+```bash
+python3 tests/ci/verify_aipdlc.py
+bash scripts/check-aipdlc-evidence.sh
+for check in scripts/check-w9-*.sh; do bash "$check" || exit 1; done
+(cd core && go build -o bin/aipdlc ./cmd/aipdlc)
+python3 -I tests/ci/panel.py
+```
+
+The receipt binds the checked inputs and observations to their digests. It does not establish who ran the tests. Check CI against the exact commit separately. For a trial with no build or cluster, use the [portable kit](../guides/corporate-pilot.en.md).

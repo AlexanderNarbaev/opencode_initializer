@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
@@ -777,10 +776,8 @@ func appendClusterHistory(s *store.Store, tasks []types.Task) int {
 			if known[key] {
 				continue
 			}
-			started, startErr := time.Parse(time.RFC3339, task.StartedAt)
-			finished, finishErr := time.Parse(time.RFC3339, task.FinishedAt)
-			seconds := int(finished.Sub(started).Seconds())
-			if startErr != nil || finishErr != nil || seconds <= 0 {
+			seconds := secondsBetween(task.StartedAt, task.FinishedAt)
+			if seconds <= 0 {
 				continue
 			}
 			row, err := types.ToMap(types.HistoryEntry{

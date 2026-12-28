@@ -1,10 +1,23 @@
-# OpenCode Initializer v17.0.0
+# OpenCode Initializer v17.1.0
 
 **OpenCode Initializer готовит рабочую среду для разработки на Linux и WSL2.** Установщик проверяет доступные инструменты, настраивает языки, Docker и OpenCode, сохраняет ход установки и помогает продолжить работу после сбоя.
 
-После установки можно вести задачи в том же проекте. **AIPDLC** (Adaptive AI-native Engineering Lifecycle Platform) хранит требования, попытки, результаты проверок и решения людей. Для локального цикла достаточно Git, ядра на Go и изолированного исполнителя. Подписка на модель и кластер не требуются.
+Вести инженерные задачи можно независимо от установки среды. **AIPDLC** (Adaptive AI-native Engineering Lifecycle Platform) хранит требования, попытки, результаты проверок и решения людей. Для локального цикла достаточно Git, ядра на Go и изолированного исполнителя. Подписка на модель и кластер не требуются.
 
-## С чего начать
+## Как опробовать систему в команде
+
+**Выберите одно изменение, которое команда уже умеет проверять.** [Корпоративный пилот](guides/corporate-pilot.ru.md) работает в отдельном каталоге. Полная установка, облачная учётная запись и ключ модели не требуются. Отдельно оцените результат проверки, решение человека и пользу для проекта.
+[Скачать комплект W10 для Linux x86-64](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip) · [SHA-256](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip.sha256) · После распаковки откройте `README.ru.md`.
+
+| Моя задача | С чего начать | Что оценивать |
+|---|---|---|
+| Опробовать процесс | [Автономный пример](guides/aipdlc-usage.ru.md) | Что получает проверяющий |
+| Сравнить помощников | [Затраты и качество](guides/ai-evaluation.ru.md) · [Польза для команды](guides/outcomes.ru.md) | Переделки и стоимость принятого результата |
+| Работать вместе | [Реестр PostgreSQL](guides/aipdlc-team.ru.md) · [Интеграции](guides/integrations.ru.md) | Кто публикует изменения и как разрешаются конфликты |
+| Проверить восстановление | [Изолированный выпуск](guides/aipdlc-release.ru.md) | Какая сборка работает и как её откатить |
+| Выбрать инструменты | [Альтернативы и сочетания](comparison.ru.md) | Какие средства уже решают задачу |
+
+## Как подготовить рабочее место
 
 | Задача | Команда | Что проверить |
 |---|---|---|
@@ -43,7 +56,7 @@ bash dev.sh list
 Пройдите [автономный пример](guides/aipdlc-usage.ru.md) во временном репозитории. Исполнитель работает без сети в Linux-песочнице. Критерий задаёт проверяемый результат и команду. После успешной проверки задача ждёт решения человека. Подтверждение урока с исполняемой проверкой меняет последующие проверки проекта.
 
 ```bash
-bash dev.sh aipdlc readiness --profile demo
+bash dev.sh aipdlc readiness --profile pilot --require
 bash dev.sh aipdlc measure --json
 bash dev.sh aipdlc readiness --profile production --require
 ```
@@ -61,6 +74,6 @@ bash dev.sh aipdlc readiness --profile production --require
 | `knowledge/` | Задачи, инциденты, подтверждения и история проекта |
 | `src/gui/` | Представление плана, измерений и доказательств |
 
-[Архитектура AIPDLC](architecture/aipdlc.ru.md) · [Критерии W8](requirements/aipdlc-w8.ru.md) · [История решений](guides/project-origins.ru.md) · [Автономная установка](guides/airgap-offline.ru.md)
+[Архитектура AIPDLC](architecture/aipdlc.ru.md) · [Приёмка W9](requirements/aipdlc-w9.ru.md) · [История решений](guides/project-origins.ru.md) · [Автономная установка](guides/airgap-offline.ru.md)
 
 [GitHub](https://github.com/AlexanderNarbaev/opencode_initializer) · [MIT](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/LICENSE)

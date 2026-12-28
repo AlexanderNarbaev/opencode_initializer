@@ -48,12 +48,23 @@ func UpdateFile(path string, change func([]byte) ([]byte, error)) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	if err := recoverGroup(dir); err != nil {
+		return err
+	}
 	unlock, err := lockOf(path)
 	if err != nil {
 		return err
 	}
 	defer unlock()
 
+	if _, err := os.Lstat(filepath.Join(dir, journal)); !os.IsNotExist(err) {
+		return fmt.Errorf("pending grouped transaction, retry")
+	}
+	return writeLocked(path, change)
+}
+
+func writeLocked(path string, change func([]byte) ([]byte, error)) error {
+	dir := filepath.Dir(path)
 	mode := os.FileMode(0o600)
 	var raw []byte
 	info, err := os.Lstat(path)

@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           bash scripts/check-aipdlc-evidence.sh
           python3 -I tests/ci/study_controls.py
-          for gate in scripts/check-w8-*.sh; do bash "$gate"; done
+          for gate in scripts/check-w8-*.sh scripts/check-w9-*.sh scripts/check-w10-*.sh; do bash "$gate"; done
 
       - name: The pins of the images are current
         run: bash scripts/check-image-pins.sh

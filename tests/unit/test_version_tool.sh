@@ -25,7 +25,7 @@ no() { fail=$((fail + 1)); printf '  \033[31m✗\033[0m %s\n' "$1"; }
 
 # ── The registry names every place that carries the version ───────────────
 places="$(cd "$PROJECT_ROOT" && python3 scripts/version-tool.py places 2>/dev/null)"
-for expected in .version package.json src/lib/00-core.sh pyproject.toml \
+for expected in .version package.json package-lock.json src/data/platform-manifest.json src/lib/00-core.sh pyproject.toml \
                 apm.yml src/cli.sh setup.sh README.md README.ru.md \
                 docs/index.en.md docs/index.ru.md CITATION.cff; do
   # The list is matched with a case and not with a pipeline: a pipeline

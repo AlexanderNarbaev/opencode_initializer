@@ -1,5 +1,23 @@
 ## [Unreleased]
 
+## [17.1.0] — 2026-12-28
+
+### AIPDLC W10 · Linux x86-64
+
+[Скачать ZIP](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip) · [SHA-256](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip.sha256)
+
+Распакуйте ZIP в пустой каталог и откройте `README.ru.md`. Для первого запуска не нужны сеть, аккаунт модели или установка среды. Корпоративные протоколы остаются на площадке.
+
+- Run the offline pilot and compare dated catalog observations in a browser.
+- Test PostgreSQL identity binding, concurrent publication, recovery and role revocation.
+- Preserve required context, replay routing decisions and review the cost of retries, mentoring and escaped defects.
+- Import authorized Jira, YouTrack, JUnit and Prometheus exports tied to a revision. Check sensitive paths before delivery.
+- Exercise replanning and confirmed learning in kind. Human decisions remain separate from automated checks.
+
+The owner accepted the verified local W10 scope at `b5f0e82387fb`. External deployment, production approval, model ranking and return on investment remain open.
+
+## Earlier development history
+
 ### Features
 
 * **model-derived limits:** `scripts/model-limits.py` reads the models.dev catalog and reconciles `src/data/routing.json`. `sync` rewrote 16 values: `context` corrected from hand-typed numbers (e.g. deepseek-v4-pro 1000000 -> 1048576, minimax 512000 -> 1000000) and `max_output_tokens` added for 13 models; `output` (the price field) is never touched; local-only models (ollama tags, groq) stay as explicit overrides. `check` fails on drift. Verified offline with `tests/fixtures/models-dev.fixture.json` and live against the catalog.

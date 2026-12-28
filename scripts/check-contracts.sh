@@ -72,6 +72,11 @@ PAIRS = [
     ("experiment", "Experiment"),
     ("release", "Release"),
     ("manifest", "Manifest"),
+    ("extension", "extensionContract"),
+    ("tasksource", "TaskSource"),
+    ("deployment", "Deployment"),
+    ("observation", "Episode"),
+    ("site-review", "SiteReview"),
 ]
 
 
@@ -93,6 +98,10 @@ def go_fields(struct_name):
 
 
 problems = []
+registered = {name for name, _ in PAIRS}
+actual = {p.name.removesuffix(".schema.json") for p in contracts_dir.glob("*.schema.json")}
+if actual != registered:
+    problems.append(f"unmapped contract: {actual ^ registered}")
 checked = 0
 
 for contract_name, struct_name in PAIRS:
@@ -105,6 +114,10 @@ for contract_name, struct_name in PAIRS:
         problems.append(f"the type {struct_name} of the core is not there")
         continue
 
+    if struct_name == "extensionContract":
+        go |= go_fields("extensionPolicy")
+    if struct_name in ("Deployment", "Episode"):
+        go.add("version")  # added by types.UpdateTables when serializing
     checked += 1
     missing = contract - go
     extra = go - contract

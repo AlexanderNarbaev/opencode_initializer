@@ -335,3 +335,24 @@ esac
 		t.Fatalf("wrong cluster tasks imported: %+v, %v", tasks, err)
 	}
 }
+
+func TestLocalAndClusterHistoryCountCompletedSeconds(t *testing.T) {
+	s, err := store.New(treeOf(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := types.Task{ID: "boundary", Status: "done", StartedAt: "2026-01-01T00:00:00Z", FinishedAt: "2026-07-19T23:59:59.999999999Z"}
+	if got := secondsBetween(task.StartedAt, task.FinishedAt); got != 17279999 {
+		t.Errorf("local history rounded up to %d", got)
+	}
+	if n := appendClusterHistory(s, []types.Task{task}); n != 1 {
+		t.Fatalf("wrote %d history entries", n)
+	}
+	history, err := s.History()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != 1 || history[0].Seconds != 17279999 {
+		t.Errorf("unexpected cluster interval %+v", history)
+	}
+}

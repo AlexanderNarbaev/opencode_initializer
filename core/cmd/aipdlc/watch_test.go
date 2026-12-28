@@ -82,3 +82,15 @@ func TestWatchRejectsInvalidReadingsBeforeWriting(t *testing.T) {
 		t.Fatalf("unexpected incidents: %+v %v", incidents, err)
 	}
 }
+
+func TestPilotCannotBeReportedManually(t *testing.T) {
+	root := treeOf(t)
+	t.Setenv("AIPDLC_ROOT", root)
+	registry := `{"alarms":[{"signal":"pilot_http","kind":"availability","expected":"100%","threshold":"100%","enabled":true,"probe":"docker-http","duration":"2s"}]}`
+	if err := os.WriteFile(filepath.Join(root, "src/data/alarms.json"), []byte(registry), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if runWatch([]string{"--signal", "pilot_http", "--observed", "0%"}) == 0 {
+		t.Fatal("opened an incident from a manual observation")
+	}
+}

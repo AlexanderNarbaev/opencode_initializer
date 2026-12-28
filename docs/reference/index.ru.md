@@ -62,7 +62,7 @@ bash setup.sh --ci
 bash setup.sh --new ~/my-project
 
 # С API ключами
-bash setup.sh --full --deepseek-key sk-xxxx --github-token ghp_xxxx
+bash setup.sh --full --keys-file "$HOME/.config/opencode/secrets.env"
 ```
 
 ## `dev` CLI — Управление после установки

@@ -80,25 +80,114 @@
         "criterion": "C6",
         "scope": "external"
       }
+    ],
+    "pilot": [
+      {
+        "name": "Standalone CLI",
+        "criterion": "C15",
+        "scope": "local"
+      },
+      {
+        "name": "Offline delivery",
+        "criterion": "C19",
+        "scope": "local"
+      },
+      {
+        "name": "Acceptance checks",
+        "criterion": "C18",
+        "scope": "local"
+      },
+      {
+        "name": "Isolation",
+        "criterion": "C21",
+        "scope": "local"
+      },
+      {
+        "name": "Release trial",
+        "criterion": "C5",
+        "scope": "local"
+      },
+      {
+        "name": "Live observation",
+        "criterion": "C6",
+        "scope": "local"
+      },
+      {
+        "name": "Incident response",
+        "criterion": "C10",
+        "scope": "local"
+      },
+      {
+        "name": "Context recovery",
+        "criterion": "C11",
+        "scope": "local"
+      },
+      {
+        "name": "Work measurements",
+        "criterion": "C12",
+        "scope": "local"
+      },
+      {
+        "name": "Executor boundaries",
+        "criterion": "C13",
+        "scope": "local"
+      },
+      {
+        "name": "Interoperability",
+        "criterion": "C14",
+        "scope": "local"
+      },
+      {
+        "name": "Team sharing",
+        "criterion": "C16",
+        "scope": "local"
+      },
+      {
+        "name": "Recovery",
+        "criterion": "C17",
+        "scope": "local"
+      },
+      {
+        "name": "Extensions",
+        "criterion": "C22",
+        "scope": "local"
+      },
+      {
+        "name": "Outcome measurement",
+        "criterion": "C24",
+        "scope": "local"
+      }
     ]
   },
   "criteria": [
     {
       "id": "C1",
       "scope": "partial",
-      "finding": "The same core and operator check artifact content and explicit criteria in passing and failing cases. CI validated registry records against the contracts.",
-      "gap": "The corporate and cloud profiles run locally. External installations and complete cross-environment schema semantics remain unverified.",
+      "finding": "One binary and project schemas cover success and rejection in local, cloud and corporate profiles and a disposable kind cluster. Local profile records are checked against JSON Schema. Owner decisions are separate for each site and kit. A single trial cannot cover both sites. A verified private trial checks the pinned manifest and site interpreter before creating records.",
+      "gap": "Corporate and cloud profiles are isolated local runs. A company deployment and independent external cloud installation remain outside this trial.",
       "evidence": [
         "scripts/check-contracts.sh",
         "tests/integration/aipdlc_parity.py::observation",
         "tests/ci/run_aipdlc_kind.sh",
-        ".github/workflows/test.yml"
+        ".github/workflows/test.yml",
+        "tests/integration/test_aipdlc_parity.sh",
+        "tests/ci/pilot_controls.py",
+        "deploy/aipdlc/field.py",
+        "tests/ci/field_controls.py",
+        "contracts/site-review.schema.json",
+        "core/store/site.go",
+        "core/cmd/aipdlc/site.go",
+        "deploy/aipdlc/w10/site.sh",
+        "tests/ci/bundle.py"
       ],
       "title": "One core, one set of contracts, one registry",
       "requirement": "FR-015",
       "local": [
         "kind",
-        "operator::TestCriteriaReachAgentAndVerifier"
+        "operator::TestCriteriaReachAgentAndVerifier",
+        "pilot",
+        "core::TestSiteScopeAndReplay",
+        "pilot::PASS: private C1, assessment worksheet and offline comparison history"
       ],
       "ci": [
         "go",
@@ -111,19 +200,21 @@
       "id": "C2",
       "scope": "local",
       "finding": "The plan shows task status, owner, checks, dependency errors and forecasts. An unresolved or unapproved dependency blocks execution.",
-      "gap": "External installations and concurrent remote edits have not been tested.",
+      "gap": "The local database uses revision conflicts. Concurrent edits across remote installations are untested.",
       "evidence": [
         "core/planner/planner.go::Build",
         "core/planner/planner.go::labelKeys",
         "operator/internal/controller/task_controller.go::wallsOf",
         "src/gui/server.js::readAipdlcPlan",
-        "src/gui/index.html::loadAipdlcPlan"
+        "src/gui/index.html::loadAipdlcPlan",
+        "tests/ci/team_load.py"
       ],
       "title": "The order, the walls and the forecast are visible",
       "requirement": "FR-004",
       "local": [
         "core::TestInvalidDependenciesBlockWithoutInventingTasks",
-        "operator::TestJobRequiresCompletedDependencies"
+        "operator::TestJobRequiresCompletedDependencies",
+        "pilot::PASS: PostgreSQL concurrent clients, crash recovery and durable history"
       ],
       "ci": [
         "core-tests",
@@ -134,18 +225,23 @@
     {
       "id": "C3",
       "scope": "local",
-      "finding": "Changing priority reorders eligible tasks on the next local plan read. The operator recalculates positions on reconciliation.",
-      "gap": "No simultaneous cross-environment reprioritization was exercised. The operator sorts by priority and name, while the local planner also partitions blocked work and uses creation time.",
+      "finding": "Changing priority reorders eligible tasks on the next local plan read. The operator recalculates positions on reconciliation. A priority change produced matching local and kind plans while dependencies remained blocked.",
+      "gap": "No preemption of running pods or simultaneous cross-site edit was exercised.",
       "evidence": [
         "core/planner/planner_test.go::TestTheChangeOfThePriorityIsTheChangeOfTheOrder",
         "operator/internal/controller/task_controller.go::placeInOrder",
-        "operator/internal/controller/task_controller_test.go::TestTheOrderIsReadOutOfThePriorities"
+        "operator/internal/controller/task_controller_test.go::TestTheOrderIsReadOutOfThePriorities",
+        "operator/internal/controller/learning_test.go",
+        "tests/ci/kind_learning.py"
       ],
       "title": "A change of the priority re-plans at once",
       "requirement": "FR-004",
       "local": [
         "core::TestTheChangeOfThePriorityIsTheChangeOfTheOrder",
-        "operator::TestTheOrderIsReadOutOfThePriorities"
+        "operator::TestTheOrderIsReadOutOfThePriorities",
+        "operator::TestReconcileReordersReadyTasksBeforeBlockedWork",
+        "operator::TestReplanningDoesNotReopenFinishedLocalWork",
+        "kind::PASS: kind priority change matches local and cluster plans and preserves dependencies"
       ],
       "ci": [
         "core-tests",
@@ -156,21 +252,27 @@
     {
       "id": "C4",
       "scope": "local",
-      "finding": "An approved lesson with an executable check changes the next local verdict. Manual lessons are identified separately.",
-      "gap": "The kind exercise does not cover a complete learning cycle.",
+      "finding": "An approved lesson with an executable check changes the next local verdict. Manual lessons are identified separately. The operator reads approved rules before job creation. Candidate and confirmed states were exercised in kind.",
+      "gap": "Synthetic approval demonstrates enforcement. Transfer to actual team work needs separate observation.",
       "evidence": [
         "tests/unit/test_aipdlc.sh",
         "scripts/aipdlc.py::lesson_approve",
         "core/verifier/verifier_test.go::TestTheRuleWithoutACheckIsNotRun",
         "operator/internal/controller/task_controller_test.go::TestTheRulesOfTheMachineTravelWithTheChecks",
-        "tests/integration/aipdlc_parity.py"
+        "tests/integration/aipdlc_parity.py",
+        "tests/ci/kind_learning.py",
+        "tests/ci/learning.py"
       ],
       "title": "An incident becomes a confirmed lesson, and the lesson becomes a check that runs",
       "requirement": "FR-003",
       "local": [
         "lesson",
         "core::TestTheRuleWithoutACheckIsNotRun",
-        "operator::TestTheRulesOfTheMachineTravelWithTheChecks"
+        "operator::TestTheRulesOfTheMachineTravelWithTheChecks",
+        "operator::TestJobsReadLatestConfirmedLesson",
+        "operator::TestIncompleteApprovalsCannotStartJobs",
+        "kind::PASS: kind candidate is inactive and an approved training lesson changes the next verdict",
+        "pilot::PASS: private learning cycle, enforced rule, paired effort and independent follow-up"
       ],
       "ci": [
         "core-tests",
@@ -181,19 +283,27 @@
     },
     {
       "id": "C5",
-      "scope": "partial",
-      "finding": "Digest checks, latest-revision listing and rollback selection pass locally.",
-      "gap": "No placement target, proven deployment, current running version or verified task-to-deployment chain. Approval alone is insufficient.",
+      "scope": "local",
+      "finding": "A reviewed task and approval bind an artifact to a named Docker deployment. A live HTTP read verifies the current build and rollback.",
+      "gap": "The pilot covers one small static file on private container loopback. No production placement.",
       "evidence": [
         "core/cmd/aipdlc/release.go::runRelease",
         "core/release/release_test.go::TestTheThingThatChangedIsNotTheThingThatWasChecked",
-        "tests/unit/test_aipdlc_cycle.sh"
+        "tests/unit/test_aipdlc_cycle.sh",
+        "core/release/pilot.go",
+        "core/cmd/aipdlc/release_pilot.go",
+        "tests/ci/release.sh",
+        "core/cmd/aipdlc/interop.go",
+        "tests/ci/interop_exports.py"
       ],
       "title": "The system releases what it built, and names the release",
       "requirement": "FR-001",
       "local": [
         "core::TestReleaseListAndRollbackUseLatestRevision",
-        "core::TestTheThingThatChangedIsNotTheThingThatWasChecked"
+        "core::TestTheThingThatChangedIsNotTheThingThatWasChecked",
+        "pilot",
+        "core::TestPilotRejectsDifferentBuildAndEscapedPath",
+        "pilot::PASS: local Jira, YouTrack, JUnit and Prometheus imports with revision and permission controls"
       ],
       "ci": [
         "core-tests"
@@ -202,18 +312,26 @@
     },
     {
       "id": "C6",
-      "scope": "partial",
-      "finding": "A manually supplied observation can create an incident and a task in the plan.",
-      "gap": "No project check probes a running artifact. The incident opens immediately without a separate proposal and human confirmation stage.",
+      "scope": "local",
+      "finding": "The live monitor samples the running artifact. It proposes a sustained failure and requires explicit confirmation with a fresh measurement. A local Prometheus export can independently propose review of degradation.",
+      "gap": "The pilot requires a running monitor. Manual legacy reports are separate from live evidence.",
       "evidence": [
         "core/cmd/aipdlc/watch.go::watchSignal",
         "core/watch/watch.go::Incident",
-        "tests/unit/test_aipdlc_cycle.sh"
+        "tests/unit/test_aipdlc_cycle.sh",
+        "core/cmd/aipdlc/watch_pilot.go",
+        "tests/ci/release.sh",
+        "core/cmd/aipdlc/interop.go",
+        "tests/ci/interop_exports.py",
+        "core/cmd/aipdlc/interop_exports.go"
       ],
       "title": "The system watches what it released, and opens an incident",
       "requirement": "FR-002",
       "local": [
-        "core::TestWatchEnforcesReleaseAndRegistryThreshold"
+        "core::TestWatchEnforcesReleaseAndRegistryThreshold",
+        "pilot",
+        "core::TestSustainedFailureAndDuplicate",
+        "pilot::PASS: local Jira, YouTrack, JUnit and Prometheus imports with revision and permission controls"
       ],
       "ci": [
         "core-tests"
@@ -222,19 +340,27 @@
     },
     {
       "id": "C7",
-      "scope": "partial",
-      "finding": "Release-required alarms reject absent and unknown IDs. The incident and task carry the supplied release reference.",
-      "gap": "Binding a manual report to a registry record does not establish which running artifact generated the signal.",
+      "scope": "local",
+      "finding": "An observation records its deployment, signal and release. A mismatched served build, stale confirmation and duplicate confirmation are rejected.",
+      "gap": "The pilot uses the local Docker daemon. A remote deployment needs its own observation adapter.",
       "evidence": [
         "src/data/alarms.json",
         "core/watch/watch_test.go::TestTheDegradationOpensAnIncidentThatNamesTheRelease",
-        "core/cmd/aipdlc/watch.go::watchSignal"
+        "core/cmd/aipdlc/watch.go::watchSignal",
+        "core/watch/pilot.go",
+        "contracts/observation.schema.json",
+        "tests/ci/release.sh",
+        "core/cmd/aipdlc/interop.go",
+        "tests/ci/interop_exports.py"
       ],
       "title": "The incident names the release it came from",
       "requirement": "FR-002",
       "local": [
         "core::TestWatchEnforcesReleaseAndRegistryThreshold",
-        "core::TestTheDegradationOpensAnIncidentThatNamesTheRelease"
+        "core::TestTheDegradationOpensAnIncidentThatNamesTheRelease",
+        "pilot",
+        "core::TestPilotRejectsDifferentBuildAndEscapedPath",
+        "pilot::PASS: local Jira, YouTrack, JUnit and Prometheus imports with revision and permission controls"
       ],
       "ci": [
         "core-tests"
@@ -253,13 +379,15 @@
         "knowledge/entries.jsonl",
         "knowledge/rules.jsonl",
         "scripts/check-aipdlc-evidence.sh",
-        "knowledge/execution-proof.json"
+        "knowledge/execution-proof.json",
+        "tests/ci/learning.py"
       ],
       "title": "The system develops itself",
       "requirement": "FR-006",
       "local": [
         "git-cycle",
-        "lifecycle"
+        "lifecycle",
+        "pilot::PASS: private learning cycle, enforced rule, paired effort and independent follow-up"
       ],
       "ci": [
         "unit-tests",
@@ -269,18 +397,23 @@
     },
     {
       "id": "C9",
-      "scope": "partial",
-      "finding": "The baseline main push verified positive and negative controls in a disposable kind cluster.",
-      "gap": "The workflow covers main pushes and pull requests targeting main. CI observations apply only to their linked commit.",
+      "scope": "local",
+      "finding": "The required kind job runs for unfiltered push events and pull requests targeting main. A unique push group prevents a newer push from cancelling the earlier check.",
+      "gap": "Historical CI links refer to the stated baseline only. Workflow configuration does not show whether a hosting administrator disabled Actions.",
       "evidence": [
         ".github/workflows/test.yml",
         "tests/ci/run_aipdlc_kind.sh",
-        "tests/integration/aipdlc_parity.py::cluster"
+        "tests/integration/aipdlc_parity.py::cluster",
+        "tests/ci/w9.py",
+        ".github/workflows/lint.yml",
+        "tests/ci/w10.py"
       ],
       "title": "The parity runs on every push",
       "requirement": "FR-005",
       "local": [
-        "kind"
+        "kind",
+        "pilot",
+        "pilot::PASS: private C1, assessment worksheet and offline comparison history"
       ],
       "ci": [
         "aipdlc-parity"
@@ -289,20 +422,30 @@
     },
     {
       "id": "C10",
-      "scope": "partial",
-      "finding": "Numeric thresholds are compared by signal kind. Repeated observations can open distinct incidents and plan tasks.",
-      "gap": "No sustained-duration trigger, automatic telemetry-to-task path or assigned owner and dependency on the generated alarm task.",
+      "scope": "local",
+      "finding": "The operator exposes phase, run and verdict metrics. A configured duration and maximum observation gap govern the pilot alarm. Confirming it creates an owned, dependent task in the plan. JUnit and Prometheus import failures are reviewable proposals.",
+      "gap": "The live signal covers the deployment. External monitoring coverage for company infrastructure has not been assessed.",
       "evidence": [
         "operator/internal/controller/task_controller.go::SetupWithManager",
         "src/data/alarms.json",
         "core/watch/watch.go::Task",
-        "core/watch/watch_test.go::TestTheAlarmBecomesATask"
+        "core/watch/watch_test.go::TestTheAlarmBecomesATask",
+        "operator/internal/controller/task_controller.go::aipdlc_tasks_by_phase",
+        "tests/ci/run_aipdlc_kind.sh",
+        "core/cmd/aipdlc/watch_pilot.go",
+        "core/cmd/aipdlc/interop.go",
+        "tests/ci/interop_exports.py",
+        "core/cmd/aipdlc/interop_junit.go"
       ],
       "title": "Every part is observed, and an alarm is a task",
       "requirement": "FR-010",
       "local": [
         "core::TestNumericAlarmThresholds",
-        "core::TestTheAlarmBecomesATask"
+        "core::TestTheAlarmBecomesATask",
+        "kind",
+        "pilot",
+        "core::TestSustainedFailureAndDuplicate",
+        "pilot::PASS: local Jira, YouTrack, JUnit and Prometheus imports with revision and permission controls"
       ],
       "ci": [
         "core-tests"
@@ -311,114 +454,168 @@
     },
     {
       "id": "C11",
-      "scope": "partial",
-      "finding": "Standalone manifest tests cover required parts, faithful compaction and restoration from available inputs.",
-      "gap": "The executor builds a task prompt separately. No long-run evidence of verbatim rules at each step, durable lossless reconstruction, measured token savings or bounded quality loss.",
+      "scope": "local",
+      "finding": "Offline full and compact trials on both executors retain rules and recover omitted bytes over 16 controlled steps with identical output. External focused prompts saved input but one edit did not compile. Required inputs keep their declared dependency closure. The route budget includes requirement criteria.",
+      "gap": "The exact offline bound applies to the measured fixture. The separate model study failed a zero-regression target. Hidden model turns are not controlled steps.",
       "evidence": [
         "core/context/context_test.go::TestTheRulesOfTheMachineAreNeverDropped",
         "core/context/context_test.go::TestTheCompactionIsRecoverable",
         "core/cmd/aipdlc/context.go::partsOfMemory",
-        "core/executor/local.go::buildPrompt"
+        "core/executor/local.go::buildPrompt",
+        "core/executor/context.go",
+        "core/context/trace.go",
+        "tests/ci/context.sh",
+        "core/context/required_test.go"
       ],
       "title": "The context stays clean, the rules survive, the quality holds",
       "requirement": "FR-007",
       "local": [
         "core::TestTheRulesOfTheMachineAreNeverDropped",
-        "core::TestTheCompactionIsRecoverable"
+        "core::TestTheCompactionIsRecoverable",
+        "pilot",
+        "core::TestBudgetAndRecovery",
+        "core::TestPublicContextReplaysOnlyExactRegisteredInputs",
+        "pilot::PASS: required context, byte limits and chronological route replay",
+        "core::TestCompactGoEditKeepsRequiredDependencies",
+        "core::TestMalformedDependenciesStopEvenFullControl",
+        "core::TestRouteWindowCountsRequirementCriteriaAndProtectedContext"
       ],
       "ci": [
         "core-tests"
       ],
-      "external": []
+      "external": [
+        "knowledge/change-study.json"
+      ]
     },
     {
       "id": "C12",
-      "scope": "partial",
-      "finding": "Run-level usage, cost estimates, reviewed attempts and controlled local comparisons are supported.",
-      "gap": "Usage may be estimated. No per-step token and cost trace, independent proof of real-only forecast history or comparable cluster measurement for the same workload.",
+      "scope": "local",
+      "finding": "Per-invocation traces distinguish measured provider tokens from estimates. Forecasts reject synthetic and unreviewed history. Parity checks records from the actual operator. Private paired measurements include review, mentor time, defects and rejected work.",
+      "gap": "The local and pod fixtures estimate tokens. Monetary rates and billing require a trusted provider record.",
       "evidence": [
         "core/executor/usage.go::UsageOf",
         "core/cmd/aipdlc/selection_test.go::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
         "core/experiment/experiment_test.go::TestTheDifferenceInsideTheNoiseIsNotADifference",
         "core/planner/planner.go::History",
         "core/store/store.go::History",
-        "scripts/aipdlc-study.py::schedule"
+        "scripts/aipdlc-study.py::schedule",
+        "core/measure/forecast.go",
+        "core/executor/pod.go",
+        "tests/ci/context.sh",
+        "core/measure/impact.go",
+        "core/cmd/aipdlc/outcomes.go"
       ],
       "title": "The system knows its cost and knows whether it got better",
       "requirement": "FR-008",
       "local": [
         "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
-        "core::TestTheDifferenceInsideTheNoiseIsNotADifference"
+        "core::TestTheDifferenceInsideTheNoiseIsNotADifference",
+        "kind",
+        "pilot",
+        "core::TestSyntheticForecast",
+        "core::TestBoundIntervalsAndUnpricedEstimates",
+        "pilot::PASS: private learning cycle, enforced rule, paired effort and independent follow-up",
+        "core::TestMeasureValidatesFailedRunAndTotal",
+        "core::TestImpactCountsReviewMentoringAndRetries"
       ],
       "ci": [
         "core-tests"
       ],
       "external": [
-        "knowledge/route-study.json"
+        "knowledge/route-study.json",
+        "knowledge/change-study.json"
       ]
     },
     {
       "id": "C13",
-      "scope": "partial",
-      "finding": "Both models processed identical public inputs. The fixed arm passed two checks and the W7 default passed one. No switch was made.",
-      "gap": "The study checks code comprehension. It does not measure delivered changes, generalization to new models or an adaptive advantage.",
+      "scope": "local",
+      "finding": "Two configured routes reconstructed published Go functions. Replaying their edits against matching checks reproduces the successful and failing outcomes. Policy tests cover an unfamiliar model and constrained handoff. An offline replay compares the adaptive policy against both fixed alternatives using only earlier available observations.",
+      "gap": "These are bounded function edits. No general superiority, production change or future provider compatibility is inferred.",
       "evidence": [
         "core/model/model_test.go::TestTheNewModelIsUsableByTheChangeOfAConfiguration",
         "core/executor/local.go::RunContext",
         "core/cmd/aipdlc/selection_test.go::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
-        "scripts/aipdlc-study.py::schedule"
+        "scripts/aipdlc-study.py::schedule",
+        "core/cmd/aipdlc/capabilities.go",
+        "scripts/aipdlc-changes.py",
+        "tests/ci/change_controls.py",
+        "core/choose/replay.go",
+        "core/choose/study.go"
       ],
       "title": "The system is ready for the models of tomorrow",
       "requirement": "FR-009",
       "local": [
         "core::TestTheNewModelIsUsableByTheChangeOfAConfiguration",
-        "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls"
+        "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
+        "reference",
+        "replay",
+        "core::TestAuthorizedCapabilityHandoff",
+        "pilot::PASS: required context, byte limits and chronological route replay",
+        "core::TestReplayUsesOnlyPastOutcomesAndKeepsReviewsSeparate",
+        "core::TestReplayControlsAvailabilityAndOrder",
+        "core::TestReplayRequiresHumanGainOverBothFixedRoutes",
+        "core::TestReplayRejectsIneligibleOrMismatchedEvidence"
       ],
       "ci": [
         "core-tests"
       ],
       "external": [
-        "knowledge/route-study.json"
+        "knowledge/route-study.json",
+        "knowledge/change-study.json"
       ]
     },
     {
       "id": "C14",
-      "scope": "partial",
-      "finding": "MCP tool calls use the JSON-RPC result envelope. The CLI and MCP use the same completed and planned positions.",
-      "gap": "Automatic tracker pulls and a live round trip with an external agent have not been demonstrated.",
+      "scope": "local",
+      "finding": "An independent stdio client checks MCP answers against the core. Cycle intake reconciles opt-in proposals. Anonymous GitHub reads covered empty and populated public sources. Jira, YouTrack, JUnit and Prometheus exports require local permission, project binding, a matching Git revision and an independently supplied digest.",
+      "gap": "No private service connection, automated write-back or remote identity check was tested.",
       "evidence": [
         "core/cmd/aipdlc/mcpserver.go::mcpPlan",
         "core/cmd/aipdlc/mcpserver.go::writeMCP",
         "core/cmd/aipdlc/source_test.go::TestTheSourceThatIsOffIsSaid",
-        "core/cmd/aipdlc/sync_test.go::TestTheLessonFromTheClusterIsApplied"
+        "core/cmd/aipdlc/sync_test.go::TestTheLessonFromTheClusterIsApplied",
+        "tests/ci/public-tracker.sh",
+        "tests/ci/interop.sh",
+        "core/cmd/aipdlc/interop.go",
+        "tests/ci/interop_exports.py",
+        "core/cmd/aipdlc/interop_junit.go"
       ],
       "title": "The system works with the products around it",
       "requirement": "FR-011",
       "local": [
         "core::TestMCPResultIncludesCompletedPlan",
         "core::TestTheSourceThatIsOffIsSaid",
-        "core::TestTheLessonFromTheClusterIsApplied"
+        "core::TestTheLessonFromTheClusterIsApplied",
+        "pilot",
+        "core::TestTrackerPolicyAndReconciliation",
+        "core::TestTrackerFailureIsVisible",
+        "core::TestUnsupportedHandshakeFails",
+        "pilot::PASS: local Jira, YouTrack, JUnit and Prometheus imports with revision and permission controls"
       ],
       "ci": [
         "core-tests"
       ],
-      "external": []
+      "external": [
+        "knowledge/tracker-study.json"
+      ]
     },
     {
       "id": "C15",
       "scope": "local",
-      "finding": "The public standalone CLI planned work and refused unproved approval and unconfigured network access. An isolated local harness completed a cycle without a service.",
-      "gap": "The standalone test uses an already built core. The status JSON does not identify local registry ownership or list unavailable integrations.",
+      "finding": "The public standalone CLI planned work and refused unproved approval and unconfigured network access. An isolated local harness completed a cycle without a service. Status identifies the local working copy and disabled sources.",
+      "gap": "The standalone trial uses a prebuilt Linux binary. Listing disabled sources does not probe live connectivity.",
       "evidence": [
         "tests/integration/test_aipdlc_standalone.sh",
         "core/cmd/aipdlc/cycle_test.go::TestTheWholeCycle",
-        "core/cmd/aipdlc/status.go"
+        "core/cmd/aipdlc/status.go",
+        "tests/ci/bundle.py"
       ],
       "title": "One person can use the system with no server and no cluster",
       "requirement": "FR-012",
       "local": [
         "standalone",
-        "core::TestTheWholeCycle"
+        "core::TestTheWholeCycle",
+        "pilot::PASS: standalone status reports local registry and disabled sources"
       ],
       "ci": [
         "core-tests",
@@ -428,19 +625,28 @@
     },
     {
       "id": "C16",
-      "scope": "partial",
-      "finding": "The verified execution receipt records positive and negative local, corporate, cloud and kind parity. Local tests exercise task import and an absent cluster.",
-      "gap": "The kind evidence covers a controlled task. An externally shared registry and multi-user control plane have not been exercised.",
+      "scope": "local",
+      "finding": "Three writers race on one revision. One publishes, the others retain their changes. A fresh PostgreSQL instance restores all history, denies reader writes and accepts the next writer revision. The session login binds issuer and subject. Revocation, historical author migration and repeated concurrent reads and writes were exercised.",
+      "gap": "One database per project. External identity federation and sustained production load remain untested.",
       "evidence": [
         "tests/integration/aipdlc_parity.py",
         "knowledge/execution-proof.json",
-        "core/cmd/aipdlc/sync_test.go::TestTheWorkOfTheClusterIsTheWorkOfTheMachine"
+        "core/cmd/aipdlc/sync_test.go::TestTheWorkOfTheClusterIsTheWorkOfTheMachine",
+        "deploy/aipdlc/team.sql",
+        "core/cmd/aipdlc/team.go",
+        "tests/ci/team.sh",
+        "tests/ci/team_load.py"
       ],
       "title": "The team mode is the same product, not a second one",
       "requirement": "FR-012",
       "local": [
         "kind",
-        "core::TestTheWorkOfTheClusterIsTheWorkOfTheMachine"
+        "core::TestTheWorkOfTheClusterIsTheWorkOfTheMachine",
+        "pilot",
+        "pilot::PASS: PostgreSQL concurrent clients, crash recovery and durable history",
+        "pilot::PASS: PostgreSQL principal binding, role denial and revocation",
+        "pilot::PASS: PostgreSQL W9 migration preserves historical authors without attaching new identities",
+        "core::TestTeamIdentityHonorsIsolation"
       ],
       "ci": [
         "core-tests",
@@ -450,14 +656,18 @@
     },
     {
       "id": "C17",
-      "scope": "partial",
-      "finding": "Concurrent writers and interrupted replacement preserve a single registry. Corrupt measurement inputs are rejected.",
-      "gap": "Transactions and recovery across multiple registry files remain unproved.",
+      "scope": "local",
+      "finding": "An actual process exit between file publications recovers both registries. A damaged journal blocks reads and writes. Alarm confirmation and team pull use grouped publication. After a forced local database stop with blocked writers, committed history was readable and publishing resumed.",
+      "gap": "The local Docker trial gives a recovery sample. Cross-host availability and recovery objectives remain untested.",
       "evidence": [
         "tests/integration/test_aipdlc_writers.sh",
         "core/types/registry_test.go::TestDamagedRegistryRejectsAllWrites",
         "core/types/lock_test.go::TestReplacementPreservesModeAndRejectsDuplicateIdentity",
-        "core/cmd/aipdlc/measure.go"
+        "core/cmd/aipdlc/measure.go",
+        "core/types/group.go",
+        "core/types/group_test.go",
+        "tests/ci/team_load.py",
+        "tests/ci/team.sh"
       ],
       "title": "The state of the machine survives a crash and a concurrent writer",
       "requirement": "FR-013",
@@ -465,7 +675,10 @@
         "writers",
         "core::TestMeasureRejectsDamagedRunData",
         "core::TestDamagedRegistryRejectsAllWrites",
-        "core::TestReplacementPreservesModeAndRejectsDuplicateIdentity"
+        "core::TestReplacementPreservesModeAndRejectsDuplicateIdentity",
+        "pilot",
+        "core::TestCrashRecovery",
+        "pilot::PASS: PostgreSQL concurrent clients, crash recovery and durable history"
       ],
       "ci": [
         "core-tests",
@@ -483,7 +696,8 @@
         "core/cycle/cycle_test.go::TestTheExpectedAnswerOfTheCriterionIsChecked",
         "core/cmd/aipdlc/cycle_test.go::TestApprovalRequiresProofOfLatestAttempt",
         "core/cycle/cycle.go",
-        "core/verifier/verifier.go"
+        "core/verifier/verifier.go",
+        "tests/ci/w10.py"
       ],
       "title": "Every acceptance criterion is bound to a check that runs",
       "requirement": "FR-014",
@@ -492,7 +706,8 @@
         "operator::TestCriteriaReachAgentAndVerifier",
         "core::TestTheCriterionWithoutACheckIsNotMet",
         "core::TestTheExpectedAnswerOfTheCriterionIsChecked",
-        "core::TestApprovalRequiresProofOfLatestAttempt"
+        "core::TestApprovalRequiresProofOfLatestAttempt",
+        "core::TestAuthorizeChecksDeclaredAndDeliveredPaths"
       ],
       "ci": [
         "core-tests",
@@ -508,13 +723,15 @@
       "evidence": [
         "core/cmd/aipdlc/cycle_test.go::TestTheWholeCycle",
         "tests/e2e/test_aipdlc.sh",
-        "knowledge/execution-proof.json"
+        "knowledge/execution-proof.json",
+        "tests/ci/learning.py"
       ],
       "title": "One engineering cycle runs completely without a paid service",
       "requirement": "FR-016",
       "local": [
         "git-cycle",
-        "core::TestTheWholeCycle"
+        "core::TestTheWholeCycle",
+        "pilot::PASS: private learning cycle, enforced rule, paired effort and independent follow-up"
       ],
       "ci": [
         "core-tests",
@@ -525,20 +742,25 @@
     {
       "id": "C20",
       "scope": "local",
-      "finding": "Rights, refusal and explanations are tested. Sensitive labels retain their maximum risk regardless of order.",
-      "gap": "Automatic classification of undeclared risks in delivered changes is unverified.",
+      "finding": "Rights, refusal and explanations are tested. Sensitive labels retain their maximum risk regardless of order. Declared and delivered paths accumulate all matching risk labels before publishing any file.",
+      "gap": "Named path families cannot detect all semantic risks. Review and project checks remain necessary.",
       "evidence": [
         "core/policy/policy_test.go::TestTheDangerousOperationWaitsForAPerson",
         "core/cycle/cycle_test.go::TestTheTaskThatTouchesTheProductionWaitsForAPerson",
         "core/cycle/cycle.go",
-        "core/cmd/aipdlc/choose.go"
+        "core/cmd/aipdlc/choose.go",
+        "core/cycle/paths.go",
+        "core/cmd/aipdlc/pathrisk_test.go"
       ],
       "title": "The autonomy is a matrix, and the risk decides the row",
       "requirement": "FR-017",
       "local": [
         "core::TestInfraCannotLowerSensitiveRisk",
         "core::TestTheDangerousOperationWaitsForAPerson",
-        "core::TestTheTaskThatTouchesTheProductionWaitsForAPerson"
+        "core::TestTheTaskThatTouchesTheProductionWaitsForAPerson",
+        "core::TestAllOutputRisksSurviveClassification",
+        "core::TestAuthorizeChecksDeclaredAndDeliveredPaths",
+        "core::TestUndeclaredSensitiveChangeStopsWholeDelivery"
       ],
       "ci": [
         "core-tests"
@@ -555,7 +777,8 @@
         "core/executor/sandbox_test.go::TestSandboxRefusal",
         "core/executor/cancel_test.go::TestCancelStopsSandbox",
         "core/executor/limits_test.go::TestTheBoundsOfTheWorkReallyHold",
-        "core/executor/shortlived_test.go::TestScopedSessionUsesOnlyPrivateBrokerSocket"
+        "core/executor/shortlived_test.go::TestScopedSessionUsesOnlyPrivateBrokerSocket",
+        "core/cmd/aipdlc/pathrisk_test.go"
       ],
       "title": "The execution is isolated, and it can be called off",
       "requirement": "FR-017",
@@ -564,7 +787,8 @@
         "core::TestSandboxRefusal",
         "core::TestCancelStopsSandbox",
         "core::TestTheBoundsOfTheWorkReallyHold",
-        "core::TestScopedSessionUsesOnlyPrivateBrokerSocket"
+        "core::TestScopedSessionUsesOnlyPrivateBrokerSocket",
+        "core::TestUndeclaredSensitiveChangeStopsWholeDelivery"
       ],
       "ci": [
         "core-tests"
@@ -573,20 +797,28 @@
     },
     {
       "id": "C22",
-      "scope": "partial",
-      "finding": "The standalone lifecycle and missing-forge behavior passed. Task-source and forge contracts exist.",
-      "gap": "There is no complete extension contract inventory covering permissions, failure behavior, idempotency, audit and compatibility. No migration to a live integrated environment was demonstrated.",
+      "scope": "local",
+      "finding": "A versioned inventory defines the built-in AIPDLC integration boundaries. The CLI checks permissions, failure, compatibility, audit and idempotency. A project can migrate and return offline without losing history.",
+      "gap": "The contract applies to AIPDLC adapters. Third-party plugins installed by the workstation bootstrap are outside the interface.",
       "evidence": [
         "tests/integration/test_aipdlc_standalone.sh",
         "core/forge/forge_test.go::TestTheForgeThatIsNotThereIsNotAFailure",
         "contracts/tasksource.schema.json",
-        "contracts/forge.schema.json"
+        "contracts/forge.schema.json",
+        "src/data/aipdlc-extensions.json",
+        "contracts/extension.schema.json",
+        "tests/ci/interop.sh",
+        "core/cmd/aipdlc/interop.go",
+        "tests/ci/interop_exports.py"
       ],
       "title": "The system stands on the work of others and works without them",
       "requirement": "FR-018",
       "local": [
         "standalone",
-        "core::TestTheForgeThatIsNotThereIsNotAFailure"
+        "core::TestTheForgeThatIsNotThereIsNotAFailure",
+        "pilot",
+        "core::TestExtensionPermissionsAndCompatibility",
+        "pilot::PASS: local Jira, YouTrack, JUnit and Prometheus imports with revision and permission controls"
       ],
       "ci": [
         "core-tests",
@@ -597,20 +829,23 @@
     {
       "id": "C23",
       "scope": "local",
-      "finding": "Product profiles name missing checks. The CLI rejects duplicate criteria, missing results and changed proof inputs.",
+      "finding": "Product profiles name missing checks. The CLI rejects duplicate criteria, missing results and changed proof inputs. The offline catalog compares dated status and heading hashes at shared URLs.",
       "gap": "Production requires external integration, security review, load and operating evidence. Local receipts rely on the trusted host.",
       "evidence": [
         "core/verifier/verifier_test.go::TestTheCheckThatWasNeededAndWasSkippedIsUnverified",
         "core/cmd/aipdlc/status.go",
         "src/data/gates.json",
-        "core/cmd/aipdlc/readiness.go::missingChecks"
+        "core/cmd/aipdlc/readiness.go::missingChecks",
+        "tests/ci/w10.py",
+        "tests/ci/compare.js"
       ],
       "title": "The state of the readiness names the checks that are missing",
       "requirement": "FR-019",
       "local": [
         "core::TestReadinessRequiresEvidenceForEveryScope",
         "core::TestReadinessRejectsStaleOrMissingEvidence",
-        "core::TestTheCheckThatWasNeededAndWasSkippedIsUnverified"
+        "core::TestTheCheckThatWasNeededAndWasSkippedIsUnverified",
+        "pilot::PASS: private C1, assessment worksheet and offline comparison history"
       ],
       "ci": [
         "core-tests",
@@ -621,9 +856,9 @@
     },
     {
       "id": "C24",
-      "scope": "partial",
-      "finding": "The report separates delay, retries, linked incidents, estimated usage and unknown return. Paired observations are separate from human decisions.",
-      "gap": "Neither adaptive advantage nor business return is established. The owner has supplied no monetary valuation.",
+      "scope": "local",
+      "finding": "The browser and CLI bind each review to its input, output, route and measured usage. Reordering identical answers from different contexts invalidates a saved review. Failed attempts count toward cost. Missing baseline data keeps the decision open. A private worksheet binds all attempts to each decision. It compares unassisted work, person-minutes, independent follow-up, escaped defects and net value, retaining task-level quality regressions.",
+      "gap": "There is no owner valuation or matched corporate baseline. An operational return or adaptive gain cannot be inferred.",
       "evidence": [
         "core/cmd/aipdlc/selection_test.go::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
         "core/cmd/aipdlc/selection_test.go::TestComparisonReservationsAreBoundedAcrossWriters",
@@ -632,7 +867,15 @@
         "knowledge/runs.jsonl",
         "knowledge/approvals.jsonl",
         "knowledge/history.jsonl",
-        "scripts/aipdlc-study.py::schedule"
+        "scripts/aipdlc-study.py::schedule",
+        "scripts/aipdlc-value.py",
+        "tests/ci/change_controls.py",
+        "deploy/aipdlc/review.html",
+        "tests/ci/review.py",
+        "tests/ci/review.js",
+        "core/measure/impact.go",
+        "core/cmd/aipdlc/outcomes.go",
+        "tests/ci/learning.py"
       ],
       "title": "The system measures the result, and not the amount of the work",
       "requirement": "FR-020",
@@ -640,13 +883,22 @@
         "core::TestUnmatchedCasesNeverChooseAWinner",
         "core::TestMeasureJoinsDecisionsAndAllAttempts",
         "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
-        "core::TestComparisonReservationsAreBoundedAcrossWriters"
+        "core::TestComparisonReservationsAreBoundedAcrossWriters",
+        "reference",
+        "replay",
+        "pilot",
+        "pilot::PASS: private learning cycle, enforced rule, paired effort and independent follow-up",
+        "core::TestOutcomeSheetBoundToApprovalAndAttempt",
+        "core::TestImpactKeepsFailedCostsAndRefusesOffsettingQualityLoss",
+        "core::TestImpactRequiresCompleteMatchedEvidence",
+        "core::TestImpactRefusesStaleOrUnapprovedWork"
       ],
       "ci": [
         "core-tests"
       ],
       "external": [
-        "knowledge/route-study.json"
+        "knowledge/route-study.json",
+        "knowledge/change-study.json"
       ]
     }
   ]

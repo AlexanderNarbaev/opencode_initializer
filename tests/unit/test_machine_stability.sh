@@ -71,41 +71,32 @@ assert_out "the unit calls the helper" \
 assert_out "the dispatcher hook is best effort" \
   "|| true" "$HOOK"
 
-# The helper must not claim success when it cannot change anything.
-# The two branches are chosen by the actual state, not by the privilege: the
-# rule may well be present already on a repaired host, and then "apply" is a
-# no-op that has to succeed.
-if [ "$(id -u)" != "0" ]; then
-  if ip rule show 2>/dev/null | grep -q "from 172.16.0.0/12 lookup main"; then
-    # The rule is present: applying it again must succeed and say so.
-    out="$(bash "$HELPER" apply 2>&1)"; rc=$?
-    if [ "$rc" -eq 0 ] && grep -q <<<"$out" 'rule already present'; then
-      pass "the helper reports an existing rule without failing"
-    else
-      fail "the helper reports an existing rule without failing (rc=$rc)"
-    fi
-    # Removing it needs root, so it must fail loudly rather than pretend.
-    out="$(bash "$HELPER" remove 2>&1)"; rc=$?
-    if [ "$rc" -ne 0 ] && grep -q <<<"$out" 'root privileges are required'; then
-      pass "the helper reports the missing root privileges"
-    else
-      fail "the helper reports the missing root privileges (rc=$rc)"
-    fi
-  else
-    out="$(bash "$HELPER" apply 2>&1)"; rc=$?
-    if [ "$rc" -ne 0 ] && grep -q <<<"$out" 'root privileges are required'; then
-      pass "the helper reports the missing root privileges"
-    else
-      fail "the helper reports the missing root privileges (rc=$rc)"
-    fi
-    out="$(bash "$HELPER" remove 2>&1)"; rc=$?
-    if [ "$rc" -eq 0 ]; then
-      pass "removing an absent rule is a no-op"
-    else
-      fail "removing an absent rule is a no-op (rc=$rc)"
-    fi
-  fi
+# Cover both states without depending on the current host routing table.
+# Write more than a pipe buffer after the matching line. An early grep exit
+# can otherwise signal SIGPIPE to ip and turn a match into a pipefail error.
+cat > "$TMP/ip" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "$*" != "rule show" ]; then exit 1; fi
+if [ "$FIXTURE_RULE" = present ]; then
+  echo "8999: from 172.16.0.0/12 lookup main"
 fi
+awk 'BEGIN {for (i=0; i<20000; i++) print 10000+i ": from all lookup 100"}'
+MOCK
+chmod +x "$TMP/ip"
+rule_case() {
+  local state=$1 mode=$2 expected=$3 message=$4 output code
+  output="$(PATH="$TMP:$PATH" FIXTURE_RULE="$state" bash "$HELPER" "$mode" 2>&1)"; code=$?
+  if [ "$code" = "$expected" ] && grep -Fq "$message" <<< "$output"; then
+    pass "$state rule $mode: $message"
+  else
+    fail "$state rule $mode: expected $message (rc=$code)"
+  fi
+}
+rule_case present apply 0 'rule already present'
+rule_case present remove 1 'root privileges are required'
+rule_case absent apply 1 'root privileges are required'
+rule_case absent remove 0 'rule is not present'
 
 out="$(bash "$HELPER" bogus 2>&1)"; rc=$?
 if [ "$rc" -eq 2 ]; then pass "the helper rejects an unknown mode"; else fail "the helper rejects an unknown mode (rc=$rc)"; fi

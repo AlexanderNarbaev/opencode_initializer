@@ -9,7 +9,7 @@
 
 The codebase is overwhelmingly **Bash** (orchestrator + numbered modules), with small amounts of **Go** (Cockpit TUI, `src/cockpit/`), **JavaScript** (Web GUI, `src/gui/`), and **Python** (utility scripts in `scripts/`). There is no traditional build: "build" means syntax checks + tests; the only compiled artifact is the GUI binary (`bun build --compile`).
 
-Current status: **v17.0.0** (canonical version — README, CHANGELOG, `package.json`, `SCRIPT_VERSION`, `.version`, `pyproject.toml`, `apm.yml`, `src/cli.sh` aligned; enforced by `scripts/check-version-consistency.sh`). Recent work: OpenCode **v2.4.4** migration (config shape `mcp`/`plugin`, V2-compatible plugin set), reproducible agentic stack installer (`scripts/install-agentic-stack.sh`), per-project config unification under `~/Projects`, docs-parity gate repair.
+Current status: **v17.1.0** (canonical version — README, CHANGELOG, `package.json`, `SCRIPT_VERSION`, `.version`, `pyproject.toml`, `apm.yml`, `src/cli.sh` aligned; enforced by `scripts/check-version-consistency.sh`). Recent work: OpenCode **v2.4.4** migration (config shape `mcp`/`plugin`, V2-compatible plugin set), reproducible agentic stack installer (`scripts/install-agentic-stack.sh`), per-project config unification under `~/Projects`, docs-parity gate repair.
 
 ## Язык общения
 
@@ -275,6 +275,15 @@ runs the gates the project already has and reports what they said. A
 check that was skipped says nothing — a machine with no mirror has not
 failed anything.
 
+**C1 site reviews.** Keep deployment protocols, logs and identities inside
+each site. A local profile run cannot attest placement. The owner can
+explicitly authorize an anonymous summary for one independent trial and
+record an approval or refusal with `dev aipdlc site record`. The command
+updates the local `knowledge/site-reviews.jsonl`. Use `site status` with
+the trusted digest of the kit's SHA256SUMS file. A reviewer must decide
+separately for corporate and cloud sites. See the
+[trial guide](docs/guides/corporate-pilot.en.md) before recording a decision.
+
 Decisions: `docs/architecture/adr/aipdlc-core-language.{en,ru}.md` (the
 core is Go) and `docs/architecture/adr/aipdlc-memory-in-project.{en,ru}.md`
 (the memory belongs to the project, not to the harness). The guide is
@@ -417,7 +426,7 @@ The primary agent operates as a **Universal AI Coprocessor** (`.opencode/skills/
 
 - **Optimized for WSL2/Linux**; macOS paths are best-effort (needs `brew install bash grep`; Docker Desktop for infra modules; no launchd equivalents for systemd user services). Windows-native is unsupported.
 - `declare -A` is fully eliminated from code (0 usages; only historical mentions in comments) — parallel indexed arrays and case-dispatch lookups are used instead.
-- Canonical version: **v17.0.0** (enforced by `scripts/check-version-consistency.sh`).
+- Canonical version: **v17.1.0** (enforced by `scripts/check-version-consistency.sh`).
 - `docs/`, `site/`, `upstream/`, `.opencode/skills/` are large; prefer targeted Grep/Glob over broad walks.
 
 ## Permanent Goals (Mandatory for Every Commit)

@@ -1,0 +1,24 @@
+{
+  "version": "1.0.0",
+  "scope": "external",
+  "binary_sha256": "fd7e31e5a7dcf140679e930ff12477aa5830e9439fdd18785d53561b68c1734b",
+  "adapter_sha256": "28e0b5970fea5ab8599cd17fefdb65a249510672ad28164e138fae19b3119734",
+  "method": "bash tests/ci/public-tracker.sh <absolute-binary> <repository>. Anonymous GET for open GitHub issues. Ignore pull requests, verify proposal identities, counts and history bytes in a disposable working copy.",
+  "observations": [
+    {
+      "repository": "AlexanderNarbaev/opencode_initializer",
+      "received": 0,
+      "inserted": 0,
+      "checked_at": "2026-12-28T07:33:08Z",
+      "history_preserved": true
+    },
+    {
+      "repository": "BurntSushi/toml",
+      "received": 16,
+      "inserted": 16,
+      "checked_at": "2026-12-28T07:33:09Z",
+      "history_preserved": true
+    }
+  ],
+  "revision": "49deb9678c1c551755c81c427f84943dd603a9b2"
+}

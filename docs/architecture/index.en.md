@@ -2,7 +2,7 @@
 
 ## System Context
 
-OpenCode Initializer is a one-command, AI-native bootstrap for development machines.
+OpenCode Initializer prepares a development workstation. See [AIPDLC architecture](aipdlc.en.md) for requirements, attempts and acceptance.
 
 ```mermaid
 C4Context
@@ -55,4 +55,4 @@ C4Container
 
 - [Agent System](agent-system.en.md) — Multi-agent architecture
 - [LLM Fundamentals](llm-fundamentals-2026.md) — LLM basics and optimization
-- [AIPDLC Integration](aipdlc-integration-guide.md) — Development lifecycle
+- [AIPDLC Integration](../guides/integrations.en.md) — Development lifecycle

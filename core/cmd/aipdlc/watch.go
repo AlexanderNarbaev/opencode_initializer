@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
@@ -21,7 +22,12 @@ import (
 // is in the plan with the other work.
 func runWatch(args []string) int {
 	flags := flag.NewFlagSet("watch", flag.ExitOnError)
-	action := flags.String("action", "watch", "what to do: watch, list")
+	action := flags.String("action", "watch", "watch, probe, monitor, confirm, list")
+	samples := flags.Int("samples", 3, "number of live monitor samples")
+	interval := flags.Duration("interval", time.Second, "delay between live samples")
+	proposal := flags.String("proposal", "", "proposed incident ID")
+	by := flags.String("by", "", "person confirming the incident")
+	owner := flags.String("owner", "", "person responsible for the alarm task")
 	signal := flags.String("signal", "", "the name of the signal that was watched")
 	kind := flags.String("kind", "availability", "the kind of the signal: availability, latency, error-rate, saturation, correctness")
 	observed := flags.String("observed", "", "one reported sample (no live probe or duration check)")
@@ -34,21 +40,43 @@ func runWatch(args []string) int {
 	words, flagsOf := splitWordsAndFlags(args)
 	flags.Parse(flagsOf)
 	if len(words) > 0 {
-		switch words[0] {
-		case "watch", "list":
-			*action = words[0]
-		}
+		*action = words[0]
 	}
 
 	s := openStore()
 
 	switch *action {
+	case "probe", "confirm", "monitor":
+		if *observed != "" || *expected != "" || *threshold != "" {
+			return failCycle(fmt.Errorf("pilot probes do not accept manual readings"))
+		}
+		if *action == "monitor" {
+			reg, err := readAlarms(s.Root)
+			if err != nil {
+				return failCycle(err)
+			}
+			rule, found := watch.RuleOf(reg, *signal)
+			gap, err := time.ParseDuration(rule.MaxGap)
+			if !found || err != nil || *interval < time.Second || *interval >= gap || *samples < 2 || *samples > 86400 {
+				return failCycle(fmt.Errorf("monitor needs 2..86400 samples, interval >= 1s and below max_gap"))
+			}
+			for i := 0; i < *samples; i++ {
+				if i > 0 {
+					time.Sleep(*interval)
+				}
+				if code := pilotWatch(s.Root, "probe", *releaseRef, *signal, "", "", "", *asJSON); code != 0 {
+					return code
+				}
+			}
+			return 0
+		}
+		return pilotWatch(s.Root, *action, *releaseRef, *signal, *proposal, strings.TrimSpace(*by), strings.TrimSpace(*owner), *asJSON)
 	case "watch":
 		return watchSignal(s, *signal, *kind, *observed, *expected, *threshold, *releaseRef, *asJSON)
 	case "list":
 		return listIncidents(s, *asJSON)
 	default:
-		fmt.Fprintln(os.Stderr, "aipdlc: what to do with the watch? watch or list")
+		fmt.Fprintln(os.Stderr, "aipdlc: use watch, probe, confirm or list")
 		return 2
 	}
 }
@@ -73,6 +101,9 @@ func watchSignal(s *store.Store, signal, kind, observed, expected, threshold, re
 	}
 	rule, hasRule := watch.RuleOf(registry, signal)
 	if hasRule {
+		if rule.Probe != "" || rule.Duration != "" {
+			return failCycle(fmt.Errorf("live rule requires watch probe"))
+		}
 		if !rule.Enabled {
 			fmt.Fprintf(os.Stderr, "aipdlc: alarm %s is disabled\n", signal)
 			return 2
@@ -90,7 +121,9 @@ func watchSignal(s *store.Store, signal, kind, observed, expected, threshold, re
 		}
 	}
 	if releaseRef != "" {
-		if _, ok := lastRelease(s.Root, releaseRef); !ok {
+		if r, ok := lastRelease(s.Root, releaseRef); isPilot(r) {
+			return failCycle(fmt.Errorf("manual reports are disabled for pilot releases"))
+		} else if !ok {
 			fmt.Fprintf(os.Stderr, "aipdlc: release %s is not in the registry\n", releaseRef)
 			return 1
 		}
@@ -206,34 +239,34 @@ func readAlarms(root string) (*watch.Registry, error) {
 	return &registry, nil
 }
 
-// appendAlarm allocates a matching pair while both writer locks are held.
-// Keep the original IDs for the first sample. Each file is published separately.
+// appendAlarm commits both records under one recovery journal.
 func appendAlarm(root string, incident *types.Incident, task *types.Task) error {
-	return types.UpdateJSONL(types.KnowledgePath(root, "incidents.jsonl"), func(incidents []map[string]any) ([]map[string]any, error) {
-		var incidentRow map[string]any
-		err := types.UpdateJSONL(types.KnowledgePath(root, "tasks.jsonl"), func(tasks []map[string]any) ([]map[string]any, error) {
-			used := make(map[string]bool)
-			for _, rows := range [][]map[string]any{incidents, tasks} {
-				for _, row := range rows {
-					id, _ := row["id"].(string)
-					used[id] = true
-				}
-			}
-			incidentID, taskID := incident.ID, task.ID
-			for n := 2; used[incident.ID] || used[task.ID]; n++ {
-				incident.ID = fmt.Sprintf("%s-%d", incidentID, n)
-				task.ID = fmt.Sprintf("%s-%d", taskID, n)
-			}
-			incident.TaskRefs = []string{task.ID}
-			task.IncidentRef = incident.ID
-			var err error
-			incidentRow, err = types.ToMap(incident)
-			if err != nil {
-				return nil, err
-			}
-			taskRow, err := types.ToMap(task)
-			return append(tasks, taskRow), err
-		})
-		return append(incidents, incidentRow), err
+	return types.UpdateTables(root, []string{"incidents.jsonl", "tasks.jsonl"}, func(t map[string][]map[string]any) error {
+		return addAlarm(t, incident, task)
 	})
+}
+func addAlarm(t map[string][]map[string]any, incident *types.Incident, task *types.Task) error {
+	incidents, tasks := t["incidents.jsonl"], t["tasks.jsonl"]
+	used := make(map[string]bool)
+	for _, rows := range [][]map[string]any{incidents, tasks} {
+		for _, row := range rows {
+			id, _ := row["id"].(string)
+			used[id] = true
+		}
+	}
+	incidentID, taskID := incident.ID, task.ID
+	for n := 2; used[incident.ID] || used[task.ID]; n++ {
+		incident.ID = fmt.Sprintf("%s-%d", incidentID, n)
+		task.ID = fmt.Sprintf("%s-%d", taskID, n)
+	}
+	incident.TaskRefs = []string{task.ID}
+	task.IncidentRef = incident.ID
+	incidentRow, err := types.ToMap(incident)
+	if err != nil {
+		return err
+	}
+	taskRow, err := types.ToMap(task)
+	t["incidents.jsonl"] = append(incidents, incidentRow)
+	t["tasks.jsonl"] = append(tasks, taskRow)
+	return err
 }

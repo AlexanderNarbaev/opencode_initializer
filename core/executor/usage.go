@@ -42,59 +42,44 @@ const (
 // the model says it. The answer is read, and what is not said is
 // counted — and the number says that it was counted.
 func usageOf(output string) Usage {
-	usage := Usage{}
-
-	// The usage of the model is looked for in the events of the run.
+	var total Usage
 	for _, line := range strings.Split(output, "\n") {
-		line = strings.TrimSpace(line)
-		if !strings.HasPrefix(line, "{") {
-			continue
-		}
 		var event struct {
-			Type  string `json:"type"`
-			Usage *struct {
-				Input        int `json:"input_tokens"`
-				Output       int `json:"output_tokens"`
-				InputTokens  int `json:"inputTokens"`
-				OutputTokens int `json:"outputTokens"`
-				PromptTokens int `json:"promptTokens"`
-				TotalTokens  int `json:"totalTokens"`
-			} `json:"usage"`
-			Tokens *struct {
-				Input  int `json:"input"`
-				Output int `json:"output"`
-			} `json:"tokens"`
+			Type   string          `json:"type"`
+			Usage  map[string]*int `json:"usage"`
+			Tokens map[string]*int `json:"tokens"`
 		}
-		if err := json.Unmarshal([]byte(line), &event); err != nil {
+		if json.Unmarshal([]byte(line), &event) != nil || (event.Type != "" && event.Type != "usage") {
 			continue
 		}
 		if event.Usage == nil && event.Tokens == nil {
 			continue
 		}
-		if event.Usage != nil {
-			usage.TokensIn = event.Usage.InputTokens
-			if usage.TokensIn == 0 {
-				usage.TokensIn = event.Usage.PromptTokens
-			}
-			usage.TokensOut = event.Usage.OutputTokens
-			if usage.TokensIn == 0 {
-				usage.TokensIn = event.Usage.Input
-			}
-			if usage.TokensOut == 0 {
-				usage.TokensOut = event.Usage.Output
-			}
+		// Multiple totals can be cumulative or incremental. Never double count.
+		if total.Measured != "" || (event.Usage != nil && event.Tokens != nil) {
+			return Usage{}
 		}
+		values := event.Usage
+		pairs := [][2]string{{"inputTokens", "outputTokens"}, {"promptTokens", "outputTokens"}, {"input_tokens", "output_tokens"}}
 		if event.Tokens != nil {
-			usage.TokensIn = event.Tokens.Input
-			usage.TokensOut = event.Tokens.Output
+			values = event.Tokens
+			pairs = [][2]string{{"input", "output"}}
 		}
-		if usage.TokensIn > 0 || usage.TokensOut > 0 {
-			usage.Measured = UsageHarness
-			return usage
+		for _, pair := range pairs {
+			in := values[pair[0]]
+			out := values[pair[1]]
+			if in != nil && out != nil && *in > 0 && *out >= 0 && *in <= 1<<30 && *out <= 1<<30 {
+				if total.Measured != "" {
+					return Usage{}
+				}
+				total = Usage{TokensIn: *in, TokensOut: *out, Measured: UsageHarness}
+			}
+		}
+		if total.Measured == "" {
+			return Usage{}
 		}
 	}
-
-	return usage
+	return total
 }
 
 // Estimate counts the tokens of the work by its size.
@@ -153,38 +138,31 @@ func UsageFromFile(path, prompt, output string) Usage {
 		return Estimate(prompt, output)
 	}
 
-	var last struct {
-		TokensIn  int `json:"tokens_in"`
-		TokensOut int `json:"tokens_out"`
-		Input     int `json:"input"`
-		Output    int `json:"output"`
+	// Parse the last complete row independently. Never inherit a counter
+	// from an earlier request when one field is absent.
+	type trackerRow struct {
+		TokensIn  *int `json:"tokens_in"`
+		TokensOut *int `json:"tokens_out"`
+		Input     *int `json:"input"`
+		Output    *int `json:"output"`
 	}
+	var last trackerRow
 	for _, line := range strings.Split(string(raw), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || !strings.HasPrefix(line, "{") {
+		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		if err := json.Unmarshal([]byte(line), &last); err != nil {
-			continue
+		last = trackerRow{}
+		if json.Unmarshal([]byte(line), &last) != nil {
+			return Estimate(prompt, output)
 		}
 	}
-
-	tokensIn := last.TokensIn
-	if tokensIn == 0 {
-		tokensIn = last.Input
+	for _, pair := range [][2]*int{{last.TokensIn, last.TokensOut}, {last.Input, last.Output}} {
+		in, out := pair[0], pair[1]
+		if in != nil && out != nil && *in > 0 && *out >= 0 && *in <= 1<<30 && *out <= 1<<30 {
+			return Usage{TokensIn: *in, TokensOut: *out, Measured: UsageHarness}
+		}
 	}
-	tokensOut := last.TokensOut
-	if tokensOut == 0 {
-		tokensOut = last.Output
-	}
-	if tokensIn == 0 && tokensOut == 0 {
-		return Estimate(prompt, output)
-	}
-	return Usage{
-		TokensIn:  tokensIn,
-		TokensOut: tokensOut,
-		Measured:  UsageHarness,
-	}
+	return Estimate(prompt, output)
 }
 
 // priceOf says what the model cost for a thousand tokens.

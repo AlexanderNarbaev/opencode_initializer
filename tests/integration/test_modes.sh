@@ -83,7 +83,7 @@ test_ci_mode() {
   mkdir -p "$ci_home/.cache/opencode-setup" "$ci_home/.bun/bin" \
     "$ci_home/.bun/install/global/node_modules/@modelcontextprotocol/server-filesystem" \
     "$ci_home/.bun/install/global/node_modules/@upstash/context7-mcp"
-  for step in step_system step_node step_python step_opencode step_mcp; do
+  for step in step_system step_node step_python step_opencode step_mcp_ci; do
     echo "$step" >> "$ci_home/.cache/opencode-setup/progress"
   done
   command -v node >/dev/null || { fail "ci configuration test requires Node"; return; }

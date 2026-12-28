@@ -1,8 +1,7 @@
 name: Tests
 
 on:
-  push:
-    branches: [main]
+  push: {}
   pull_request:
     branches: [main]
 
@@ -14,7 +13,7 @@ env:
   OPENCODE_ALLOW_ROOT: "1"
 
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -73,6 +72,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-aipdlc
+      - name: Validate actual records in each profile
+        run: |
+          python3 -m venv "$RUNNER_TEMP/parity"
+          "$RUNNER_TEMP/parity/bin/pip" install jsonschema
+          echo "$RUNNER_TEMP/parity/bin" >> "$GITHUB_PATH"
       - name: Install kind
         run: go install sigs.k8s.io/kind@v0.26.0
       - name: Require matching local profiles and kind results
@@ -81,6 +85,46 @@ jobs:
           bash tests/ci/run_aipdlc_kind.sh | tee "$RUNNER_TEMP/parity.log"
           grep -Fxq 'PASS: local/corporate/cloud/kind pass awaiting_approval' "$RUNNER_TEMP/parity.log"
           grep -Fxq 'PASS: local/corporate/cloud/kind fail failed' "$RUNNER_TEMP/parity.log"
+
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-aipdlc
+      - name: Prepare disposable services
+        run: |
+          set -euo pipefail
+          docker pull alpine:3
+          docker pull postgres:16-alpine
+          python3 -m venv "$RUNNER_TEMP/pilot"
+          "$RUNNER_TEMP/pilot/bin/pip" install jsonschema
+          echo "$RUNNER_TEMP/pilot/bin" >> "$GITHUB_PATH"
+      - name: Verify local pilot and replay recorded edits without model access
+        run: |
+          set -euo pipefail
+          bash tests/ci/pilot.sh
+          python3 -I scripts/aipdlc-changes.py --controls
+          python3 -I scripts/aipdlc-changes.py --replay
+      - name: Build and test the downloadable W10 distribution
+        if: github.server_url == 'https://github.com'
+        run: |
+          set -euo pipefail
+          python3 -I -B scripts/aipdlc-bundle.py "$RUNNER_TEMP/w10-dist"
+          python3 -I -B tests/ci/bundle.py "$RUNNER_TEMP/w10-dist/"*.tar.gz
+      - name: Upload verified Linux pilot and instructions
+        if: github.server_url == 'https://github.com'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: aipdlc-w10-linux-amd64
+          path: ${{ runner.temp }}/w10-dist/*
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
 
   integration-tests:
     runs-on: ubuntu-latest

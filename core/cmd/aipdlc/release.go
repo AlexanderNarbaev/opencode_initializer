@@ -13,10 +13,11 @@ import (
 	"opencode-initializer/core/types"
 )
 
-// runRelease records release decisions. It does not deploy or inspect a target.
+// Live actions require an explicit isolated Docker target.
 func runRelease(args []string) int {
 	flags := flag.NewFlagSet("release", flag.ExitOnError)
-	action := flags.String("action", "show", "registry actions: prepare, list, show, verify, approve, rollback")
+	action := flags.String("action", "show", "prepare, list, show, verify, approve, deploy, running, rollback")
+	target := flags.String("target", "", "docker-pilot for an isolated deployment")
 	title := flags.String("title", "", "what goes out, in one line")
 	version := flags.String("version", "", "the version of the thing that goes out")
 	artifacts := flags.String("artifacts", "", "the things that go out, separated by commas")
@@ -41,6 +42,12 @@ func runRelease(args []string) int {
 	s := openStore()
 	root := s.Root
 
+	if *action == "deploy" || *action == "running" || (*action == "rollback" && *target != "") {
+		if *target != release.Pilot || *releaseID == "" {
+			return failCycle(fmt.Errorf("specify --target docker-pilot and --id"))
+		}
+		return pilotAction(s, *action, *releaseID, strings.TrimSpace(*by), *asJSON)
+	}
 	switch *action {
 	case "prepare":
 		return prepareRelease(root, *title, *version, *artifacts, *taskRefs,
@@ -56,7 +63,7 @@ func runRelease(args []string) int {
 	case "rollback":
 		return rollbackRelease(root, *releaseID, *by, *reason, *asJSON)
 	default:
-		fmt.Fprintln(os.Stderr, "aipdlc: what to do with the release? prepare, list, show, verify, approve or rollback")
+		fmt.Fprintln(os.Stderr, "aipdlc: what to do with the release? prepare, list, show, verify, approve, deploy, running or rollback")
 		return 2
 	}
 }
@@ -116,7 +123,23 @@ func writeRelease(root string, value types.Release) error {
 	if err != nil {
 		return err
 	}
-	return types.AppendJSONL(releasesPath(root), row)
+	return types.UpdateJSONL(releasesPath(root), func(rows []map[string]any) ([]map[string]any, error) {
+		if value.Status == types.ReleasePreparing {
+			for _, old := range rows {
+				if old["id"] != value.ID {
+					continue
+				}
+				prior, err := types.FromMap[types.Release](old)
+				if err != nil {
+					return nil, err
+				}
+				if isPilot(prior) || isPilot(value) {
+					return nil, fmt.Errorf("use a new release name for each pilot build")
+				}
+			}
+		}
+		return append(rows, row), nil
+	})
 }
 
 // prepareRelease makes the release.
@@ -151,6 +174,15 @@ func prepareRelease(root, title, version, artifacts, taskRefs, requirementRef,
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
 		return 1
+	}
+
+	if isPilot(value) {
+		proof, err := pilotProof(root, value)
+		if err != nil {
+			return failCycle(err)
+		}
+		value.RunRef = proof.run.ID
+		value.Attestation.EvidenceRefs = proof.run.EvidenceRefs
 	}
 
 	// The release waits for a person.
@@ -270,7 +302,7 @@ func verifyRelease(root, id string, asJSON bool) int {
 // Nothing goes out without a person, and the release that is proved and
 // accepted is the release that goes out.
 func approveRelease(root, id, by, reason string, refuse, asJSON bool) int {
-	if by == "" {
+	if strings.TrimSpace(by) == "" {
 		fmt.Fprintln(os.Stderr, "aipdlc: say who approves with --by")
 		return 2
 	}
@@ -319,21 +351,40 @@ func approveRelease(root, id, by, reason string, refuse, asJSON bool) int {
 		Reason:      reason,
 		DecidedAt:   types.Now(),
 	}
-	if err := appendApproval(root, approval); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the approval cannot be written: %v\n", err)
-		return 1
+	if isPilot(value) {
+		if !refuse {
+			if _, err := pilotProof(root, value); err != nil {
+				return failCycle(err)
+			}
+		}
+		approval.ID = pilotApproval(value)
+		approval.RunRef = value.RunRef
 	}
+	prepared := digest(value)
 
 	value.ApprovalRef = approval.ID
-	if decision == "approved" {
+	if decision == "approved" && isPilot(value) {
+		value.Status = release.Approved
+	} else if decision == "approved" {
 		value.Status = types.ReleaseReleased
 		value.ReleasedAt = types.Now()
 	} else {
 		value.Status = types.ReleaseFailed
 	}
-	if err := writeRelease(root, value); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the release cannot be written: %v\n", err)
-		return 1
+	err := types.UpdateTables(root, []string{"releases.jsonl", "approvals.jsonl"}, func(t map[string][]map[string]any) error {
+		current, err := releaseRow(t, value.ID)
+		if err != nil || digest(current) != prepared {
+			return fmt.Errorf("release changed during review")
+		}
+		row, err := types.ToMap(approval)
+		if err != nil {
+			return err
+		}
+		t["approvals.jsonl"] = append(t["approvals.jsonl"], row)
+		return appendReleaseRow(t, value)
+	})
+	if err != nil {
+		return failCycle(err)
 	}
 
 	if asJSON {
@@ -343,7 +394,9 @@ func approveRelease(root, id, by, reason string, refuse, asJSON bool) int {
 	}
 
 	fmt.Printf("%s: %s by %s\n", value.ID, decision, by)
-	if decision == "approved" {
+	if isPilot(value) {
+		fmt.Println("  Registry decision only. No deployment was run.")
+	} else if decision == "approved" {
 		fmt.Println("  The registry records that the release went out. Deployment was not run or verified.")
 	}
 	return 0
@@ -354,7 +407,7 @@ func approveRelease(root, id, by, reason string, refuse, asJSON bool) int {
 // The release that nobody could take back is the release that nobody
 // should have made, and this is where it is taken back.
 func rollbackRelease(root, id, by, reason string, asJSON bool) int {
-	if by == "" {
+	if strings.TrimSpace(by) == "" {
 		fmt.Fprintln(os.Stderr, "aipdlc: say who takes it back with --by")
 		return 2
 	}
@@ -363,6 +416,9 @@ func rollbackRelease(root, id, by, reason string, asJSON bool) int {
 	if !found {
 		fmt.Fprintln(os.Stderr, "aipdlc: the machine has no release")
 		return 1
+	}
+	if isPilot(value) {
+		return failCycle(fmt.Errorf("pilot rollback requires --target docker-pilot"))
 	}
 	if value.Status != types.ReleaseReleased {
 		fmt.Fprintf(os.Stderr, "aipdlc: the release %s did not go out — it is %s\n", value.ID, value.Status)
@@ -410,15 +466,6 @@ func lastRelease(root, id string) (types.Release, bool) {
 		}
 	}
 	return types.Release{}, false
-}
-
-// appendApproval writes the decision into the registry.
-func appendApproval(root string, approval types.Approval) error {
-	row, err := types.ToMap(approval)
-	if err != nil {
-		return err
-	}
-	return types.AppendJSONL(types.KnowledgePath(root, "approvals.jsonl"), row)
 }
 
 // nextApprovalIDFor says the identity of the decision.

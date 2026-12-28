@@ -1,0 +1,697 @@
+{
+  "reviewed": "2026-12-28",
+  "groups": [
+    {
+      "area": [
+        "Engineering methodology",
+        "Методология разработки"
+      ],
+      "overlap": [
+        "People define intent, quality and delegation limits. The methodology also covers operational decisions.",
+        "Человек задаёт цель, критерии качества и пределы делегирования. Отдельное направление охватывает эксплуатацию."
+      ],
+      "trial": [
+        "Use one requirement to check who approved the change and whether a failed release can be traced to a rollback.",
+        "Проследить по одному требованию, кто принял изменение и как сбой выпуска привёл к откату."
+      ],
+      "sources": [
+        {
+          "name": "AI-Disrupt PDLC",
+          "url": "https://gitverse.ru/features/aipdlc/",
+          "capture_pending": true
+        },
+        {
+          "name": "Intent Engineering",
+          "url": "https://agentic-ops.ru/en",
+          "capture_pending": true
+        }
+      ]
+    },
+    {
+      "area": [
+        "Lifecycle workflows",
+        "Управление жизненным циклом"
+      ],
+      "overlap": [
+        "Selects a workflow and pauses for approval. Tracks requirements, implementation and tests.",
+        "Выбирает процесс и запрашивает согласование. Связывает требования, реализацию и тесты."
+      ],
+      "trial": [
+        "Resume the same task with another executor. Check that an earlier approval cannot authorize a changed result.",
+        "Передать ту же задачу другому исполнителю. Убедиться, что прежнее согласование не разрешает изменённый результат."
+      ],
+      "sources": [
+        {
+          "name": "AWS AI-DLC",
+          "url": "https://github.com/awslabs/aidlc-workflows",
+          "capture_pending": true
+        }
+      ]
+    },
+    {
+      "area": [
+        "Agent work in an IDE or terminal",
+        "Агент в IDE или терминале"
+      ],
+      "overlap": [
+        "GigaCode Desktop includes a CLI. Sourcecraft offers an IDE plugin, chat and CLI.",
+        "В GigaCode Desktop встроен CLI. В Sourcecraft доступны плагин для IDE, чат и командная строка."
+      ],
+      "trial": [
+        "Have a second engineer verify a patch offline using only the requirement, exact revision and test command.",
+        "Передать второму инженеру требование, точную ревизию и команду проверки. Проверить правку без сети."
+      ],
+      "sources": [
+        {
+          "name": "GigaCode Desktop",
+          "url": "https://gitverse.ru/features/gigacode/",
+          "title_sha256": "8214e8b60f84c0a933ac90a477779d3944fbe430fff028fdbcb2de7ddffe1df5",
+          "headings_sha256": "155f1a7165d86d99a7e2a794ef6dffec65788228c41f948aca05b81c0184b175"
+        },
+        {
+          "name": "Sourcecraft Code Assistant",
+          "url": "https://sourcecraft.dev/portal/code-assistant/",
+          "title_sha256": "de694db55a19f3f668dd2cca21f1be724eae230cebd1835af4cacd5deb34cf8b",
+          "headings_sha256": "a4f902b0d3508b0ac1fbcef9a4262ac67582b0a141463d0b3fe1566fa78668ca"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Project context",
+        "Контекст проекта"
+      ],
+      "overlap": [
+        "Qoder and Qoder IDE keep separate histories. Junie CLI can obtain project context from a JetBrains IDE plugin.",
+        "У Qoder и Qoder IDE раздельные истории. Junie CLI получает контекст проекта через плагин JetBrains."
+      ],
+      "trial": [
+        "Restart in another client. Count missing constraints and the time required to recover them from project records.",
+        "Продолжить работу в другом клиенте. Подсчитать потерянные ограничения и время восстановления по реестру."
+      ],
+      "sources": [
+        {
+          "name": "Qoder",
+          "url": "https://docs.qoder.com/qoder/overview",
+          "title_sha256": "c87d84c1ecdf043dd387c0e7bc904517538262e2e3b036d6835f9a327b7ee443",
+          "headings_sha256": "2c7991dbe9eca04e23645bfd77ac0a0d7cca58b8f4004fabd154bfc2a2308a51"
+        },
+        {
+          "name": "JetBrains Junie",
+          "url": "https://junie.jetbrains.com/docs/junie-cli-jetbrains-ide-integration.html",
+          "capture_pending": true
+        }
+      ]
+    },
+    {
+      "area": [
+        "Alternative executors",
+        "Сменные исполнители"
+      ],
+      "overlap": [
+        "OpenHands supports automated tasks and MCP. Droid and Devin Local offer terminal or local agent workflows.",
+        "OpenHands поддерживает автоматизацию задач и MCP. В Droid и Devin Local доступны локальные сценарии работы с агентом."
+      ],
+      "trial": [
+        "Run one public task with equal permissions and limits. Compare tests, retries, review effort and delivered value.",
+        "Выполнить одну публичную задачу с равными правами и лимитами. Сопоставить проверки, повторы, время ревью и ценность результата."
+      ],
+      "sources": [
+        {
+          "name": "OpenHands",
+          "url": "https://docs.openhands.dev/overview/introduction",
+          "title_sha256": "992a9bb1552d77ed15da02a00986980292a21d8f1893d37a3adc3f92137eb9dd",
+          "headings_sha256": "a446ec4a0a92fea4ba5803f96e154e0b394b12fabd06ac2f37145576afddd474"
+        },
+        {
+          "name": "Factory Droid",
+          "url": "https://docs.factory.com/",
+          "capture_pending": true
+        },
+        {
+          "name": "Devin Local",
+          "url": "https://docs.devin.ai/desktop/devin-local/overview",
+          "capture_pending": true
+        }
+      ]
+    },
+    {
+      "area": [
+        "Controlled workspaces",
+        "Управляемые рабочие места"
+      ],
+      "overlap": [
+        "DevPod uses a development container definition. Coder provides self-hosted workspaces for developers and agents.",
+        "DevPod использует описание контейнера разработки. Coder размещает рабочие среды разработчиков и агентов в инфраструктуре команды."
+      ],
+      "trial": [
+        "Verify namespaces and the network policy before the run. Keep real site decisions separate from local profile checks.",
+        "До запуска проверить пространства имён и сетевую политику. Разделить подтверждения площадок и проверки локальных профилей."
+      ],
+      "sources": [
+        {
+          "name": "DevPod",
+          "url": "https://devpod.sh/docs/what-is-devpod",
+          "title_sha256": "6c976779b32e4edc99dec4a8eea0f9327ac3cd617febf0c5b5342296bb4a7e2a",
+          "headings_sha256": "da307cf73fa4ece0a77676b9290ac81e1117d1b0ec0e5c82f92ca9c8a625f7f7"
+        },
+        {
+          "name": "Coder",
+          "url": "https://coder.com/docs",
+          "title_sha256": "0ad92f91992c2105b59cafb075b9f33957d58ec8db7a3dff4c5a8865ce6fc14e",
+          "headings_sha256": "3e8cde18823cb9e856fbfe3090b6f54baeb68a4d4b5f197019990572991e1771"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Internal platform",
+        "Внутренняя платформа"
+      ],
+      "overlap": [
+        "Port exposes a catalog, actions and approvals through its API.",
+        "Через API Port доступны каталог, действия и согласования."
+      ],
+      "trial": [
+        "Map one service ID to one release. Repeat the import and verify that it grants no new approval.",
+        "Связать идентификатор сервиса с выпуском. Повторить импорт и проверить, что новое согласование не появилось."
+      ],
+      "sources": [
+        {
+          "name": "Port",
+          "url": "https://docs.port.io/",
+          "title_sha256": "54cd660a4b47bf1d9ba81c4e539e14905ee8ae6c072bc89dd4bab9d4e7ad7d90",
+          "headings_sha256": null
+        }
+      ]
+    },
+    {
+      "area": [
+        "Developer environments",
+        "Среды разработки"
+      ],
+      "overlap": [
+        "Reproduce tools, configuration or builds.",
+        "Воспроизводят набор инструментов, настройки или сборку."
+      ],
+      "trial": [
+        "Keep the project lockfile. Compare a clean build with a resumed install.",
+        "Сохранить проектный файл версий. Сравнить чистую сборку с продолжением установки."
+      ],
+      "sources": [
+        {
+          "name": "Devbox",
+          "url": "https://www.jetify.com/docs/devbox",
+          "title_sha256": "b99d69c1908107242d839eb1e5938fad6e52632e8cb199d221cf5bf6a489b254",
+          "headings_sha256": "882d1872b6030ecc5e1a1f5ff8b596ea5909bbbae458a92b2a84f04cd4ac56c5"
+        },
+        {
+          "name": "Nix",
+          "url": "https://nixos.org/",
+          "title_sha256": "eaa17f5ab6ea53363948e442789a2fd9ce867d36e947f5fea26e0cd5291e93a4",
+          "headings_sha256": "411e21c6e88a20b257445d9c509e4017f31df57686be3acadc2653afaa22a2e7"
+        },
+        {
+          "name": "devenv",
+          "url": "https://devenv.sh/",
+          "title_sha256": "b51b36fbd5c3312f25b57142d83dcb801b3986e449d0c6a2c9d66cbb1e9180e8",
+          "headings_sha256": "0ca8f9bd531c7c9d96a62bebdc1af6cc5607507754213b18f943c222c28daabc"
+        },
+        {
+          "name": "mise",
+          "url": "https://mise.jdx.dev/",
+          "title_sha256": "3a14b1c82c081ee12e641c8e4d98239c44f17a5db5016d591b2c99879e8542fd",
+          "headings_sha256": "b1a1dbf2b6093c66d4586d4418fca92dcf047d8ccb390f1fd7d288707b39ebca"
+        },
+        {
+          "name": "chezmoi",
+          "url": "https://www.chezmoi.io/",
+          "title_sha256": "aa9ded773b44891a4443fea9473a1d100a681cdca2327d59ab053925634c468e",
+          "headings_sha256": "a1b5671c0ae4f8c17193880eaafd1579578b26196394c187bd0183b05c97aeb0"
+        },
+        {
+          "name": "Bazel",
+          "url": "https://bazel.build/",
+          "title_sha256": "dd20641bdb66aff7fcd6658f5f5f6a3918d62203b7dc1fd704c458136ca0b804",
+          "headings_sha256": "3fb3025025eb1f624f581c968187bcf31dad3ce3dcb6d531ec68dbbd13cf0f28"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Remote workspaces",
+        "Удалённые рабочие места"
+      ],
+      "overlap": [
+        "Provision a development environment.",
+        "Предоставляют окружение разработчику."
+      ],
+      "trial": [
+        "Run the same task in the existing workspace. Confirm namespace support first.",
+        "Запустить ту же задачу на имеющемся рабочем месте. Сначала проверить поддержку пространств имён."
+      ],
+      "sources": [
+        {
+          "name": "Dev Containers",
+          "url": "https://containers.dev/",
+          "title_sha256": "8a88d7c1e271cf18c76130a0b6662e370f8ac6ddf29d3dfe6193356ab9fb6124",
+          "headings_sha256": "8ce50921aa404e347562382ad21fe8e5151535790d4ebf7802b6cd04b7b09b5b"
+        },
+        {
+          "name": "Codespaces",
+          "url": "https://docs.github.com/en/codespaces/about-codespaces/what-are-codespaces",
+          "title_sha256": "adc2d4b7b08c42dcace06f7d252e604b06ac00fe1c635e6641b1f0bd1eb02510",
+          "headings_sha256": "dffcfc5189daac65bc849f5ecefe62873a0b59f100ba47a65c2e8d7089dbe7d3"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Local coding agents",
+        "Агенты разработки"
+      ],
+      "overlap": [
+        "Take a code task through a CLI or extensible runtime.",
+        "Получают задачу через терминал или расширяемую среду."
+      ],
+      "trial": [
+        "Test one harness at a time. Preserve checks, prompt and cost limits.",
+        "Сравнить по одному исполнителю за раз. Зафиксировать проверки, запрос и лимиты."
+      ],
+      "sources": [
+        {
+          "name": "OpenCode",
+          "url": "https://opencode.ai/docs/",
+          "title_sha256": "763677cc68b2be64f2e7932c32e193ffe0fefab000acb5282e6b589620861efd",
+          "headings_sha256": "4eb0ffc6b86fdaa113e9248ba022a09a08eebaa15d32f46c00bcab66c5e6126e"
+        },
+        {
+          "name": "DeepSeek Harness",
+          "url": "https://github.com/deepseek-ai/DeepSeek-Harness",
+          "title_sha256": "a33835740feb9d6cd3d62162ea771366dbe20180a6f6f663f0ca52091a5e994c",
+          "headings_sha256": "b67ad20035e47c50ae976d7dc4f578d15394cea6e91b16f4b909e73ce03dc18e"
+        },
+        {
+          "name": "Claude Code",
+          "url": "https://code.claude.com/docs/en/overview",
+          "title_sha256": "30da6760be828dbae7f56610b65cfd992e43b9174456073b479ce5ac48b88bee",
+          "headings_sha256": "085b02b2d23f8bab3be992f3b4ba07c26a71f28da784977f3eaea1e2942ed231"
+        },
+        {
+          "name": "Codex",
+          "url": "https://github.com/openai/codex",
+          "title_sha256": "4fd4ce571a13c20d7ce7b8fbf9c46f6ef5ce0cc86ced96cab1bab398eafee6fc",
+          "headings_sha256": "926c7364781c7e182c07e28b3c6e5df717e709d6ade7b30363114f3f6bff7c15"
+        },
+        {
+          "name": "Gemini CLI",
+          "url": "https://geminicli.com/docs/",
+          "title_sha256": "6192954fe7cb6d2e6d8380407f9036656976fdd8ddeb3931444528d95dcf6f26",
+          "headings_sha256": "c70b73eb72068077dbb4d0ab4d6f3a64d98d286daf3d30ec24cda8983e3996f7"
+        },
+        {
+          "name": "Aider",
+          "url": "https://aider.chat/docs/",
+          "title_sha256": "754af7a519230638b250cfeca49f613446a4b1de800d0f21fe8f219bd72d46be",
+          "headings_sha256": "dc8773b916037befe3b06d46d8fa44c93c2ca0a92f4e23c2c5aad2c28c10ff92"
+        },
+        {
+          "name": "Goose",
+          "url": "https://github.com/aaif-goose/goose",
+          "title_sha256": "3dd4e1196fe518ae15b4e6fce1ecf7640596a174ed452385aa6b517559c79572",
+          "headings_sha256": "41f6c4086eed253e51697e3591cc9b9193aeae8b26879cc997685912edc53602"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Editor assistants",
+        "Помощники в редакторе"
+      ],
+      "overlap": [
+        "Help edit or inspect code. Check the supported client and lifecycle before adoption.",
+        "Помогают читать и менять код. До внедрения проверить клиент и статус поддержки."
+      ],
+      "trial": [
+        "Let developers review the diff in their IDE. Measure rework and escaped defects.",
+        "Оставить просмотр изменений в привычной IDE. Считать переделки и пропущенные дефекты."
+      ],
+      "sources": [
+        {
+          "name": "Cursor",
+          "url": "https://github.com/cursor/cursor",
+          "title_sha256": "58479230cdc4d2a4e73d6aa07ee5fc055fb6d2ecf70a98639363e61204f17d10",
+          "headings_sha256": "9a9d4c9d5f3faf1f0448ff66ac8e2ef6a388799dbb584dac1f935505dafcbb36"
+        },
+        {
+          "name": "Zed",
+          "url": "https://zed.dev/docs/ai/overview",
+          "title_sha256": "d0da3ce7de89586ecc1b4afa253b3978d1bed686ac715a1674a1599a25755625",
+          "headings_sha256": "7fcc11ee328eff10038ffc095146de6ae6875efcc01ecd409eaab6e9a0dc1d00"
+        },
+        {
+          "name": "Continue",
+          "url": "https://docs.continue.dev/",
+          "title_sha256": "0361e45f76b967fe0da2268cabe8bcf147dbf9b4834cfbc07158992a0705fd41",
+          "headings_sha256": "4e4847382495c093b6b526bf714de54e73132d6e66210c6d635b1d9a7ca9a3ab"
+        },
+        {
+          "name": "Cline",
+          "url": "https://github.com/cline/cline",
+          "title_sha256": "5f7548a58d877177e63755014ae8777cf1a96604215ccb445bba00dc0b5f8adc",
+          "headings_sha256": "b27c733ab69b1bdf40f14bdfa618312cffc35d18bba2e5210134bc6f8ad8af52"
+        },
+        {
+          "name": "Tabby",
+          "url": "https://github.com/TabbyML/tabby",
+          "title_sha256": "59a8d1ad16113f9b62d03522b68f73ad4379cac0ff55203f8940677a37a4ed32",
+          "headings_sha256": "4f88e5fa3ff103f4f3ca46437b054dd6f5179e567d61f9c71faccb5aae918c5b"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Issue to change",
+        "От задачи к изменению"
+      ],
+      "overlap": [
+        "Overlap with delegation, code changes or review.",
+        "Пересекаются с делегированием, подготовкой или проверкой изменений."
+      ],
+      "trial": [
+        "Compare issue intake, approval boundaries and traceability to a deployed version.",
+        "Сопоставить импорт задачи, границы согласования и прослеживаемость до запущенной версии."
+      ],
+      "sources": [
+        {
+          "name": "GitHub Copilot",
+          "url": "https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github",
+          "title_sha256": "02fee94d644a9e2df44d3695bf68a1b7f5512d6c53e5789ffe3b44b5185c463b",
+          "headings_sha256": "2b4941c302da60ab96a4ab40066437517e0e484b5c86c1ec3c3884f3fc79ce08"
+        },
+        {
+          "name": "GitLab Duo",
+          "url": "https://docs.gitlab.com/user/duo_agent_platform/",
+          "title_sha256": "9227084a64d19ec102e3e4559dc60b0198963a46f7eefc022cfccda50de2da81",
+          "headings_sha256": "11acf87656b89541ef74727bb7050a8c5a08df19b82c6344ee71e800906c985a"
+        },
+        {
+          "name": "Devin",
+          "url": "https://docs.devin.ai/get-started/devin-intro",
+          "title_sha256": "9c3bc451108a9314a04f299c0bb613fd6059520a3b3dbd77a80126b36d8452b9",
+          "headings_sha256": "a8a461ebc4fdf8f4eed4f41bde70e1e56beb632f6830aa468cb728957cdea015"
+        },
+        {
+          "name": "SWE agent",
+          "url": "https://github.com/SWE-agent/SWE-agent",
+          "title_sha256": "888fde12b6f61bababf6845da54f56ffbbebeb2c6ac2ec0e088a76c04238a4fc",
+          "headings_sha256": "3ef022844ef405d67351b07f8491111382fff87fb70acaed2a23cea50160b719"
+        },
+        {
+          "name": "Kilo",
+          "url": "https://github.com/Kilo-Org/kilocode",
+          "title_sha256": "ea93e1ad842c236c1ea8ef9abe207b4817baeebd99dd003a5c7ccd13d50397c9",
+          "headings_sha256": "e76fdd921cbee15c5263be440e82aa5be93f776b2829eae1e2a4e4eb299d2230"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Specifications",
+        "Спецификации"
+      ],
+      "overlap": [
+        "Structure requirements or instructions.",
+        "Структурируют требования или инструкции."
+      ],
+      "trial": [
+        "Turn a requirement into an executable criterion and test a failing example.",
+        "Связать требование с исполняемой проверкой и воспроизвести отрицательный пример."
+      ],
+      "sources": [
+        {
+          "name": "Spec Kit",
+          "url": "https://github.com/github/spec-kit",
+          "title_sha256": "8fa92a328909e9ba44a69debf0f356837956d6a56d88f4ef764e7c5521460154",
+          "headings_sha256": "d654492133822889738f2ff25fe9d3c8b054cbe6629167a2b1c0d359c4638d4f"
+        },
+        {
+          "name": "OpenSpec",
+          "url": "https://github.com/Fission-AI/OpenSpec",
+          "title_sha256": "f0a7f18c2528f172b07a920687f00334aed4586610a2ea6496ef332f6f0f403b",
+          "headings_sha256": "b0df658844192e7453b9b68365a1194455a9a6cf64ca4e49a2986e8fbb946f21"
+        },
+        {
+          "name": "AGENTS.md",
+          "url": "https://agents.md/",
+          "title_sha256": "a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9",
+          "headings_sha256": "023841e9cfcc7ca7923890e1a406cf7bc330e44793ad9c8b0bc76e40b5fe8cf5"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Agent infrastructure",
+        "Инфраструктура агентов"
+      ],
+      "overlap": [
+        "Compose agent workflows or expose tools.",
+        "Организуют взаимодействие агентов или предоставляют инструменты."
+      ],
+      "trial": [
+        "Exercise a read-only adapter. Reject unsupported capabilities.",
+        "Проверить адаптер чтения и отказ при неподдерживаемой операции."
+      ],
+      "sources": [
+        {
+          "name": "LangGraph",
+          "url": "https://github.com/langchain-ai/langgraph",
+          "title_sha256": "52f611bac21373903401b28596447c49eb22bff97b5fc17e961d8f3bd7b93c1a",
+          "headings_sha256": "615f00f37333d96245f8874abe329411e46960f3653b0b4b8214feb698d8ba3c"
+        },
+        {
+          "name": "CrewAI",
+          "url": "https://github.com/crewAIInc/crewAI",
+          "title_sha256": "5a241bef10545d1be159266e9ad1d7812ab2116f1ec3d1b7b3315d6bc07c665a",
+          "headings_sha256": "8985a8d27dc586ff62395756a658eb2b488f904cb9211dfbfee4bddae1a27e18"
+        },
+        {
+          "name": "MCP",
+          "url": "https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro",
+          "title_sha256": "4de85f48a9b56999adb4efa96dac0878d617d2aca071a8875dbc546651857a63",
+          "headings_sha256": "bf351fd5f1f909a54db22aa7305a3054273fe57d1510f90665c3a17beae4e75c"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Platform and work intake",
+        "Платформа и учёт работы"
+      ],
+      "overlap": [
+        "Catalog software or organize team work.",
+        "Ведут каталог ПО или организуют работу команды."
+      ],
+      "trial": [
+        "Keep the upstream ID. Import proposals twice and check for duplicates.",
+        "Сохранить исходный идентификатор. Дважды импортировать предложения и проверить дубликаты."
+      ],
+      "sources": [
+        {
+          "name": "Backstage",
+          "url": "https://backstage.io/docs/overview/what-is-backstage/",
+          "title_sha256": "0c5a06ca6ead01a78aa0e503656dcd853f0202fef9b2f50e0c9b488d117c54e0",
+          "headings_sha256": "318153f1a3af72088d3a756ba8e865c4524a7b6809af9638e2d34451aab03fd2"
+        },
+        {
+          "name": "Jira",
+          "url": "https://www.atlassian.com/software/jira",
+          "title_sha256": "e073d8a235d2dc1bb04fc7f3fb2065b9aab69fc1ff3c128d7a50f48364f4221e",
+          "headings_sha256": "329996b5034afd472e56eacb6d220fbf3a9c1bf8b6869c2fb46d15fa973e6d6c"
+        },
+        {
+          "name": "Linear",
+          "url": "https://linear.app/docs",
+          "title_sha256": "19360ab014136b076cdc1d0c8bf0d9aaf79df8559d81b6c39b1b018ced00ec19",
+          "headings_sha256": "077377448e878983871043b2d8cdc3d6e9846090004e94855bd0d68a9a37a3d8"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Delivery and quality",
+        "Поставка и качество"
+      ],
+      "overlap": [
+        "Build, deploy, inspect or update software.",
+        "Собирают, развёртывают, анализируют или обновляют ПО."
+      ],
+      "trial": [
+        "Reuse existing checks and release identifiers. Inject a failure before trusting the verdict.",
+        "Использовать существующие проверки и идентификаторы выпусков. Испытать отказ до принятия результата."
+      ],
+      "sources": [
+        {
+          "name": "Jenkins",
+          "url": "https://www.jenkins.io/doc/",
+          "title_sha256": "7fc58a92dbaa57a3b275276f9bdee101e1eb5e0169d341c455e6672b0f85cf66",
+          "headings_sha256": "2cf92e803d8e0379846b76afd2eeff399c594b108ab3231350732fd028413061"
+        },
+        {
+          "name": "Argo CD",
+          "url": "https://argo-cd.readthedocs.io/en/stable/",
+          "title_sha256": "f9c365bc2a5d23e70f3a978ec21b90f8865d137b3055ed15fa6f8540c0bff85b",
+          "headings_sha256": "d1ce35bc7be9255325c58489724519c8a9ed73278e20eb5bbe38edd66aeabf7f"
+        },
+        {
+          "name": "SonarQube",
+          "url": "https://docs.sonarsource.com/sonarqube-server",
+          "title_sha256": "75597d46161d1edf36f3ccbc741ce5bca96efe5c57d5eec6a2d8c2ef880df1e6",
+          "headings_sha256": "fcc4409d0f145d75316ba73a4836c9245d7a85e786c27519f608ed1a96ea3514"
+        },
+        {
+          "name": "Codacy",
+          "url": "https://docs.codacy.com/",
+          "title_sha256": "641ff3496f246c07804aa9b34bd57df9f4a35276aec7ccc8dfe5470001f24088",
+          "headings_sha256": "b102ae04b7cacfa0196cdc231230177eafecf1d3c7a00e2b2104bc69ca803ec1"
+        },
+        {
+          "name": "Snyk",
+          "url": "https://docs.snyk.io/",
+          "title_sha256": "d047903f07e5ef5213c2a322db36a19fb1d8c16c81944c35e3240a011f39280d",
+          "headings_sha256": "5dcb1e68fba95165314327563e03d9179b3c9f3a3b51b2f936b4ee81be780136"
+        },
+        {
+          "name": "Renovate",
+          "url": "https://docs.renovatebot.com/",
+          "title_sha256": "bac5d5ddedb11ebab4cbd158d06f870030d82a57f554789d976c2b6671c823f3",
+          "headings_sha256": "0902011aa619e363b973e233bfd044ef678da259ff817e4a78babeb73cf7984f"
+        },
+        {
+          "name": "OpenRewrite",
+          "url": "https://docs.openrewrite.org/",
+          "title_sha256": "3788d855b955c6b4f331d4a6fe52c11b3f826e795724b96d00dd25e59bbebbe5",
+          "headings_sha256": "3447a7dad4e25b535385bab8c84c8ebe8a957b2460f09b0a96d5472b8fe8b57b"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Observation and outcomes",
+        "Наблюдение и результаты"
+      ],
+      "overlap": [
+        "Define telemetry or measure delivery performance.",
+        "Определяют телеметрию или измеряют результаты поставки."
+      ],
+      "trial": [
+        "Join incidents with releases. Review lead time together with cost and stability.",
+        "Связать инциденты с выпусками. Сравнить срок поставки, расходы и стабильность."
+      ],
+      "sources": [
+        {
+          "name": "OpenTelemetry",
+          "url": "https://opentelemetry.io/docs/",
+          "title_sha256": "b3b79475cd5ab3dcf0afe2b29ee36af4cbb832a8862561ae8bd2ba1693bcf2bb",
+          "headings_sha256": "092c8ffea7388c4dc9361f4b1f965db1a89ff12123bb841981422356d16d9a29"
+        },
+        {
+          "name": "DORA",
+          "url": "https://dora.dev/guides/dora-metrics/",
+          "title_sha256": "a014c44482933911a3ef0863545b2c0b9034ae6ed9253a93b3b10cb7b607ca69",
+          "headings_sha256": "f40bbb842f09394a7ec91780051d2b7f56865706a8d94ed3854bb0b7cd53a11f"
+        },
+        {
+          "name": "Harness SEI",
+          "url": "https://developer.harness.io/engineering-insights-classic",
+          "title_sha256": "b9cb3601c6e122403147058ebf3710743c30bad1e7342c59ea5eaea567ef65d7",
+          "headings_sha256": "721b6666927314a4090b0e7542d34f27cb753245a0e522642b71e2e5ce062bd7"
+        }
+      ]
+    },
+    {
+      "area": [
+        "IDE transition",
+        "Переход между IDE-инструментами"
+      ],
+      "overlap": [
+        "AWS announced 30 April 2027 as the support end date for Amazon Q Developer IDE plugins. Kiro documents specifications.",
+        "AWS объявила о завершении поддержки плагинов Amazon Q Developer для IDE 30 апреля 2027 года. Kiro описывает работу со спецификациями."
+      ],
+      "trial": [
+        "Export a requirement and replay its acceptance test before migrating an IDE profile.",
+        "Перед переходом на новый профиль IDE выгрузить требование и повторить его приёмочную проверку."
+      ],
+      "sources": [
+        {
+          "name": "Amazon Q Developer",
+          "url": "https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/what-is.html",
+          "title_sha256": "2766fc2b3bc92c0e171978e3214674dc3bd2a70b511d9a8b99fd2edbd4ca040d",
+          "headings_sha256": "be9fb785f82c94694028c450c1ae6e4795d6c20e5e96e0468a4c915deb93d3ea"
+        },
+        {
+          "name": "Kiro",
+          "url": "https://kiro.dev/docs/specs/",
+          "title_sha256": "3c4fb31bef75dd8251389923e0c6bf4f4b5eefdf30caba25c8e6b35606eda50a",
+          "headings_sha256": "b4057220a623a876f3ebffef02690ade209f1fb060d6762609029b535b5d7489"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Historical clients",
+        "Исторические клиенты"
+      ],
+      "overlap": [
+        "The Roo Code repository is archived. Devin Desktop lists Cascade as legacy and documents Devin Local for new conversations.",
+        "Репозиторий Roo Code архивирован. Devin Desktop относит Cascade к прежним клиентам и описывает Devin Local для новых диалогов."
+      ],
+      "trial": [
+        "Use an existing permitted export to check whether decisions survive a client change. Exclude these clients from new installations.",
+        "На разрешённом экспорте проверить перенос решений между клиентами. Исключить эти клиенты из новой установки."
+      ],
+      "sources": [
+        {
+          "name": "Roo Code",
+          "url": "https://github.com/RooCodeInc/Roo-Code",
+          "title_sha256": "88bbfcf72d4bd455bcb3dbc92520377044a00748d82f6a58a9cccf69fc4a17cb",
+          "headings_sha256": "083c95fd9ca2f3939986e70b12a7a85c1cb340cee71b83579ef0526897ffe434"
+        },
+        {
+          "name": "Cascade (legacy)",
+          "url": "https://docs.devin.ai/desktop/cascade",
+          "title_sha256": "6e1a26b2e53dd2b5dce06b7df14391eafb4abe3f25564ea83fbc27a99fe98d3d",
+          "headings_sha256": "f026056c11d28d0c1882e056754d47dba6d9a21417cae289120b9ebe623b7279"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Agent framework migration",
+        "Перенос между фреймворками агентов"
+      ],
+      "overlap": [
+        "Microsoft marks AutoGen as archived and points new projects to Microsoft Agent Framework.",
+        "Microsoft пометила AutoGen как архивный проект и рекомендует Microsoft Agent Framework для новых проектов."
+      ],
+      "trial": [
+        "Replay one handoff and one denied action. Compare the policy, input limits and recorded result before and after migration.",
+        "Повторить передачу задачи и запрещённое действие. Сопоставить права, лимиты ввода и запись результата до и после миграции."
+      ],
+      "sources": [
+        {
+          "name": "AutoGen",
+          "url": "https://github.com/microsoft/autogen",
+          "title_sha256": "076e97ff39d9e1b24d14f3e9ca681b544f2489c5a6e6b857be032376e481ae03",
+          "headings_sha256": "e90a86088c26da368207c52f2583d108f7f803f3815c7f294bed3d7741eab77a"
+        },
+        {
+          "name": "Microsoft Agent Framework",
+          "url": "https://github.com/microsoft/agent-framework",
+          "capture_pending": true
+        }
+      ]
+    }
+  ],
+  "pending": []
+}

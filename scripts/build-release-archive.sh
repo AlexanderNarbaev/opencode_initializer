@@ -44,73 +44,15 @@ trap cleanup EXIT
 ARCHIVE_DIR="opencode_initializer-${VERSION}"
 mkdir -p "$STAGE/${ARCHIVE_DIR}"
 
-# The paths of the release.
-#
-# The installer and the modules are the program. The registries of the
-# tools and of the plugins are the data that the program reads. The
-# documentation is what a person reads before they run it.
-RELEASE_PATHS=(
-  setup.sh
-  dev.sh
-  src/
-  scripts/
-  migrations/
-  docs/
-  tests/
-  deploy/
-  opencode.json
-  package.json
-  package-lock.json
-  pyproject.toml
-  apm.yml
-  requirements.txt
-  mkdocs.yml
-  README.md
-  README.ru.md
-  CHANGELOG.md
-  LICENSE
-  CITATION.cff
-  .version
-  .editorconfig
-  .gitattributes
-  .gitignore
-  AGENTS.md
-)
-
-missing=0
-for path in "${RELEASE_PATHS[@]}"; do
-  if [ ! -e "$path" ]; then
-    continue
-  fi
-  # The caches and the secrets never go into a release.
-  case "$path" in
-    src/*|scripts/*|tests/*|docs/*|migrations/*|deploy/*)
-      # The files of the program are copied, and the files that are
-      # private are not.
-      if [ -d "$path" ]; then
-        (cd "$SCRIPT_DIR" && tar \
-          --exclude='__pycache__' \
-          --exclude='*.pyc' \
-          --exclude='node_modules' \
-          --exclude='.venv' \
-          --exclude='.env' \
-          --exclude='*.key' \
-          --exclude='*.pem' \
-          --exclude='secrets.env' \
-          --exclude='.git' \
-          --exclude='dist' \
-          --exclude='opencode-cockpit' \
-          -cf - "$path" \
-        ) | tar -xf - -C "$STAGE/${ARCHIVE_DIR}"
-      else
-        cp "$path" "$STAGE/${ARCHIVE_DIR}/$path"
-      fi
-      ;;
-    *)
-      cp "$path" "$STAGE/${ARCHIVE_DIR}/$path"
-      ;;
-  esac
+# Materialize tracked files only. git archive would omit the tests, guides
+# and migrations marked export-ignore. External submodule trees stay external.
+git ls-files -z --cached -- . ':!upstream' | git checkout-index -z --stdin --prefix="$STAGE/$ARCHIVE_DIR/"
+git ls-files --stage | awk '$1 == "160000"' > "$STAGE/$ARCHIVE_DIR/SUBMODULES.txt"
+for required in core/go.mod operator/go.mod tests/ci/verify_aipdlc.py knowledge/execution-proof.json \
+                docs/guides/corporate-pilot.ru.md scripts/aipdlc-bundle.py; do
+  test -f "$STAGE/$ARCHIVE_DIR/$required" || { echo "Missing $required" >&2; exit 1; }
 done
+(cd "$STAGE/$ARCHIVE_DIR" && bash scripts/check-aipdlc-evidence.sh)
 
 # The archive is worthless without the installer.
 if [ ! -f "$STAGE/${ARCHIVE_DIR}/setup.sh" ]; then
@@ -125,7 +67,7 @@ fi
 )
 
 rm -f "$ARCHIVE"
-tar -czf "$ARCHIVE" \
+tar --sort=name --mtime="@$(git log -1 --format=%ct)" -czf "$ARCHIVE" \
   --owner=0 --group=0 --numeric-owner \
   -C "$STAGE" "${ARCHIVE_DIR}"
 

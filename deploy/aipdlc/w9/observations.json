@@ -1,0 +1,425 @@
+{
+  "date": "2026-12-28",
+  "observations": [
+    {
+      "name": "AI-Disrupt PDLC",
+      "url": "https://gitverse.ru/features/aipdlc/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Intent Engineering",
+      "url": "https://agentic-ops.ru/en",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "AWS AI-DLC",
+      "url": "https://github.com/awslabs/aidlc-workflows",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "GigaCode Desktop",
+      "url": "https://gitverse.ru/features/gigacode/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Sourcecraft Code Assistant",
+      "url": "https://sourcecraft.dev/portal/code-assistant/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Qoder",
+      "url": "https://docs.qoder.com/qoder/overview",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "JetBrains Junie",
+      "url": "https://junie.jetbrains.com/docs/junie-cli-jetbrains-ide-integration.html",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "OpenHands",
+      "url": "https://docs.openhands.dev/overview/introduction",
+      "status": "unchanged",
+      "title_sha256": "992a9bb1552d77ed15da02a00986980292a21d8f1893d37a3adc3f92137eb9dd",
+      "headings_sha256": "a446ec4a0a92fea4ba5803f96e154e0b394b12fabd06ac2f37145576afddd474"
+    },
+    {
+      "name": "Factory Droid",
+      "url": "https://docs.factory.com/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Devin Local",
+      "url": "https://docs.devin.ai/desktop/devin-local/overview",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "DevPod",
+      "url": "https://devpod.sh/docs/what-is-devpod",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Coder",
+      "url": "https://coder.com/docs",
+      "status": "unchanged",
+      "title_sha256": "0ad92f91992c2105b59cafb075b9f33957d58ec8db7a3dff4c5a8865ce6fc14e",
+      "headings_sha256": "3e8cde18823cb9e856fbfe3090b6f54baeb68a4d4b5f197019990572991e1771"
+    },
+    {
+      "name": "Port",
+      "url": "https://docs.port.io/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Devbox",
+      "url": "https://www.jetify.com/docs/devbox",
+      "status": "unchanged",
+      "title_sha256": "b99d69c1908107242d839eb1e5938fad6e52632e8cb199d221cf5bf6a489b254",
+      "headings_sha256": "882d1872b6030ecc5e1a1f5ff8b596ea5909bbbae458a92b2a84f04cd4ac56c5"
+    },
+    {
+      "name": "Nix",
+      "url": "https://nixos.org/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "devenv",
+      "url": "https://devenv.sh/",
+      "status": "unchanged",
+      "title_sha256": "b51b36fbd5c3312f25b57142d83dcb801b3986e449d0c6a2c9d66cbb1e9180e8",
+      "headings_sha256": "0ca8f9bd531c7c9d96a62bebdc1af6cc5607507754213b18f943c222c28daabc"
+    },
+    {
+      "name": "mise",
+      "url": "https://mise.jdx.dev/",
+      "status": "unchanged",
+      "title_sha256": "3a14b1c82c081ee12e641c8e4d98239c44f17a5db5016d591b2c99879e8542fd",
+      "headings_sha256": "b1a1dbf2b6093c66d4586d4418fca92dcf047d8ccb390f1fd7d288707b39ebca"
+    },
+    {
+      "name": "chezmoi",
+      "url": "https://www.chezmoi.io/",
+      "status": "unchanged",
+      "title_sha256": "aa9ded773b44891a4443fea9473a1d100a681cdca2327d59ab053925634c468e",
+      "headings_sha256": "a1b5671c0ae4f8c17193880eaafd1579578b26196394c187bd0183b05c97aeb0"
+    },
+    {
+      "name": "Bazel",
+      "url": "https://bazel.build/",
+      "status": "unchanged",
+      "title_sha256": "dd20641bdb66aff7fcd6658f5f5f6a3918d62203b7dc1fd704c458136ca0b804",
+      "headings_sha256": "3fb3025025eb1f624f581c968187bcf31dad3ce3dcb6d531ec68dbbd13cf0f28"
+    },
+    {
+      "name": "Dev Containers",
+      "url": "https://containers.dev/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Codespaces",
+      "url": "https://docs.github.com/en/codespaces/about-codespaces/what-are-codespaces",
+      "status": "unchanged",
+      "title_sha256": "adc2d4b7b08c42dcace06f7d252e604b06ac00fe1c635e6641b1f0bd1eb02510",
+      "headings_sha256": "dffcfc5189daac65bc849f5ecefe62873a0b59f100ba47a65c2e8d7089dbe7d3"
+    },
+    {
+      "name": "OpenCode",
+      "url": "https://opencode.ai/docs/",
+      "status": "unchanged",
+      "title_sha256": "763677cc68b2be64f2e7932c32e193ffe0fefab000acb5282e6b589620861efd",
+      "headings_sha256": "4eb0ffc6b86fdaa113e9248ba022a09a08eebaa15d32f46c00bcab66c5e6126e"
+    },
+    {
+      "name": "DeepSeek Harness",
+      "url": "https://github.com/deepseek-ai/DeepSeek-Harness",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Claude Code",
+      "url": "https://code.claude.com/docs/en/overview",
+      "status": "unchanged",
+      "title_sha256": "30da6760be828dbae7f56610b65cfd992e43b9174456073b479ce5ac48b88bee",
+      "headings_sha256": "085b02b2d23f8bab3be992f3b4ba07c26a71f28da784977f3eaea1e2942ed231"
+    },
+    {
+      "name": "Codex",
+      "url": "https://github.com/openai/codex",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Gemini CLI",
+      "url": "https://geminicli.com/docs/",
+      "status": "unchanged",
+      "title_sha256": "6192954fe7cb6d2e6d8380407f9036656976fdd8ddeb3931444528d95dcf6f26",
+      "headings_sha256": "c70b73eb72068077dbb4d0ab4d6f3a64d98d286daf3d30ec24cda8983e3996f7"
+    },
+    {
+      "name": "Aider",
+      "url": "https://aider.chat/docs/",
+      "status": "unchanged",
+      "title_sha256": "754af7a519230638b250cfeca49f613446a4b1de800d0f21fe8f219bd72d46be",
+      "headings_sha256": "dc8773b916037befe3b06d46d8fa44c93c2ca0a92f4e23c2c5aad2c28c10ff92"
+    },
+    {
+      "name": "Goose",
+      "url": "https://github.com/aaif-goose/goose",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Cursor",
+      "url": "https://github.com/cursor/cursor",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Zed",
+      "url": "https://zed.dev/docs/ai/overview",
+      "status": "unchanged",
+      "title_sha256": "d0da3ce7de89586ecc1b4afa253b3978d1bed686ac715a1674a1599a25755625",
+      "headings_sha256": "7fcc11ee328eff10038ffc095146de6ae6875efcc01ecd409eaab6e9a0dc1d00"
+    },
+    {
+      "name": "Continue",
+      "url": "https://docs.continue.dev/",
+      "status": "unchanged",
+      "title_sha256": "0361e45f76b967fe0da2268cabe8bcf147dbf9b4834cfbc07158992a0705fd41",
+      "headings_sha256": "4e4847382495c093b6b526bf714de54e73132d6e66210c6d635b1d9a7ca9a3ab"
+    },
+    {
+      "name": "Cline",
+      "url": "https://github.com/cline/cline",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Tabby",
+      "url": "https://github.com/TabbyML/tabby",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "GitHub Copilot",
+      "url": "https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github",
+      "status": "unchanged",
+      "title_sha256": "02fee94d644a9e2df44d3695bf68a1b7f5512d6c53e5789ffe3b44b5185c463b",
+      "headings_sha256": "2b4941c302da60ab96a4ab40066437517e0e484b5c86c1ec3c3884f3fc79ce08"
+    },
+    {
+      "name": "GitLab Duo",
+      "url": "https://docs.gitlab.com/user/duo_agent_platform/",
+      "status": "unchanged",
+      "title_sha256": "9227084a64d19ec102e3e4559dc60b0198963a46f7eefc022cfccda50de2da81",
+      "headings_sha256": "11acf87656b89541ef74727bb7050a8c5a08df19b82c6344ee71e800906c985a"
+    },
+    {
+      "name": "Devin",
+      "url": "https://docs.devin.ai/get-started/devin-intro",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "SWE agent",
+      "url": "https://github.com/SWE-agent/SWE-agent",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Kilo",
+      "url": "https://github.com/Kilo-Org/kilocode",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Spec Kit",
+      "url": "https://github.com/github/spec-kit",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "OpenSpec",
+      "url": "https://github.com/Fission-AI/OpenSpec",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "AGENTS.md",
+      "url": "https://agents.md/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "LangGraph",
+      "url": "https://github.com/langchain-ai/langgraph",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "CrewAI",
+      "url": "https://github.com/crewAIInc/crewAI",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "MCP",
+      "url": "https://modelcontextprotocol.io/docs/2026-07-28/getting-started/intro",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Backstage",
+      "url": "https://backstage.io/docs/overview/what-is-backstage/",
+      "status": "unchanged",
+      "title_sha256": "0c5a06ca6ead01a78aa0e503656dcd853f0202fef9b2f50e0c9b488d117c54e0",
+      "headings_sha256": "318153f1a3af72088d3a756ba8e865c4524a7b6809af9638e2d34451aab03fd2"
+    },
+    {
+      "name": "Jira",
+      "url": "https://www.atlassian.com/software/jira",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Linear",
+      "url": "https://linear.app/docs",
+      "status": "unchanged",
+      "title_sha256": "19360ab014136b076cdc1d0c8bf0d9aaf79df8559d81b6c39b1b018ced00ec19",
+      "headings_sha256": "077377448e878983871043b2d8cdc3d6e9846090004e94855bd0d68a9a37a3d8"
+    },
+    {
+      "name": "Jenkins",
+      "url": "https://www.jenkins.io/doc/",
+      "status": "unchanged",
+      "title_sha256": "7fc58a92dbaa57a3b275276f9bdee101e1eb5e0169d341c455e6672b0f85cf66",
+      "headings_sha256": "2cf92e803d8e0379846b76afd2eeff399c594b108ab3231350732fd028413061"
+    },
+    {
+      "name": "Argo CD",
+      "url": "https://argo-cd.readthedocs.io/en/stable/",
+      "status": "unchanged",
+      "title_sha256": "f9c365bc2a5d23e70f3a978ec21b90f8865d137b3055ed15fa6f8540c0bff85b",
+      "headings_sha256": "d1ce35bc7be9255325c58489724519c8a9ed73278e20eb5bbe38edd66aeabf7f"
+    },
+    {
+      "name": "SonarQube",
+      "url": "https://docs.sonarsource.com/sonarqube-server",
+      "status": "unchanged",
+      "title_sha256": "75597d46161d1edf36f3ccbc741ce5bca96efe5c57d5eec6a2d8c2ef880df1e6",
+      "headings_sha256": "fcc4409d0f145d75316ba73a4836c9245d7a85e786c27519f608ed1a96ea3514"
+    },
+    {
+      "name": "Codacy",
+      "url": "https://docs.codacy.com/",
+      "status": "unchanged",
+      "title_sha256": "641ff3496f246c07804aa9b34bd57df9f4a35276aec7ccc8dfe5470001f24088",
+      "headings_sha256": "b102ae04b7cacfa0196cdc231230177eafecf1d3c7a00e2b2104bc69ca803ec1"
+    },
+    {
+      "name": "Snyk",
+      "url": "https://docs.snyk.io/",
+      "status": "unchanged",
+      "title_sha256": "d047903f07e5ef5213c2a322db36a19fb1d8c16c81944c35e3240a011f39280d",
+      "headings_sha256": "5dcb1e68fba95165314327563e03d9179b3c9f3a3b51b2f936b4ee81be780136"
+    },
+    {
+      "name": "Renovate",
+      "url": "https://docs.renovatebot.com/",
+      "status": "unchanged",
+      "title_sha256": "bac5d5ddedb11ebab4cbd158d06f870030d82a57f554789d976c2b6671c823f3",
+      "headings_sha256": "0902011aa619e363b973e233bfd044ef678da259ff817e4a78babeb73cf7984f"
+    },
+    {
+      "name": "OpenRewrite",
+      "url": "https://docs.openrewrite.org/",
+      "status": "unchanged",
+      "title_sha256": "3788d855b955c6b4f331d4a6fe52c11b3f826e795724b96d00dd25e59bbebbe5",
+      "headings_sha256": "3447a7dad4e25b535385bab8c84c8ebe8a957b2460f09b0a96d5472b8fe8b57b"
+    },
+    {
+      "name": "OpenTelemetry",
+      "url": "https://opentelemetry.io/docs/",
+      "status": "unchanged",
+      "title_sha256": "b3b79475cd5ab3dcf0afe2b29ee36af4cbb832a8862561ae8bd2ba1693bcf2bb",
+      "headings_sha256": "092c8ffea7388c4dc9361f4b1f965db1a89ff12123bb841981422356d16d9a29"
+    },
+    {
+      "name": "DORA",
+      "url": "https://dora.dev/guides/dora-metrics/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Harness SEI",
+      "url": "https://developer.harness.io/engineering-insights-classic",
+      "status": "unchanged",
+      "title_sha256": "b9cb3601c6e122403147058ebf3710743c30bad1e7342c59ea5eaea567ef65d7",
+      "headings_sha256": "721b6666927314a4090b0e7542d34f27cb753245a0e522642b71e2e5ce062bd7"
+    },
+    {
+      "name": "Amazon Q Developer",
+      "url": "https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/what-is.html",
+      "status": "unchanged",
+      "title_sha256": "2766fc2b3bc92c0e171978e3214674dc3bd2a70b511d9a8b99fd2edbd4ca040d",
+      "headings_sha256": "be9fb785f82c94694028c450c1ae6e4795d6c20e5e96e0468a4c915deb93d3ea"
+    },
+    {
+      "name": "Kiro",
+      "url": "https://kiro.dev/docs/specs/",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Roo Code",
+      "url": "https://github.com/RooCodeInc/Roo-Code",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Cascade (legacy)",
+      "url": "https://docs.devin.ai/desktop/cascade",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "AutoGen",
+      "url": "https://github.com/microsoft/autogen",
+      "status": "unavailable",
+      "error": "URLError"
+    },
+    {
+      "name": "Microsoft Agent Framework",
+      "url": "https://github.com/microsoft/agent-framework",
+      "status": "unavailable",
+      "error": "URLError"
+    }
+  ],
+  "discovery": {
+    "coding-agent": {
+      "error": "URLError"
+    },
+    "developer-environment": {
+      "error": "URLError"
+    },
+    "spec-driven-development": {
+      "error": "URLError"
+    },
+    "internal-developer-platform": {
+      "error": "URLError"
+    }
+  }
+}

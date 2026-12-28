@@ -1,0 +1,15 @@
+--- FAIL: TestElapsedCountsCompletedSeconds (0.00s)
+    measure_test.go:184: 2026-01-01T00:00:00Z to 2026-07-19T23:59:59.999999999Z took 17280000 whole seconds, want 17279999
+--- FAIL: TestElapsedBeyondDurationRange (0.00s)
+    measure_test.go:203: interval saturated at the time.Duration limit
+--- FAIL: TestMedianRetainsRepresentableHalfAtIntegerLimits (0.00s)
+    measure_test.go:224: median of [-9223372036854775808 9223372036854775807] = 0, want -0.5
+    measure_test.go:224: median of [-9223372036854775808 9223372036854775805] = 0, want -1.5
+FAIL
+FAIL	opencode-initializer/core/measure	0.002s
+--- FAIL: TestLocalAndClusterHistoryCountCompletedSeconds (0.00s)
+    sync_test.go:346: local history rounded up to 17280000
+    sync_test.go:356: unexpected cluster interval [{RunRef: TaskRef:boundary Labels:[] Seconds:17280000 ExecutedAt:2026-07-19T23:59:59.999999999Z FinishedAt:}]
+FAIL
+FAIL	opencode-initializer/core/cmd/aipdlc	0.005s
+FAIL

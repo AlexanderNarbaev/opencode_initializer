@@ -200,11 +200,13 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <div id="aipdlc-running">Loading...</div>
   </div>
   <div class="card">
-    <h3>Did the Machine Pay</h3>
+    <h3>Delivery outcomes and cost</h3>
     <div id="aipdlc-measure">Loading...</div>
+    <h3>Review and learning</h3>
+    <div id="aipdlc-outcomes" class="small">Loading...</div>
   </div>
   <div class="card">
-    <h3>What Goes Out Into the World</h3>
+    <h3>Releases and recorded deployments</h3>
     <div id="aipdlc-releases">Loading...</div>
   </div>
 </div>
@@ -756,6 +758,10 @@ async function loadAipdlcWhereabouts(){
     const response=await fetch(API+'/aipdlc/whereabouts');
     if(!response.ok) throw Error();
     const d=await response.json();
+    const sites=(d.site_reviews||[]).map(s=>'<li><code>'+esc(s.kit_sha256)+'</code> · Corporate '+
+      esc(s.corporate)+' · Cloud '+esc(s.cloud)+'</li>').join('');
+    const reviews='<details><summary>C1 site decisions by kit</summary><ul>'+
+      (sites||'<li>No owner decisions recorded</li>')+'</ul><p>Owner decisions are separate from production readiness.</p></details>';
     const waves={};
     for(const t of Object.values(d.tasks)){
       waves[t.wave]=waves[t.wave]||{total:0,done:0};
@@ -781,7 +787,7 @@ async function loadAipdlcWhereabouts(){
       (d.ready?' checks passed':' checks outstanding')+'</b></p><ul>'+
       d.missing.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul><p class="small">Local evidence '+
       esc(d.checked_at)+' · CI baseline '+esc(d.baseline.slice(0,12))+'</p>'+
-      '<table><thead><tr><th>ID</th><th>Scope</th><th>Criterion and evidence</th></tr></thead><tbody>'+
+      reviews+'<table><thead><tr><th>ID</th><th>Scope</th><th>Criterion and evidence</th></tr></thead><tbody>'+
       rows+'</tbody></table><details><summary>Paired route study</summary><p>'+esc(d.study.conclusion)+
       '</p><table><thead><tr><th>Task</th><th>Route</th><th>Check</th><th>Elapsed</th><th>Tokens in / out</th></tr></thead><tbody>'+
       study+'</tbody></table></details>';
@@ -931,7 +937,22 @@ async function loadAipdlcRunning(){
   }
 }
 
+async function loadAipdlcOutcomes(){
+  const el=document.getElementById('aipdlc-outcomes');
+  try {
+    const response=await fetch(API+'/aipdlc/outcomes');
+    if (!response.ok) throw Error();
+    const o=await response.json();
+    el.textContent='Reviewed tasks '+o.reviewed+' / '+o.tasks+' · Accepted on the first attempt '+o.accepted_first_attempt+
+      ' · Reworked '+o.reworked+' · Linked incidents '+o.linked_incidents+
+      ' · Confirmed lessons '+o.confirmed_lessons+' · Pending lessons '+o.candidate_lessons+
+      '. Run aipdlc outcomes --template locally to compare costs and unassisted follow-up work.';
+  } catch {
+    el.textContent='Local outcome report unavailable.';
+  }
+}
 async function loadAipdlcMeasure(){
+  loadAipdlcOutcomes();
   try{
     const response=await fetch(API+'/aipdlc/measure');
     if(!response.ok) throw Error();
@@ -986,7 +1007,7 @@ async function loadAipdlcReleases(){
     const list=d.releases||[];
     if(!list.length){
       document.getElementById('aipdlc-releases').innerHTML=
-        '<div class="small">Nothing has gone out into the world yet.</div>';
+        '<div class="small">No releases recorded.</div>';
       return;
     }
     const rows=list.slice(-20).map(r=>{
@@ -994,16 +1015,17 @@ async function loadAipdlcReleases(){
         ?'<span class="badge badge-ok">released</span>'
         :'<span class="badge badge-warn">'+esc(r.status||'planned')+'</span>';
       const artifacts=(r.artifacts||[]).length;
-      const back=r.rollback?'the way back is written down':'THE WAY BACK IS NOT WRITTEN DOWN';
-      const who=r.approval_ref?'accepted':'waits for a person';
-      return `<tr><td>${state}</td><td><span class="small">${esc(r.id||'')}</span></td>`+
-        `<td>${esc(r.title||'')}</td>`+
-        `<td><span class="small">${artifacts} thing(s)</span></td>`+
-        `<td><span class="small">${who}</span></td>`+
-        `<td><span class="small">${esc(back)}</span></td></tr>`;
+      const event=r.deployment;
+      const back=r.rollback?.method||'No rollback recorded';
+      const who=r.approval_ref?'Approved':'Awaiting review';
+      const recorded=event ? (event.rolled_back_at?'Rolled back':'Deployed')+
+        ' · '+String(event.id||'').slice(0,12)+' · SHA256 '+String(event.digest||'').slice(0,12) : 'No deployment';
+      return `<tr><td>${state}</td><td>${esc(r.id||'')}</td><td>${esc(r.title||'')}</td>`+
+        `<td>${artifacts}</td><td>${who}</td><td>${esc(back)}</td><td>${esc(recorded)}</td></tr>`;
     }).join('');
     document.getElementById('aipdlc-releases').innerHTML=
-      '<table><thead><tr><th>State</th><th>#</th><th>What went out</th><th>Things</th><th>Who accepted</th><th>The way back</th></tr></thead>'+
+      '<div class="small">Local history. To check a live pilot, use aipdlc release running --id REL-ID --target docker-pilot.</div>'+
+      '<table><thead><tr><th>State</th><th>ID</th><th>Title</th><th>Artifacts</th><th>Approval</th><th>Rollback</th><th>Last event</th></tr></thead>'+
       '<tbody>'+rows+'</tbody></table>';
   }catch(e){
     document.getElementById('aipdlc-releases').innerHTML=

@@ -5,6 +5,7 @@ package measure
 import (
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"sort"
 	"strings"
 	"time"
@@ -17,6 +18,10 @@ import (
 // The outcome is of one task, and it is the answer of three questions:
 // how long it took, what it cost, and what it brought.
 type Outcome struct {
+	// Private comparison keys are omitted from the public measurement report.
+	AssessmentKey string `json:"-"`
+	Reviewed      bool   `json:"-"`
+
 	// TaskRef is the task the outcome is of.
 	TaskRef string `json:"task_ref"`
 
@@ -74,7 +79,8 @@ type Cost struct {
 	Seconds int `json:"seconds,omitempty"`
 
 	// Money is what the work cost, in the money of the organization.
-	Money float64 `json:"money,omitempty"`
+	Money          float64  `json:"money,omitempty"`
+	EstimatedMoney *float64 `json:"estimated_money,omitempty"`
 
 	// Currency is the money the cost is in.
 	Currency      string   `json:"currency,omitempty"`
@@ -121,7 +127,16 @@ func Elapsed(from, to string) *int {
 	if err != nil || end.Before(start) {
 		return nil
 	}
-	seconds := int(end.Sub(start).Seconds())
+	// Sub can saturate on long intervals. A floating-point conversion
+	// can also round the last nanosecond up to the next whole second.
+	whole := end.Unix() - start.Unix()
+	if end.Nanosecond() < start.Nanosecond() {
+		whole--
+	}
+	seconds := int(whole)
+	if int64(seconds) != whole {
+		return nil
+	}
 	return &seconds
 }
 
@@ -133,8 +148,12 @@ func AttemptCost(run types.Run) Cost {
 	if run.Currency != "" {
 		c.Currency = run.Currency
 		c.CostPer1k = &run.CostPer1k
-		if run.UsageMeasured == "harness" {
-			c.Money = (float64(run.TokensIn) + float64(run.TokensOut)) * run.CostPer1k / 1000
+		amount := (float64(run.TokensIn) + float64(run.TokensOut)) * run.CostPer1k / 1000
+		switch run.UsageMeasured {
+		case "harness":
+			c.Money = amount
+		case "estimated":
+			c.EstimatedMoney = &amount
 		}
 	}
 	return c
@@ -147,7 +166,14 @@ func TotalCost(costs []Cost) Cost {
 		return Cost{UsageMeasured: "unknown"}
 	}
 	total := Cost{Currency: costs[0].Currency, CostPer1k: costs[0].CostPer1k, UsageMeasured: costs[0].UsageMeasured}
+	var estimated float64
+	completeEstimate := true
 	for _, c := range costs {
+		if c.EstimatedMoney == nil {
+			completeEstimate = false
+		} else {
+			estimated += *c.EstimatedMoney
+		}
 		total.TokensIn += c.TokensIn
 		total.TokensOut += c.TokensOut
 		total.Seconds += c.Seconds
@@ -170,6 +196,9 @@ func TotalCost(costs []Cost) Cost {
 	}
 	if total.Currency == "" || total.UsageMeasured != "harness" {
 		total.Money = 0
+	}
+	if total.Currency != "" && total.UsageMeasured == "estimated" && completeEstimate {
+		total.EstimatedMoney = &estimated
 	}
 	return total
 }
@@ -243,7 +272,12 @@ func median(values []int) *float64 {
 	middle := len(values) / 2
 	v := float64(values[middle])
 	if len(values)%2 == 0 {
-		v = (float64(values[middle-1]) + v) / 2
+		// The sum can require an extra bit. Converting the operands
+		// separately can also erase a small difference across zero.
+		sum := big.NewInt(int64(values[middle-1]))
+		sum.Add(sum, big.NewInt(int64(values[middle])))
+		v, _ = sum.Float64()
+		v /= 2
 	}
 	return &v
 }
@@ -262,6 +296,9 @@ func Say(r Report) string {
 	}
 	if r.Cost.Currency != "" && r.Cost.UsageMeasured == "harness" {
 		fmt.Fprintf(&b, "  usage cost: %.6f %s\n", r.Cost.Money, r.Cost.Currency)
+	}
+	if r.Cost.EstimatedMoney != nil {
+		fmt.Fprintf(&b, "  estimated token charge: %.6f %s\n", *r.Cost.EstimatedMoney, r.Cost.Currency)
 	}
 	if r.CostPerAccepted != nil {
 		fmt.Fprintf(&b, "  usage cost per accepted task: %.6f %s\n", *r.CostPerAccepted, r.Cost.Currency)
