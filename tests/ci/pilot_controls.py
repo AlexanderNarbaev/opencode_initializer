@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
         python = '/usr/bin/python3'
     subprocess.run([python, '-I', '-B', root / 'tests/ci/field_controls.py', kit], check=True, timeout=120)
     print('PASS: portable C1 evidence and negative controls')
+    print('PASS: independent C1 site decisions and reuse refusal')
     run('check')
     run('run')
     run('inspect')

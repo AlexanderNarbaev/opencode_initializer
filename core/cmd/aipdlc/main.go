@@ -56,6 +56,8 @@ func main() {
 	switch command {
 	case "extension":
 		os.Exit(runExtension(args))
+	case "site":
+		os.Exit(runSite(args))
 	case "team":
 		os.Exit(runTeam(args))
 	case "plan":
@@ -125,6 +127,7 @@ func usage() {
 	fmt.Fprint(os.Stderr, `aipdlc — the console of the system of the machine
 
   extension     list | check | migrate [--github OWNER/REPO] | offline
+  site          record | status --kit-sha256 DIGEST (C1 owner decisions)
   team          history | pull [--replace SHA256] | push --revision N
   plan          the order of the work, with the forecast
                 (--explain says why every task is where it is)

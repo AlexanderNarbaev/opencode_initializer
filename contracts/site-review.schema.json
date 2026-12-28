@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencode-initializer.dev/schemas/site-review.schema.json",
+  "title": "C1 owner decision for a single site and kit",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "site", "decision", "decided_at", "owner_confirmed", "publication_authorized", "summary"],
+  "properties": {
+    "version": {"const": "1.0.0"},
+    "id": {"type": "string", "pattern": "^SR-[0-9]{6,}$"},
+    "site": {"enum": ["corporate", "cloud"]},
+    "decision": {"enum": ["approved", "rejected"]},
+    "decided_at": {"type": "string", "format": "date-time"},
+    "owner_confirmed": {"const": true},
+    "publication_authorized": {"const": true},
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kit_sha256", "trial_id", "executor", "profiles", "controls", "schema_check", "environment_verified"],
+      "properties": {
+        "kit_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "trial_id": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "executor": {"const": "local"},
+        "profiles": {"const": ["local", "corporate", "cloud"]},
+        "controls": {"const": ["pass awaiting_approval", "fail failed"]},
+        "schema_check": {"const": "passed"},
+        "environment_verified": {"const": false}
+      }
+    }
+  }
+}

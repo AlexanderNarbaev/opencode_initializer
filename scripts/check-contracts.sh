@@ -76,6 +76,7 @@ PAIRS = [
     ("tasksource", "TaskSource"),
     ("deployment", "Deployment"),
     ("observation", "Episode"),
+    ("site-review", "SiteReview"),
 ]
 
 

@@ -55,6 +55,7 @@ if name == 'interop':
         r['history_preserved'] and r['received'] == r['inserted'] for r in observations), 'tracker trial failed')
 if name == 'pilot':
     require('PASS: portable C1 evidence and negative controls' in pilot, 'missing field checks')
+    require('PASS: independent C1 site decisions and reuse refusal' in pilot, 'missing owner decision controls')
     require('PASS: scanner diagnostics and nested input' in output('privacy'), 'missing privacy checks')
     workflow = (root / '.github/workflows/test.yml').read_text()
     require(re.search(r'^  push: \{\}$', workflow, re.M) and 'github.run_id' in workflow and

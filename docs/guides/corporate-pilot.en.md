@@ -54,6 +54,36 @@ python3 -I -B c1/field.py summary "$HOME/w9-review"
 
 The summary shows the manifest digest and check results. It is never sent automatically. Every profile reports `environment_verified: false`. The site owner must attest to the actual deployment. Retain the private directory, deployment log and decision internally.
 
+### Site decisions
+
+**At each actual site**, run the same verified kit independently. Retain the log and the site operator's confirmation inside the organization. Only after clearance to share, prepare a separate file outside the kit. Use a new path if the file already exists.
+
+```bash
+umask 077
+python3 -I -B c1/field.py summary "$HOME/w9-review" > "$HOME/c1-summary.json"
+```
+
+Review the summary before sharing. It includes a `trial_id` marker, kit digest, executor, profiles and check results. The marker carries no name, path or organization. For older kits without this marker repeat the trial with the updated package. Transfer only the permitted summary through an approved channel.
+
+**As project owner**, keep both summaries outside the repository as `c1-corporate.json` and `c1-cloud.json`. Compare the SHA-256 of `SHA256SUMS` against a trusted value obtained independently. Work from the kit directory and specify an absolute path to a separate project checkout containing `contracts`.
+
+```bash
+export AIPDLC_ROOT="$HOME/review-project"
+kit_sha256="$(sha256sum SHA256SUMS | cut -d' ' -f1)"
+./aipdlc site status --kit-sha256 "$kit_sha256" --json
+```
+
+The next command records a decision. Only run it after confirming the company deployment, the owner's approval and permission to publish this summary.
+
+```bash
+./aipdlc site record --site corporate --summary "$HOME/c1-corporate.json" \
+  --kit-sha256 "$kit_sha256" --decision approve --owner-confirmed --publish-summary
+```
+
+Use `--decision reject` to decline or withdraw a current approval. Reapproval requires a fresh run. For the independent cloud site, separately verify placement and permission, use `--site cloud`, its own `c1-cloud.json` and the decision for that site. Repeat `site status`.
+
+The command only updates the project's local `knowledge/site-reviews.jsonl`. The flags record the owner's declarations. The organization controls identity and write access. A pair of approvals (`both_approved`) applies only to the exact kit digest. Readiness displays site decisions separately from local checks. They grant no production authority.
+
 ### Compare with work without AI
 
 Open `Review.html` locally in a trusted browser with sync disabled. For your own data, load the study first. Enter costs, value and defects for the control group, then review the attempts. Leave unknowns blank. To resume, load the same study followed by your review. Legacy files without `identity` cannot identify each attempt reliably. Review those results again manually.

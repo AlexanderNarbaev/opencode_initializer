@@ -173,7 +173,9 @@ def verify(out, parity, validators, kit_digest):
         require(results[0] == results[1] == results[2], 'profile mismatch')
         controls.append(results[0]['verdict'] + ' ' + results[0]['phase'])
     # Only explicit, fixed public fields leave the private review directory.
-    return dict(kit_sha256=kit_digest, executor='local', profiles=PROFILES,
+    # Bind the anonymous marker to this run, never to a host, a person or a project path.
+    trial = digest(('c1-v1/' + kit_digest + '/' + index['tag']).encode())[:40]
+    return dict(kit_sha256=kit_digest, trial_id=trial, executor='local', profiles=PROFILES,
                 controls=controls, schema_check='passed', environment_verified=False)
 
 

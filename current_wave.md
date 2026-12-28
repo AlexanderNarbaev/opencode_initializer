@@ -1,8 +1,8 @@
 # W9. Corporate pilot
 
-Updated 2026-12-28T07:20:53Z
+Updated 2026-12-28T07:40:29Z
 
-W9 local checks passed. Human review pending. See the [English guide](docs/guides/corporate-pilot.en.md), [русское руководство](docs/guides/corporate-pilot.ru.md) and [acceptance criteria](docs/requirements/aipdlc-w9.en.md).
+AlexanderNarbaev accepted T-W9-001 through T-W9-006 at [49deb9678c](https://github.com/AlexanderNarbaev/opencode_initializer/commit/49deb9678c1c551755c81c427f84943dd603a9b2) after [CI passed](https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52247356290). The decision covers the verified pilot scope. External installations and economic return are still open. See the [English guide](docs/guides/corporate-pilot.en.md), [русское руководство](docs/guides/corporate-pilot.ru.md) and [acceptance criteria](docs/requirements/aipdlc-w9.en.md).
 
 ## Previous decisions
 
@@ -39,6 +39,6 @@ describe the host checks and their limits.
 
 ## W9 scope
 
-Check the [readiness registry](knowledge/readiness.json) for each finding. C1 remains partial. The cloud and corporate profiles ran locally. A disposable kind cluster exercised positive and negative controls. A company installation, independent security review and production rollout remain unverified.
+Check the [readiness registry](knowledge/readiness.json) for each finding. C1 remains partial. The cloud and corporate profiles ran locally. A disposable kind cluster exercised positive and negative controls. A company installation, independent security review and production rollout remain unverified. Each site keeps its private trial data. Only an authorized anonymous summary and a separate owner decision can enter the project registry. Readiness reports group those decisions by kit digest.
 
 The [public change study](knowledge/change-study.json) preserves the failed edit. It establishes neither a preferred model nor a financial return. Costs, value, reviewer time, defects and rework belong in the [private evaluation](docs/guides/ai-evaluation.en.md). The [public tracker trial](knowledge/tracker-study.json) was read-only. CI links in the readiness registry apply to its recorded baseline.

@@ -163,7 +163,7 @@
     {
       "id": "C1",
       "scope": "partial",
-      "finding": "One binary and project schemas cover success and rejection in local, cloud and corporate profiles and a disposable kind cluster. Local profile records are checked against JSON Schema.",
+      "finding": "One binary and project schemas cover success and rejection in local, cloud and corporate profiles and a disposable kind cluster. Local profile records are checked against JSON Schema. Owner decisions are separate for each site and kit. A single trial cannot cover both sites.",
       "gap": "Corporate and cloud profiles are isolated local runs. A company deployment and independent external cloud installation remain outside this trial.",
       "evidence": [
         "scripts/check-contracts.sh",
@@ -173,14 +173,18 @@
         "tests/integration/test_aipdlc_parity.sh",
         "tests/ci/pilot_controls.py",
         "deploy/aipdlc/field.py",
-        "tests/ci/field_controls.py"
+        "tests/ci/field_controls.py",
+        "contracts/site-review.schema.json",
+        "core/store/site.go",
+        "core/cmd/aipdlc/site.go"
       ],
       "title": "One core, one set of contracts, one registry",
       "requirement": "FR-015",
       "local": [
         "kind",
         "operator::TestCriteriaReachAgentAndVerifier",
-        "pilot"
+        "pilot",
+        "core::TestSiteScopeAndReplay"
       ],
       "ci": [
         "go",

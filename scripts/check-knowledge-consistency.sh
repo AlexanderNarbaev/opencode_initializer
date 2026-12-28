@@ -290,7 +290,7 @@ for row in releases:
 # noticing.
 for name in ["tasks", "runs", "verdicts", "operations", "incidents", "candidates", "entries", "requirements",
              "evidence", "approvals", "pull-requests", "releases", "experiments",
-             "agents", "artifacts", "tasksources"]:
+             "agents", "artifacts", "tasksources", "site-reviews"]:
     path = knowledge / f"{name}.jsonl"
     if not path.exists():
         continue

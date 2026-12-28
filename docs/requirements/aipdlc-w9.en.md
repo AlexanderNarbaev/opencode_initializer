@@ -12,3 +12,9 @@ Start from the W8 audit at `524909ca`. Keep local, CI and external results separ
 | T-W9-006 | C1, C9 | Require parity on each push. Run the same contracts in isolated profiles and kind. Provide a reversible pilot, private feedback, bilingual instructions and monitored comparisons with dated sources. | Fail on mismatched results, stale receipts, omitted checks and undocumented changes in commands. |
 
 Preserve the default offline sandbox. Keep keys at the broker. Compare baseline and candidate on identical checks with zero tolerated regressions. A model output is a proposal. Project checks and human review are independent. Only measured attempts on the same terms support an economic conclusion.
+
+## Owner decision
+
+AlexanderNarbaev accepted T-W9-001 through T-W9-006 for the scope verified at [49deb9678c](https://github.com/AlexanderNarbaev/opencode_initializer/commit/49deb9678c1c551755c81c427f84943dd603a9b2) and in [GitHub Actions](https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52247356290). This decision establishes neither an external installation nor a financial return.
+
+For C1 the owner reviews separate corporate and cloud trials of the same kit. Private records stay on site. Recording requires a permitted anonymous summary and an explicit decision for one site. A run cannot count for two sites and different kits cannot be combined. See the [review procedure](../guides/corporate-pilot.en.md).

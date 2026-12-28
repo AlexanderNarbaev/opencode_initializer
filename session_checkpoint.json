@@ -1,7 +1,7 @@
 {
   "version": "17.0.0",
   "wave": "W9",
-  "timestamp": "2026-12-28T07:20:53Z",
+  "timestamp": "2026-12-28T07:40:29Z",
   "branch": "feature/w9-corporate-pilot",
   "opencode": {
     "binary": "2.1.4",
@@ -120,7 +120,7 @@
     "The route study covers short public code tasks and cannot establish adaptive benefit or business value.",
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
-  "status": "W9 local checks passed. Human review pending.",
+  "status": "AlexanderNarbaev accepted T-W9-001 through T-W9-006 in the verified scope. External C1 and economic return remain open.",
   "last_commit": "524909ca809809b3bbdd4bd6d944d98e5f6271b2",
   "modules": {
     "live": 97,
@@ -195,7 +195,25 @@
     "change_study": "knowledge/change-study.json",
     "tracker_study": "knowledge/tracker-study.json",
     "pilot": "docs/guides/corporate-pilot.en.md",
-    "pilot_ru": "docs/guides/corporate-pilot.ru.md"
+    "pilot_ru": "docs/guides/corporate-pilot.ru.md",
+    "w9_acceptance": {
+      "revision": "49deb9678c1c551755c81c427f84943dd603a9b2",
+      "ci": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52247356290",
+      "by": "AlexanderNarbaev",
+      "tasks": [
+        "T-W9-001",
+        "T-W9-002",
+        "T-W9-003",
+        "T-W9-004",
+        "T-W9-005",
+        "T-W9-006"
+      ],
+      "excluded": [
+        "external C1 installations",
+        "economic return",
+        "production readiness"
+      ]
+    }
   },
   "notes": "The last_commit field identifies the pre-W9 baseline. Verify CI for the delivered Git revision separately. A task decision is independent of model acceptance, production readiness and economic return."
 }

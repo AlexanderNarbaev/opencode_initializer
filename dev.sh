@@ -1020,7 +1020,7 @@ cmd_aipdlc() {
   # write it go to the tool.
   case "${1:-}" in
     value) shift; python3 -I "$SCRIPTS_DIR/scripts/aipdlc-value.py" "$@"; return $? ;;
-    extension|team|sync|status|plan|tasks|verify|run|source|history|checklist|rules|version|cycle|requirement|approve|deliver|pr|cancel|running|rights|readiness|measure|experiment|release|watch|mcp-server|choose|context)
+    extension|site|team|sync|status|plan|tasks|verify|run|source|history|checklist|rules|version|cycle|requirement|approve|deliver|pr|cancel|running|rights|readiness|measure|experiment|release|watch|mcp-server|choose|context)
       command="$1"
       shift
       # The core is built when it is not there, and when the tree of

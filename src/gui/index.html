@@ -756,6 +756,10 @@ async function loadAipdlcWhereabouts(){
     const response=await fetch(API+'/aipdlc/whereabouts');
     if(!response.ok) throw Error();
     const d=await response.json();
+    const sites=(d.site_reviews||[]).map(s=>'<li><code>'+esc(s.kit_sha256)+'</code> · Corporate '+
+      esc(s.corporate)+' · Cloud '+esc(s.cloud)+'</li>').join('');
+    const reviews='<details><summary>C1 site decisions by kit</summary><ul>'+
+      (sites||'<li>No owner decisions recorded</li>')+'</ul><p>Owner decisions are separate from production readiness.</p></details>';
     const waves={};
     for(const t of Object.values(d.tasks)){
       waves[t.wave]=waves[t.wave]||{total:0,done:0};
@@ -781,7 +785,7 @@ async function loadAipdlcWhereabouts(){
       (d.ready?' checks passed':' checks outstanding')+'</b></p><ul>'+
       d.missing.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul><p class="small">Local evidence '+
       esc(d.checked_at)+' · CI baseline '+esc(d.baseline.slice(0,12))+'</p>'+
-      '<table><thead><tr><th>ID</th><th>Scope</th><th>Criterion and evidence</th></tr></thead><tbody>'+
+      reviews+'<table><thead><tr><th>ID</th><th>Scope</th><th>Criterion and evidence</th></tr></thead><tbody>'+
       rows+'</tbody></table><details><summary>Paired route study</summary><p>'+esc(d.study.conclusion)+
       '</p><table><thead><tr><th>Task</th><th>Route</th><th>Check</th><th>Elapsed</th><th>Tokens in / out</th></tr></thead><tbody>'+
       study+'</tbody></table></details>';

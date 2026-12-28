@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "checked_at": "2026-12-28T07:20:29.581689+00:00",
+  "checked_at": "2026-12-28T07:45:28.251194+00:00",
   "checks": {
     "core": {
       "command": [
@@ -114,6 +114,7 @@
         "TestScopedSessionUsesOnlyPrivateBrokerSocket",
         "TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
         "TestSessionFailsClosedOnIssuerExit",
+        "TestSiteScopeAndReplay",
         "TestStaleTaskCannotReplaceCancellation",
         "TestSustainedFailureAndDuplicate",
         "TestSyncPullUsesOneExplicitTarget",
@@ -386,8 +387,8 @@
       "exit": 0,
       "output": [
         "--- PASS: TestComparisonReservationsAreBoundedAcrossWriters (0.20s)",
-        "--- PASS: TestSelectionUsesReviewedAttemptsAndNeverDeliversControls (0.16s)",
-        "ok  \topencode-initializer/core/cmd/aipdlc\t0.361s"
+        "--- PASS: TestSelectionUsesReviewedAttemptsAndNeverDeliversControls (0.32s)",
+        "ok  \topencode-initializer/core/cmd/aipdlc\t0.531s"
       ]
     },
     "writers": {
@@ -502,7 +503,7 @@
       "cwd": ".",
       "exit": 0,
       "output": [
-        "PASS: pilot binary df4258f02883633c2330db0146fc9ad2d21161a97c15c39530ced585f5acccd7",
+        "PASS: pilot binary a299813c836120406f0722d4bedb6e517e9f0c4285def64b064b665f5a3ba24b",
         "PASS: PostgreSQL revision conflict, reader denial, actor history and local protection",
         "PASS: PostgreSQL full history restored, reader denied and writer resumed at the next revision",
         "PASS: pilot team",
@@ -517,6 +518,7 @@
         "PASS: bilingual comparison and reviewed sources",
         "PASS: offline review identity, browser export and CLI parity",
         "PASS: portable C1 evidence and negative controls",
+        "PASS: independent C1 site decisions and reuse refusal",
         "PASS: portable pilot, private review, safe feedback and integrity check"
       ]
     },
@@ -570,7 +572,7 @@
         "PASS: local/corporate/cloud/kind pass awaiting_approval",
         "PASS: local/corporate/cloud/kind fail failed",
         "PASS: operator metrics include runs, phases and both verdicts",
-        "PASS: kind binary df4258f02883633c2330db0146fc9ad2d21161a97c15c39530ced585f5acccd7"
+        "PASS: kind binary a299813c836120406f0722d4bedb6e517e9f0c4285def64b064b665f5a3ba24b"
       ]
     }
   },
@@ -595,6 +597,7 @@
     "contracts/requirement.schema.json": "a36e078aaf1ba748526a823cdd32048b529a820eb2c47ed59c0bd12e6c2c5100",
     "contracts/rights.schema.json": "b83397cf9bf1f2796e2bd6fced451b0277ec11d38ca063ca2fbcf04923d97fbc",
     "contracts/run.schema.json": "a336cd5b52e19741d9694df4d65113d3a0b2adf822240fa79d6f0347102741e8",
+    "contracts/site-review.schema.json": "6a6aa42fae4a0d1e88cfabffeaf8e57c2b673ab74e8df60d6487c0e0e4a25cba",
     "contracts/task.schema.json": "d29e363ea8eff5e0d1cc0511a93af19123587557c4c1ed30a3cd10c7aca840d1",
     "contracts/tasksource.schema.json": "c680eecf8b4c0cd707fefb2d7cd5cd3397bf1a130650786fa72547a1982ea7de",
     "contracts/verdict.schema.json": "4163975d06efeeb4b3a904442c06e19eeddf0c74c12fa6f048877ad30d2f5be9",
@@ -614,7 +617,7 @@
     "core/cmd/aipdlc/experiment.go": "c3e43629733376590972fc820627469fc67a607f0a3234b03a7a1b7efcb11582",
     "core/cmd/aipdlc/extension.go": "2788c507d5d1acac5041904dade8455c3acf6d48114d4215894f79929b49abdf",
     "core/cmd/aipdlc/forecast.go": "a27cff0438a70402a5e4c2036c7a5cedd2a0403c175a39716728d4d1f8eb8129",
-    "core/cmd/aipdlc/main.go": "870a7e9fd9209ad01585bdb10eacecf4eb6c7765b39f667b6f6aca771d8a451b",
+    "core/cmd/aipdlc/main.go": "4740e02f1379bbed3a80390b300846b15aebc57645245af688af6ba91b607b4b",
     "core/cmd/aipdlc/mcpserver.go": "6fab8cd6a2200cf94c590a88afe489ac77382605312dbac1e7e5141b12dbeaf2",
     "core/cmd/aipdlc/mcpserver_test.go": "c51ff976d34be920594b210f94e1bfdd0e0ca954a567fa5940891490a359e20b",
     "core/cmd/aipdlc/measure.go": "ec2f51beec24680857853af42550951bc0031a96a56ba3696a1de0b95847f1ad",
@@ -624,7 +627,7 @@
     "core/cmd/aipdlc/pr.go": "5c0a01afa38c5eae84b889a240a17b29b4fd09a7b46e55b0a19402aa1271cdef",
     "core/cmd/aipdlc/proof.go": "57db6e3d39f4b3513220219a9c9b65359dfbd0ccccf3cad7a701185ce4e9e82b",
     "core/cmd/aipdlc/proof_test.go": "a25a7d5b23a7354c90f9c904cb2d31b8adaa95b1aaa3b2b276af88f62e0ef011",
-    "core/cmd/aipdlc/readiness.go": "0bac69c6bb90659f4333160df45affed8aba4b877112cb3c3f96798c89d872c6",
+    "core/cmd/aipdlc/readiness.go": "5ae2c4e3986dc4a6b1efc32b0ffb74c164b7bf6d370fd16a5954e73332092547",
     "core/cmd/aipdlc/readiness_test.go": "3255d7ad4f69acf5b7ae48ecb7e1f6e38ddcc970ce48409731f9704f0e67c5b3",
     "core/cmd/aipdlc/release.go": "1ff9b02dde68d91ffc4131bd1029a2fbd6ce18ec58e924ca435d2ff439e4a8e4",
     "core/cmd/aipdlc/release_pilot.go": "dfaec232941d40a18671a48b3c99fb7236b76d9ff87b3f5a3036b7e642f1c8d2",
@@ -633,6 +636,7 @@
     "core/cmd/aipdlc/rights.go": "d9ab856a29d26593e302e466722e31ceb4ddde1f01fd153a8709d70d303f2e81",
     "core/cmd/aipdlc/selection.go": "c41a54a14af2e347402e82193ac043a6ef5beb3ac9f0630a794dfa6b3af98171",
     "core/cmd/aipdlc/selection_test.go": "8b4997e7d7e79c2dcc49006296a9bb5d733f064b87e7153806bfdf1016e39ad2",
+    "core/cmd/aipdlc/site.go": "d25eb1162f9bb8e11ebec79ca0565633b6c1569852b8665a2052fb2077197fc3",
     "core/cmd/aipdlc/source.go": "28e0b5970fea5ab8599cd17fefdb65a249510672ad28164e138fae19b3119734",
     "core/cmd/aipdlc/source_interop_test.go": "6f98a7e5a8b92a6781f9a69a82cb9ba78cd72e9adb3431ef3a022485763d4d6a",
     "core/cmd/aipdlc/source_test.go": "a74dbc42f271879088f9cd57d77f32a6b5a737357fd5432a24998f960e74fc85",
@@ -696,6 +700,8 @@
     "core/release/pilot_test.go": "f0a02bf67beed90ea846a3497cf3d20eb05da5eac0b7a6dc50fce0ffb0685d1c",
     "core/release/release.go": "be4812ed844f37f572e5aef0ab98ada34cba1ba60f7f6d89e371f7b02a242c67",
     "core/release/release_test.go": "18b2334f79c8b3d74e711c77b45d7032e7fa23d0f497aa40679aa48bcbb8a44b",
+    "core/store/site.go": "11eba43b5a5559387803347a8f88a8619c3b8469ae6acccaf4206627b79c522a",
+    "core/store/site_test.go": "ec7f3808811c86a32bcca0ed5a4f996af1b89f95d82b676d7cb24b2603aaaeb2",
     "core/store/store.go": "233e8c057ef0527bda2abc0c3e8fb090374d3fb6183ef7455e2846c0c44282c9",
     "core/store/update.go": "cfc8de3a373e0c857d7c9d559c20ff1a72a851a2446f7914abe6e8dfd19a6fcd",
     "core/store/update_test.go": "db4a7f8d158744430d56d911597485d47c83586fccd45ae69c3c0f4c6f59c0ae",
@@ -714,10 +720,10 @@
     "core/watch/threshold_test.go": "a3bd09f87a7433891d64778ee4aaa436acad0ea13a54b2269bf86cd5b75d5da2",
     "core/watch/watch.go": "ffa033d309b0b0edbad6ff31286d8b0fec544a5ace1f9794c52ce9ca04fcaacb",
     "core/watch/watch_test.go": "173ff84e29ae4cfb6f57acda08e664c0fbd5ee93aad90ec694e397ffea011090",
-    "deploy/aipdlc/field.py": "5665a2f6dbd5952350ff9e329300d3028f8e0afa8d8a33eec04f9a385de1064b",
+    "deploy/aipdlc/field.py": "58dfdc4e3c72f552ec42343dc31b4829d08f26277e4502e9a69fc4bf6d77ddfe",
     "deploy/aipdlc/review.html": "8e84c12fa0eff1523d7e76ad69b2bbcf0768afb9d7ed8f48754454872297861d",
     "deploy/aipdlc/team.sql": "ddd0713f59e23d4fb9067a7d3973355cbd6792670fbd58b36c0e0c0b828e483d",
-    "dev.sh": "58d0095b52119755d192dce6126a07532d028a36c343bc5f82f8b2f0ae1c5dba",
+    "dev.sh": "e6dd38f35c26d1cae16b300f472cd783cd21959261c1a332adb1743f03bd45a7",
     "docs/comparison.en.md": "9da30fac5a5344e345b3e27165d5e5b044cd23d098e54a08db84c6e615a0f71d",
     "docs/comparison.ru.md": "18a8c60065513b2ba9664ab374f6b76c1addb547aec5471749e103c279cc3a84",
     "docs/guides/ai-evaluation.en.md": "622c59e852594f8f85be14573a542bc4868aec1553b898b48998c012fcee4d0c",
@@ -728,14 +734,14 @@
     "docs/guides/aipdlc-release.ru.md": "a01fd0bb81d0a4c2e6fd93837f2b118a0918872f35b0acb1f3234a0b8b889a4d",
     "docs/guides/aipdlc-team.en.md": "f4186b8b2c7f78479e3855fde70635a596924e79691f32f5afdf5107c4ef3afc",
     "docs/guides/aipdlc-team.ru.md": "0fd7b7ab6dfdd329019d115e4d193b5119dad1c98713deef9489fbf1b50e299f",
-    "docs/guides/corporate-pilot.en.md": "a465eeaf5c1a689e6e5c614a5e56980a49bf7f1a2f0f9a4356ec36acc53e7b47",
-    "docs/guides/corporate-pilot.ru.md": "66b33fc59718e0f6e98e82db30a440de3b193fcc31bdfeb7c1a35213af7c4d7d",
+    "docs/guides/corporate-pilot.en.md": "fa90ba154cb83cc3e2a40231471e4f69de5ed15d832546a6885ba4066cbb6c93",
+    "docs/guides/corporate-pilot.ru.md": "b1931eb9253b09416889eaf0220eb35f6df53aefa12cb13dd2a797a149a5b89b",
     "docs/guides/integrations.en.md": "c701145809b1a99ee01c3ba212fdc741a61e341cb556388bb3b06acc522ffd67",
     "docs/guides/integrations.ru.md": "931dc5326de3e8c62cefc4ac2bbd131e7aaa537f923d4dc86fe20c51045aede5",
     "knowledge/change-study.json": "8dacf4db8816d05b88583d4c08d483e06f221c6c0a55597e6cc3c6458a58c2cf",
-    "knowledge/readiness.json": "52b45ef771735d13d453ec7de154760e93eebcd0a62db32285c1511fef4c8cbd",
+    "knowledge/readiness.json": "4e4eab69fb7e11bd833698d208631891a22bf05359f397dd6ffb83ac81a39f3f",
     "knowledge/route-study.json": "a73d2177ed0c661c98b47ddefb828e40fd4fff3fdf6ca5b6b72a900dc9ed139d",
-    "knowledge/tracker-study.json": "e0af9a3cbffb4533bf35a80bc8fd9b0ef0ad13d57a2b1ef496a90dd6776632c4",
+    "knowledge/tracker-study.json": "28fb58260d27a2a641b6ea7bf2238aacfc7259f1c1dd08fbd9d5fe3574f8690c",
     "operator/Dockerfile": "cf31218537737a4d93818e4cd1ec8a7b9139c3c0545d434fd48a3da5b8c1b73e",
     "operator/Dockerfile.agent": "8c9f88bac07e59a8e63dc8c1e6e850c621d7ca940d844df1cdade137dbd353fa",
     "operator/api/v1alpha1/groupversion_info.go": "629bf116d880aa04ac6b557685c1ca1d9cb2c5ea5ae73e26cbe6a53cd9cf45f0",
@@ -781,16 +787,16 @@
     "src/data/alarms.json": "63c0c1ca67451cdd7a42c50b8a90f0e9185b418ec041bc2211459c68c42b3074",
     "src/data/landscape.json": "41029b3511608d030096a244ba8d84666295d3e62014d4b04f8bd9633943b553",
     "src/data/task-sources.json": "3b133c2091d23e79a93da8f7582526fc09b0893512c1ef0db17a3115f67f27f0",
-    "src/gui/index.html": "7701f6e4cccc7fca7c03e484afd8db87951956f62f43f226dad9be4ad918b816",
+    "src/gui/index.html": "dfa4c2d754b0d5dbecfe8036131ff88f3af0b86afc4558c4fc590ca81f8aaa33",
     "src/gui/server.js": "ae9024877468bb04ec71abb21446a8d3aaf9d87569d7f534c42f2d3327fcb482",
     "tests/check_pytest.py": "f570b293dda7159037f0a439af42e2b40c3fc596be4f32b49f1e5eca0ecc96ae",
     "tests/ci/change_controls.py": "e527f19f812a6e7864682a27285573d94026b1a968fd872429621ca45e868061",
     "tests/ci/context.sh": "8c3ce6cce56869d1424c8702c03dcf8c4659c9418d8c42af518813eec670da2b",
-    "tests/ci/field_controls.py": "1ae4cbe272e0fc8d50ccac0582cd124bd6d247353c778c19e5e6f036dac815f5",
+    "tests/ci/field_controls.py": "5a73b3806c6be16e170fb54b8f9e4bbd03e4cfcc5299c70176cbffbd6b9f7f74",
     "tests/ci/interop.sh": "644c30ce37d8d09fe6690b4288cf15d6e3e19d3845b5e9b48dd4121b8f44d3af",
     "tests/ci/panel.py": "1ae4ba82432eef30cefa09f906b6ebc9059c81f51301e8eed4597f227bb7c84c",
     "tests/ci/pilot.sh": "ce0b00c22924d9ced106da2c7ee7cbe28621ac999bb3945e0f298ef926a1ceb3",
-    "tests/ci/pilot_controls.py": "2fd6e162b1901b9260b359702951126f61a05f80560a864afb51c3a366b7a588",
+    "tests/ci/pilot_controls.py": "048d22f94c6bd9d9dfa4b8cbc130361b12079d3b7302db94abd04e9e3a524990",
     "tests/ci/public-tracker.sh": "a9863d145ae311e7ba9a84a1e7d8d54ae7a8a468ffc5372e2611959cf4289eaa",
     "tests/ci/release.sh": "e56ca3f5c144e90167843d5498180e033af06223a093fb499bd94e59f69cabdd",
     "tests/ci/review-browser.mjs": "bf34ec8337dce805ecb7aebfd3e5df7a03e713910177c00714d54b2aebf6d745",
@@ -803,7 +809,7 @@
     "tests/ci/validate_records.py": "4a29ab79f42c20a1969f32390261944523e800a7408af11d4f2c430b746520d8",
     "tests/ci/verify_aipdlc.py": "2cb855e9f45c7f6e07c975736f0a9361fb31dd41786b8ffaca10108cf7654128",
     "tests/ci/w8.py": "5d585c7e3b88245dd4879d993a0dfe8a42b579c50a63ef7aa19dad18742f2ed7",
-    "tests/ci/w9.py": "c542992162f6d60672aa2c7b877b47a7fecc3184d72ef1e080a1d145f9c1789f",
+    "tests/ci/w9.py": "babcbff75153b4d8b754e5d77db0423cedbcdcfe1af9e27ded020a32b1984462",
     "tests/e2e/test_aipdlc.sh": "c7af9e2e1df097adbf2c4b170a559b5b57d5eaa02c8743e35fe6bd0977f2d82c",
     "tests/fixtures/aipdlc-parity/harness.sh": "ba2fbf1e42e30e7cde4ce1643cfeca1a968449eff220cb60d2599c0668922124",
     "tests/fixtures/aipdlc-parity/scripts/check-answer.sh": "5515d611e5847a1e7ad8b5667f940128dbbae5b442c89256101013b3de1969e7",

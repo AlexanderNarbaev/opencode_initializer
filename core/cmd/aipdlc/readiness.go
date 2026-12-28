@@ -179,11 +179,15 @@ func readinessReport(s *store.Store, profile string) (map[string]any, error) {
 			tasks[t.ID] = map[string]string{"wave": fields[1], "status": t.Status, "title": t.Title}
 		}
 	}
+	sites, err := s.SiteReviews()
+	if err != nil {
+		return nil, err
+	}
 	study, err := root.ReadFile(filepath.Join("knowledge", "route-study.json"))
 	if err != nil || !json.Valid(study) {
 		return nil, fmt.Errorf("invalid route study")
 	}
-	return map[string]any{"criteria": reg.Criteria, "profile": profile, "missing": missing, "ready": len(missing) == 0,
+	return map[string]any{"site_reviews": sites, "criteria": reg.Criteria, "profile": profile, "missing": missing, "ready": len(missing) == 0,
 		"tasks": tasks, "total": len(reg.Criteria), "checked_at": proof.CheckedAt, "baseline": reg.Baseline, "jobs": reg.Jobs, "study": json.RawMessage(study)}, nil
 }
 
@@ -205,6 +209,9 @@ func runReadiness(args []string) int {
 		}
 	} else {
 		fmt.Printf("%s ready=%t   checked %s   CI baseline %s\n", *profile, report["ready"], report["checked_at"], report["baseline"])
+		for _, site := range report["site_reviews"].([]store.SiteStatus) {
+			printSite(site)
+		}
 		for _, q := range report["missing"].([]string) {
 			fmt.Println("Missing:", q)
 		}

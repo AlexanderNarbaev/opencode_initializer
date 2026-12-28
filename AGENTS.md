@@ -275,6 +275,15 @@ runs the gates the project already has and reports what they said. A
 check that was skipped says nothing — a machine with no mirror has not
 failed anything.
 
+**C1 site reviews.** Keep deployment protocols, logs and identities inside
+each site. A local profile run cannot attest placement. The owner can
+explicitly authorize an anonymous summary for one independent trial and
+record an approval or refusal with `dev aipdlc site record`. The command
+updates the local `knowledge/site-reviews.jsonl`. Use `site status` with
+the trusted digest of the kit's SHA256SUMS file. A reviewer must decide
+separately for corporate and cloud sites. See the
+[trial guide](docs/guides/corporate-pilot.en.md) before recording a decision.
+
 Decisions: `docs/architecture/adr/aipdlc-core-language.{en,ru}.md` (the
 core is Go) and `docs/architecture/adr/aipdlc-memory-in-project.{en,ru}.md`
 (the memory belongs to the project, not to the harness). The guide is
