@@ -164,3 +164,64 @@ func TestTheReportOfNothingSaysNothing(t *testing.T) {
 		t.Fatalf("the reason must say that there is no work, got %q", report.Reason)
 	}
 }
+
+func TestElapsedCountsCompletedSeconds(t *testing.T) {
+	for _, tc := range []struct {
+		from, to string
+		want     int
+	}{
+		{"2026-01-01T00:00:00Z", "2026-07-19T23:59:59.999999999Z", 17279999},
+		{"2026-01-01T00:00:00.2Z", "2026-01-01T00:00:01.1Z", 0},
+		{"2026-01-01T00:00:00.2Z", "2026-01-01T00:00:01.2Z", 1},
+		{"1969-12-31T23:59:59.9Z", "1970-01-01T00:00:01Z", 1},
+		{"2026-01-01T03:00:00+03:00", "2026-01-01T00:00:00Z", 0},
+	} {
+		got := Elapsed(tc.from, tc.to)
+		if got == nil {
+			t.Fatalf("lost interval from %s to %s", tc.from, tc.to)
+		}
+		if *got != tc.want {
+			t.Errorf("%s to %s took %d whole seconds, want %d", tc.from, tc.to, *got, tc.want)
+		}
+	}
+	if Elapsed("2026-01-01T00:00:00.000000001Z", "2026-01-01T00:00:00Z") != nil {
+		t.Error("a reversed interval cannot count as a measured zero")
+	}
+}
+
+func TestElapsedBeyondDurationRange(t *testing.T) {
+	// Four centuries contain 97 leap days.
+	got := Elapsed("1800-01-01T00:00:00Z", "2200-01-01T00:00:00Z")
+	const want int64 = 12622780800
+	if int64(int(^uint(0)>>1)) < want {
+		if got != nil {
+			t.Error("unrepresentable seconds must be unknown")
+		}
+		return
+	}
+	if got == nil || int64(*got) != want {
+		t.Error("interval saturated at the time.Duration limit")
+	}
+}
+
+func TestMedianRetainsRepresentableHalfAtIntegerLimits(t *testing.T) {
+	high := int(^uint(0) >> 1)
+	low := -high - 1
+	for _, tc := range []struct {
+		values []int
+		want   float64
+	}{
+		{[]int{high, low}, -0.5},
+		{[]int{low, high - 2}, -1.5},
+		{[]int{high, high}, float64(high)},
+		{[]int{low, low}, float64(low)},
+	} {
+		got := median(tc.values)
+		if got == nil {
+			t.Fatalf("missing median for %v", tc.values)
+		}
+		if *got != tc.want {
+			t.Errorf("median of %v = %g, want %g", tc.values, *got, tc.want)
+		}
+	}
+}

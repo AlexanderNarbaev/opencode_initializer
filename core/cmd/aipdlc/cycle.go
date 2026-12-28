@@ -12,6 +12,7 @@ import (
 
 	"opencode-initializer/core/cycle"
 	"opencode-initializer/core/executor"
+	"opencode-initializer/core/measure"
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
 	"opencode-initializer/core/verifier"
@@ -464,22 +465,11 @@ func executeAttempt(s *store.Store, request cycle.Request, run types.Run, plan e
 }
 
 func secondsBetween(from, to string) int {
-	if from == "" || to == "" {
+	elapsed := measure.Elapsed(from, to)
+	if elapsed == nil {
 		return 0
 	}
-	start, err := time.Parse(time.RFC3339, from)
-	if err != nil {
-		return 0
-	}
-	end, err := time.Parse(time.RFC3339, to)
-	if err != nil {
-		return 0
-	}
-	seconds := int(end.Sub(start).Seconds())
-	if seconds < 0 {
-		return 0
-	}
-	return seconds
+	return *elapsed
 }
 
 // writeRun writes the run of the attempt into the registry.

@@ -1,0 +1,50 @@
+(async () => {
+  const q = s => document.querySelector(s);
+  const list = () => [...document.querySelectorAll('#list article')];
+  const assert = (condition, message) => {if (!condition) throw new Error(message)};
+  const change = (selector, value) => {
+    q(selector).value=value;
+    q(selector).dispatchEvent(new Event('input'));
+  };
+  const fit=()=>assert(document.documentElement.scrollWidth<=innerWidth,'page overflows');
+  assert(list().length===data.references.length,'reference count');
+  fit();
+  change('#search','PDLC');
+  assert(list().some(r=>r.textContent.includes('AI-Disrupt PDLC')),'find method');
+  change('#search','');
+  change('#state','initial');
+  assert(list().length===data.references.filter(r=>r.initial).length,'unconfirmed baseline');
+  q('#candidates').click();
+  assert(list().length===data.candidates.length,'candidate count');
+  change('#state','compare');
+  assert(list().length===data.candidates.filter(r=>r.priority==='compare').length,'direct candidates');
+  q('#lang').click();
+  assert(document.documentElement.lang==='en' && list().length===data.candidates.filter(r=>r.priority==='compare').length,'language and selection');
+  fit();
+  change('#search','acproof');
+  assert(list().length===1 && list()[0].querySelector('a').hostname==='github.com','candidate search');
+  change('#search','NO_SUCH_ITEM_84938');
+  assert(!list().length && q('#empty').hidden===false,'empty state');
+  q('#references').click();
+  assert(list().length===data.references.length,'reset');
+  const send = async body => {
+    const transfer=new DataTransfer();
+    transfer.items.add(new File([JSON.stringify(body)],'observation.json'));
+    q('#file').files=transfer.files;
+    q('#file').dispatchEvent(new Event('change'));
+    for (let i=0;i<100 && q('#notice').dataset.state==='loading';i++) await new Promise(r=>setTimeout(r,20));
+  };
+  const item={url:list()[0].querySelector('a').getAttribute('href'),status:'unavailable'};
+  await send({date:'2026-12-28',observations:[item],timeout_recheck:[{...item,status:'review'}]});
+  assert(q('#notice').dataset.state==='ok','valid upload');
+  change('#state','review');
+  assert(list().length===1,'retry overwrites original');
+  await send({date:'2026-12-28',observations:[item,item]});
+  assert(q('#notice').dataset.state==='error' && list().length===1,'duplicate or lost previous input');
+  await send({date:'2026-12-28',observations:[{url:'https://example.org/no',status:'review'}]});
+  assert(q('#notice').dataset.state==='error' && list().length===1,'unrelated input');
+  q('#reset').click();
+  assert(list().length===data.references.length,'restore embedded data');
+  fit();
+  return {width:innerWidth,checks:'filters, languages, no overflow, imports, restore'};
+})()

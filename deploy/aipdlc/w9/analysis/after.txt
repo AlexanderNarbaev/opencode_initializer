@@ -1,0 +1,12 @@
+=== RUN   TestElapsedCountsCompletedSeconds
+--- PASS: TestElapsedCountsCompletedSeconds (0.00s)
+=== RUN   TestElapsedBeyondDurationRange
+--- PASS: TestElapsedBeyondDurationRange (0.00s)
+=== RUN   TestMedianRetainsRepresentableHalfAtIntegerLimits
+--- PASS: TestMedianRetainsRepresentableHalfAtIntegerLimits (0.00s)
+PASS
+ok  	opencode-initializer/core/measure	0.003s
+=== RUN   TestLocalAndClusterHistoryCountCompletedSeconds
+--- PASS: TestLocalAndClusterHistoryCountCompletedSeconds (0.00s)
+PASS
+ok  	opencode-initializer/core/cmd/aipdlc	0.003s

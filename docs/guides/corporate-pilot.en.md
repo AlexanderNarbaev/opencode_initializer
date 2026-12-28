@@ -2,6 +2,12 @@
 
 Use an isolated directory to test dispatch, output, tamper detection and review. Clear the Linux tools with an administrator first. Use a standard account on Linux with merged `/usr`, Bash, Git, Python 3.10+, Bubblewrap with `--disable-userns` and `prlimit`.
 
+## Download the W9 distribution
+
+Sign in to GitHub and open [Tests runs](https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml). Choose a successful run for the intended revision. Under Artifacts download `aipdlc-w9-linux-amd64` and unpack the ZIP into an empty directory. Open `README.en.md` there. Compare the SHA-256 with the build log in the `pilot` job through a trusted channel. Stop on a mismatch.
+
+The Linux x86-64 archive includes the CLI, a sample, the interactive catalog and the review form. Run the example once from `aipdlc-w9` following `START.en.md`. After `ready / awaiting_approval`, inspect the result. Extract a fresh copy for another trial. Transfer the same archive to both sites.
+
 ## Prepare a private copy
 
 Use a reviewed checkout on a Linux build machine matching the target architecture. The build requires Go 1.25 or later. It uses the standard library and writes only to a new directory outside the project. If you received the kit already, start at the next section.

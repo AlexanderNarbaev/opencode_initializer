@@ -6,7 +6,8 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const [browser, kit, temp, width] = process.argv.slice(2);
+const [browser, kit, temp, width, view = 'review'] = process.argv.slice(2);
+if (!['review', 'compare'].includes(view)) throw new Error('Unknown offline page');
 const chrome = spawn(browser, [
   '--headless', '--disable-background-networking', '--no-default-browser-check',
   '--no-first-run', '--disable-extensions', '--disable-sync', '--disable-dev-shm-usage',
@@ -52,7 +53,7 @@ try {
     width: Number(width), height: 870, deviceScaleFactor: 1, mobile: false
   });
   await call('Page.enable');
-  const url = pathToFileURL(join(kit, 'Review.html')).href;
+  const url = pathToFileURL(join(kit, view === 'compare' ? 'Compare.html' : 'Review.html')).href;
   const {errorText} = await call('Page.navigate', {url});
   if (errorText) throw new Error(errorText);
   // Wait for this document, not the load event of the initial blank tab.
@@ -63,12 +64,12 @@ try {
     if (state.result.value === url) break;
     await new Promise(resolve => setTimeout(resolve, 25));
   }
-  const controls = readFileSync(new URL('./review.js', import.meta.url), 'utf8');
+  const controls = readFileSync(new URL('./' + view + '.js', import.meta.url), 'utf8');
   const {result, exceptionDetails} = await call('Runtime.evaluate', {
     expression: controls, awaitPromise: true, returnByValue: true
   });
   if (exceptionDetails || result.value?.width !== Number(width)) {
-    throw new Error('Review did not finish at the requested width: ' + width);
+    throw new Error(view + ' did not finish at the requested width: ' + width);
   }
   process.stdout.write(JSON.stringify(result.value));
 } finally {

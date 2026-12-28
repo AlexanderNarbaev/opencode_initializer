@@ -5,6 +5,7 @@ package measure
 import (
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"sort"
 	"strings"
 	"time"
@@ -122,7 +123,16 @@ func Elapsed(from, to string) *int {
 	if err != nil || end.Before(start) {
 		return nil
 	}
-	seconds := int(end.Sub(start).Seconds())
+	// Sub can saturate on long intervals. A floating-point conversion
+	// can also round the last nanosecond up to the next whole second.
+	whole := end.Unix() - start.Unix()
+	if end.Nanosecond() < start.Nanosecond() {
+		whole--
+	}
+	seconds := int(whole)
+	if int64(seconds) != whole {
+		return nil
+	}
 	return &seconds
 }
 
@@ -258,7 +268,12 @@ func median(values []int) *float64 {
 	middle := len(values) / 2
 	v := float64(values[middle])
 	if len(values)%2 == 0 {
-		v = (float64(values[middle-1]) + v) / 2
+		// The sum can require an extra bit. Converting the operands
+		// separately can also erase a small difference across zero.
+		sum := big.NewInt(int64(values[middle-1]))
+		sum.Add(sum, big.NewInt(int64(values[middle])))
+		v, _ = sum.Float64()
+		v /= 2
 	}
 	return &v
 }

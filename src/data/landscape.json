@@ -3,6 +3,190 @@
   "groups": [
     {
       "area": [
+        "Engineering methodology",
+        "Методология разработки"
+      ],
+      "overlap": [
+        "People define intent, quality and delegation limits. The methodology also covers operational decisions.",
+        "Человек задаёт цель, критерии качества и пределы делегирования. Отдельное направление охватывает эксплуатацию."
+      ],
+      "trial": [
+        "Use one requirement to check who approved the change and whether a failed release can be traced to a rollback.",
+        "Проследить по одному требованию, кто принял изменение и как сбой выпуска привёл к откату."
+      ],
+      "sources": [
+        {
+          "name": "AI-Disrupt PDLC",
+          "url": "https://gitverse.ru/features/aipdlc/",
+          "capture_pending": true
+        },
+        {
+          "name": "Intent Engineering",
+          "url": "https://agentic-ops.ru/en",
+          "capture_pending": true
+        }
+      ]
+    },
+    {
+      "area": [
+        "Lifecycle workflows",
+        "Управление жизненным циклом"
+      ],
+      "overlap": [
+        "Selects a workflow and pauses for approval. Tracks requirements, implementation and tests.",
+        "Выбирает процесс и запрашивает согласование. Связывает требования, реализацию и тесты."
+      ],
+      "trial": [
+        "Resume the same task with another executor. Check that an earlier approval cannot authorize a changed result.",
+        "Передать ту же задачу другому исполнителю. Убедиться, что прежнее согласование не разрешает изменённый результат."
+      ],
+      "sources": [
+        {
+          "name": "AWS AI-DLC",
+          "url": "https://github.com/awslabs/aidlc-workflows",
+          "capture_pending": true
+        }
+      ]
+    },
+    {
+      "area": [
+        "Agent work in an IDE or terminal",
+        "Агент в IDE или терминале"
+      ],
+      "overlap": [
+        "GigaCode Desktop includes a CLI. Sourcecraft offers an IDE plugin, chat and CLI.",
+        "В GigaCode Desktop встроен CLI. В Sourcecraft доступны плагин для IDE, чат и командная строка."
+      ],
+      "trial": [
+        "Have a second engineer verify a patch offline using only the requirement, exact revision and test command.",
+        "Передать второму инженеру требование, точную ревизию и команду проверки. Проверить правку без сети."
+      ],
+      "sources": [
+        {
+          "name": "GigaCode Desktop",
+          "url": "https://gitverse.ru/features/gigacode/",
+          "title_sha256": "8214e8b60f84c0a933ac90a477779d3944fbe430fff028fdbcb2de7ddffe1df5",
+          "headings_sha256": "155f1a7165d86d99a7e2a794ef6dffec65788228c41f948aca05b81c0184b175"
+        },
+        {
+          "name": "Sourcecraft Code Assistant",
+          "url": "https://sourcecraft.dev/portal/code-assistant/",
+          "title_sha256": "de694db55a19f3f668dd2cca21f1be724eae230cebd1835af4cacd5deb34cf8b",
+          "headings_sha256": "a4f902b0d3508b0ac1fbcef9a4262ac67582b0a141463d0b3fe1566fa78668ca"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Project context",
+        "Контекст проекта"
+      ],
+      "overlap": [
+        "Qoder and Qoder IDE keep separate histories. Junie CLI can obtain project context from a JetBrains IDE plugin.",
+        "У Qoder и Qoder IDE раздельные истории. Junie CLI получает контекст проекта через плагин JetBrains."
+      ],
+      "trial": [
+        "Restart in another client. Count missing constraints and the time required to recover them from project records.",
+        "Продолжить работу в другом клиенте. Подсчитать потерянные ограничения и время восстановления по реестру."
+      ],
+      "sources": [
+        {
+          "name": "Qoder",
+          "url": "https://docs.qoder.com/qoder/overview",
+          "title_sha256": "c87d84c1ecdf043dd387c0e7bc904517538262e2e3b036d6835f9a327b7ee443",
+          "headings_sha256": "2c7991dbe9eca04e23645bfd77ac0a0d7cca58b8f4004fabd154bfc2a2308a51"
+        },
+        {
+          "name": "JetBrains Junie",
+          "url": "https://junie.jetbrains.com/docs/junie-cli-jetbrains-ide-integration.html",
+          "capture_pending": true
+        }
+      ]
+    },
+    {
+      "area": [
+        "Alternative executors",
+        "Сменные исполнители"
+      ],
+      "overlap": [
+        "OpenHands supports automated tasks and MCP. Droid and Devin Local offer terminal or local agent workflows.",
+        "OpenHands поддерживает автоматизацию задач и MCP. В Droid и Devin Local доступны локальные сценарии работы с агентом."
+      ],
+      "trial": [
+        "Run one public task with equal permissions and limits. Compare tests, retries, review effort and delivered value.",
+        "Выполнить одну публичную задачу с равными правами и лимитами. Сопоставить проверки, повторы, время ревью и ценность результата."
+      ],
+      "sources": [
+        {
+          "name": "OpenHands",
+          "url": "https://docs.openhands.dev/overview/introduction",
+          "title_sha256": "992a9bb1552d77ed15da02a00986980292a21d8f1893d37a3adc3f92137eb9dd",
+          "headings_sha256": "a446ec4a0a92fea4ba5803f96e154e0b394b12fabd06ac2f37145576afddd474"
+        },
+        {
+          "name": "Factory Droid",
+          "url": "https://docs.factory.com/",
+          "capture_pending": true
+        },
+        {
+          "name": "Devin Local",
+          "url": "https://docs.devin.ai/desktop/devin-local/overview",
+          "capture_pending": true
+        }
+      ]
+    },
+    {
+      "area": [
+        "Controlled workspaces",
+        "Управляемые рабочие места"
+      ],
+      "overlap": [
+        "DevPod uses a development container definition. Coder provides self-hosted workspaces for developers and agents.",
+        "DevPod использует описание контейнера разработки. Coder размещает рабочие среды разработчиков и агентов в инфраструктуре команды."
+      ],
+      "trial": [
+        "Verify namespaces and the network policy before the run. Keep real site decisions separate from local profile checks.",
+        "До запуска проверить пространства имён и сетевую политику. Разделить подтверждения площадок и проверки локальных профилей."
+      ],
+      "sources": [
+        {
+          "name": "DevPod",
+          "url": "https://devpod.sh/docs/what-is-devpod",
+          "title_sha256": "6c976779b32e4edc99dec4a8eea0f9327ac3cd617febf0c5b5342296bb4a7e2a",
+          "headings_sha256": "da307cf73fa4ece0a77676b9290ac81e1117d1b0ec0e5c82f92ca9c8a625f7f7"
+        },
+        {
+          "name": "Coder",
+          "url": "https://coder.com/docs",
+          "title_sha256": "0ad92f91992c2105b59cafb075b9f33957d58ec8db7a3dff4c5a8865ce6fc14e",
+          "headings_sha256": "3e8cde18823cb9e856fbfe3090b6f54baeb68a4d4b5f197019990572991e1771"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Internal platform",
+        "Внутренняя платформа"
+      ],
+      "overlap": [
+        "Port exposes a catalog, actions and approvals through its API.",
+        "Через API Port доступны каталог, действия и согласования."
+      ],
+      "trial": [
+        "Map one service ID to one release. Repeat the import and verify that it grants no new approval.",
+        "Связать идентификатор сервиса с выпуском. Повторить импорт и проверить, что новое согласование не появилось."
+      ],
+      "sources": [
+        {
+          "name": "Port",
+          "url": "https://docs.port.io/",
+          "title_sha256": "54cd660a4b47bf1d9ba81c4e539e14905ee8ae6c072bc89dd4bab9d4e7ad7d90",
+          "headings_sha256": null
+        }
+      ]
+    },
+    {
+      "area": [
         "Developer environments",
         "Среды разработки"
       ],
@@ -72,18 +256,6 @@
           "url": "https://containers.dev/",
           "title_sha256": "8a88d7c1e271cf18c76130a0b6662e370f8ac6ddf29d3dfe6193356ab9fb6124",
           "headings_sha256": "8ce50921aa404e347562382ad21fe8e5151535790d4ebf7802b6cd04b7b09b5b"
-        },
-        {
-          "name": "DevPod",
-          "url": "https://devpod.sh/docs/what-is-devpod",
-          "title_sha256": "6c976779b32e4edc99dec4a8eea0f9327ac3cd617febf0c5b5342296bb4a7e2a",
-          "headings_sha256": "968bfec90221a02e2ad1a04458d6c10c49d32fba6550666ebec066b643dd97f1"
-        },
-        {
-          "name": "Coder",
-          "url": "https://coder.com/docs",
-          "title_sha256": "0ad92f91992c2105b59cafb075b9f33957d58ec8db7a3dff4c5a8865ce6fc14e",
-          "headings_sha256": "3e8cde18823cb9e856fbfe3090b6f54baeb68a4d4b5f197019990572991e1771"
         },
         {
           "name": "Codespaces",
@@ -190,28 +362,10 @@
           "headings_sha256": "b27c733ab69b1bdf40f14bdfa618312cffc35d18bba2e5210134bc6f8ad8af52"
         },
         {
-          "name": "Roo Code",
-          "url": "https://github.com/RooCodeInc/Roo-Code",
-          "title_sha256": "88bbfcf72d4bd455bcb3dbc92520377044a00748d82f6a58a9cccf69fc4a17cb",
-          "headings_sha256": "083c95fd9ca2f3939986e70b12a7a85c1cb340cee71b83579ef0526897ffe434"
-        },
-        {
           "name": "Tabby",
           "url": "https://github.com/TabbyML/tabby",
           "title_sha256": "59a8d1ad16113f9b62d03522b68f73ad4379cac0ff55203f8940677a37a4ed32",
           "headings_sha256": "4f88e5fa3ff103f4f3ca46437b054dd6f5179e567d61f9c71faccb5aae918c5b"
-        },
-        {
-          "name": "Amazon Q Developer",
-          "url": "https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/what-is.html",
-          "title_sha256": "2766fc2b3bc92c0e171978e3214674dc3bd2a70b511d9a8b99fd2edbd4ca040d",
-          "headings_sha256": "be9fb785f82c94694028c450c1ae6e4795d6c20e5e96e0468a4c915deb93d3ea"
-        },
-        {
-          "name": "Cascade (legacy)",
-          "url": "https://docs.devin.ai/desktop/cascade",
-          "title_sha256": "6e1a26b2e53dd2b5dce06b7df14391eafb4abe3f25564ea83fbc27a99fe98d3d",
-          "headings_sha256": "f026056c11d28d0c1882e056754d47dba6d9a21417cae289120b9ebe623b7279"
         }
       ]
     },
@@ -240,12 +394,6 @@
           "url": "https://docs.gitlab.com/user/duo_agent_platform/",
           "title_sha256": "9227084a64d19ec102e3e4559dc60b0198963a46f7eefc022cfccda50de2da81",
           "headings_sha256": "11acf87656b89541ef74727bb7050a8c5a08df19b82c6344ee71e800906c985a"
-        },
-        {
-          "name": "OpenHands",
-          "url": "https://docs.openhands.dev/overview/introduction",
-          "title_sha256": "992a9bb1552d77ed15da02a00986980292a21d8f1893d37a3adc3f92137eb9dd",
-          "headings_sha256": "a446ec4a0a92fea4ba5803f96e154e0b394b12fabd06ac2f37145576afddd474"
         },
         {
           "name": "Devin",
@@ -282,12 +430,6 @@
       ],
       "sources": [
         {
-          "name": "Kiro",
-          "url": "https://kiro.dev/docs/specs/",
-          "title_sha256": "3c4fb31bef75dd8251389923e0c6bf4f4b5eefdf30caba25c8e6b35606eda50a",
-          "headings_sha256": "b4057220a623a876f3ebffef02690ade209f1fb060d6762609029b535b5d7489"
-        },
-        {
           "name": "Spec Kit",
           "url": "https://github.com/github/spec-kit",
           "title_sha256": "8fa92a328909e9ba44a69debf0f356837956d6a56d88f4ef764e7c5521460154",
@@ -321,12 +463,6 @@
         "Проверить адаптер чтения и отказ при неподдерживаемой операции."
       ],
       "sources": [
-        {
-          "name": "AutoGen",
-          "url": "https://github.com/microsoft/autogen",
-          "title_sha256": "076e97ff39d9e1b24d14f3e9ca681b544f2489c5a6e6b857be032376e481ae03",
-          "headings_sha256": "e90a86088c26da368207c52f2583d108f7f803f3815c7f294bed3d7741eab77a"
-        },
         {
           "name": "LangGraph",
           "url": "https://github.com/langchain-ai/langgraph",
@@ -366,12 +502,6 @@
           "url": "https://backstage.io/docs/overview/what-is-backstage/",
           "title_sha256": "0c5a06ca6ead01a78aa0e503656dcd853f0202fef9b2f50e0c9b488d117c54e0",
           "headings_sha256": "318153f1a3af72088d3a756ba8e865c4524a7b6809af9638e2d34451aab03fd2"
-        },
-        {
-          "name": "Port",
-          "url": "https://docs.port.io/",
-          "title_sha256": "54cd660a4b47bf1d9ba81c4e539e14905ee8ae6c072bc89dd4bab9d4e7ad7d90",
-          "headings_sha256": null
         },
         {
           "name": "Jira",
@@ -478,28 +608,90 @@
           "headings_sha256": "721b6666927314a4090b0e7542d34f27cb753245a0e522642b71e2e5ce062bd7"
         }
       ]
+    },
+    {
+      "area": [
+        "IDE transition",
+        "Переход между IDE-инструментами"
+      ],
+      "overlap": [
+        "AWS announced 30 April 2027 as the support end date for Amazon Q Developer IDE plugins. Kiro documents specifications.",
+        "AWS объявила о завершении поддержки плагинов Amazon Q Developer для IDE 30 апреля 2027 года. Kiro описывает работу со спецификациями."
+      ],
+      "trial": [
+        "Export a requirement and replay its acceptance test before migrating an IDE profile.",
+        "Перед переходом на новый профиль IDE выгрузить требование и повторить его приёмочную проверку."
+      ],
+      "sources": [
+        {
+          "name": "Amazon Q Developer",
+          "url": "https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/what-is.html",
+          "title_sha256": "2766fc2b3bc92c0e171978e3214674dc3bd2a70b511d9a8b99fd2edbd4ca040d",
+          "headings_sha256": "be9fb785f82c94694028c450c1ae6e4795d6c20e5e96e0468a4c915deb93d3ea"
+        },
+        {
+          "name": "Kiro",
+          "url": "https://kiro.dev/docs/specs/",
+          "title_sha256": "3c4fb31bef75dd8251389923e0c6bf4f4b5eefdf30caba25c8e6b35606eda50a",
+          "headings_sha256": "b4057220a623a876f3ebffef02690ade209f1fb060d6762609029b535b5d7489"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Historical clients",
+        "Исторические клиенты"
+      ],
+      "overlap": [
+        "The Roo Code repository is archived. Devin Desktop lists Cascade as legacy and documents Devin Local for new conversations.",
+        "Репозиторий Roo Code архивирован. Devin Desktop относит Cascade к прежним клиентам и описывает Devin Local для новых диалогов."
+      ],
+      "trial": [
+        "Use an existing permitted export to check whether decisions survive a client change. Exclude these clients from new installations.",
+        "На разрешённом экспорте проверить перенос решений между клиентами. Исключить эти клиенты из новой установки."
+      ],
+      "sources": [
+        {
+          "name": "Roo Code",
+          "url": "https://github.com/RooCodeInc/Roo-Code",
+          "title_sha256": "88bbfcf72d4bd455bcb3dbc92520377044a00748d82f6a58a9cccf69fc4a17cb",
+          "headings_sha256": "083c95fd9ca2f3939986e70b12a7a85c1cb340cee71b83579ef0526897ffe434"
+        },
+        {
+          "name": "Cascade (legacy)",
+          "url": "https://docs.devin.ai/desktop/cascade",
+          "title_sha256": "6e1a26b2e53dd2b5dce06b7df14391eafb4abe3f25564ea83fbc27a99fe98d3d",
+          "headings_sha256": "f026056c11d28d0c1882e056754d47dba6d9a21417cae289120b9ebe623b7279"
+        }
+      ]
+    },
+    {
+      "area": [
+        "Agent framework migration",
+        "Перенос между фреймворками агентов"
+      ],
+      "overlap": [
+        "Microsoft marks AutoGen as archived and points new projects to Microsoft Agent Framework.",
+        "Microsoft пометила AutoGen как архивный проект и рекомендует Microsoft Agent Framework для новых проектов."
+      ],
+      "trial": [
+        "Replay one handoff and one denied action. Compare the policy, input limits and recorded result before and after migration.",
+        "Повторить передачу задачи и запрещённое действие. Сопоставить права, лимиты ввода и запись результата до и после миграции."
+      ],
+      "sources": [
+        {
+          "name": "AutoGen",
+          "url": "https://github.com/microsoft/autogen",
+          "title_sha256": "076e97ff39d9e1b24d14f3e9ca681b544f2489c5a6e6b857be032376e481ae03",
+          "headings_sha256": "e90a86088c26da368207c52f2583d108f7f803f3815c7f294bed3d7741eab77a"
+        },
+        {
+          "name": "Microsoft Agent Framework",
+          "url": "https://github.com/microsoft/agent-framework",
+          "capture_pending": true
+        }
+      ]
     }
   ],
-  "pending": [
-    {
-      "name": "GigaCode Desktop",
-      "url": "https://gitverse.ru/features/gigacode/",
-      "reason": "HTTPS timeout"
-    },
-    {
-      "name": "JetBrains Junie",
-      "url": "https://junie.jetbrains.com/docs/junie-cli-jetbrains-ide-integration.html",
-      "reason": "HTTPS timeout"
-    },
-    {
-      "name": "Qoder",
-      "url": "https://docs.qoder.com/qoder/overview",
-      "reason": "HTTPS timeout"
-    },
-    {
-      "name": "Sourcecraft Code Assistant",
-      "url": "https://sourcecraft.dev/portal/code-assistant/",
-      "reason": "HTTPS timeout"
-    }
-  ]
+  "pending": []
 }

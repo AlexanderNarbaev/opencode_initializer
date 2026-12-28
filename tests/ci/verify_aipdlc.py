@@ -36,7 +36,7 @@ def inputs():
                 "scripts/pii-guard.py", "tests/unit/test_pii_output.py", "docs/guides/ai-evaluation.*.md",
                 "scripts/aipdlc.py", "dev.sh", "scripts/check-aipdlc-evidence.sh",
                 "scripts/check-w8-*.sh", "scripts/check-w9-*.sh", "scripts/aipdlc-*.py",
-                "knowledge/change-study.json", "knowledge/tracker-study.json", "deploy/aipdlc/*",
+                "knowledge/change-study.json", "knowledge/tracker-study.json", "deploy/aipdlc/*", "deploy/aipdlc/w9/**/*", "LICENSE",
                 "src/data/landscape.json", "src/data/task-sources.json", "src/data/aipdlc-extensions.json",
                 "src/data/alarms.json", "scripts/landscape.py", ".github/workflows/landscape.yml",
                 "docs/guides/aipdlc-context.*.md", "docs/guides/aipdlc-team.*.md", "docs/guides/aipdlc-release.*.md",

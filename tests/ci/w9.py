@@ -54,6 +54,8 @@ if name == 'interop':
     require(any(r['received'] > 0 for r in observations) and all(
         r['history_preserved'] and r['received'] == r['inserted'] for r in observations), 'tracker trial failed')
 if name == 'pilot':
+    require('PASS: verified distribution, bilingual start, offline browser, baseline and damage controls' in pilot,
+            'missing distribution checks')
     require('PASS: portable C1 evidence and negative controls' in pilot, 'missing field checks')
     require('PASS: independent C1 site decisions and reuse refusal' in pilot, 'missing owner decision controls')
     require('PASS: scanner diagnostics and nested input' in output('privacy'), 'missing privacy checks')

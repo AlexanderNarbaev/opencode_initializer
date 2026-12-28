@@ -61,3 +61,9 @@ python3 -I scripts/aipdlc-value.py --review "$review"
 Total cost includes author, review and rework minutes at the stated hourly rate, provider expense, allocated subscription or infrastructure cost and defect cost. Divide by accepted changes only after all decisions. Record value once per accepted outcome. Compare net value and escaped defects with the same scope of work in the baseline. The report makes no automatic purchase or routing change.
 
 Confirm that `baseline.cases` matches the work in the control group. Supply one attempt per task and snapshot for each variant. Match prompt digests within each context setting. When samples differ, `matched_cases` is `false` and the decision stays open.
+
+## Check measurement boundaries
+
+Measure completed seconds between the two timestamps. From midnight on 1 January 2026 UTC to 23:59:59.999999999 on 19 July UTC, exactly 17,279,999 whole seconds have elapsed. Local history, cluster import and the report must agree. A valid subsecond interval contributes zero to the report. Missing or reversed timestamps give an unknown duration. Only positive durations qualify for forecasting.
+
+When comparing changes, keep the checks used for the original decision. Record additional boundary tests separately and apply them to the published implementation too. For an even sample the middle two integers are added exactly before conversion to a floating-point median. The extremes of a signed integer type give −0.5. This is an arithmetic stress test outside the range of normal durations.

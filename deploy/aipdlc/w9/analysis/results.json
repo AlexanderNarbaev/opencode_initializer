@@ -1,0 +1,471 @@
+{
+  "revision": "d8ab243ca3ad45b5176ecc792f307e61046a47ce",
+  "source": "524909ca809809b3bbdd4bd6d944d98e5f6271b2",
+  "go": "go version go1.26.12 linux/amd64",
+  "original_accounting": {
+    "currency": "USD",
+    "matched_cases": true,
+    "groups": [
+      {
+        "arm": "fixed",
+        "model": "MiniMax-M3.1-Flash",
+        "context": "full",
+        "attempts": 3,
+        "verified": 3,
+        "reviewed": 0,
+        "accepted": null,
+        "input_tokens": 2456,
+        "output_tokens": 2589,
+        "unsuccessful_tokens": 0,
+        "failed_by_cause": {},
+        "elapsed_ms": 147401,
+        "tokens_per_accepted": null,
+        "author_minutes": null,
+        "review_minutes": null,
+        "rework_minutes": null,
+        "provider_cost": null,
+        "allocated_cost": null,
+        "defect_cost": null,
+        "delivered_value": null,
+        "escaped_defects": null,
+        "total_cost": null,
+        "cost_per_accepted": null,
+        "net": null,
+        "return_ratio": null,
+        "decision": "unknown"
+      },
+      {
+        "arm": "adaptive",
+        "model": "MiniMax-M3",
+        "context": "full",
+        "attempts": 3,
+        "verified": 3,
+        "reviewed": 0,
+        "accepted": null,
+        "input_tokens": 2516,
+        "output_tokens": 325,
+        "unsuccessful_tokens": 0,
+        "failed_by_cause": {},
+        "elapsed_ms": 7313,
+        "tokens_per_accepted": null,
+        "author_minutes": null,
+        "review_minutes": null,
+        "rework_minutes": null,
+        "provider_cost": null,
+        "allocated_cost": null,
+        "defect_cost": null,
+        "delivered_value": null,
+        "escaped_defects": null,
+        "total_cost": null,
+        "cost_per_accepted": null,
+        "net": null,
+        "return_ratio": null,
+        "decision": "unknown"
+      },
+      {
+        "arm": "adaptive",
+        "model": "MiniMax-M3",
+        "context": "focused",
+        "attempts": 3,
+        "verified": 3,
+        "reviewed": 0,
+        "accepted": null,
+        "input_tokens": 637,
+        "output_tokens": 326,
+        "unsuccessful_tokens": 0,
+        "failed_by_cause": {},
+        "elapsed_ms": 5421,
+        "tokens_per_accepted": null,
+        "author_minutes": null,
+        "review_minutes": null,
+        "rework_minutes": null,
+        "provider_cost": null,
+        "allocated_cost": null,
+        "defect_cost": null,
+        "delivered_value": null,
+        "escaped_defects": null,
+        "total_cost": null,
+        "cost_per_accepted": null,
+        "net": null,
+        "return_ratio": null,
+        "decision": "unknown"
+      },
+      {
+        "arm": "fixed",
+        "model": "MiniMax-M3.1-Flash",
+        "context": "focused",
+        "attempts": 3,
+        "verified": 2,
+        "reviewed": 0,
+        "accepted": null,
+        "input_tokens": 434,
+        "output_tokens": 2138,
+        "unsuccessful_tokens": 1236,
+        "failed_by_cause": {
+          "unknown": 1
+        },
+        "elapsed_ms": 20096,
+        "tokens_per_accepted": null,
+        "author_minutes": null,
+        "review_minutes": null,
+        "rework_minutes": null,
+        "provider_cost": null,
+        "allocated_cost": null,
+        "defect_cost": null,
+        "delivered_value": null,
+        "escaped_defects": null,
+        "total_cost": null,
+        "cost_per_accepted": null,
+        "net": null,
+        "return_ratio": null,
+        "decision": "unknown"
+      }
+    ]
+  },
+  "focused_minus_full": [
+    {
+      "task": "T-W2-001",
+      "arm": "adaptive",
+      "first": 1,
+      "second": 2,
+      "change": {
+        "tokens_in": -556,
+        "tokens_out": 0,
+        "duration_ms": -65,
+        "tokens": -556
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    },
+    {
+      "task": "T-W2-001",
+      "arm": "fixed",
+      "first": 0,
+      "second": 3,
+      "change": {
+        "tokens_in": -672,
+        "tokens_out": 459,
+        "duration_ms": -117034,
+        "tokens": -213
+      },
+      "original_verified": [
+        true,
+        false
+      ]
+    },
+    {
+      "task": "T-W3-001",
+      "arm": "adaptive",
+      "first": 7,
+      "second": 4,
+      "change": {
+        "tokens_in": -612,
+        "tokens_out": -1,
+        "duration_ms": -1841,
+        "tokens": -613
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    },
+    {
+      "task": "T-W3-001",
+      "arm": "fixed",
+      "first": 6,
+      "second": 5,
+      "change": {
+        "tokens_in": -612,
+        "tokens_out": 104,
+        "duration_ms": -502,
+        "tokens": -508
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    },
+    {
+      "task": "T-W8-003",
+      "arm": "adaptive",
+      "first": 9,
+      "second": 10,
+      "change": {
+        "tokens_in": -711,
+        "tokens_out": 2,
+        "duration_ms": 14,
+        "tokens": -709
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    },
+    {
+      "task": "T-W8-003",
+      "arm": "fixed",
+      "first": 8,
+      "second": 11,
+      "change": {
+        "tokens_in": -738,
+        "tokens_out": -1014,
+        "duration_ms": -9769,
+        "tokens": -1752
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    }
+  ],
+  "adaptive_minus_fixed": [
+    {
+      "task": "T-W2-001",
+      "context": "focused",
+      "first": 3,
+      "second": 2,
+      "change": {
+        "tokens_in": 90,
+        "tokens_out": -921,
+        "duration_ms": -7934,
+        "tokens": -831
+      },
+      "original_verified": [
+        false,
+        true
+      ]
+    },
+    {
+      "task": "T-W2-001",
+      "context": "full",
+      "first": 0,
+      "second": 1,
+      "change": {
+        "tokens_in": -26,
+        "tokens_out": -462,
+        "duration_ms": -124903,
+        "tokens": -488
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    },
+    {
+      "task": "T-W3-001",
+      "context": "focused",
+      "first": 5,
+      "second": 4,
+      "change": {
+        "tokens_in": 43,
+        "tokens_out": -449,
+        "duration_ms": -3636,
+        "tokens": -406
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    },
+    {
+      "task": "T-W3-001",
+      "context": "full",
+      "first": 6,
+      "second": 7,
+      "change": {
+        "tokens_in": 43,
+        "tokens_out": -344,
+        "duration_ms": -2297,
+        "tokens": -301
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    },
+    {
+      "task": "T-W8-003",
+      "context": "focused",
+      "first": 11,
+      "second": 10,
+      "change": {
+        "tokens_in": 70,
+        "tokens_out": -442,
+        "duration_ms": -3105,
+        "tokens": -372
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    },
+    {
+      "task": "T-W8-003",
+      "context": "full",
+      "first": 8,
+      "second": 9,
+      "change": {
+        "tokens_in": 43,
+        "tokens_out": -1458,
+        "duration_ms": -12888,
+        "tokens": -1415
+      },
+      "original_verified": [
+        true,
+        true
+      ]
+    }
+  ],
+  "added_checks": [
+    {
+      "task": "T-W2-001",
+      "candidate": "published",
+      "sha256": "76ee140b10ebe4ad73058916f27634fefee52cf039cc1f0f64b3ca2119332475",
+      "passed": true,
+      "diagnostic": null
+    },
+    {
+      "task": "T-W2-001",
+      "candidate": "fixed-full",
+      "sha256": "8ebe73ca537943aba4007cd14ab8fee1bc5505861b75332056b86cfcb86458de",
+      "passed": true,
+      "diagnostic": null,
+      "attempt_index": 0,
+      "contains_label_loop": true,
+      "original_verified": true
+    },
+    {
+      "task": "T-W2-001",
+      "candidate": "adaptive-full",
+      "sha256": "51d9568ec8ab7408a65b455a56b84aecf4c554bf2d99454873c88cd1c11f9e1e",
+      "passed": true,
+      "diagnostic": null,
+      "attempt_index": 1,
+      "contains_label_loop": true,
+      "original_verified": true
+    },
+    {
+      "task": "T-W2-001",
+      "candidate": "adaptive-focused",
+      "sha256": "51d9568ec8ab7408a65b455a56b84aecf4c554bf2d99454873c88cd1c11f9e1e",
+      "passed": true,
+      "diagnostic": null,
+      "attempt_index": 2,
+      "contains_label_loop": false,
+      "original_verified": true
+    },
+    {
+      "task": "T-W2-001",
+      "candidate": "fixed-focused",
+      "sha256": "29834797ab52e1637fc41988ddf0930e06efad08a56d3e5605c02ba729082e35",
+      "passed": false,
+      "diagnostic": "cycle/cycle.go:543:8: cannot convert \"production\" (untyped string constant) to type int",
+      "attempt_index": 3,
+      "contains_label_loop": false,
+      "original_verified": false
+    },
+    {
+      "task": "T-W2-001",
+      "candidate": "local-repair-only",
+      "sha256": "51d9568ec8ab7408a65b455a56b84aecf4c554bf2d99454873c88cd1c11f9e1e",
+      "passed": true,
+      "diagnostic": null
+    },
+    {
+      "task": "T-W3-001",
+      "candidate": "published",
+      "sha256": "f94f686c075d636606c080a3d22a50768bdc3bb5c4d79755df94a658cb55f78e",
+      "passed": false,
+      "diagnostic": "change_test.go:18: interval 2026-07-19T23:59:59.999999999Z got 17280000 want 17279999"
+    },
+    {
+      "task": "T-W3-001",
+      "candidate": "adaptive-focused",
+      "sha256": "f8fab470fd58271844bc3a07c33cb63224413cffd831036992e7c86f265be63f",
+      "passed": false,
+      "diagnostic": "change_test.go:18: interval 2026-07-19T23:59:59.999999999Z got 17280000 want 17279999",
+      "attempt_index": 4,
+      "contains_label_loop": false,
+      "original_verified": true
+    },
+    {
+      "task": "T-W3-001",
+      "candidate": "fixed-focused",
+      "sha256": "237fd221e6c9faf3bc12d98d998da747faa095d449b79577341b641d20fabb22",
+      "passed": true,
+      "diagnostic": null,
+      "attempt_index": 5,
+      "contains_label_loop": false,
+      "original_verified": true
+    },
+    {
+      "task": "T-W3-001",
+      "candidate": "fixed-full",
+      "sha256": "fc21fc52fac03e958e8b4c35f9da389032600428d4d6b9d349f72f262de2b31f",
+      "passed": true,
+      "diagnostic": null,
+      "attempt_index": 6,
+      "contains_label_loop": false,
+      "original_verified": true
+    },
+    {
+      "task": "T-W3-001",
+      "candidate": "adaptive-full",
+      "sha256": "fa65fc30f4b5ae6b44f4edf0774771352e260a7955a048f9123f3a80a8c14a49",
+      "passed": true,
+      "diagnostic": null,
+      "attempt_index": 7,
+      "contains_label_loop": false,
+      "original_verified": true
+    },
+    {
+      "task": "T-W8-003",
+      "candidate": "published",
+      "sha256": "f94f686c075d636606c080a3d22a50768bdc3bb5c4d79755df94a658cb55f78e",
+      "passed": false,
+      "diagnostic": "change_test.go:12: median [-9223372036854775808 9223372036854775807] got 0 want -0.5"
+    },
+    {
+      "task": "T-W8-003",
+      "candidate": "fixed-full",
+      "sha256": "b825985ef7169bb305c2e811c855a9d7e45860732318591dff66fce064d9dbcc",
+      "passed": false,
+      "diagnostic": "change_test.go:12: median [-9223372036854775808 9223372036854775807] got 0 want -0.5",
+      "attempt_index": 8,
+      "contains_label_loop": false,
+      "original_verified": true
+    },
+    {
+      "task": "T-W8-003",
+      "candidate": "adaptive-full",
+      "sha256": "0c71347d0466a96a6ce924d09ab02e7ffe321501e0e755e5d5c529abc3bd737c",
+      "passed": false,
+      "diagnostic": "change_test.go:12: median [-9223372036854775808 9223372036854775807] got 0 want -0.5",
+      "attempt_index": 9,
+      "contains_label_loop": false,
+      "original_verified": true
+    },
+    {
+      "task": "T-W8-003",
+      "candidate": "adaptive-focused",
+      "sha256": "8efc3c4166bc42448b94427ff4f67fdbf24edf8dfdd9524cf99894fa3d700b06",
+      "passed": false,
+      "diagnostic": "change_test.go:12: median [-9223372036854775808 9223372036854775807] got 0 want -0.5",
+      "attempt_index": 10,
+      "contains_label_loop": false,
+      "original_verified": true
+    },
+    {
+      "task": "T-W8-003",
+      "candidate": "fixed-focused",
+      "sha256": "eafc48e45e8bb2aa0c11a018c0f4fad2f2fe9ceee552327be7626fc5f8486844",
+      "passed": false,
+      "diagnostic": "change_test.go:12: median [-9223372036854775808 9223372036854775807] got 0 want -0.5",
+      "attempt_index": 11,
+      "contains_label_loop": false,
+      "original_verified": true
+    }
+  ]
+}
