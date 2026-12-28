@@ -78,10 +78,7 @@ spec:
                     type: string
                   description: The tasks that have to be done before this one.
                 artifacts:
-                  description: |-
-                    The files that the task leaves behind. The acceptance
-                    of the task is checked by them: a task that leaves
-                    what it promised has met its acceptance.
+                  description: The output files of the task. Acceptance criteria are verified separately.
                   type: array
                   items:
                     type: string
@@ -131,25 +128,35 @@ spec:
                   description: The conditions that say the work is done, each bound to a check that can be run.
                   items:
                     type: object
+                    required: [id, text, check, expected]
                     properties:
                       id:
                         type: string
+                        pattern: '^AC-[0-9A-Za-z._-]+$'
                         description: The identity of the criterion.
                       text:
                         type: string
+                        minLength: 1
                         description: The condition, in the words of the person.
                       check:
                         type: string
+                        minLength: 1
                         description: What proves the criterion — a script, a test, a query or an evaluation.
                       expected:
                         type: string
+                        minLength: 1
                         description: What the check must say for the criterion to be met.
                       required:
                         type: boolean
                         description: Whether the criterion must be met for the verdict of the work to pass.
                       status:
                         type: string
+                        enum: [pending, pass, fail, unverified]
                         description: The answer of the criterion.
+                      evidence_refs:
+                        type: array
+                        items:
+                          type: string
             status:
               type: object
               properties:

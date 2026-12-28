@@ -7,22 +7,8 @@ import pytest
 import subprocess
 from pathlib import Path
 
-# Try to import testcontainers, skip if not available
-try:
-    try:
-        from testcontainers.community.postgres import PostgresContainer
-        from testcontainers.community.redis import RedisContainer
-    except ImportError:
-        from testcontainers.postgres import PostgresContainer
-        from testcontainers.redis import RedisContainer
-    HAS_TESTCONTAINERS = True
-except ImportError:
-    HAS_TESTCONTAINERS = False
-
-pytestmark = pytest.mark.skipif(
-    not HAS_TESTCONTAINERS,
-    reason="testcontainers not installed"
-)
+from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.redis import RedisContainer
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 
@@ -41,22 +27,24 @@ class TestPostgresContainer:
             url = postgres.get_connection_url(driver=None)
             # Simple connection test
             result = subprocess.run(
-                ["psql", url, "-c", "SELECT 1"],
+                ["psql", url, "-Atc", "SELECT 1"],
                 capture_output=True,
                 text=True
             )
             assert result.returncode == 0
+            assert result.stdout.strip() == "1"
             
     def test_postgres_creates_database(self):
         """Test that PostgreSQL creates the database."""
         with PostgresContainer("postgres:17-alpine") as postgres:
             url = postgres.get_connection_url(driver=None)
             result = subprocess.run(
-                ["psql", url, "-c", "SELECT current_database()"],
+                ["psql", url, "-Atc", "SELECT current_database()"],
                 capture_output=True,
                 text=True
             )
             assert result.returncode == 0
+            assert result.stdout.strip() == postgres.dbname
 
 
 def redis_url(redis):
@@ -83,7 +71,7 @@ class TestRedisContainer:
                 capture_output=True,
                 text=True
             )
-            assert "PONG" in result.stdout
+            assert result.returncode == 0 and result.stdout.strip() == "PONG"
             
     def test_redis_stores_data(self):
         """Test that Redis can store and retrieve data."""
@@ -92,7 +80,8 @@ class TestRedisContainer:
             # Set a value
             subprocess.run(
                 ["redis-cli", "-u", url, "set", "test", "value"],
-                capture_output=True
+                capture_output=True,
+                check=True
             )
             # Get the value
             result = subprocess.run(
@@ -100,7 +89,7 @@ class TestRedisContainer:
                 capture_output=True,
                 text=True
             )
-            assert "value" in result.stdout
+            assert result.returncode == 0 and result.stdout.strip() == "value"
 
 
 class TestQdrantContainer:
@@ -129,7 +118,7 @@ class TestContainerIntegration:
     def test_docker_compose_config(self):
         """Test that docker-compose.yml is valid."""
         result = subprocess.run(
-            ["docker", "compose", "config", "--quiet"],
+            ["docker", "compose", "--env-file", "/dev/null", "--profile", "*", "config", "--quiet"],
             cwd=PROJECT_ROOT,
             capture_output=True,
             text=True
@@ -143,10 +132,8 @@ class TestContainerIntegration:
             capture_output=True,
             text=True
         )
-        # --check requires BuildKit
-        if result.returncode != 0 and "unknown flag" in result.stderr:
-            pytest.skip("BuildKit not available")
+        assert result.returncode == 0, result.stderr
 
 
 if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
+    raise SystemExit(pytest.main([__file__, "-v"]))

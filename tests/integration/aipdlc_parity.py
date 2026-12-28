@@ -20,6 +20,8 @@ SCENARIO = {
     "priority": 1000000,
     "acceptance": ["The answer must be 42 followed by a newline"],
     "checks": [CHECK],
+    "criteria": [{"id": "AC-PARITY", "text": "The answer must be 42 followed by a newline",
+                  "required": True, "check": CHECK, "expected": hashlib.sha256(b"42\n").hexdigest()}],
     "artifacts": ["answer.txt"],
 }
 TASK = "tasks.aipdlc.opencode-initializer.dev"
@@ -46,10 +48,12 @@ def observation(phase, verdict, checks, artifacts, sha, number):
     expect(artifacts, SCENARIO["artifacts"], "artifact names")
     expect(verdict, expected, "verdict")
     expect(phase, "awaiting_approval" if expected == "pass" else "failed", "task phase")
-    expect([c["name"] for c in checks], [CHECK, "acceptance"], "executed checks")
+    expect([c["name"] for c in checks], [CHECK, "acceptance", "AC-PARITY"], "executed checks")
     expect(checks[0]["status"], expected, "content check")
     expect(checks[0]["detail"], sha, "digest read by the verifier")
     expect(checks[1]["status"], "pass", "file present even in the negative control")
+    expect(checks[2]["status"], expected, "explicit acceptance criterion")
+    expect(checks[2]["detail"], sha, "criterion digest")
     return dict(phase=phase, verdict=verdict, checks=checks, artifacts=artifacts, sha256=sha)
 
 
@@ -194,6 +198,11 @@ def cluster(node, image, core_sha, task_id, number):
 
 
 def main(work):
+    local_only = os.environ.get("AIPDLC_PARITY_LOCAL_ONLY", "0")
+    if local_only not in ("0", "1"):
+        raise ValueError("AIPDLC_PARITY_LOCAL_ONLY must be 0 or 1")
+    if local_only == "1" and os.environ.get("AIPDLC_PARITY_REQUIRED", "0") != "0":
+        raise ValueError("local profiles alone cannot satisfy required kind parity")
     print("Cloud and corporate are isolated local profiles. No external installations are used.", flush=True)
     core_sha = digest((work / "image/aipdlc").read_bytes())
     print(f"core sha256={core_sha}", flush=True)
@@ -205,6 +214,10 @@ def main(work):
         for profile in ("corporate", "cloud"):
             expect(local(work, profile, task_id, number), baseline, profile)
         scenarios[number] = (task_id, baseline)
+        if local_only == "1":
+            print(f"PASS: local/corporate/cloud {baseline['verdict']} {baseline['phase']}", flush=True)
+    if local_only == "1":
+        return 0
     node = kind_node()
     if node is None:
         return 77  # Explicit optional skip for the master test runner.

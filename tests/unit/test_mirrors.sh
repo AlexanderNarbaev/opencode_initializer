@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================================
 # Unit tests for mirror detection (_mirror_url function)
-# Sources 00-core.sh to test real _mirror_url behavior with network
-# Falls back gracefully if network is unavailable
+# Exercise mirror selection with controlled reachability and no external traffic.
 # The mirrors are not resolved in a test: the resolution asks the
 # network eight times, and a check that waits for the network is a
 # check that fails for a reason that has nothing to do with the code.
@@ -47,15 +46,14 @@ C="$PROJECT_DIR/src/lib/00-core.sh"
 # ── Function existence ─────────────────────────────────────────────────
 assert "_mirror_url is defined" "type _mirror_url &>/dev/null"
 
-# ── _mirror_url with reachable URLs ────────────────────────────────────
-if command -v curl &>/dev/null; then
-  MIRROR_RESULT=$(_mirror_url "https://example.com" 2>/dev/null || echo "FALLBACK")
-  assert "_mirror_url returns string" "[ -n '$MIRROR_RESULT' ]"
-  assert "_mirror_url returns https URL" "grep -q 'https' <<< '$MIRROR_RESULT'"
-else
-  assert "_mirror_url skip (no curl)" "true"
-  assert "_mirror_url skip (no curl)" "true"
-fi
+# Simulate a reachable secondary mirror, then a fully offline environment.
+curl() { [[ "$*" == *"https://secondary.example.com"* ]]; }
+MIRROR_RESULT=$(_mirror_url "https://example.com" "https://secondary.example.com")
+assert "_mirror_url selects a reachable mirror" '[ "$MIRROR_RESULT" = "https://secondary.example.com" ]'
+rc=0
+MIRROR_RESULT=$(_mirror_url "https://example.com") || rc=$?
+assert "_mirror_url signals failed probes" '[ "$rc" = 1 ]'
+assert "_mirror_url returns the offline default" '[ "$MIRROR_RESULT" = "https://example.com" ]'
 
 # ── Seven mirror variables are set to https:// URLs ────────────────────
 for var in GITHUB_MIRROR NPM_REGISTRY PYPI_MIRROR DOCKER_MIRROR GO_MIRROR RUSTUP_MIRROR ZIG_MIRROR JAVA_MIRROR; do

@@ -1,0 +1,589 @@
+{
+  "version": "1.0.0",
+  "baseline": "e94a1059b936e14e13c4f8e43157d4c622bc03a6",
+  "jobs": {
+    "parity": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52226460689/job/161504100899"
+  },
+  "profiles": {
+    "demo": [
+      {
+        "name": "Standalone CLI",
+        "criterion": "C15",
+        "scope": "local"
+      },
+      {
+        "name": "Offline delivery",
+        "criterion": "C19",
+        "scope": "local"
+      },
+      {
+        "name": "Acceptance checks",
+        "criterion": "C18",
+        "scope": "local"
+      },
+      {
+        "name": "Isolation",
+        "criterion": "C21",
+        "scope": "local"
+      }
+    ],
+    "production": [
+      {
+        "name": "Standalone CLI",
+        "criterion": "C15",
+        "scope": "local"
+      },
+      {
+        "name": "Offline delivery",
+        "criterion": "C19",
+        "scope": "local"
+      },
+      {
+        "name": "Acceptance checks",
+        "criterion": "C18",
+        "scope": "local"
+      },
+      {
+        "name": "Isolation",
+        "criterion": "C21",
+        "scope": "local"
+      },
+      {
+        "name": "External integration",
+        "criterion": "C16",
+        "scope": "external"
+      },
+      {
+        "name": "Independent security assessment",
+        "criterion": "",
+        "scope": "external"
+      },
+      {
+        "name": "Sustained load",
+        "criterion": "",
+        "scope": "external"
+      },
+      {
+        "name": "Deployment and rollback drill",
+        "criterion": "C5",
+        "scope": "external"
+      },
+      {
+        "name": "Operational monitoring",
+        "criterion": "C6",
+        "scope": "external"
+      }
+    ]
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "scope": "partial",
+      "finding": "The shared core and operator check artifact content and explicit criteria in positive and negative cases. The baseline CI job predates explicit pod criteria.",
+      "gap": "The corporate and cloud profiles run locally. External installations and complete cross-environment schema semantics remain unverified.",
+      "evidence": [
+        "scripts/check-contracts.sh",
+        "tests/integration/aipdlc_parity.py::observation",
+        "tests/ci/run_aipdlc_kind.sh",
+        ".github/workflows/test.yml"
+      ],
+      "title": "One core, one set of contracts, one registry",
+      "requirement": "FR-015",
+      "local": [
+        "kind",
+        "operator::TestCriteriaReachAgentAndVerifier"
+      ],
+      "ci": [
+        "parity"
+      ],
+      "external": []
+    },
+    {
+      "id": "C2",
+      "scope": "local",
+      "finding": "The plan shows task status, owner, checks, dependency errors and forecasts. An unresolved or unapproved dependency blocks execution.",
+      "gap": "External installations and concurrent remote edits have not been tested.",
+      "evidence": [
+        "core/planner/planner.go::Build",
+        "core/planner/planner.go::labelKeys",
+        "operator/internal/controller/task_controller.go::wallsOf",
+        "src/gui/server.js::readAipdlcPlan",
+        "src/gui/index.html::loadAipdlcPlan"
+      ],
+      "title": "The order, the walls and the forecast are visible",
+      "requirement": "FR-004",
+      "local": [
+        "core::TestInvalidDependenciesBlockWithoutInventingTasks",
+        "operator::TestJobRequiresCompletedDependencies"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C3",
+      "scope": "local",
+      "finding": "Changing priority reorders eligible tasks on the next local plan read. The operator recalculates positions on reconciliation.",
+      "gap": "No simultaneous cross-environment reprioritization was exercised. The operator sorts by priority and name, while the local planner also partitions blocked work and uses creation time.",
+      "evidence": [
+        "core/planner/planner_test.go::TestTheChangeOfThePriorityIsTheChangeOfTheOrder",
+        "operator/internal/controller/task_controller.go::placeInOrder",
+        "operator/internal/controller/task_controller_test.go::TestTheOrderIsReadOutOfThePriorities"
+      ],
+      "title": "A change of the priority re-plans at once",
+      "requirement": "FR-004",
+      "local": [
+        "core::TestTheChangeOfThePriorityIsTheChangeOfTheOrder",
+        "operator::TestTheOrderIsReadOutOfThePriorities"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C4",
+      "scope": "local",
+      "finding": "An approved lesson with an executable check changes the next local verdict. Manual lessons are identified separately.",
+      "gap": "The kind exercise does not cover a complete learning cycle.",
+      "evidence": [
+        "tests/unit/test_aipdlc.sh",
+        "scripts/aipdlc.py::lesson_approve",
+        "core/verifier/verifier_test.go::TestTheRuleWithoutACheckIsNotRun",
+        "operator/internal/controller/task_controller_test.go::TestTheRulesOfTheMachineTravelWithTheChecks",
+        "tests/integration/aipdlc_parity.py"
+      ],
+      "title": "An incident becomes a confirmed lesson, and the lesson becomes a check that runs",
+      "requirement": "FR-003",
+      "local": [
+        "lesson",
+        "core::TestTheRuleWithoutACheckIsNotRun",
+        "operator::TestTheRulesOfTheMachineTravelWithTheChecks"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C5",
+      "scope": "partial",
+      "finding": "Digest checks, latest-revision listing and rollback selection pass locally.",
+      "gap": "No placement target, proven deployment, current running version or verified task-to-deployment chain. Approval alone is insufficient.",
+      "evidence": [
+        "core/cmd/aipdlc/release.go::runRelease",
+        "core/release/release_test.go::TestTheThingThatChangedIsNotTheThingThatWasChecked",
+        "tests/unit/test_aipdlc_cycle.sh"
+      ],
+      "title": "The system releases what it built, and names the release",
+      "requirement": "FR-001",
+      "local": [
+        "core::TestReleaseListAndRollbackUseLatestRevision",
+        "core::TestTheThingThatChangedIsNotTheThingThatWasChecked"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C6",
+      "scope": "partial",
+      "finding": "A manually supplied observation can create an incident and a task in the plan.",
+      "gap": "No project check probes a running artifact. The incident opens immediately without a separate proposal and human confirmation stage.",
+      "evidence": [
+        "core/cmd/aipdlc/watch.go::watchSignal",
+        "core/watch/watch.go::Incident",
+        "tests/unit/test_aipdlc_cycle.sh"
+      ],
+      "title": "The system watches what it released, and opens an incident",
+      "requirement": "FR-002",
+      "local": [
+        "core::TestWatchEnforcesReleaseAndRegistryThreshold"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C7",
+      "scope": "partial",
+      "finding": "Release-required alarms reject absent and unknown IDs. The incident and task carry the supplied release reference.",
+      "gap": "Binding a manual report to a registry record does not establish which running artifact generated the signal.",
+      "evidence": [
+        "src/data/alarms.json",
+        "core/watch/watch_test.go::TestTheDegradationOpensAnIncidentThatNamesTheRelease",
+        "core/cmd/aipdlc/watch.go::watchSignal"
+      ],
+      "title": "The incident names the release it came from",
+      "requirement": "FR-002",
+      "local": [
+        "core::TestWatchEnforcesReleaseAndRegistryThreshold",
+        "core::TestTheDegradationOpensAnIncidentThatNamesTheRelease"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C8",
+      "scope": "local",
+      "finding": "The project stores its own planned tasks, approvals, incidents, verification receipts and outcomes.",
+      "gap": "Earlier completed tasks lack comparable receipts. The project has no human-approved operational lesson yet.",
+      "evidence": [
+        "knowledge/tasks.jsonl",
+        "knowledge/runs.jsonl",
+        "knowledge/incidents.jsonl",
+        "knowledge/entries.jsonl",
+        "knowledge/rules.jsonl",
+        "scripts/check-aipdlc-evidence.sh",
+        "knowledge/execution-proof.json"
+      ],
+      "title": "The system develops itself",
+      "requirement": "FR-006",
+      "local": [
+        "git-cycle",
+        "lifecycle"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C9",
+      "scope": "partial",
+      "finding": "The baseline main push verified positive and negative controls in a disposable kind cluster.",
+      "gap": "The workflow covers main pushes and pull requests targeting main. CI observations apply only to their linked commit.",
+      "evidence": [
+        ".github/workflows/test.yml",
+        "tests/ci/run_aipdlc_kind.sh",
+        "tests/integration/aipdlc_parity.py::cluster"
+      ],
+      "title": "The parity runs on every push",
+      "requirement": "FR-005",
+      "local": [
+        "kind"
+      ],
+      "ci": [
+        "parity"
+      ],
+      "external": []
+    },
+    {
+      "id": "C10",
+      "scope": "partial",
+      "finding": "Numeric thresholds are compared by signal kind. Repeated observations can open distinct incidents and plan tasks.",
+      "gap": "No sustained-duration trigger, automatic telemetry-to-task path or assigned owner and dependency on the generated alarm task.",
+      "evidence": [
+        "operator/internal/controller/task_controller.go::SetupWithManager",
+        "src/data/alarms.json",
+        "core/watch/watch.go::Task",
+        "core/watch/watch_test.go::TestTheAlarmBecomesATask"
+      ],
+      "title": "Every part is observed, and an alarm is a task",
+      "requirement": "FR-010",
+      "local": [
+        "core::TestNumericAlarmThresholds",
+        "core::TestTheAlarmBecomesATask"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C11",
+      "scope": "partial",
+      "finding": "Standalone manifest tests cover required parts, faithful compaction and restoration from available inputs.",
+      "gap": "The executor builds a task prompt separately. No long-run evidence of verbatim rules at each step, durable lossless reconstruction, measured token savings or bounded quality loss.",
+      "evidence": [
+        "core/context/context_test.go::TestTheRulesOfTheMachineAreNeverDropped",
+        "core/context/context_test.go::TestTheCompactionIsRecoverable",
+        "core/cmd/aipdlc/context.go::partsOfMemory",
+        "core/executor/local.go::buildPrompt"
+      ],
+      "title": "The context stays clean, the rules survive, the quality holds",
+      "requirement": "FR-007",
+      "local": [
+        "core::TestTheRulesOfTheMachineAreNeverDropped",
+        "core::TestTheCompactionIsRecoverable"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C12",
+      "scope": "partial",
+      "finding": "Run-level usage, cost estimates, reviewed attempts and controlled local comparisons are supported.",
+      "gap": "Usage may be estimated. No per-step token and cost trace, independent proof of real-only forecast history or comparable cluster measurement for the same workload.",
+      "evidence": [
+        "core/executor/usage.go::UsageOf",
+        "core/cmd/aipdlc/selection_test.go::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
+        "core/experiment/experiment_test.go::TestTheDifferenceInsideTheNoiseIsNotADifference",
+        "core/planner/planner.go::History",
+        "core/store/store.go::History",
+        "scripts/aipdlc-study.py::schedule"
+      ],
+      "title": "The system knows its cost and knows whether it got better",
+      "requirement": "FR-008",
+      "local": [
+        "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
+        "core::TestTheDifferenceInsideTheNoiseIsNotADifference"
+      ],
+      "ci": [],
+      "external": [
+        "knowledge/route-study.json"
+      ]
+    },
+    {
+      "id": "C13",
+      "scope": "partial",
+      "finding": "The broker requested both configured models on the same public inputs. The external observations are limited to the recorded attempts.",
+      "gap": "The study checks code comprehension. It does not measure delivered changes, generalization to new models or an adaptive advantage.",
+      "evidence": [
+        "core/model/model_test.go::TestTheNewModelIsUsableByTheChangeOfAConfiguration",
+        "core/executor/local.go::RunContext",
+        "core/cmd/aipdlc/selection_test.go::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
+        "scripts/aipdlc-study.py::schedule"
+      ],
+      "title": "The system is ready for the models of tomorrow",
+      "requirement": "FR-009",
+      "local": [
+        "core::TestTheNewModelIsUsableByTheChangeOfAConfiguration",
+        "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls"
+      ],
+      "ci": [],
+      "external": [
+        "knowledge/route-study.json"
+      ]
+    },
+    {
+      "id": "C14",
+      "scope": "partial",
+      "finding": "MCP tool calls use the JSON-RPC result envelope. The CLI and MCP use the same completed and planned positions.",
+      "gap": "Automatic tracker pulls and a live round trip with an external agent have not been demonstrated.",
+      "evidence": [
+        "core/cmd/aipdlc/mcpserver.go::mcpPlan",
+        "core/cmd/aipdlc/mcpserver.go::writeMCP",
+        "core/cmd/aipdlc/source_test.go::TestTheSourceThatIsOffIsSaid",
+        "core/cmd/aipdlc/sync_test.go::TestTheLessonFromTheClusterIsApplied"
+      ],
+      "title": "The system works with the products around it",
+      "requirement": "FR-011",
+      "local": [
+        "core::TestMCPResultIncludesCompletedPlan",
+        "core::TestTheSourceThatIsOffIsSaid",
+        "core::TestTheLessonFromTheClusterIsApplied"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C15",
+      "scope": "local",
+      "finding": "The public standalone CLI planned work and refused unproved approval and unconfigured network access. An isolated local harness completed a cycle without a service.",
+      "gap": "The standalone test uses an already built core. The status JSON does not identify local registry ownership or list unavailable integrations.",
+      "evidence": [
+        "tests/integration/test_aipdlc_standalone.sh",
+        "core/cmd/aipdlc/cycle_test.go::TestTheWholeCycle",
+        "core/cmd/aipdlc/status.go"
+      ],
+      "title": "One person can use the system with no server and no cluster",
+      "requirement": "FR-012",
+      "local": [
+        "standalone",
+        "core::TestTheWholeCycle"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C16",
+      "scope": "partial",
+      "finding": "The verified execution receipt records positive and negative local, corporate, cloud and kind parity. Local tests exercise task import and an absent cluster.",
+      "gap": "The kind evidence covers a controlled task. An externally shared registry and multi-user control plane have not been exercised.",
+      "evidence": [
+        "tests/integration/aipdlc_parity.py",
+        "knowledge/execution-proof.json",
+        "core/cmd/aipdlc/sync_test.go::TestTheWorkOfTheClusterIsTheWorkOfTheMachine"
+      ],
+      "title": "The team mode is the same product, not a second one",
+      "requirement": "FR-012",
+      "local": [
+        "kind",
+        "core::TestTheWorkOfTheClusterIsTheWorkOfTheMachine"
+      ],
+      "ci": [
+        "parity"
+      ],
+      "external": []
+    },
+    {
+      "id": "C17",
+      "scope": "partial",
+      "finding": "Concurrent writers and interrupted replacement preserve a single registry. Corrupt measurement inputs are rejected.",
+      "gap": "Transactions and recovery across multiple registry files remain unproved.",
+      "evidence": [
+        "tests/integration/test_aipdlc_writers.sh",
+        "core/types/registry_test.go::TestDamagedRegistryRejectsAllWrites",
+        "core/types/lock_test.go::TestReplacementPreservesModeAndRejectsDuplicateIdentity",
+        "core/cmd/aipdlc/measure.go"
+      ],
+      "title": "The state of the machine survives a crash and a concurrent writer",
+      "requirement": "FR-013",
+      "local": [
+        "writers",
+        "core::TestMeasureRejectsDamagedRunData",
+        "core::TestDamagedRegistryRejectsAllWrites",
+        "core::TestReplacementPreservesModeAndRejectsDuplicateIdentity"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C18",
+      "scope": "local",
+      "finding": "Both standalone verification and the engineering cycle reject unbound acceptance. The kind job checks an explicit criterion in both controls.",
+      "gap": "Older task receipts do not independently demonstrate semantic coverage of every statement.",
+      "evidence": [
+        "core/cycle/cycle_test.go::TestTheCriterionWithoutACheckIsNotMet",
+        "core/cycle/cycle_test.go::TestTheExpectedAnswerOfTheCriterionIsChecked",
+        "core/cmd/aipdlc/cycle_test.go::TestApprovalRequiresProofOfLatestAttempt",
+        "core/cycle/cycle.go",
+        "core/verifier/verifier.go"
+      ],
+      "title": "Every acceptance criterion is bound to a check that runs",
+      "requirement": "FR-014",
+      "local": [
+        "core::TestUnboundAcceptanceBlocksGreenScript",
+        "operator::TestCriteriaReachAgentAndVerifier",
+        "core::TestTheCriterionWithoutACheckIsNotMet",
+        "core::TestTheExpectedAnswerOfTheCriterionIsChecked",
+        "core::TestApprovalRequiresProofOfLatestAttempt"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C19",
+      "scope": "local",
+      "finding": "The local harness completed a requirement, checks, evidence and approval. The verified host receipt also records a successful offline Git lifecycle with retry.",
+      "gap": "Opening a real pull request remains external. No paid model or provider was exercised.",
+      "evidence": [
+        "core/cmd/aipdlc/cycle_test.go::TestTheWholeCycle",
+        "tests/e2e/test_aipdlc.sh",
+        "knowledge/execution-proof.json"
+      ],
+      "title": "One engineering cycle runs completely without a paid service",
+      "requirement": "FR-016",
+      "local": [
+        "git-cycle",
+        "core::TestTheWholeCycle"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C20",
+      "scope": "local",
+      "finding": "Rights, refusal and explanations are tested. Sensitive labels retain their maximum risk regardless of order.",
+      "gap": "Automatic classification of undeclared risks in delivered changes is unverified.",
+      "evidence": [
+        "core/policy/policy_test.go::TestTheDangerousOperationWaitsForAPerson",
+        "core/cycle/cycle_test.go::TestTheTaskThatTouchesTheProductionWaitsForAPerson",
+        "core/cycle/cycle.go",
+        "core/cmd/aipdlc/choose.go"
+      ],
+      "title": "The autonomy is a matrix, and the risk decides the row",
+      "requirement": "FR-017",
+      "local": [
+        "core::TestInfraCannotLowerSensitiveRisk",
+        "core::TestTheDangerousOperationWaitsForAPerson",
+        "core::TestTheTaskThatTouchesTheProductionWaitsForAPerson"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C21",
+      "scope": "local",
+      "finding": "Linux sandbox isolation, refusal without isolation, cancellation, check deadlines, resource limits and a private broker socket passed locally.",
+      "gap": "The sandbox session test uses a fixture. The separate subscription study does not certify general provider enforcement, cgroup aggregation or other OSes.",
+      "evidence": [
+        "core/executor/sandbox_test.go::TestSandboxIsolation",
+        "core/executor/sandbox_test.go::TestSandboxRefusal",
+        "core/executor/cancel_test.go::TestCancelStopsSandbox",
+        "core/executor/limits_test.go::TestTheBoundsOfTheWorkReallyHold",
+        "core/executor/shortlived_test.go::TestScopedSessionUsesOnlyPrivateBrokerSocket"
+      ],
+      "title": "The execution is isolated, and it can be called off",
+      "requirement": "FR-017",
+      "local": [
+        "core::TestSandboxIsolation",
+        "core::TestSandboxRefusal",
+        "core::TestCancelStopsSandbox",
+        "core::TestTheBoundsOfTheWorkReallyHold",
+        "core::TestScopedSessionUsesOnlyPrivateBrokerSocket"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C22",
+      "scope": "partial",
+      "finding": "The standalone lifecycle and missing-forge behavior passed. Task-source and forge contracts exist.",
+      "gap": "There is no complete extension contract inventory covering permissions, failure behavior, idempotency, audit and compatibility. No migration to a live integrated environment was demonstrated.",
+      "evidence": [
+        "tests/integration/test_aipdlc_standalone.sh",
+        "core/forge/forge_test.go::TestTheForgeThatIsNotThereIsNotAFailure",
+        "contracts/tasksource.schema.json",
+        "contracts/forge.schema.json"
+      ],
+      "title": "The system stands on the work of others and works without them",
+      "requirement": "FR-018",
+      "local": [
+        "standalone",
+        "core::TestTheForgeThatIsNotThereIsNotAFailure"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C23",
+      "scope": "local",
+      "finding": "Product profiles name missing checks. The CLI rejects duplicate criteria, missing results and changed proof inputs.",
+      "gap": "Production requires external integration, security review, load and operating evidence. Local receipts rely on the trusted host.",
+      "evidence": [
+        "core/verifier/verifier_test.go::TestTheCheckThatWasNeededAndWasSkippedIsUnverified",
+        "core/cmd/aipdlc/status.go",
+        "src/data/gates.json",
+        "core/cmd/aipdlc/readiness.go::missingChecks"
+      ],
+      "title": "The state of the readiness names the checks that are missing",
+      "requirement": "FR-019",
+      "local": [
+        "core::TestReadinessRequiresEvidenceForEveryScope",
+        "core::TestReadinessRejectsStaleOrMissingEvidence",
+        "core::TestTheCheckThatWasNeededAndWasSkippedIsUnverified"
+      ],
+      "ci": [],
+      "external": []
+    },
+    {
+      "id": "C24",
+      "scope": "partial",
+      "finding": "The report separates delay, retries, linked incidents, estimated usage and unknown return. Paired observations are separate from human decisions.",
+      "gap": "Neither adaptive advantage nor business return is established. The owner has supplied no monetary valuation.",
+      "evidence": [
+        "core/cmd/aipdlc/selection_test.go::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
+        "core/cmd/aipdlc/selection_test.go::TestComparisonReservationsAreBoundedAcrossWriters",
+        "core/cmd/aipdlc/measure.go",
+        "core/cmd/aipdlc/experiment.go",
+        "knowledge/runs.jsonl",
+        "knowledge/approvals.jsonl",
+        "knowledge/history.jsonl",
+        "scripts/aipdlc-study.py::schedule"
+      ],
+      "title": "The system measures the result, and not the amount of the work",
+      "requirement": "FR-020",
+      "local": [
+        "core::TestUnmatchedCasesNeverChooseAWinner",
+        "core::TestMeasureJoinsDecisionsAndAllAttempts",
+        "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
+        "core::TestComparisonReservationsAreBoundedAcrossWriters"
+      ],
+      "ci": [],
+      "external": [
+        "knowledge/route-study.json"
+      ]
+    }
+  ]
+}

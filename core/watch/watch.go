@@ -20,7 +20,10 @@ package watch
 
 import (
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
+	"time"
 
 	"opencode-initializer/core/types"
 )
@@ -53,23 +56,54 @@ type Observation struct {
 	WatchedAt string `json:"watched_at,omitempty"`
 }
 
-// Degraded says whether the observation is a degradation.
-//
-// The comparison is of the answer with what was expected: the answer
-// that is not the expected one is a degradation, and the degradation is
-// what opens the incident.
-//
-// The comparison is of words and not of numbers: the watch of the
-// machine reads the answers of the tools that watch, and the tools say
-// "the error rate is 3%" and "the error rate is under 1%". The
-// comparison is made by the person who wrote the threshold, and the
-// machine only says that the answer and the expectation are not the
-// same.
+// Degraded reports a confirmed degradation. Use Evaluate to distinguish
+// an invalid measurement from a healthy one.
 func (o Observation) Degraded() bool {
-	if o.Expected == "" {
-		return false
+	degraded, err := o.Evaluate()
+	return err == nil && degraded
+}
+
+// Evaluate compares a single reported sample. Availability is a floor,
+// latency, error rate and saturation are ceilings. "Under" is strict.
+// A named state, such as "none", is compared as text.
+func (o Observation) Evaluate() (bool, error) {
+	expected := strings.ToLower(strings.TrimSpace(o.Expected))
+	observed := strings.TrimSpace(o.Observed)
+	limit := strings.TrimSpace(o.Threshold)
+	strict := strings.HasPrefix(expected, "under ")
+	if limit == "" {
+		limit = strings.TrimPrefix(expected, "under ")
 	}
-	return !strings.EqualFold(strings.TrimSpace(o.Observed), strings.TrimSpace(o.Expected))
+	if limit == "" || o.Kind == "correctness" {
+		return expected != "" && !strings.EqualFold(observed, expected), nil
+	}
+	if o.Kind == "latency" {
+		if bound, err := time.ParseDuration(limit); err == nil {
+			sample, err := time.ParseDuration(observed)
+			if err != nil || sample < 0 || bound < 0 {
+				return false, fmt.Errorf("invalid latency %q for threshold %q", observed, limit)
+			}
+			return sample > bound || strict && sample == bound, nil
+		}
+	}
+	if o.Kind == "availability" || o.Kind == "error-rate" || o.Kind == "saturation" || o.Kind == "latency" {
+		bound, err := strconv.ParseFloat(strings.TrimSuffix(limit, "%"), 64)
+		if err == nil {
+			if strict && strings.EqualFold(observed, expected) && strings.TrimPrefix(expected, "under ") == limit {
+				return false, nil
+			}
+			sample, err := strconv.ParseFloat(strings.TrimSuffix(observed, "%"), 64)
+			if err != nil || math.IsNaN(sample) || math.IsInf(sample, 0) || math.IsNaN(bound) || math.IsInf(bound, 0) ||
+				sample < 0 || bound < 0 || strings.HasSuffix(observed, "%") != strings.HasSuffix(limit, "%") {
+				return false, fmt.Errorf("invalid measurement %q for threshold %q", observed, limit)
+			}
+			if o.Kind == "availability" {
+				return sample < bound, nil
+			}
+			return sample > bound || strict && sample == bound, nil
+		}
+	}
+	return expected != "" && !strings.EqualFold(observed, expected), nil
 }
 
 // Incident opens the incident of the degradation.

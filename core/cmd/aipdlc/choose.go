@@ -8,6 +8,7 @@ import (
 
 	"opencode-initializer/core/choose"
 	"opencode-initializer/core/cycle"
+	"opencode-initializer/core/experiment"
 	"opencode-initializer/core/model"
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
@@ -107,6 +108,13 @@ func showChoice(s *store.Store, riskBound int, asJSON bool) int {
 
 	value := experiments[len(experiments)-1]
 
+	if value.Name == pairedName || !experiment.Compare(value).Decisive {
+		if asJSON {
+			return printChoice(choose.Decision{Reason: "insufficient comparable evidence"})
+		}
+		fmt.Println("insufficient comparable evidence — nothing to choose by")
+		return 0
+	}
 	// The ways of the experiment.
 	ways := make([]choose.Way, 0, len(value.Variants))
 	for _, variant := range value.Variants {

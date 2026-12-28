@@ -46,7 +46,7 @@ print(json.dumps(d['features']))
     fail "Boolean values not preserved: $result"
   fi
 else
-  pass "Python not available (skipped)"
+  fail "Python is required to parse TOML"
 fi
 rm -f "$TEMP_TOML"
 
@@ -137,7 +137,7 @@ for script in "${scripts[@]}"; do
       fail "$(basename $script) missing shebang"
     fi
   else
-    pass "$(basename $script) not found (skipped)"
+    fail "$(basename "$script") not found"
   fi
 done
 
@@ -157,7 +157,7 @@ for json_file in "${json_files[@]}"; do
       fail "$(basename $json_file) is invalid JSON"
     fi
   else
-    pass "$(basename $json_file) not found (skipped)"
+    fail "$(basename "$json_file") not found"
   fi
 done
 

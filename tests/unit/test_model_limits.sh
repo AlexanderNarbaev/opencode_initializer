@@ -45,8 +45,8 @@ ROUTING_JSON="$ROUTING" python3 "$TOOL" --catalog "$FIXTURE" check >/dev/null 2>
 
 echo
 echo "=== Test 4: sync rewrites limits from the model, not from typing ==="
-ROUTING_JSON="$ROUTING" python3 "$TOOL" --catalog "$FIXTURE" sync >/tmp/model-limits-sync.txt 2>&1
-[ $? -eq 0 ] && pass "sync exits 0" || { fail "sync failed"; sed -n '1,5p' /tmp/model-limits-sync.txt; }
+ROUTING_JSON="$ROUTING" python3 "$TOOL" --catalog "$FIXTURE" sync >"$WORK/sync.log" 2>&1
+[ $? -eq 0 ] && pass "sync exits 0" || { fail "sync failed"; sed -n '1,5p' "$WORK/sync.log"; }
 new_ctx=$(jq -r '.cost_table["acme/big"].context' "$ROUTING")
 new_out=$(jq -r '.cost_table["acme/big"].max_output_tokens' "$ROUTING")
 price_out=$(jq -r '.cost_table["acme/big"].output' "$ROUTING")
@@ -58,7 +58,7 @@ echo
 echo "=== Test 5: local overrides are never overwritten ==="
 local_ctx=$(jq -r '.cost_table["local/only"].context' "$ROUTING")
 [ "$local_ctx" = "777" ] && pass "unresolved model keeps its local override ($local_ctx)" || fail "local override changed: $local_ctx"
-grep -q 'kept local override for local/only' /tmp/model-limits-sync.txt && pass "sync reports the override" || fail "sync does not report the override"
+grep -q 'kept local override for local/only' "$WORK/sync.log" && pass "sync reports the override" || fail "sync does not report the override"
 
 echo
 echo "=== Test 6: check passes after sync, and backup is written ==="
@@ -67,21 +67,23 @@ ROUTING_JSON="$ROUTING" python3 "$TOOL" --catalog "$FIXTURE" check >/dev/null 2>
 ls "$WORK"/routing.json.bak-* >/dev/null 2>&1 && pass "sync wrote a backup next to routing.json" || fail "no backup written"
 
 echo
-echo "=== Test 7: the real repo registry is model-derived ==="
-ROUTING_JSON="$PROJECT_DIR/src/data/routing.json" python3 "$TOOL" --offline check >/dev/null 2>&1
-rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "src/data/routing.json matches the model catalog"
-elif [ "$rc" -eq 1 ]; then
-  # no cached catalog in CI is fine; drift is not
-  if [ -f "${XDG_CACHE_HOME:-$HOME/.cache}/opencode-setup/models-dev.json" ]; then
-    fail "src/data/routing.json drifted from the catalog"
-  else
-    pass "no catalog cache here — offline check skipped"
-  fi
-else
-  pass "offline check skipped (no cache)"
+echo "=== Test 7: offline cache handling ==="
+if [ -f "${XDG_CACHE_HOME:-$HOME/.cache}/opencode-setup/models-dev.json" ]; then
+  ROUTING_JSON="$PROJECT_DIR/src/data/routing.json" python3 "$TOOL" --offline check >/dev/null 2>&1 &&
+    pass "repository routing matches the available model catalog" || fail "repository catalog check failed"
 fi
+export XDG_CACHE_HOME="$WORK/cache"
+export ROUTING_JSON="$ROUTING"
+python3 "$TOOL" --offline check > "$WORK/missing.log" 2>&1
+if [ "$?" = 1 ] && grep -Fq 'no cached catalog' "$WORK/missing.log"; then
+  pass "offline mode fails explicitly on an empty cache"
+else
+  fail "missing offline catalog was not reported"
+fi
+mkdir -p "$XDG_CACHE_HOME/opencode-setup"
+cp "$FIXTURE" "$XDG_CACHE_HOME/opencode-setup/models-dev.json"
+python3 "$TOOL" --offline check >/dev/null 2>&1 &&
+  pass "offline check uses the cached fixture" || fail "cached fixture check failed"
 
 rm -rf "$WORK"
 

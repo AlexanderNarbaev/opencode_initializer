@@ -72,6 +72,8 @@ func main() {
 		os.Exit(runRunning(args))
 	case "rights":
 		os.Exit(runRights(args))
+	case "readiness":
+		os.Exit(runReadiness(args))
 	case "measure":
 		os.Exit(runMeasure(args))
 	case "experiment":
@@ -126,6 +128,7 @@ func usage() {
   cancel        stop the active attempt
   deliver, pr   inspect delivery or prepare a reviewed pull request
   choose        explain a selection, use --task for the execution policy
+  readiness     show readiness evidence and missing checks by profile
   measure       report outcomes and costs
   experiment    compare measured alternatives
   rights        inspect policy
@@ -162,6 +165,43 @@ func openStore() *store.Store {
 }
 
 // runPlan prints the order of the work.
+func completePlan(tasks []types.Task, history []types.HistoryEntry) planner.Plan {
+	plan := planner.Build(tasks, history)
+	// The work that is done is in the plan too.
+	//
+	// The plan is what will be, and the person has to see what was: a
+	// machine whose plan shows nothing when everything is done is a
+	// machine that looks as if it never worked. The work that is done is
+	// at the end of the plan, and the plan says so.
+	byLabel := planner.History(history)
+	for _, task := range tasks {
+		if task.Status != "done" && task.Status != "cancelled" {
+			continue
+		}
+		position := planner.Position{
+			Task:  task,
+			Known: false,
+		}
+		// The work that is done says what it took: the history of the
+		// machine knows the time of the work that was done, and the
+		// person of the machine sees it.
+		if seconds, ok := byLabel.Of(task); ok {
+			position.Forecast = seconds
+			position.Known = true
+			if low, high, ok := byLabel.Range(task); ok {
+				position.ForecastLow = low
+				position.ForecastHigh = high
+			}
+		}
+		plan.Positions = append(plan.Positions, position)
+	}
+	return plan
+}
+
+func planJSON(plan planner.Plan) map[string]any {
+	return map[string]any{"positions": plan.Positions, "total": plan.Total, "complete": plan.Complete, "cycles": plan.Cycles}
+}
+
 func runPlan(args []string) int {
 	flags := flag.NewFlagSet("plan", flag.ExitOnError)
 	asJSON := flags.Bool("json", false, "print the plan as JSON")
@@ -204,35 +244,7 @@ func runPlan(args []string) int {
 	if err != nil {
 		history = nil
 	}
-	plan := planner.Build(tasks, history)
-	// The work that is done is in the plan too.
-	//
-	// The plan is what will be, and the person has to see what was: a
-	// machine whose plan shows nothing when everything is done is a
-	// machine that looks as if it never worked. The work that is done is
-	// at the end of the plan, and the plan says so.
-	byLabel := planner.History(history)
-	for _, task := range tasks {
-		if task.Status != "done" && task.Status != "cancelled" {
-			continue
-		}
-		position := planner.Position{
-			Task:  task,
-			Known: false,
-		}
-		// The work that is done says what it took: the history of the
-		// machine knows the time of the work that was done, and the
-		// person of the machine sees it.
-		if seconds, ok := byLabel.Of(task); ok {
-			position.Forecast = seconds
-			position.Known = true
-			if low, high, ok := byLabel.Range(task); ok {
-				position.ForecastLow = low
-				position.ForecastHigh = high
-			}
-		}
-		plan.Positions = append(plan.Positions, position)
-	}
+	plan := completePlan(tasks, history)
 
 	if *explain {
 		printPlanExplained(plan)
@@ -240,12 +252,7 @@ func runPlan(args []string) int {
 	}
 
 	if *asJSON {
-		payload := map[string]any{
-			"positions": plan.Positions,
-			"total":     plan.Total,
-			"complete":  plan.Complete,
-			"cycles":    plan.Cycles,
-		}
+		payload := planJSON(plan)
 		encoded, err := json.MarshalIndent(payload, "", "  ")
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
@@ -272,6 +279,9 @@ func runPlan(args []string) int {
 		}
 		fmt.Printf(" %s %2d. %-10s p%-5d %-12s %s", mark, number+1,
 			position.Task.ID, position.Task.Priority, forecast, position.Task.Title)
+		if len(position.InvalidDependencies) > 0 {
+			fmt.Printf("  (missing %s)", strings.Join(position.InvalidDependencies, ", "))
+		}
 		if len(position.WaitingFor) > 0 {
 			fmt.Printf("  (after %s)", strings.Join(position.WaitingFor, ", "))
 		}
@@ -460,6 +470,11 @@ func taskFromEnvironment() *types.Task {
 	if acceptance := os.Getenv("AIPDLC_TASK_ACCEPTANCE"); acceptance != "" {
 		task.Acceptance = splitLines(acceptance)
 	}
+	if raw := os.Getenv("AIPDLC_TASK_CRITERIA"); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &task.Criteria); err != nil {
+			task.Criteria = []types.AcceptanceCriterion{{ID: "invalid-pod-criteria", Required: true}}
+		}
+	}
 	if checks := os.Getenv("AIPDLC_TASK_CHECKS"); checks != "" {
 		task.Checks = splitLines(checks)
 	}
@@ -601,6 +616,9 @@ func printPlanExplained(plan planner.Plan) {
 			wall = "waits for " + strings.Join(position.WaitingFor, ", ")
 		}
 
+		if len(position.InvalidDependencies) > 0 {
+			wall = "missing dependency " + strings.Join(position.InvalidDependencies, ", ")
+		}
 		forecast := "the machine has no history of this kind of work"
 		if position.Known {
 			forecast = fmt.Sprintf("the machine expects %dm %ds of it",
@@ -664,12 +682,13 @@ func taskFromCluster(id string) (*types.Task, error) {
 
 	var resource struct {
 		Spec struct {
-			Title       string   `json:"title"`
-			Description string   `json:"description"`
-			Acceptance  []string `json:"acceptance"`
-			Checks      []string `json:"checks"`
-			Owner       string   `json:"owner"`
-			Priority    int      `json:"priority"`
+			Title       string                      `json:"title"`
+			Description string                      `json:"description"`
+			Acceptance  []string                    `json:"acceptance"`
+			Criteria    []types.AcceptanceCriterion `json:"criteria"`
+			Checks      []string                    `json:"checks"`
+			Owner       string                      `json:"owner"`
+			Priority    int                         `json:"priority"`
 		} `json:"spec"`
 	}
 	if err := json.Unmarshal(output, &resource); err != nil {
@@ -681,6 +700,7 @@ func taskFromCluster(id string) (*types.Task, error) {
 		Title:       resource.Spec.Title,
 		Description: resource.Spec.Description,
 		Acceptance:  resource.Spec.Acceptance,
+		Criteria:    resource.Spec.Criteria,
 		Checks:      resource.Spec.Checks,
 		Owner:       resource.Spec.Owner,
 		Priority:    resource.Spec.Priority,
@@ -720,17 +740,18 @@ func readClusterTasks(words []string, kubeContext, namespace string) ([]types.Ta
 				Labels map[string]string `json:"labels"`
 			} `json:"metadata"`
 			Spec struct {
-				Title       string   `json:"title"`
-				Description string   `json:"description"`
-				Acceptance  []string `json:"acceptance"`
-				Checks      []string `json:"checks"`
-				Owner       string   `json:"owner"`
-				Priority    int      `json:"priority"`
-				Executor    string   `json:"executor"`
-				Labels      []string `json:"labels"`
-				Artifacts   []string `json:"artifacts"`
-				DependsOn   []string `json:"dependsOn"`
-				Command     []string `json:"command"`
+				Title       string                      `json:"title"`
+				Description string                      `json:"description"`
+				Acceptance  []string                    `json:"acceptance"`
+				Criteria    []types.AcceptanceCriterion `json:"criteria"`
+				Checks      []string                    `json:"checks"`
+				Owner       string                      `json:"owner"`
+				Priority    int                         `json:"priority"`
+				Executor    string                      `json:"executor"`
+				Labels      []string                    `json:"labels"`
+				Artifacts   []string                    `json:"artifacts"`
+				DependsOn   []string                    `json:"dependsOn"`
+				Command     []string                    `json:"command"`
 			} `json:"spec"`
 			Status struct {
 				Phase      string `json:"phase"`
@@ -762,6 +783,7 @@ func readClusterTasks(words []string, kubeContext, namespace string) ([]types.Ta
 			Title:       item.Spec.Title,
 			Description: item.Spec.Description,
 			Acceptance:  item.Spec.Acceptance,
+			Criteria:    item.Spec.Criteria,
 			Checks:      item.Spec.Checks,
 			Owner:       item.Spec.Owner,
 			Priority:    item.Spec.Priority,

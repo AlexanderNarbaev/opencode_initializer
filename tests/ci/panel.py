@@ -1,0 +1,41 @@
+"""Check the actual HTTP API against CLI JSON. Keep all external integrations off."""
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+core = ROOT / "core/bin/aipdlc"
+with tempfile.TemporaryDirectory() as home:
+    env = dict(PATH=os.environ["PATH"], HOME=home, AIPDLC_ROOT=str(ROOT), AIPDLC_KUBECTL="/bin/false")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    server = subprocess.Popen(["node", "src/gui/server.js"], cwd=ROOT, env=dict(env, GUI_PORT=str(port)))
+    try:
+        for _ in range(100):
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=1):
+                    break
+            except OSError:
+                time.sleep(0.05)
+        client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        for cmd, endpoint in (("readiness", "whereabouts"), ("measure", "measure"), ("plan", "plan")):
+            result = json.loads(subprocess.check_output([core, cmd, "--json"], cwd=ROOT, env=env))
+            with client.open(f"http://127.0.0.1:{port}/api/aipdlc/{endpoint}", timeout=20) as response:
+                actual = json.load(response)
+            if actual != ({"plan": result} if cmd == "plan" else result):
+                raise SystemExit(f"CLI and API disagree on {cmd}")
+        for profile, code in (("demo", 0), ("production", 1)):
+            rc = subprocess.run([core, "readiness", "--profile", profile, "--require"],
+                                cwd=ROOT, env=env, stdout=subprocess.DEVNULL).returncode
+            if rc != code:
+                raise SystemExit(f"unexpected {profile} status")
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+print("PASS: CLI and panel agree")

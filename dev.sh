@@ -1019,7 +1019,7 @@ cmd_aipdlc() {
   # registry is the one that writes the registry, and the commands that
   # write it go to the tool.
   case "${1:-}" in
-    sync|status|plan|tasks|verify|run|source|history|checklist|rules|version|cycle|requirement|approve|deliver|pr|cancel|running|rights|measure|experiment|release|watch|mcp-server|choose|context)
+    sync|status|plan|tasks|verify|run|source|history|checklist|rules|version|cycle|requirement|approve|deliver|pr|cancel|running|rights|readiness|measure|experiment|release|watch|mcp-server|choose|context)
       command="$1"
       shift
       # The core is built when it is not there, and when the tree of

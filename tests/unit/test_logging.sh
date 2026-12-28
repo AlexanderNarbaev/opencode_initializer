@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # tests/unit/test_logging.sh — Tests for logging module
-set -uo pipefail
+set -euo pipefail
 
 PASS=0; FAIL=0; TOTAL=0
 _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+test_home="$(mktemp -d "${TMPDIR:-/tmp}/oc-logging.XXXXXXXX")"
+export HOME="$test_home" XDG_CACHE_HOME="$test_home/.cache" SKIP_MIRROR_RESOLVE=true
+export LOG_LEVEL=info LOG_FORMAT=text
 
 # shellcheck source=/dev/null
-source "$_script_dir/src/lib/helpers.sh" 2>/dev/null || true
+source "$_script_dir/src/lib/helpers.sh"
+trap 'rm -rf "$test_home"' EXIT
 # shellcheck source=/dev/null
-source "$_script_dir/src/lib/00-core.sh" 2>/dev/null || true
+source "$_script_dir/src/lib/00-core.sh"
 # shellcheck source=/dev/null
-source "$_script_dir/src/lib/00y-logging.sh" 2>/dev/null || true
+source "$_script_dir/src/lib/00y-logging.sh"
 
 assert_eq() {
   TOTAL=$((TOTAL + 1))
@@ -82,22 +86,17 @@ assert_exit "log directory exists" "0" "[ -d \"$_LOG_DIR\" ]"
 echo
 echo "4. Log functions"
 log_info "Test message" 2>/dev/null
-assert_exit "log_info works" "0" "true"
-
 log_warn "Test warning" 2>/dev/null
-assert_exit "log_warn works" "0" "true"
-
 log_error "Test error" 2>/dev/null
-assert_exit "log_error works" "0" "true"
+messages="$(cat "$_LOG_FILE")"
+assert_contains "log_info works" '\[info\] Test message$' "$messages"
+assert_contains "log_warn works" '\[warn\] Test warning$' "$messages"
+assert_contains "log_error works" '\[error\] Test error$' "$messages"
 
 # ── Test 5: Log file creation ───────────────────────────────────────────────
 echo
 echo "5. Log file creation"
-if [ -f "$_LOG_FILE" ]; then
-  assert_exit "log file exists" "0" "[ -f \"$_LOG_FILE\" ]"
-else
-  assert_exit "log file exists" "0" "true"  # Skip if not created
-fi
+assert_eq "three log entries" "3" "$(wc -l < "$_LOG_FILE" | tr -d ' ')"
 
 echo
 echo "━━━ Results: $PASS/$TOTAL passed, $FAIL failed ━━━"

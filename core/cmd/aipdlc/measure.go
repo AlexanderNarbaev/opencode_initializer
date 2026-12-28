@@ -5,138 +5,143 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 
 	"opencode-initializer/core/measure"
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
 )
 
-// runMeasure says what the work brought and what it cost.
-//
-// The system that makes the work must say whether the work was worth
-// making. The measures are not the volume of the work — the number of
-// tasks, the number of lines, the number of tokens — but the outcome:
-// how long it took, what it cost, and what it brought.
-//
-// The system must be able to say that the machine **did not pay**. That
-// is the point of measuring at all: a system that can only report
-// success is a system that reports nothing.
 func runMeasure(args []string) int {
 	flags := flag.NewFlagSet("measure", flag.ExitOnError)
 	asJSON := flags.Bool("json", false, "print the report as JSON")
 	flags.Parse(args)
-
-	s := openStore()
-
-	history, err := s.History()
+	report, err := measurementReport(openStore())
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the history cannot be read: %v\n", err)
-		return 1
+		return failCycle(err)
 	}
-
-	approvals, err := s.Approvals()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the decisions cannot be read: %v\n", err)
-		return 1
-	}
-
-	// The work that a person accepted.
-	//
-	// The measure is of the work that was accepted: the work that was
-	// thrown away is not in the measure of the value of the work.
-	accepted := map[string]bool{}
-	for _, approval := range approvals {
-		if approval.Decision == "approved" {
-			accepted[approval.SubjectRef] = true
-		}
-	}
-
-	// The cost of the work.
-	//
-	// The cost is in the run of the attempt: the tokens of the model and
-	// the seconds of the machine. The money is what the organization
-	// paid, and it is the one that decides whether the work was worth
-	// making — and it is not written down by the machine, because the
-	// machine does not know the price of the model of the person.
-	costs := costsOf(s)
-
-	outcomes := make([]measure.Outcome, 0, len(history))
-	for _, entry := range history {
-		outcome := measure.Outcome{
-			TaskRef:  entry.TaskRef,
-			Labels:   entry.Labels,
-			Accepted: accepted[entry.TaskRef],
-			Cost:     costs[entry.TaskRef],
-		}
-		// The duration of the work is in the history.
-		//
-		// The history holds the time the work took, and it holds it only
-		// for the work that was accepted: the work that nobody took is
-		// not in the history of the machine, and the measure of the
-		// value of the work is of the work that was taken.
-		outcome.CycleSeconds = entry.Seconds
-		outcomes = append(outcomes, outcome)
-	}
-
-	report := measure.Of(outcomes)
-
 	if *asJSON {
-		encoded, err := json.MarshalIndent(report, "", "  ")
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
-			return 1
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(report); err != nil {
+			return failCycle(err)
 		}
-		fmt.Println(string(encoded))
 		return 0
 	}
-
 	fmt.Print(measure.Say(report))
-
-	// The machine that did not pay is not a failure of the machine.
-	//
-	// It is the reason to change what the machine does, and the report
-	// says it in words.
-	if !report.Paid {
+	if report.Paid != nil && !*report.Paid {
 		return 1
 	}
 	return 0
 }
 
-// costsOf reads the cost of the work out of the runs of the attempts.
-//
-// The tokens of the model and the seconds of the machine are written
-// down with the attempt. The money is not: the machine does not know the
-// price of the model of the person, and a number that nobody wrote down
-// is not a number.
-func costsOf(s *store.Store) map[string]measure.Cost {
-	out := map[string]measure.Cost{}
-
+// History is a forecast sample of accepted work. Group actual attempts by
+// task so a retry incurs its cost once and a refusal remains visible.
+func measurementReport(s *store.Store) (measure.Report, error) {
+	var empty measure.Report
+	tasks, err := s.Tasks()
+	if err != nil {
+		return empty, err
+	}
+	approvals, err := s.Approvals()
+	if err != nil {
+		return empty, err
+	}
+	reviews := map[string]types.Approval{}
+	for _, a := range approvals {
+		if a.SubjectKind == "task" && strings.TrimSpace(a.By) != "" {
+			reviews[a.ID] = a
+		}
+	}
+	incidents, err := s.Incidents()
+	if err != nil {
+		return empty, err
+	}
+	linked := map[string][]string{}
+	for _, incident := range incidents {
+		for _, taskID := range incident.TaskRefs {
+			linked[taskID] = append(linked[taskID], incident.ID)
+		}
+	}
+	history, err := s.History()
+	if err != nil {
+		return empty, err
+	}
+	legacy := map[string]types.HistoryEntry{}
+	for _, row := range history {
+		legacy[row.TaskRef] = row
+	}
 	rows, err := types.LoadJSONL(types.KnowledgePath(s.Root, "runs.jsonl"))
 	if err != nil {
-		return out
+		return empty, err
 	}
+	runs := map[string][]types.Run{}
 	for _, row := range rows {
-		run, err := types.FromMap[types.Run](row)
+		r, err := types.FromMap[types.Run](row)
 		if err != nil {
+			return empty, fmt.Errorf("runs.jsonl: %v: %w", row["id"], err)
+		}
+		if r.TaskRef == "" || r.CostPer1k < 0 || r.TokensIn < 0 || r.TokensOut < 0 {
+			return empty, fmt.Errorf("runs.jsonl: invalid task or cost for %s", r.ID)
+		}
+		switch r.Status {
+		case "running":
+			continue
+		case "succeeded", "failed", "cancelled":
+			runs[r.TaskRef] = append(runs[r.TaskRef], r)
+		default:
+			return empty, fmt.Errorf("runs.jsonl: invalid status for %s", r.ID)
+		}
+	}
+	outcomes := make([]measure.Outcome, 0, len(runs))
+	for _, task := range tasks {
+		attempts := runs[task.ID]
+		delete(runs, task.ID)
+		entry, fromHistory := legacy[task.ID]
+		if len(attempts) == 0 && !fromHistory {
 			continue
 		}
-		cost := out[run.TaskRef]
-		cost.Seconds += secondsBetween(run.StartedAt, run.FinishedAt)
-		cost.TokensIn += run.TokensIn
-		cost.TokensOut += run.TokensOut
-
-		// The money is the volume of the work times the price of the
-		// model.
-		//
-		// The price is written down with the attempt: the price of a
-		// model changes, and the cost of a work of last month is the
-		// price of that month.
-		if run.CostPer1k > 0 {
-			tokens := float64(run.TokensIn+run.TokensOut) / 1000.0
-			cost.Money += tokens * run.CostPer1k
-			cost.Currency = run.Currency
+		out := measure.Outcome{
+			TaskRef: task.ID, RequirementRef: task.RequirementRef, Labels: task.Labels,
+			Status: task.Status, Attempts: len(attempts), Reworked: len(attempts) > 1,
+			Defects: linked[task.ID], CycleSeconds: -1,
 		}
-		out[run.TaskRef] = cost
+		if elapsed := measure.Elapsed(task.StartedAt, task.FinishedAt); elapsed != nil {
+			out.CycleSeconds = *elapsed
+		} else if fromHistory && len(attempts) == 0 {
+			out.CycleSeconds = entry.Seconds
+		}
+		var latest types.Run
+		costs := make([]measure.Cost, 0, len(attempts))
+		for _, r := range attempts {
+			if r.Attempt >= latest.Attempt {
+				latest = r
+			}
+			costs = append(costs, measure.AttemptCost(r))
+		}
+		out.Model = latest.Model
+		out.Cost = measure.TotalCost(costs)
+		a, reviewed := reviews[task.ApprovalRef]
+		if reviewed && a.SubjectRef == task.ID && latest.ID != "" && a.RunRef == latest.ID &&
+			latest.VerdictRef != "" && a.VerdictRef == latest.VerdictRef && latest.Status == "succeeded" &&
+			(a.Decision == "approved" || a.Decision == "rejected") {
+			proof, err := historicalProof(s, latest)
+			if err != nil {
+				return empty, err
+			}
+			if proof.verdict.Status != "pass" || latest.ExitCode != 0 {
+				return empty, fmt.Errorf("decision %s references an unsuccessful attempt", a.ID)
+			}
+			out.ReviewSeconds = measure.Elapsed(task.FinishedAt, a.DecidedAt)
+			out.Accepted = a.Decision == "approved" && task.Status == "done"
+			if out.Accepted {
+				out.LeadSeconds = measure.Elapsed(task.CreatedAt, a.DecidedAt)
+			}
+		}
+		outcomes = append(outcomes, out)
 	}
-	return out
+	if len(runs) != 0 {
+		return empty, fmt.Errorf("runs.jsonl: found attempts without a registered task")
+	}
+	return measure.Of(outcomes), nil
 }

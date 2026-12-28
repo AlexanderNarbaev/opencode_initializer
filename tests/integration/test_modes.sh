@@ -4,7 +4,7 @@
 # file of the suite.
 # TEST_TIMEOUT=900
 # tests/integration/test_modes.sh — Mode-specific integration tests
-# Tests: health, ci, interactive, upgrade modes
+# Exercise setup and dev commands in an isolated home on all runners.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,18 +12,9 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 PASS=0
 FAIL=0
-SKIP=0
 
 pass() { PASS=$((PASS + 1)); echo -e "  \033[32m✓\033[0m $1"; }
 fail() { FAIL=$((FAIL + 1)); echo -e "  \033[31m✗\033[0m $1"; }
-skip() { SKIP=$((SKIP + 1)); echo -e "  \033[33m⊘\033[0m $1 (skipped)"; }
-
-# Skip heavy mode tests in CI
-if [ "${CI:-false}" = "true" ] || [ "${GITHUB_ACTIONS:-false}" = "true" ]; then
-  IS_CI=true
-else
-  IS_CI=false
-fi
 
 echo "=== Mode-Specific Integration Tests ==="
 
@@ -41,6 +32,7 @@ mkdir -p "$MODES_HOME/.config/opencode"
 cleanup_modes_home() { rm -rf "$MODES_HOME"; }
 trap cleanup_modes_home EXIT
 export HOME="$MODES_HOME"
+unset SECRETS_FILE SETUP_CONF XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 # Exercise disconnected mode dispatch. A user's tool wrappers can otherwise
 # bootstrap runtimes or contact public registries during a health check.
 export UV_OFFLINE=1 npm_config_offline=true SKIP_MIRROR_RESOLVE=true
@@ -59,10 +51,6 @@ echo ""
 echo "--- Health Mode ---"
 
 test_health_mode() {
-  if [ "$IS_CI" = "true" ]; then
-    skip "health mode (CI)"
-    return
-  fi
   # The health of the machine is asked for once.
   #
   # It was asked for twice - once to see that it runs and once to see
@@ -75,10 +63,10 @@ test_health_mode() {
     fail "health mode failed"
   fi
 
-  if [ -n "$output" ]; then
+  if grep -Eq 'Health: [0-9]+ passed, [0-9]+ failed' <<< "$output"; then
     pass "health mode produces output"
   else
-    fail "health mode produces no output"
+    fail "health mode produced no diagnostic summary"
   fi
 }
 
@@ -89,92 +77,38 @@ echo ""
 echo "--- CI Mode ---"
 
 test_ci_mode() {
-  if [ "$IS_CI" = "true" ]; then
-    skip "ci mode (CI)"
-    return
-  fi
-  # The CI mode is checked by the container test: it installs the
-  # agent, the Node, the Python, the Bun and the servers that matter,
-  # and it does the work of a machine that has never seen the
-  # installer - which takes minutes, not seconds.
-  #
-  # Here the mode is checked for what it does to the configuration of
-  # the agent: the mode writes a configuration of its own, and that
-  # configuration has to be complete - the rules of the agent and the
-  # limit on the providers are what keeps a repository from loading a
-  # plugin of its own on the machine of the runner.
-  #
-  # The installation itself is checked by the container test, which
-  # has the time for it. Here the mode is checked for the
-  # configuration it writes: the mode writes a configuration of its
-  # own, and that configuration has to be complete - the rules of the
-  # agent and the limit on the providers are what keeps a repository
-  # from loading a plugin of its own on the machine of the runner.
-  local ci_home
-  ci_home="$(mktemp -d "${TMPDIR:-/tmp}/modes-ci.XXXXXX")"
-  # The steps of the installation are marked as done.
-  #
-  # The installation on a machine that has nothing takes minutes - the
-  # Node, the Python, the agent, the Bun and the servers that matter -
-  # and the test is about the configuration that the mode writes, not
-  # about the installation. The installation is checked by the
-  # container test, which has the time for it.
-  mkdir -p "$ci_home/.cache/opencode-setup" \
+  # Inspect the generated config without reinstalling tools. The clean-machine
+  # test exercises the installation itself in a separate Debian container.
+  local ci_home="$MODES_HOME/ci"
+  mkdir -p "$ci_home/.cache/opencode-setup" "$ci_home/.bun/bin" \
     "$ci_home/.bun/install/global/node_modules/@modelcontextprotocol/server-filesystem" \
     "$ci_home/.bun/install/global/node_modules/@upstash/context7-mcp"
   for step in step_system step_node step_python step_opencode step_mcp; do
     echo "$step" >> "$ci_home/.cache/opencode-setup/progress"
   done
-  # The Node of the machine is given to the installation.
-  #
-  # The mode of the CI writes the configuration, and the test is about
-  # the configuration and not about the installation: the installation of
-  # a machine that has nothing takes minutes — the Node, the Python, the
-  # agent, the Bun and the servers that matter — and the test would
-  # time out on a slow network instead of saying what it means to say.
-  #
-  # The Node of the machine is put on the path of the installation, and
-  # the step of the Node sees that the state is there and skips it.
-  local ci_path="$PATH"
-  if command -v npm >/dev/null 2>&1; then
-    ci_path="$(dirname "$(command -v npm)"):$ci_path"
-  fi
-
-  # The agent of the machine stands in for the installed one.
-  #
-  # The mode of the CI writes the configuration, and the test is about
-  # the configuration and not about the installation. The installation of
-  # the agent is a download of hundreds of megabytes, and the test would
-  # time out on a slow network instead of saying what it means to say.
-  #
-  # The stand-in says the version that the project wants, and the step
-  # of the agent sees that the state is there and skips it.
-  local ci_bin="$ci_home/.local/bin"
-  mkdir -p "$ci_bin"
-  local wanted_opencode
-  wanted_opencode="$(sed -nE 's/.*"opencode"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
-    "$PROJECT_ROOT/src/data/tool-versions.json" 2>/dev/null | head -1)"
-  {
-    printf '#!/usr/bin/env bash\n'
-    printf 'if [ "${1:-}" = "--version" ]; then echo "opencode%s"; exit 0; fi\n' "${wanted_opencode:-0.0.0}"
-    printf 'exit 0\n'
-  } > "$ci_bin/opencode"
-  chmod +x "$ci_bin/opencode"
-  ci_path="$ci_bin:$ci_path"
-  if HOME="$ci_home" PATH="$ci_path" CI_MODE=true MODE=ci timeout 300 bash "$PROJECT_ROOT/setup.sh" --ci >/dev/null 2>&1; then
-    local ci_config="$ci_home/.config/opencode/opencode.json"
-    if [ ! -f "$ci_config" ]; then
-      fail "ci mode wrote no configuration"
-    elif ! grep -q '"plugin.use"' "$ci_config"; then
-      fail "ci mode wrote a configuration without the rules that stop a repository from loading its own plugins"
-    elif ! grep -q '"agents"' "$ci_config"; then
-      fail "ci mode wrote a configuration without the rules of the agent"
+  command -v node >/dev/null || { fail "ci configuration test requires Node"; return; }
+  local ci_config="$ci_home/.config/opencode/opencode.json" binary location
+  ln -s /bin/true "$ci_home/.bun/bin/mcp-server-filesystem"
+  # A non-executable file must not mask a usable launcher at another path.
+  touch "$ci_home/.bun/bin/context7-mcp"
+  # The current executable takes precedence when both names are present.
+  for location in .bun/bin/c7-mcp-server .local/node/bin/context7-mcp .npm-global/bin/context7-mcp .bun/bin/context7-mcp; do
+    binary="$ci_home/$location"
+    mkdir -p "$(dirname "$binary")"
+    ln -sf /bin/true "$binary"
+    rm -f "$ci_config"
+    if HOME="$ci_home" timeout 300 bash "$PROJECT_ROOT/setup.sh" --ci >/dev/null 2>&1 &&
+        jq -e --arg bin "$ci_home/.bun/bin" --arg executable "$binary" '
+          (.agents.build.permissions | length > 0) and
+          any(.policies[]; .action == "plugin.use" and .resource == "*" and .effect == "deny") and
+          .mcp.filesystem.command == [$bin + "/mcp-server-filesystem"] and
+          .mcp.context7.command == [$executable]
+        ' "$ci_config" >/dev/null; then
+      pass "ci mode generated agent rules and MCP commands with $binary"
     else
-      pass "ci mode runs successfully"
+      fail "ci mode configuration with $binary"
     fi
-  else
-    fail "ci mode failed"
-  fi
+  done
   rm -rf "$ci_home"
 }
 
@@ -185,10 +119,6 @@ echo ""
 echo "--- Dry-Run Mode ---"
 
 test_dry_run_mode() {
-  if [ "$IS_CI" = "true" ]; then
-    skip "dry-run mode (CI)"
-    return
-  fi
   # Progress file must not gain completed steps during a dry-run
   # (_step_done is a no-op while DRY_RUN=true).
   local progress_file="$HOME/.cache/opencode-setup/progress"
@@ -199,7 +129,9 @@ test_dry_run_mode() {
   # Test that dry-run mode runs without error
   # The full 48-step dry-run takes ~2 min on this host (measured 126s);
   # the timeout is overridable via DRY_RUN_TIMEOUT for slower machines.
-  if timeout "${DRY_RUN_TIMEOUT:-240}" bash "$PROJECT_ROOT/setup.sh" --dry-run >/dev/null 2>&1; then
+  local plan
+  if plan=$(timeout "${DRY_RUN_TIMEOUT:-240}" bash "$PROJECT_ROOT/setup.sh" --dry-run 2>&1) &&
+      grep -Fq '[DRY] OpenCode CLI' <<< "$plan"; then
     pass "dry-run mode runs successfully"
   else
     fail "dry-run mode failed"
@@ -252,28 +184,26 @@ echo ""
 echo "--- Dev CLI Modes ---"
 
 test_dev_cli_modes() {
-  if [ "$IS_CI" = "true" ]; then
-    skip "dev health (CI)"
-    skip "dev list (CI)"
-    skip "dev version-check (CI)"
-    return
-  fi
   # Test dev health
-  if timeout 300 bash "$PROJECT_ROOT/dev.sh" health >/dev/null 2>&1; then
+  local result
+  if result=$(timeout 300 bash "$PROJECT_ROOT/dev.sh" health 2>&1) &&
+      grep -Eq 'Health: [0-9]+ passed, [0-9]+ failed' <<< "$result"; then
     pass "dev health runs successfully"
   else
     fail "dev health failed"
   fi
   
   # Test dev list
-  if timeout 60 bash "$PROJECT_ROOT/dev.sh" list >/dev/null 2>&1; then
+  if result=$(timeout 60 bash "$PROJECT_ROOT/dev.sh" list 2>&1) &&
+      grep -Fq 'Installed components:' <<< "$result"; then
     pass "dev list runs successfully"
   else
     fail "dev list failed"
   fi
   
   # Test dev version-check
-  if timeout 240 bash "$PROJECT_ROOT/dev.sh" version-check >/dev/null 2>&1; then
+  if result=$(timeout 240 bash "$PROJECT_ROOT/dev.sh" version-check 2>&1) &&
+      grep -Eq '[0-9]+ update\(s\) available' <<< "$result"; then
     pass "dev version-check runs successfully"
   else
     fail "dev version-check failed"
@@ -284,5 +214,5 @@ test_dev_cli_modes
 
 # Summary
 echo ""
-echo "━━━ Results: $PASS passed, $FAIL failed, $SKIP skipped ━━━"
-[ "$FAIL" -eq 0 ] && exit 0 || exit 1
+echo "━━━ Results: $PASS passed, $FAIL failed ━━━"
+[ "$FAIL" -eq 0 ] && [ "$PASS" -eq 13 ] || exit 1

@@ -57,9 +57,15 @@ assert "section outputs to stdout" "section 't4' 2>/dev/null | grep -q 't4'"
 # ── _retry function ─────────────────────────────────────────────────────
 assert "_retry succeeds on true" "_retry 1 'test' true 2>/dev/null"
 
-# ── _curl caching behavior ──────────────────────────────────────────────
-# ── _curl caching behavior (skipped: requires network) ──────────────────────
-assert "_curl caching skipped (no network needed)" "true"
+# Populate the download cache with a file URL, then make the origin unavailable.
+cache_source="$TMPDIR/origin"
+cache_copy="$TMPDIR/copy"
+printf '%s\n' 'cached content' > "$cache_source"
+CI_MODE=true _curl "file://$cache_source" "$cache_copy"
+cmp "$cache_source" "$cache_copy"
+rm "$cache_source" "$cache_copy"
+CI_MODE=true _curl "file://$cache_source" "$cache_copy"
+assert "_curl serves a fresh cached copy" 'grep -Fxq "cached content" "$cache_copy"'
 
 # ── The reachability probe fails fast ───────────────────────────────────
 # The download path waits - a slow artifact is worth waiting for. A probe

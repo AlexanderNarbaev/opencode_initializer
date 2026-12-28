@@ -24,15 +24,17 @@ _spin_start() { :; }; _spin_stop() { :; }
 _curl() { return 1; }; _sudo() { return 0; }
 
 # Subshell source without installing (network stubbed via _curl returning 1)
+TMP_HOME="$(mktemp -d "${TMPDIR:-/tmp}/oc-daytona.XXXXXXXX")" || exit 1
+trap 'rm -rf "$TMP_HOME"' EXIT
+mkdir -p "$TMP_HOME/source" "$TMP_HOME/disabled"
 (
-  HOME="$(mktemp -d)"
-  export HOME
+  export HOME="$TMP_HOME/source"
   source "$MODULE" 2>/dev/null
 ) && pass "61-daytona.sh sources in subshell" || fail "61-daytona.sh subshell source FAIL"
 
 # SKIP_DAYTONA=true → early return (isolated)
 (
-  HOME="$(mktemp -d)"
+  HOME="$TMP_HOME/disabled"
   SKIP_DAYTONA=true
   export HOME SKIP_DAYTONA
   info() { echo "$*"; }
@@ -57,7 +59,6 @@ grep -q 'DAYTONA_ENVIRONMENTS' "$WRAPPER"   && pass "DAYTONA_ENVIRONMENTS overri
 if grep -q 'declare -A\|typeset -A' "$WRAPPER"; then fail "wrapper uses associative arrays (not bash3.2-safe)"; else pass "wrapper bash3.2-safe (no assoc arrays)"; fi
 
 # Wrapper functional smoke: list against a temp registry via DAYTONA_ENVIRONMENTS
-TMP_HOME="$(mktemp -d)"
 mkdir -p "$TMP_HOME/.config/opencode/daytona"
 cat > "$TMP_HOME/.config/opencode/daytona/environments.json" <<'EOF'
 {"version":1,"managed_by":"test","defaults":{"cpu":2,"memory_gb":4,"disk_gb":10,"auto_stop_minutes":15,"target":"us"},"environments":[{"name":"dev-minimal","image":{"snapshot":"debian-slim"},"labels":["dev"]}]}
@@ -66,15 +67,15 @@ out="$(DAYTONA_ENVIRONMENTS="$TMP_HOME/.config/opencode/daytona/environments.jso
 grep -q "dev-minimal" <<< "$out" && pass "daytona-env list renders entries" || fail "daytona-env list failed: $out"
 
 # create without daytona CLI → composes command, warns, non-zero exit
-if command -v daytona >/dev/null 2>&1; then
-  pass "daytona CLI present (skip warn-path check)"
-else
-  out="$(DAYTONA_ENVIRONMENTS="$TMP_HOME/.config/opencode/daytona/environments.json" bash "$WRAPPER" create dev-minimal 2>&1 || true)"
-  grep -q "Composed: daytona create" <<< "$out" && pass "create composes daytona command" || fail "create did not compose command: $out"
-  grep -q "WARN: daytona CLI not found" <<< "$out" && pass "create warns when CLI missing" || fail "create missing warn"
-fi
-
-rm -rf "$TMP_HOME"
+# Keep the user's Daytona binary out of the negative control, even when installed.
+mkdir -p "$TMP_HOME/bin"
+ln -s "$(command -v python3)" "$TMP_HOME/bin/python3"
+rc=0
+out="$(PATH="$TMP_HOME/bin" DAYTONA_ENVIRONMENTS="$TMP_HOME/.config/opencode/daytona/environments.json" \
+  "$BASH" "$WRAPPER" create dev-minimal 2>&1)" || rc=$?
+[ "$rc" = 1 ] && pass "missing Daytona returns 1" || fail "unexpected exit $rc"
+grep -q "Composed: daytona create" <<< "$out" && pass "create composes daytona command" || fail "command missing"
+grep -q "WARN: daytona CLI not found" <<< "$out" && pass "create warns when CLI missing" || fail "missing warning"
 
 echo
 echo "RESULTS: $PASS pass, $FAIL fail"

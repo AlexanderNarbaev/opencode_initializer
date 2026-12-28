@@ -34,11 +34,8 @@ type TaskSpec struct {
 	// Owner is the agent that does the task.
 	Owner string `json:"owner,omitempty"`
 
-	// Artifacts are the files that the task leaves behind.
-	//
-	// The acceptance of the task is checked by them: a task that leaves
-	// what it promised has met its acceptance, and a task that does not
-	// has not.
+	// Artifacts are the files that the task leaves behind. The verifier
+	// evaluates each required criterion separately.
 	Artifacts []string `json:"artifacts,omitempty"`
 
 	// Command is what the agent of the task runs.
@@ -115,10 +112,10 @@ type TaskSpec struct {
 // what proves it: the presence of a file is not the proof of a criterion.
 type AcceptanceCriterion struct {
 	// ID is the identity of the criterion.
-	ID string `json:"id,omitempty"`
+	ID string `json:"id"`
 
 	// Text is the condition, in the words of the person.
-	Text string `json:"text,omitempty"`
+	Text string `json:"text"`
 
 	// Check is what proves the criterion: a script, a test, a query or
 	// an evaluation.
@@ -133,6 +130,9 @@ type AcceptanceCriterion struct {
 
 	// Status is the answer of the criterion.
 	Status string `json:"status,omitempty"`
+
+	// EvidenceRefs uses the same JSON name as the core task contract.
+	EvidenceRefs []string `json:"evidence_refs,omitempty"`
 }
 
 // TaskStatus is what happened to the task.

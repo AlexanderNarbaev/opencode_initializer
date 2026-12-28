@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -185,7 +186,14 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 	case apierrors.IsNotFound(err):
 		// The task has no job yet: it waits for its walls, and then it
 		// gets one.
-		if walls := r.unmetWalls(ctx, task); len(walls) > 0 {
+		walls, dependencyErr := r.unmetWalls(ctx, task)
+		if dependencyErr != nil {
+			if apierrors.IsNotFound(dependencyErr) {
+				return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "pending", dependencyErr.Error())
+			}
+			return ctrl.Result{}, dependencyErr
+		}
+		if len(walls) > 0 {
 			return ctrl.Result{RequeueAfter: waitFor}, r.mark(ctx, task, "pending",
 				fmt.Sprintf("waits for %v", walls))
 		}
@@ -253,38 +261,33 @@ func (r *TaskReconciler) Reconcile(ctx context.Context, request ctrl.Request) (c
 	}
 }
 
-// unmetWalls names the tasks that have to be done before this one.
-//
-// The wall of a task is a task that is not done yet. A wall that does
-// not exist is not a wall: the person of the machine writes a task that
-// waits for a task that was never written down, and the controller does
-// not wait for a wall that is not there.
-func (r *TaskReconciler) unmetWalls(ctx context.Context, task *v1alpha1.Task) []string {
+// Missing dependencies are invalid references, not tasks to wait for.
+// A missing reference or a failed API read must prevent job creation.
+func (r *TaskReconciler) unmetWalls(ctx context.Context, task *v1alpha1.Task) ([]string, error) {
 	var unmet []string
 	for _, name := range task.Spec.DependsOn {
 		wall := &v1alpha1.Task{}
 		if err := r.Get(ctx, types.NamespacedName{Name: name, Namespace: task.Namespace}, wall); err != nil {
-			continue
+			return nil, fmt.Errorf("cannot resolve dependency %q: %w", name, err)
 		}
-		// The wall is met when the work of the wall was accepted.
-		//
-		// The work that is proved and waits for a person is not the
-		// work that is done: a task that waits for a person is not a
-		// wall that is met, and the work that comes after it must wait
-		// too — the same protocol and the same states are in the core.
-		if wall.Status.Phase != "done" && wall.Status.Phase != "awaiting_approval" {
+		if wall.Status.Phase != "done" {
 			unmet = append(unmet, name)
 		}
 	}
-	return unmet
+	return unmet, nil
 }
 
-// startJob makes the pod that does the work.
-//
-// The pod is the agent of the task, and it is told what to do by the
-// task itself: the title, the description and the acceptance. The
-// acceptance is in the environment of the pod, because the agent has to
-// know what "done" means before it starts.
+// Keep criteria as one JSON document. Escape literal dollar signs in JSON so
+// Kubernetes cannot expand $(NAME) inside a criterion or an expected answer.
+func criteriaJSON(criteria []v1alpha1.AcceptanceCriterion) string {
+	if len(criteria) == 0 {
+		return "[]"
+	}
+	// The API type contains only strings, booleans and string slices.
+	raw, _ := json.Marshal(criteria)
+	return strings.ReplaceAll(string(raw), "$", `\u0024`)
+}
+
 // jobFor makes the job that does the work.
 //
 // The pod is the agent of the task, and it is told what to do by the
@@ -404,6 +407,7 @@ func (r *TaskReconciler) jobFor(ctx context.Context, task *v1alpha1.Task) *batch
 							{Name: "AIPDLC_TASK_TITLE", Value: task.Spec.Title},
 							{Name: "AIPDLC_TASK_DESCRIPTION", Value: task.Spec.Description},
 							{Name: "AIPDLC_TASK_ACCEPTANCE", Value: joinLines(task.Spec.Acceptance)},
+							{Name: "AIPDLC_TASK_CRITERIA", Value: criteriaJSON(task.Spec.Criteria)},
 							{Name: "AIPDLC_TASK_CHECKS", Value: joinLines(task.Spec.Checks)},
 							{Name: "AIPDLC_TASK_ARTIFACTS", Value: joinLines(task.Spec.Artifacts)},
 							// The rules of the machine travel with the
@@ -565,6 +569,7 @@ func (r *TaskReconciler) verdictJobFor(ctx context.Context, task *v1alpha1.Task)
 							{Name: "AIPDLC_TASK_OWNER", Value: task.Spec.Owner},
 							{Name: "AIPDLC_TASK_CHECKS", Value: joinLines(task.Spec.Checks)},
 							{Name: "AIPDLC_TASK_ACCEPTANCE", Value: joinLines(task.Spec.Acceptance)},
+							{Name: "AIPDLC_TASK_CRITERIA", Value: criteriaJSON(task.Spec.Criteria)},
 							{Name: "AIPDLC_TASK_ARTIFACTS", Value: joinLines(task.Spec.Artifacts)},
 							// The rules of the machine travel with the
 							// checks of the task.
@@ -1151,23 +1156,6 @@ func (r *TaskReconciler) placeInOrder(ctx context.Context, task *v1alpha1.Task) 
 		return left.Name < right.Name
 	})
 
-	// The walls of the task are the tasks it waits for, and only those
-	// that are not done yet: a wall that fell is no wall.
-	var walls []string
-	for _, wall := range task.Spec.DependsOn {
-		done := false
-		for i := range tasks.Items {
-			if tasks.Items[i].Name != wall {
-				continue
-			}
-			done = tasks.Items[i].Status.Phase == "done"
-			break
-		}
-		if !done {
-			walls = append(walls, wall)
-		}
-	}
-
 	// The order of every task is written, and not only the order of the
 	// task that was asked about.
 	//
@@ -1201,12 +1189,7 @@ func (r *TaskReconciler) placeInOrder(ctx context.Context, task *v1alpha1.Task) 
 // The walls are the tasks that have to be done before it, and only the
 // walls that are still standing: a wall that fell is no wall.
 //
-// The wall that was never written down is not a wall either. The person
-// of the machine writes a task that waits for a task that does not
-// exist, and the machine does not wait for a wall that is not there —
-// and the person does not see a wall that is not there either, because
-// a wall that does not exist is a mistake of the person, and the person
-// has to see it.
+// Missing references are reported separately by unmetWalls.
 func wallsOf(task *v1alpha1.Task, all []v1alpha1.Task) []string {
 	var walls []string
 	for _, wall := range task.Spec.DependsOn {
@@ -1255,7 +1238,7 @@ func forecastSeconds(task *v1alpha1.Task, all []v1alpha1.Task) int {
 	var times []int
 	for i := range all {
 		other := &all[i]
-		if other.Name == task.Name {
+		if other.Name == task.Name || other.Status.Phase != "done" {
 			continue
 		}
 		if !sameWords(other.Spec.Labels, task.Spec.Labels) {
@@ -1277,15 +1260,13 @@ func forecastSeconds(task *v1alpha1.Task, all []v1alpha1.Task) int {
 	return times[len(times)/2]
 }
 
-// sameWords says whether the two lists hold the same words.
+// Match the planner's order-independent comparison without mutating CR fields.
 func sameWords(left, right []string) bool {
 	if len(left) != len(right) {
 		return false
 	}
-	for i := range left {
-		if left[i] != right[i] {
-			return false
-		}
-	}
-	return true
+	left, right = slices.Clone(left), slices.Clone(right)
+	sort.Strings(left)
+	sort.Strings(right)
+	return slices.Equal(left, right)
 }

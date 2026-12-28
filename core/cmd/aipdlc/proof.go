@@ -251,7 +251,15 @@ func historicalProof(s *store.Store, run types.Run) (proof, error) {
 			p.evidence = append(p.evidence, item)
 		}
 	}
-	if op.RunRef != run.ID || op.Status != run.Status || op.Model != run.Model || op.Way != run.Way || op.Environment != run.Environment || op.TokensIn != run.TokensIn || op.TokensOut != run.TokensOut || op.CostPer1k != run.CostPer1k || len(p.evidence) != len(run.EvidenceRefs) || run.ProofDigest == "" || digest([]any{op, v, p.evidence, run.InputsDigest, run.ResultDigest, run.DiffDigest, run.WayDigest, run.TaskRef}) != run.ProofDigest {
+	// The digest binds the operation. Verify all duplicated measurement fields
+	// before using the run for route selection or outcome reporting.
+	if op.RunRef != run.ID || op.Status != run.Status || op.Model != run.Model || op.Way != run.Way ||
+		op.Environment != run.Environment || op.Executor != run.Executor || op.Reason != run.SelectionReason ||
+		op.StartedAt != run.StartedAt || op.FinishedAt != run.FinishedAt ||
+		op.TokensIn != run.TokensIn || op.TokensOut != run.TokensOut || op.UsageMeasured != run.UsageMeasured ||
+		op.CostPer1k != run.CostPer1k || op.Currency != run.Currency ||
+		len(p.evidence) != len(run.EvidenceRefs) || run.ProofDigest == "" ||
+		digest([]any{op, v, p.evidence, run.InputsDigest, run.ResultDigest, run.DiffDigest, run.WayDigest, run.TaskRef}) != run.ProofDigest {
 		return p, fmt.Errorf("missing or altered proof for %s", run.ID)
 	}
 	p.run = run

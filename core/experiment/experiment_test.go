@@ -162,3 +162,13 @@ func TestTheReportSaysTheNumbersAndTheVerdict(t *testing.T) {
 		}
 	}
 }
+
+func TestUnmatchedCasesNeverChooseAWinner(t *testing.T) {
+	for _, other := range []string{"unlisted", "CASE-002"} {
+		e := experimentOf([]Run{{CaseRef: "CASE-001", VariantRef: "V-OLD"}, {CaseRef: other, VariantRef: "V-NEW", Outcome: measure.Outcome{Accepted: true}}})
+		e.Cases = append(e.Cases, Case{ID: "CASE-002"})
+		if r := Compare(e); r.Decisive || r.Winner != "" {
+			t.Errorf("incomparable: %+v", r)
+		}
+	}
+}

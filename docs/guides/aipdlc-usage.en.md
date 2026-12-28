@@ -1,7 +1,4 @@
-# How the system of the machine is used
-
-> From a bug in the production to a lesson the machine keeps — and from
-> a task the person writes down to a verdict the machine makes.
+# Working with AIPDLC
 
 ## Run the offline example
 
@@ -405,43 +402,17 @@ aipdlc release rollback --by "the person" # and it can be taken back
 should have made**, and the machine says it *before* the release goes
 out — not after the incident.
 
-## Did the machine pay
+## Readiness and cost
 
 ```bash
-aipdlc measure
+bash dev.sh aipdlc readiness --profile demo
+bash dev.sh aipdlc readiness --profile production --require
+bash dev.sh aipdlc measure --json
 ```
 
-The system that makes the work must say whether the work was worth
-making. The measures are not the volume of the work — the number of
-tasks, the number of lines, the number of tokens — but the outcome:
+The production gate returns a nonzero exit code while mandatory checks are missing. Each finding has a local test reference, a historical CI job where available and a separate field for external observations. Use the [W8 specification](../requirements/aipdlc-w8.en.md) to interpret the scope.
 
-| Measure | What it says |
-|---|---|
-| the lead time | how long the work waited from the moment it was wanted to the moment it was accepted |
-| the cycle time | how long the work itself took |
-| the review latency | how long the work waited for a person |
-| the rework | how much of the work had to be done again |
-| the defect escape | how much of the work came back as a defect |
-| the cost of an outcome | what the work cost, in tokens, in seconds and in money |
-| the business outcome | what the work brought to the organization |
-
-The times are the **medians**, and not the averages: the work that took
-a day does not decide what the work of the week costs, and a forecast
-built on the average is a forecast that nobody believes.
-
-**The system must be able to say that the machine did not pay.** That is
-the point of measuring at all — a system that can only report success is
-a system that reports nothing. The report says "no" when:
-
-- less than half of the outcomes were accepted;
-- the cost of the work is not written down (the machine does not know
-  the price of the model of the person, and a number that nobody wrote
-  down is not a number);
-- more than half of the outcomes had to be done again — the machine paid
-  for the work twice.
-
-The report of a machine that did not pay is not a failure of the
-machine: it is the reason to change what the machine does.
+Lead time runs from creation to acceptance. Review latency records the wait for a decision. A retried task counts once and retains its attempts. Linked incidents may predate acceptance. An unknown time is `null`. A measured zero is valid. Estimated tokens are labelled, and an unavailable monetary value is omitted. `paid: null` means that a return cannot be established. Evaluating return requires measured usage, comparable prices and an owner valuation in the same currency.
 
 ## The machine answers through the protocol of the tools
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # tests/unit/test_parallel_engine.sh — Tests for parallel installation engine (v3.5.0)
 set -euo pipefail
+export NPM_CONFIG_LOCATION=user
 export SKIP_MIRROR_RESOLVE=true
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -68,6 +69,7 @@ echo "Test 2: Function definitions"
   assert_true "_process_skip_flags defined" "$(type -t _process_skip_flags &>/dev/null && echo 0 || echo 1)"
   assert_true "_should_install defined" "$(type -t _should_install &>/dev/null && echo 0 || echo 1)"
   assert_true "_mark_installed defined" "$(type -t _mark_installed &>/dev/null && echo 0 || echo 1)"
+  [ "$TESTS_FAILED" -eq 0 ]
 )
 
 # ── Test 3: Skip flags processing ───────────────────────────────────────────
@@ -86,6 +88,7 @@ echo "Test 3: Skip flags"
   assert_eq "SKIP_GUI set" "true" "${SKIP_GUI:-false}"
   assert_eq "SKIP_COCKPIT set" "true" "${SKIP_COCKPIT:-false}"
   assert_eq "SKIP_CACHING set" "true" "${SKIP_CACHING:-false}"
+  [ "$TESTS_FAILED" -eq 0 ]
 )
 
 # ── Test 4: Incremental install markers ─────────────────────────────────────
@@ -112,6 +115,7 @@ echo "Test 4: Incremental install"
 
   # Cleanup
   rm -f "${DL_CACHE}/installed/test-module"
+  [ "$TESTS_FAILED" -eq 0 ]
 )
 
 # ── Test 5: Parallel execution with mock modules ────────────────────────────
@@ -147,6 +151,7 @@ EOF
 
   # Cleanup
   rm -rf "$tmp_dir"
+  [ "$TESTS_FAILED" -eq 0 ]
 )
 
 # ── Test 6: Cache manager functions ─────────────────────────────────────────
@@ -160,9 +165,9 @@ echo "Test 6: Cache manager"
   key1=$(_cache_key "https://example.com/file1.tar.gz")
   key2=$(_cache_key "https://example.com/file2.tar.gz")
   if [ "$key1" != "$key2" ]; then
-    assert_true "Cache keys different" "echo 0"
+    assert_true "Cache keys different" "0"
   else
-    assert_true "Cache keys different" "echo 1"
+    assert_true "Cache keys different" "1"
   fi
 
   # Test cache initialization
@@ -173,6 +178,7 @@ echo "Test 6: Cache manager"
   result=0
   _cache_hit "https://nonexistent.example.com/file.tar.gz" || result=$?
   assert_eq "Cache miss" "1" "$result"
+  [ "$TESTS_FAILED" -eq 0 ]
 )
 
 # ── Test 7: APM generation ──────────────────────────────────────────────────
@@ -202,6 +208,7 @@ echo "Test 7: APM generation"
 
   # Cleanup
   rm -f "$tmp_apm"
+  [ "$TESTS_FAILED" -eq 0 ]
 )
 
 # ── Test 8: APM from TOML ───────────────────────────────────────────────────
@@ -233,8 +240,10 @@ echo "Test 8: APM from TOML"
 
     rm -f "$tmp_apm"
   else
-    echo "  ⚠ TOML template not found — skipping"
+    echo "FAIL: required TOML template not found" >&2
+    exit 1
   fi
+  [ "$TESTS_FAILED" -eq 0 ]
 )
 
 # ── Test 9: SBOM export ─────────────────────────────────────────────────────
@@ -265,6 +274,7 @@ echo "Test 9: SBOM export"
 
   # Cleanup
   rm -f "$tmp_apm" "$tmp_sbom"
+  [ "$TESTS_FAILED" -eq 0 ]
 )
 
 # ── Summary ─────────────────────────────────────────────────────────────────

@@ -8,8 +8,6 @@ import (
 	"os"
 	"strings"
 
-	"opencode-initializer/core/measure"
-	"opencode-initializer/core/planner"
 	"opencode-initializer/core/store"
 )
 
@@ -70,6 +68,11 @@ func answerMCP(s *store.Store, writer *bufio.Writer, line string) bool {
 	}
 
 	if err := json.Unmarshal([]byte(line), &message); err != nil {
+		writeMCP(writer, nil, map[string]any{"error": map[string]any{"code": -32700, "message": "Parse error"}})
+		return true
+	}
+	if message.JSONRPC != "2.0" || message.Method == "" {
+		writeMCP(writer, message.ID, map[string]any{"error": map[string]any{"code": -32600, "message": "Invalid Request"}})
 		return true
 	}
 
@@ -133,10 +136,14 @@ func answerMCP(s *store.Store, writer *bufio.Writer, line string) bool {
 // The answer carries the number of the question, and the question of the
 // client carries its own number: the answer belongs to the question.
 func writeMCP(writer *bufio.Writer, id json.RawMessage, payload map[string]any) {
-	payload["jsonrpc"] = "2.0"
-	payload["id"] = json.RawMessage(id)
+	envelope := map[string]any{"jsonrpc": "2.0", "id": id}
+	if err, ok := payload["error"]; ok {
+		envelope["error"] = err
+	} else {
+		envelope["result"] = payload
+	}
 
-	encoded, err := json.Marshal(payload)
+	encoded, err := json.Marshal(envelope)
 	if err != nil {
 		return
 	}
@@ -224,7 +231,10 @@ func mcpPlan(s *store.Store) (string, error) {
 	if err != nil {
 		history = nil
 	}
-	plan := planner.Build(tasks, history)
+	if cluster, err := tasksFromCluster(); err == nil && len(cluster) > 0 {
+		tasks = mergeTasks(tasks, cluster)
+	}
+	plan := planJSON(completePlan(tasks, history))
 
 	encoded, err := json.MarshalIndent(plan, "", "  ")
 	if err != nil {
@@ -277,34 +287,11 @@ func mcpRights(s *store.Store) (string, error) {
 
 // mcpMeasure says the outcome of the work.
 func mcpMeasure(s *store.Store) (string, error) {
-	history, err := s.History()
+	report, err := measurementReport(s)
 	if err != nil {
 		return "", err
 	}
-	approvals, err := s.Approvals()
-	if err != nil {
-		return "", err
-	}
-	accepted := map[string]bool{}
-	for _, approval := range approvals {
-		if approval.Decision == "approved" {
-			accepted[approval.SubjectRef] = true
-		}
-	}
-	costs := costsOf(s)
-
-	outcomes := make([]measure.Outcome, 0, len(history))
-	for _, entry := range history {
-		outcomes = append(outcomes, measure.Outcome{
-			TaskRef:      entry.TaskRef,
-			Labels:       entry.Labels,
-			Accepted:     accepted[entry.TaskRef],
-			CycleSeconds: entry.Seconds,
-			Cost:         costs[entry.TaskRef],
-		})
-	}
-
-	encoded, err := json.MarshalIndent(measure.Of(outcomes), "", "  ")
+	encoded, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {
 		return "", err
 	}

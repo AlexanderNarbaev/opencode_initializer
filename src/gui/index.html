@@ -180,7 +180,7 @@ pre{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:10px;o
     <div id="aipdlc-cluster-tasks">Loading...</div>
   </div>
   <div class="card">
-    <h3>Where the Machine Is</h3>
+    <h3>Readiness and evidence</h3>
     <div id="aipdlc-whereabouts">Loading...</div>
   </div>
   <div class="card">
@@ -511,7 +511,8 @@ async function loadAipdlcPlan(){
     }
     const body=rows.map((p)=>{
       const walls=(p.waiting_for||[]).join(', ');
-      const wall=walls?`<td><span class="badge badge-warn">waits for ${esc(walls)}</span></td>`
+      const missing=(p.invalid_dependencies||[]).join(', ');
+      const wall=missing?'<td class="small">Missing dependency '+esc(missing)+'</td>':walls?`<td><span class="badge badge-warn">waits for ${esc(walls)}</span></td>`
         :'<td><span class="small">—</span></td>';
       // The forecast is the middle of the history, and the spread is
       // the history around it: a forecast without a spread is a promise
@@ -526,7 +527,7 @@ async function loadAipdlcPlan(){
       }
       const task=p.task||{};
       return `<tr><td><span class="small">${esc(task.id||'')}</span></td>`+
-        `<td title="${esc(task.title||'')}">${esc(task.title||'')}</td>`+
+        `<td title="${esc(task.title||'')}">${esc(task.title||'')}<br><span class="small">${esc(task.status)} · ${esc(task.owner||'Unassigned')} · ${esc((task.checks||[]).join(', ')||'No checks')}</span></td>`+
         wall+
         `<td><span class="small">${esc(forecast)}</span></td></tr>`;
     }).join('');
@@ -749,46 +750,43 @@ async function loadAipdlcClusterLessons(){
   }
 }
 
-// Where the machine is.
-//
-// The person of the machine asks "where are we now" more than once a
-// week, and the answer must not live in the head of the person and in
-// the prose of the documentation, where the two drift apart.
-//
-// The criteria and their state come from the specification of the system,
-// and the work comes from the registry of the machine.
 async function loadAipdlcWhereabouts(){
+  const target=document.getElementById('aipdlc-whereabouts');
   try{
-    const d=await fetch(API+'/aipdlc/whereabouts').then(r=>r.json());
-    const criteria=d.criteria||[];
-    if(!criteria.length){
-      document.getElementById('aipdlc-whereabouts').innerHTML=
-        '<div class="small">The criteria of the system are not written yet.</div>';
-      return;
-    }
-    const rows=criteria.map(c=>{
-      const state=c.holds
-        ?'<span class="badge badge-ok">holds</span>'
-        :'<span class="badge badge-warn">open</span>';
-      return `<tr><td>${state}</td><td><span class="small">${esc(c.id)}</span></td>`+
-        `<td>${esc(c.title||'')}</td>`+
-        `<td><span class="small">${esc(c.requirement||'')}</span></td></tr>`;
-    }).join('');
+    const response=await fetch(API+'/aipdlc/whereabouts');
+    if(!response.ok) throw Error();
+    const d=await response.json();
     const waves={};
-    for(const t of Object.values(d.tasks||{})){
+    for(const t of Object.values(d.tasks)){
       waves[t.wave]=waves[t.wave]||{total:0,done:0};
       waves[t.wave].total++;
       if(t.status==='done') waves[t.wave].done++;
     }
     const waveLine=Object.keys(waves).sort().map(w=>
-      `<span class="small">${esc(w)}: ${waves[w].done}/${waves[w].total}</span>`).join(' · ');
-    document.getElementById('aipdlc-whereabouts').innerHTML=
-      `<div class="small">${d.done} of ${d.total} criteria hold. ${waveLine}</div>`+
-      '<table><thead><tr><th>State</th><th>#</th><th>Criterion</th><th>Requirement</th></tr></thead>'+
-      '<tbody>'+rows+'</tbody></table>';
-  }catch(e){
-    document.getElementById('aipdlc-whereabouts').innerHTML=
-      '<div class="small">The state of the machine could not be read.</div>';
+      esc(w)+' '+waves[w].done+'/'+waves[w].total).join(' · ');
+    const rows=d.criteria.map(c=>{
+      const details=[['Local checks',c.local],['CI jobs at baseline',c.ci.map(job=>d.jobs[job])],
+        ['External observations',c.external],['Sources',c.evidence]];
+      return '<tr><td>'+esc(c.id)+'<br><span class="small">'+esc(c.requirement)+'</span></td>'+
+        '<td><span class="badge '+(c.scope==='partial'||c.scope==='open'?'badge-warn':'badge-ok')+'">'+
+        esc(c.scope)+'</span></td><td><details><summary>'+esc(c.title)+'</summary><p>'+esc(c.finding)+'</p>'+
+        '<p><b>Remaining gap</b> '+esc(c.gap)+'</p>'+
+        details.map(([title,items])=>'<p class="small"><b>'+esc(title)+'</b><br>'+
+          (items.length?items.map(esc).join('<br>'):'No evidence recorded')+'</p>').join('')+'</details></td></tr>';
+    }).join('');
+    const study=d.study.attempts.map(r=>'<tr><td>'+esc(r.task)+'</td><td>'+esc(r.arm)+' · '+esc(r.model)+
+      '</td><td>'+esc(r.error|| (r.verified?'Passed':'Failed'))+'</td><td>'+esc(r.duration_ms)+
+      ' ms</td><td>'+esc(r.tokens_in??'—')+' / '+esc(r.tokens_out??'—')+'</td></tr>').join('');
+    target.innerHTML='<div class="small">'+esc(waveLine)+'</div><p><b>'+esc(d.profile)+
+      (d.ready?' checks passed':' checks outstanding')+'</b></p><ul>'+
+      d.missing.map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul><p class="small">Local evidence '+
+      esc(d.checked_at)+' · CI baseline '+esc(d.baseline.slice(0,12))+'</p>'+
+      '<table><thead><tr><th>ID</th><th>Scope</th><th>Criterion and evidence</th></tr></thead><tbody>'+
+      rows+'</tbody></table><details><summary>Paired route study</summary><p>'+esc(d.study.conclusion)+
+      '</p><table><thead><tr><th>Task</th><th>Route</th><th>Check</th><th>Elapsed</th><th>Tokens in / out</th></tr></thead><tbody>'+
+      study+'</tbody></table></details>';
+  }catch{
+    target.textContent='Readiness unavailable. Check the core binary and evidence receipt.';
   }
 }
 
@@ -933,18 +931,14 @@ async function loadAipdlcRunning(){
   }
 }
 
-// Did the machine pay.
-//
-// The system that makes the work must say whether the work was worth
-// making. The panel says it — and it says it when the answer is "the
-// machine did not pay", because a panel that only reports success
-// reports nothing.
 async function loadAipdlcMeasure(){
   try{
-    const m=await fetch(API+'/aipdlc/measure').then(r=>r.json());
-    const verdict=m.paid
-      ?'<span class="badge badge-ok">the machine paid</span>'
-      :'<span class="badge badge-warn">the machine did not pay</span>';
+    const response=await fetch(API+'/aipdlc/measure');
+    if(!response.ok) throw Error();
+    const m=await response.json();
+    const verdict=m.paid===true?'<span class="badge badge-ok">Positive return</span>':
+      m.paid===false?'<span class="badge badge-warn">No positive return</span>':
+      '<span class="badge badge-warn">Return unknown</span>';
     const rows=[
       ['the outcomes', m.count],
       ['the accepted', m.accepted],
@@ -952,7 +946,10 @@ async function loadAipdlcMeasure(){
       ['the cycle time', secondsOf(m.cycle_seconds)],
       ['the review', secondsOf(m.review_seconds)],
       ['the rework', m.reworked],
-      ['the defects', m.defects],
+      ['Linked incidents', m.defects],
+      ['Usage source', m.cost.usage_measured||'unknown'],
+      ['Measured cost', m.cost.money==null?'unknown':m.cost.money+' '+m.cost.currency],
+      ['Cost per accepted task', m.cost_per_accepted==null?'unknown':m.cost_per_accepted+' '+m.cost.currency],
       ['the tokens', ((m.cost&&m.cost.tokens_in)||0)+' in, '+((m.cost&&m.cost.tokens_out)||0)+' out'],
     ].map(([name,value])=>
       '<tr><td><span class="small">'+esc(name)+'</span></td>'+
@@ -969,7 +966,7 @@ async function loadAipdlcMeasure(){
 
 // The time as a person reads it.
 function secondsOf(seconds){
-  if(!seconds) return 'no history';
+  if(seconds==null) return 'no history';
   if(seconds<60) return seconds+' second(s)';
   if(seconds<3600) return Math.floor(seconds/60)+' minute(s)';
   if(seconds<86400) return Math.floor(seconds/3600)+' hour(s)';

@@ -50,7 +50,11 @@ jobs:
         run: bash scripts/check-plan-consistency.sh
 
       - name: Match AIPDLC verification to the tested sources
-        run: bash scripts/check-aipdlc-evidence.sh
+        run: |
+          set -euo pipefail
+          bash scripts/check-aipdlc-evidence.sh
+          python3 -I tests/ci/study_controls.py
+          for gate in scripts/check-w8-*.sh; do bash "$gate"; done
 
       - name: The pins of the images are current
         run: bash scripts/check-image-pins.sh
@@ -149,8 +153,8 @@ jobs:
       - name: go test — the core of the system
         run: |
           set -euo pipefail
-          cd core
-          go test ./...
+          (cd core && go test ./... && go build -o bin/aipdlc ./cmd/aipdlc)
+          python3 -I tests/ci/panel.py
 
       # The operator is the executor of the cluster, and its tests were
       # never run here: the image of the operator was built, and that

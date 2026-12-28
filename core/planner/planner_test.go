@@ -1,6 +1,7 @@
 package planner
 
 import (
+	"encoding/json"
 	"testing"
 
 	"opencode-initializer/core/types"
@@ -13,6 +14,40 @@ func task(id string, priority int, walls ...string) types.Task {
 		Priority:  priority,
 		Status:    "proposed",
 		DependsOn: walls,
+	}
+}
+
+func TestInvalidDependenciesBlockWithoutInventingTasks(t *testing.T) {
+	for _, deps := range [][]string{{"T-missing"}, {"T-missing", "T-active"}} {
+		plan := Build([]types.Task{task("T-active", 20), task("T-child", 1, deps...)}, nil)
+		p := plan.Positions[1]
+		if p.Task.ID != "T-child" || !p.Blocked || len(p.WaitingFor) != len(deps)-1 {
+			t.Fatalf("invalid dependency treated as real or runnable: %+v", p)
+		}
+		raw, err := json.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var view struct {
+			Invalid []string `json:"invalid_dependencies"`
+		}
+		if err := json.Unmarshal(raw, &view); err != nil || len(view.Invalid) != 1 || view.Invalid[0] != "T-missing" {
+			t.Fatalf("missing diagnostic in plan %s", raw)
+		}
+	}
+}
+
+func TestIncompleteDependenciesAndUnrelatedHistory(t *testing.T) {
+	for _, status := range []string{"cancelled", "awaiting_approval"} {
+		prerequisite := task("T-parent", 2)
+		prerequisite.Status = status
+		child := task("T-child", 1, "T-parent")
+		child.Labels = []string{"docs"}
+		plan := Build([]types.Task{prerequisite, child}, []types.HistoryEntry{{TaskRef: "T-other", Seconds: 60, Labels: []string{"code"}}})
+		p := plan.Positions[len(plan.Positions)-1]
+		if p.Task.ID != child.ID || !p.Blocked || p.Known || plan.Complete {
+			t.Errorf("dependency %s, unrelated history: %+v", status, plan)
+		}
 	}
 }
 

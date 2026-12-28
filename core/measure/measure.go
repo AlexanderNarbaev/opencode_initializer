@@ -1,27 +1,9 @@
-// Package measure reads the outcome of the work.
-//
-// The system that makes the work must say whether the work was worth
-// making. The measures are not the volume of the work — the number of
-// tasks, the number of lines, the number of tokens — but the outcome:
-//
-//   - the lead time: how long the work waited from the moment it was
-//     wanted to the moment it was accepted;
-//   - the cycle time: how long the work itself took;
-//   - the waiting time: how much of that was waiting for somebody;
-//   - the rework: how much of the work had to be done again;
-//   - the defect escape: how much of the work came back as a defect;
-//   - the review latency: how long the work waited for a person;
-//   - the cost of an outcome: what the work cost, against what it
-//     brought;
-//   - the business outcome: what the work brought to the organization.
-//
-// The measure that matters most is the last one, and the system must be
-// able to say that the machine **did not pay** — that is the point of
-// measuring at all. A system that can only report success is a system
-// that reports nothing.
+// Package measure summarizes task timelines, retries, linked incidents and
+// recorded run costs. A financial return also requires an owner valuation.
 package measure
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -52,18 +34,21 @@ type Outcome struct {
 
 	// LeadSeconds is how long the work waited from the moment it was
 	// wanted to the moment it was accepted.
-	LeadSeconds int `json:"lead_seconds"`
+	LeadSeconds *int `json:"lead_seconds"`
 
-	// CycleSeconds is how long the work itself took.
+	// CycleSeconds is the final task cycle duration, or -1 when unknown.
 	CycleSeconds int `json:"cycle_seconds"`
 
 	// ReviewSeconds is how long the work waited for a person.
-	ReviewSeconds int `json:"review_seconds"`
+	ReviewSeconds *int `json:"review_seconds"`
+
+	Status   string `json:"status,omitempty"`
+	Attempts int    `json:"attempts,omitempty"`
 
 	// Reworked says whether the work was done again.
 	Reworked bool `json:"reworked"`
 
-	// Defects are the defects that came out of the work.
+	// Defects are linked incident IDs. Links alone do not imply a production escape.
 	Defects []string `json:"defects,omitempty"`
 
 	// Cost is what the work cost: the tokens of the model, the seconds
@@ -72,14 +57,12 @@ type Outcome struct {
 
 	// Business says what the work brought to the organization.
 	Business string `json:"business,omitempty"`
+	// BusinessValue is an optional owner valuation in the same currency as Cost.
+	BusinessValue *float64 `json:"business_value,omitempty"`
 }
 
-// Cost is what the work cost.
-//
-// The cost is counted in three things at once: the tokens of the model,
-// the seconds of the machine, and the money. The money is what the
-// organization paid, and it is the one that decides whether the work was
-// worth making.
+// Cost holds recorded usage. Money is the marginal token cost at the run's
+// unit price, excluding any fixed subscription or infrastructure costs.
 type Cost struct {
 	// TokensIn are the tokens the model read.
 	TokensIn int `json:"tokens_in,omitempty"`
@@ -94,248 +77,219 @@ type Cost struct {
 	Money float64 `json:"money,omitempty"`
 
 	// Currency is the money the cost is in.
-	Currency string `json:"currency,omitempty"`
+	Currency      string   `json:"currency,omitempty"`
+	CostPer1k     *float64 `json:"cost_per_1k,omitempty"`
+	UsageMeasured string   `json:"usage_measured,omitempty"`
 }
 
-// Report is what the measure says about a set of outcomes.
-//
-// The report says what the machine brought and what it cost, and it says
-// whether the machine paid. The last part is the part that makes the
-// report worth reading.
+// Experiment outcomes use integer cycle times. The report also needs to
+// distinguish a missing interval from work completed in the same second.
+func (o Outcome) MarshalJSON() ([]byte, error) {
+	type data Outcome
+	var cycle *int
+	if o.CycleSeconds >= 0 {
+		cycle = &o.CycleSeconds
+	}
+	return json.Marshal(struct {
+		data
+		Cycle *int `json:"cycle_seconds"`
+	}{data(o), cycle})
+}
+
 type Report struct {
-	// Outcomes are the outcomes the report is about.
-	Outcomes []Outcome `json:"outcomes"`
-
-	// Count is how many outcomes there are.
-	Count int `json:"count"`
-
-	// Accepted is how many of them a person accepted.
-	Accepted int `json:"accepted"`
-
-	// LeadSeconds is the median of the lead time.
-	LeadSeconds int `json:"lead_seconds"`
-
-	// CycleSeconds is the median of the cycle time.
-	CycleSeconds int `json:"cycle_seconds"`
-
-	// ReviewSeconds is the median of the review latency.
-	ReviewSeconds int `json:"review_seconds"`
-
-	// Reworked is how many of the outcomes had to be done again.
-	Reworked int `json:"reworked"`
-
-	// Defects is how many defects came out of the work.
-	Defects int `json:"defects"`
-
-	// Cost is what the work cost in total.
-	Cost Cost `json:"cost"`
-
-	// Paid says whether the machine paid.
-	//
-	// The machine paid when the work it made was accepted more often
-	// and faster than the work it replaced, and when it cost less than
-	// what it brought. The machine did not pay when the work was
-	// accepted as often as before and cost more, or when the work was
-	// accepted less often than before.
-	//
-	// The system must be able to say "no": a system that can only
-	// report success is a system that reports nothing.
-	Paid bool `json:"paid"`
-
-	// Reason says why the machine paid or did not.
-	Reason string `json:"reason,omitempty"`
+	Outcomes        []Outcome `json:"outcomes"`
+	Count           int       `json:"count"`
+	Accepted        int       `json:"accepted"`
+	LeadSeconds     *float64  `json:"lead_seconds"`
+	CycleSeconds    *float64  `json:"cycle_seconds"`
+	ReviewSeconds   *float64  `json:"review_seconds"`
+	Reworked        int       `json:"reworked"`
+	Defects         int       `json:"defects"`
+	Cost            Cost      `json:"cost"`
+	CostPerAccepted *float64  `json:"cost_per_accepted,omitempty"`
+	Paid            *bool     `json:"paid"`
+	Reason          string    `json:"reason"`
 }
 
-// Of reads the report out of the outcomes.
-//
-// The medians are the medians and not the averages: the work that took
-// a day does not decide what the work of the week costs, and a forecast
-// built on the average is a forecast that nobody believes.
+// Elapsed preserves measured zero durations and rejects unavailable intervals.
+func Elapsed(from, to string) *int {
+	start, err := time.Parse(time.RFC3339, from)
+	if err != nil {
+		return nil
+	}
+	end, err := time.Parse(time.RFC3339, to)
+	if err != nil || end.Before(start) {
+		return nil
+	}
+	seconds := int(end.Sub(start).Seconds())
+	return &seconds
+}
+
+func AttemptCost(run types.Run) Cost {
+	c := Cost{TokensIn: run.TokensIn, TokensOut: run.TokensOut, UsageMeasured: run.UsageMeasured}
+	if elapsed := Elapsed(run.StartedAt, run.FinishedAt); elapsed != nil {
+		c.Seconds = *elapsed
+	}
+	if run.Currency != "" {
+		c.Currency = run.Currency
+		c.CostPer1k = &run.CostPer1k
+		if run.UsageMeasured == "harness" {
+			c.Money = (float64(run.TokensIn) + float64(run.TokensOut)) * run.CostPer1k / 1000
+		}
+	}
+	return c
+}
+
+// A sum is reportable only when every component is measured in one currency.
+// Preserve the common unit price, including an explicit zero for prepaid usage.
+func TotalCost(costs []Cost) Cost {
+	if len(costs) == 0 {
+		return Cost{UsageMeasured: "unknown"}
+	}
+	total := Cost{Currency: costs[0].Currency, CostPer1k: costs[0].CostPer1k, UsageMeasured: costs[0].UsageMeasured}
+	for _, c := range costs {
+		total.TokensIn += c.TokensIn
+		total.TokensOut += c.TokensOut
+		total.Seconds += c.Seconds
+		total.Money += c.Money
+		if c.UsageMeasured != total.UsageMeasured {
+			total.UsageMeasured = "mixed"
+		}
+		if c.Currency != total.Currency {
+			total.Currency = ""
+		}
+		if c.CostPer1k == nil || total.CostPer1k == nil || *c.CostPer1k != *total.CostPer1k {
+			total.CostPer1k = nil
+		}
+	}
+	if total.UsageMeasured == "" {
+		total.UsageMeasured = "unknown"
+	}
+	if total.Currency == "" {
+		total.CostPer1k = nil
+	}
+	if total.Currency == "" || total.UsageMeasured != "harness" {
+		total.Money = 0
+	}
+	return total
+}
+
 func Of(outcomes []Outcome) Report {
-	report := Report{
-		Outcomes: outcomes,
-		Count:    len(outcomes),
-	}
-
+	r := Report{Outcomes: outcomes, Count: len(outcomes)}
 	var leads, cycles, reviews []int
-	for _, outcome := range outcomes {
-		if outcome.Accepted {
-			report.Accepted++
+	var costs []Cost
+	incidents := map[string]bool{}
+	valued := true
+	var value float64
+	for _, o := range outcomes {
+		if o.Accepted {
+			r.Accepted++
 		}
-		if outcome.Reworked {
-			report.Reworked++
+		if o.Reworked {
+			r.Reworked++
 		}
-		report.Defects += len(outcome.Defects)
-		report.Cost.TokensIn += outcome.Cost.TokensIn
-		report.Cost.TokensOut += outcome.Cost.TokensOut
-		report.Cost.Seconds += outcome.Cost.Seconds
-		report.Cost.Money += outcome.Cost.Money
-
-		if outcome.LeadSeconds > 0 {
-			leads = append(leads, outcome.LeadSeconds)
+		for _, id := range o.Defects {
+			incidents[id] = true
 		}
-		if outcome.CycleSeconds > 0 {
-			cycles = append(cycles, outcome.CycleSeconds)
+		if o.LeadSeconds != nil {
+			leads = append(leads, *o.LeadSeconds)
 		}
-		if outcome.ReviewSeconds > 0 {
-			reviews = append(reviews, outcome.ReviewSeconds)
+		if o.CycleSeconds >= 0 {
+			cycles = append(cycles, o.CycleSeconds)
+		}
+		if o.ReviewSeconds != nil {
+			reviews = append(reviews, *o.ReviewSeconds)
+		}
+		if o.BusinessValue == nil {
+			valued = false
+		} else {
+			value += *o.BusinessValue
+		}
+		costs = append(costs, o.Cost)
+	}
+	r.Defects = len(incidents)
+	r.LeadSeconds = median(leads)
+	r.CycleSeconds = median(cycles)
+	r.ReviewSeconds = median(reviews)
+	r.Cost = TotalCost(costs)
+	priced := r.Cost.Currency != "" && r.Cost.UsageMeasured == "harness"
+	if priced && r.Accepted > 0 {
+		price := r.Cost.Money / float64(r.Accepted)
+		r.CostPerAccepted = &price
+	}
+	switch {
+	case r.Count == 0:
+		r.Reason = "there is no work to assess"
+	case !priced:
+		r.Reason = "measured usage and a common price currency are required for all attempts"
+	case !valued:
+		r.Reason = "business value has not been supplied for all outcomes"
+	default:
+		paid := value > r.Cost.Money
+		r.Paid = &paid
+		r.Reason = fmt.Sprintf("owner valuation %.4f, measured usage cost %.4f %s", value, r.Cost.Money, r.Cost.Currency)
+		if !paid {
+			r.Reason += ". Consider a manual workflow"
 		}
 	}
-
-	report.LeadSeconds = median(leads)
-	report.CycleSeconds = median(cycles)
-	report.ReviewSeconds = median(reviews)
-
-	report.Paid, report.Reason = paidOf(report)
-	return report
+	return r
 }
 
-// paidOf says whether the machine paid.
-//
-// The machine paid when the work it made was accepted and it cost less
-// than the value it brought. The machine did not pay when the work was
-// not accepted, or when it was accepted as often as the work before it
-// and cost more.
-//
-// The report of a machine that did not pay is not a failure of the
-// machine: it is the reason to change what the machine does.
-func paidOf(report Report) (bool, string) {
-	if report.Count == 0 {
-		return false, "there is no work to judge the machine by"
-	}
-
-	accepted := float64(report.Accepted) / float64(report.Count)
-	if accepted < 0.5 {
-		return false, fmt.Sprintf(
-			"only %d of %d outcomes were accepted — the machine did not pay, and the work it made was not good enough",
-			report.Accepted, report.Count)
-	}
-
-	if report.Cost.Money <= 0 {
-		// The work cost nothing that is written down.
-		//
-		// The machine cannot say that it paid when it does not know
-		// what it cost: the honesty comes before the good news.
-		return false, "the cost of the work is not written down — the machine cannot say that it paid"
-	}
-
-	if report.Reworked*2 > report.Count {
-		return false, fmt.Sprintf(
-			"%d of %d outcomes had to be done again — the machine paid for the work twice",
-			report.Reworked, report.Count)
-	}
-
-	return true, fmt.Sprintf(
-		"%d of %d outcomes were accepted, %d had to be done again and %d defect(s) came out",
-		report.Accepted, report.Count, report.Reworked, report.Defects)
-}
-
-// median says the median of the numbers.
-//
-// The median is the middle one, and the middle one is the number that
-// half of the work took more and half took less. The average is pulled
-// by the one work that took a day, and the forecast that is built on the
-// average is a forecast that lies.
-func median(values []int) int {
+func median(values []int) *float64 {
 	if len(values) == 0 {
-		return 0
+		return nil
 	}
-	sorted := make([]int, len(values))
-	copy(sorted, values)
-	sort.Ints(sorted)
-	middle := len(sorted) / 2
-	if len(sorted)%2 == 1 {
-		return sorted[middle]
+	sort.Ints(values)
+	middle := len(values) / 2
+	v := float64(values[middle])
+	if len(values)%2 == 0 {
+		v = (float64(values[middle-1]) + v) / 2
 	}
-	return (sorted[middle-1] + sorted[middle]) / 2
+	return &v
 }
 
-// Say writes the report in words.
-//
-// The report is read by a person, and a person wants to know three
-// things: how long it took, what it cost, and whether the machine paid.
-func Say(report Report) string {
+func Say(r Report) string {
 	var b strings.Builder
-
-	b.WriteString("The outcome of the work\n\n")
-	b.WriteString(fmt.Sprintf("  the outcomes:      %d\n", report.Count))
-	b.WriteString(fmt.Sprintf("  the accepted:      %d\n", report.Accepted))
-	b.WriteString(fmt.Sprintf("  the lead time:     %s (the median)\n", humanSeconds(report.LeadSeconds)))
-	b.WriteString(fmt.Sprintf("  the cycle time:    %s (the median)\n", humanSeconds(report.CycleSeconds)))
-	b.WriteString(fmt.Sprintf("  the review:        %s (the median)\n", humanSeconds(report.ReviewSeconds)))
-	b.WriteString(fmt.Sprintf("  the rework:        %d\n", report.Reworked))
-	b.WriteString(fmt.Sprintf("  the defects:       %d\n", report.Defects))
-	b.WriteString(fmt.Sprintf("  the tokens:        %d in, %d out\n",
-		report.Cost.TokensIn, report.Cost.TokensOut))
-	if report.Cost.Money > 0 {
-		b.WriteString(fmt.Sprintf("  the money:         %.2f %s\n",
-			report.Cost.Money, report.Cost.Currency))
-	}
-	b.WriteString("\n")
-
-	if report.Paid {
-		b.WriteString("  the machine paid.\n")
+	fmt.Fprintf(&b, "The outcome of the work\n\n  tasks: %d, accepted: %d, reworked: %d, linked incidents: %d\n", r.Count, r.Accepted, r.Reworked, r.Defects)
+	fmt.Fprintf(&b, "  medians in seconds: lead %s, cycle %s, review %s\n", duration(r.LeadSeconds), duration(r.CycleSeconds), duration(r.ReviewSeconds))
+	if r.Cost.UsageMeasured == "unknown" {
+		b.WriteString("  token usage unknown\n")
 	} else {
-		b.WriteString("  the machine did not pay.\n")
+		fmt.Fprintf(&b, "  tokens (%s): %d in, %d out\n", r.Cost.UsageMeasured, r.Cost.TokensIn, r.Cost.TokensOut)
 	}
-	if report.Reason != "" {
-		b.WriteString("  " + report.Reason + "\n")
+	if r.Cost.CostPer1k != nil {
+		fmt.Fprintf(&b, "  unit price: %g %s per 1,000 tokens\n", *r.Cost.CostPer1k, r.Cost.Currency)
 	}
+	if r.Cost.Currency != "" && r.Cost.UsageMeasured == "harness" {
+		fmt.Fprintf(&b, "  usage cost: %.6f %s\n", r.Cost.Money, r.Cost.Currency)
+	}
+	if r.CostPerAccepted != nil {
+		fmt.Fprintf(&b, "  usage cost per accepted task: %.6f %s\n", *r.CostPerAccepted, r.Cost.Currency)
+	}
+	switch {
+	case r.Paid == nil:
+		b.WriteString("  return unknown. ")
+	case *r.Paid:
+		b.WriteString("  the machine paid. ")
+	default:
+		b.WriteString("  the machine did not pay. ")
+	}
+	b.WriteString(r.Reason + "\n")
 	return b.String()
 }
 
-// humanSeconds says a time in seconds as a person reads it.
-func humanSeconds(seconds int) string {
-	if seconds <= 0 {
-		return "no history"
+func duration(seconds *float64) string {
+	if seconds == nil {
+		return "unknown"
 	}
-	if seconds < 60 {
-		return fmt.Sprintf("%d second(s)", seconds)
-	}
-	if seconds < 3600 {
-		return fmt.Sprintf("%d minute(s)", seconds/60)
-	}
-	if seconds < 86400 {
-		return fmt.Sprintf("%d hour(s) %d minute(s)", seconds/3600, (seconds%3600)/60)
-	}
-	return fmt.Sprintf("%d day(s) %d hour(s)", seconds/86400, (seconds%86400)/3600)
+	return fmt.Sprint(*seconds)
 }
 
-// FromHistory reads the outcomes out of the history of the machine.
-//
-// The history of the machine is what the forecast is built out of, and
-// the history of the work is what the measure is built out of: the
-// accepted work is the work that a person took, and the work that was
-// thrown away is not in the measure.
+// FromHistory retains the original duration for imported forecast entries.
 func FromHistory(entries []types.HistoryEntry, accepted map[string]bool) []Outcome {
 	out := make([]Outcome, 0, len(entries))
 	for _, entry := range entries {
-		outcome := Outcome{
-			TaskRef:  entry.TaskRef,
-			Labels:   entry.Labels,
-			Accepted: accepted[entry.TaskRef],
-		}
-		if entry.ExecutedAt != "" {
-			outcome.CycleSeconds = secondsBetween(entry.ExecutedAt, entry.ExecutedAt)
-		}
-		out = append(out, outcome)
+		out = append(out, Outcome{TaskRef: entry.TaskRef, Labels: entry.Labels, Accepted: accepted[entry.TaskRef], CycleSeconds: entry.Seconds})
 	}
 	return out
-}
-
-// secondsBetween says how many seconds there are between two moments.
-func secondsBetween(from, to string) int {
-	start, err := time.Parse(time.RFC3339, from)
-	if err != nil {
-		return 0
-	}
-	end, err := time.Parse(time.RFC3339, to)
-	if err != nil {
-		return 0
-	}
-	seconds := int(end.Sub(start).Seconds())
-	if seconds < 0 {
-		return 0
-	}
-	return seconds
 }

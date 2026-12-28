@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"opencode-initializer/core/store"
 	"opencode-initializer/core/types"
@@ -23,7 +24,7 @@ func runWatch(args []string) int {
 	action := flags.String("action", "watch", "what to do: watch, list")
 	signal := flags.String("signal", "", "the name of the signal that was watched")
 	kind := flags.String("kind", "availability", "the kind of the signal: availability, latency, error-rate, saturation, correctness")
-	observed := flags.String("observed", "", "what was seen")
+	observed := flags.String("observed", "", "one reported sample (no live probe or duration check)")
 	expected := flags.String("expected", "", "what was expected")
 	threshold := flags.String("threshold", "", "the threshold that was crossed")
 	releaseRef := flags.String("release", "", "the release that was watched")
@@ -54,6 +55,7 @@ func runWatch(args []string) int {
 
 // watchSignal watches one signal and says what came of it.
 func watchSignal(s *store.Store, signal, kind, observed, expected, threshold, releaseRef string, asJSON bool) int {
+	signal, observed, releaseRef = strings.TrimSpace(signal), strings.TrimSpace(observed), strings.TrimSpace(releaseRef)
 	if signal == "" || observed == "" {
 		fmt.Fprintln(os.Stderr, "aipdlc: say the signal and what was seen with --signal and --observed")
 		return 2
@@ -64,17 +66,38 @@ func watchSignal(s *store.Store, signal, kind, observed, expected, threshold, re
 	// The rules of the alarms are written by the person of the machine:
 	// the expectation and the threshold of the signal are in the file
 	// where they belong, and the command line only names the signal.
-	rule, hasRule := watch.RuleOf(readAlarms(s.Root), signal)
+	registry, err := readAlarms(s.Root)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: cannot read alarm rules: %v\n", err)
+		return 1
+	}
+	rule, hasRule := watch.RuleOf(registry, signal)
 	if hasRule {
-		if expected == "" {
+		if !rule.Enabled {
+			fmt.Fprintf(os.Stderr, "aipdlc: alarm %s is disabled\n", signal)
+			return 2
+		}
+		if rule.ReleaseRequired && releaseRef == "" {
+			fmt.Fprintf(os.Stderr, "aipdlc: alarm %s requires --release\n", signal)
+			return 2
+		}
+		if rule.Expected != "" {
 			expected = rule.Expected
 		}
-		if threshold == "" {
-			threshold = rule.Threshold
-		}
-		if kind == "" || kind == "availability" {
+		threshold = rule.Threshold
+		if rule.Kind != "" {
 			kind = rule.Kind
 		}
+	}
+	if releaseRef != "" {
+		if _, ok := lastRelease(s.Root, releaseRef); !ok {
+			fmt.Fprintf(os.Stderr, "aipdlc: release %s is not in the registry\n", releaseRef)
+			return 1
+		}
+	}
+	if strings.TrimSpace(expected) == "" {
+		fmt.Fprintln(os.Stderr, "aipdlc: specify an expected value or configure an alarm rule")
+		return 2
 	}
 
 	observation := watch.Observation{
@@ -88,7 +111,12 @@ func watchSignal(s *store.Store, signal, kind, observed, expected, threshold, re
 	}
 
 	// The answer that is the expected one is nothing to report.
-	if !observation.Degraded() {
+	degraded, err := observation.Evaluate()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: %v\n", err)
+		return 2
+	}
+	if !degraded {
 		if asJSON {
 			encoded, _ := json.MarshalIndent(map[string]any{
 				"signal": signal, "degraded": false,
@@ -96,21 +124,18 @@ func watchSignal(s *store.Store, signal, kind, observed, expected, threshold, re
 			fmt.Println(string(encoded))
 			return 0
 		}
-		fmt.Printf("the signal %s is %s — nothing happened\n", signal, observed)
+		fmt.Printf("reported sample for %s is %s — nothing happened\n", signal, observed)
 		return 0
 	}
 
 	// The degradation opens the incident.
 	incident := watch.Incident(observation)
-	if err := appendIncident(s.Root, incident); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the incident cannot be written: %v\n", err)
-		return 1
+	if rule.Severity != "" {
+		incident.Severity = rule.Severity
 	}
-
-	// The alarm becomes a task.
 	task := watch.Task(observation, incident)
-	if err := appendTask(s.Root, task); err != nil {
-		fmt.Fprintf(os.Stderr, "aipdlc: the task cannot be written: %v\n", err)
+	if err := appendAlarm(s.Root, &incident, &task); err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: cannot record the alarm: %v\n", err)
 		return 1
 	}
 
@@ -122,9 +147,11 @@ func watchSignal(s *store.Store, signal, kind, observed, expected, threshold, re
 		return 0
 	}
 
-	fmt.Printf("the signal %s is %s and it was expected to be %s\n", signal, observed, expected)
+	fmt.Printf("reported sample for %s is %s and it was expected to be %s\n", signal, observed, expected)
 	fmt.Printf("  %s: %s\n", incident.ID, incident.Title)
-	fmt.Printf("  the incident names the release: %s\n", incident.ReleaseRef)
+	if incident.ReleaseRef != "" {
+		fmt.Printf("  the incident names the release: %s\n", incident.ReleaseRef)
+	}
 	fmt.Printf("  the alarm became the task %s\n", task.ID)
 	fmt.Println("  the task is in the plan with the other work")
 	return 0
@@ -164,35 +191,49 @@ func listIncidents(s *store.Store, asJSON bool) int {
 //
 // The rules are in the data of the project: the person of the machine
 // writes them, and the machine reads them.
-func readAlarms(root string) *watch.Registry {
+func readAlarms(root string) (*watch.Registry, error) {
 	raw, err := os.ReadFile(filepath.Join(root, watch.RegistryPath))
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var registry watch.Registry
 	if err := json.Unmarshal(raw, &registry); err != nil {
-		return nil
+		return nil, err
 	}
-	return &registry
+	return &registry, nil
 }
 
-// appendIncident writes the incident into the registry.
-func appendIncident(root string, incident types.Incident) error {
-	row, err := types.ToMap(incident)
-	if err != nil {
-		return err
-	}
-	return types.AppendJSONL(types.KnowledgePath(root, "incidents.jsonl"), row)
-}
-
-// appendTask writes the task into the registry.
-//
-// The task of the alarm is written into the registry of the tasks, and
-// it is in the plan with the other work from that moment.
-func appendTask(root string, task types.Task) error {
-	row, err := types.ToMap(task)
-	if err != nil {
-		return err
-	}
-	return types.AppendJSONL(types.KnowledgePath(root, "tasks.jsonl"), row)
+// appendAlarm allocates a matching pair while both writer locks are held.
+// Keep the original IDs for the first sample. Each file is published separately.
+func appendAlarm(root string, incident *types.Incident, task *types.Task) error {
+	return types.UpdateJSONL(types.KnowledgePath(root, "incidents.jsonl"), func(incidents []map[string]any) ([]map[string]any, error) {
+		var incidentRow map[string]any
+		err := types.UpdateJSONL(types.KnowledgePath(root, "tasks.jsonl"), func(tasks []map[string]any) ([]map[string]any, error) {
+			used := make(map[string]bool)
+			for _, rows := range [][]map[string]any{incidents, tasks} {
+				for _, row := range rows {
+					id, _ := row["id"].(string)
+					used[id] = true
+				}
+			}
+			incidentID, taskID := incident.ID, task.ID
+			for n := 2; used[incident.ID] || used[task.ID]; n++ {
+				incident.ID = fmt.Sprintf("%s-%d", incidentID, n)
+				task.ID = fmt.Sprintf("%s-%d", taskID, n)
+			}
+			incident.TaskRefs = []string{task.ID}
+			task.IncidentRef = incident.ID
+			var err error
+			incidentRow, err = types.ToMap(incident)
+			if err != nil {
+				return nil, err
+			}
+			taskRow, err := types.ToMap(task)
+			return append(tasks, taskRow), err
+		})
+		return append(incidents, incidentRow), err
+	})
 }

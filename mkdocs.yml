@@ -174,7 +174,8 @@ nav:
           - SOC2 Checklist: compliance/soc2-checklist.md
           - ISO27001 Mapping: compliance/iso27001-mapping.md
   - Guides:
-      - How the System of the Machine Is Used: guides/aipdlc-usage.md
+      - Working with AIPDLC: guides/aipdlc-usage.md
+      - Project origins: guides/project-origins.md
       - Team Setup: guides/team-setup.md
       - Deployment Profiles: guides/deployment-profiles.md
       - Air-Gap & Offline: guides/airgap-offline.md
@@ -203,6 +204,7 @@ nav:
   - Working Documents:
       - The Requirements of the Machine: requirements/aipdlc-requirements.md
       - The Protocol of the Engineering Cycle: requirements/aipdlc-cycle.md
+      - W8 acceptance: requirements/aipdlc-w8.md
       - The Plan of the Machine: plans/aipdlc-vision-2027.md
       - Plans Index: plans/index.md
       - Research Index: research/index.md

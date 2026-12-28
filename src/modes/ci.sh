@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # modes/ci.sh — Lightweight CI/CD headless mode
-# Installs: OpenCode CLI + Bun + 3 essential MCPs only
+# Installs OpenCode CLI, Bun, essential MCPs and plugins.
 # Use: bash setup.sh --ci
 # Non-interactive, zero GUI dependencies
 set -euo pipefail
@@ -172,19 +172,17 @@ config = {
         {'action': 'provider.use', 'resource': 'deepseek/*', 'effect': 'allow'},
     ],
 }
-bun_bin = os.path.expanduser('~/.bun/bin')
-if os.path.exists(f'{bun_bin}/mcp-server-filesystem'):
-    config['mcp']['filesystem'] = {
-        'type': 'local',
-        'command': [f'{bun_bin}/mcp-server-filesystem'],
-        'enabled': True
-    }
-if os.path.exists(f'{bun_bin}/c7-mcp-server'):
-    config['mcp']['context7'] = {
-        'type': 'local',
-        'command': [f'{bun_bin}/c7-mcp-server'],
-        'enabled': True
-    }
+# The essential MCP step can install with Bun or npm. A fresh Node archive
+# also has its own global prefix before npm is configured on the next run.
+bin_dirs = [os.path.expanduser(f'~/{path}/bin') for path in ('.bun', '.npm-global', '.local/node', '.n')]
+for service, names in (
+    ('filesystem', ('mcp-server-filesystem',)),
+    ('context7', ('context7-mcp', 'c7-mcp-server')),
+):
+    paths = (os.path.join(directory, name) for name in names for directory in bin_dirs)
+    executable = next((p for p in paths if os.path.isfile(p) and os.access(p, os.X_OK)), None)
+    if executable:
+        config['mcp'][service] = {'type': 'local', 'command': [executable], 'enabled': True}
 out_dir = os.path.expanduser('~/.config/opencode')
 os.makedirs(out_dir, exist_ok=True)
 with open(f'{out_dir}/opencode.json', 'w') as f:

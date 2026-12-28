@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +19,52 @@ import (
 
 	"opencode-initializer/operator/api/v1alpha1"
 )
+
+func TestJobRequiresCompletedDependencies(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := clientgoscheme.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := v1alpha1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	for _, phase := range []string{"missing", "awaiting_approval", "cancelled", "done"} {
+		t.Run(phase, func(t *testing.T) {
+			ctx := context.Background()
+			child := &v1alpha1.Task{
+				ObjectMeta: metaObjectMeta("child"),
+				Spec:       v1alpha1.TaskSpec{Executor: "k8s", DependsOn: []string{"parent"}},
+				Status:     v1alpha1.TaskStatus{Position: 1},
+			}
+			child.Finalizers = []string{taskFinalizer}
+			if phase != "missing" && phase != "done" {
+				child.Status.WaitsFor = []string{"parent"}
+			}
+			b := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(child).WithObjects(child)
+			if phase != "missing" {
+				b.WithObjects(&v1alpha1.Task{ObjectMeta: metaObjectMeta("parent"), Status: v1alpha1.TaskStatus{Phase: phase}})
+			}
+			r := TaskReconciler{Namespace: child.Namespace, Client: b.Build()}
+			key := client.ObjectKeyFromObject(child)
+			if _, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: key}); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.Get(ctx, key, child); err != nil {
+				t.Fatal(err)
+			}
+			var jobs batchv1.JobList
+			if err := r.List(ctx, &jobs); err != nil {
+				t.Fatal(err)
+			}
+			if (len(jobs.Items) == 1) != (phase == "done") {
+				t.Fatalf("dependency %q, jobs %d", phase, len(jobs.Items))
+			}
+			if phase == "missing" && (len(child.Status.WaitsFor) != 0 || !strings.Contains(child.Status.Message, "parent")) {
+				t.Fatalf("missing dependency diagnostic: %+v", child.Status)
+			}
+		})
+	}
+}
 
 // A completed agent job remains present after a negative verdict. Its next
 // notification must not send a failed task back through verification.
@@ -424,17 +471,17 @@ func TestTheForecastIsTheMiddleOfTheTimesOfTheSameWords(t *testing.T) {
 		{
 			ObjectMeta: metav1.ObjectMeta{Name: "past-a"},
 			Spec:       v1alpha1.TaskSpec{Labels: []string{"documents"}},
-			Status:     v1alpha1.TaskStatus{StartedAt: &start, FinishedAt: &finish},
+			Status:     v1alpha1.TaskStatus{Phase: "done", StartedAt: &start, FinishedAt: &finish},
 		},
 		{
 			ObjectMeta: metav1.ObjectMeta{Name: "past-b"},
 			Spec:       v1alpha1.TaskSpec{Labels: []string{"documents"}},
-			Status:     v1alpha1.TaskStatus{StartedAt: &start, FinishedAt: &finish},
+			Status:     v1alpha1.TaskStatus{Phase: "done", StartedAt: &start, FinishedAt: &finish},
 		},
 		{
 			ObjectMeta: metav1.ObjectMeta{Name: "other"},
 			Spec:       v1alpha1.TaskSpec{Labels: []string{"other-words"}},
-			Status:     v1alpha1.TaskStatus{StartedAt: &start, FinishedAt: &finish},
+			Status:     v1alpha1.TaskStatus{Phase: "done", StartedAt: &start, FinishedAt: &finish},
 		},
 	}
 
@@ -445,6 +492,22 @@ func TestTheForecastIsTheMiddleOfTheTimesOfTheSameWords(t *testing.T) {
 
 	if seconds := forecastSeconds(task, all); seconds != 120 {
 		t.Fatalf("the forecast must be the middle of the times, got %d", seconds)
+	}
+}
+
+func TestClusterForecastRequiresAcceptedMatchingWork(t *testing.T) {
+	start := metav1.NewTime(time.Unix(100, 0))
+	finish := metav1.NewTime(time.Unix(160, 0))
+	task := &v1alpha1.Task{ObjectMeta: metaObjectMeta("next"), Spec: v1alpha1.TaskSpec{Labels: []string{"a", "b"}}}
+	past := v1alpha1.Task{ObjectMeta: metaObjectMeta("past"), Spec: v1alpha1.TaskSpec{Labels: []string{"a", "b"}},
+		Status: v1alpha1.TaskStatus{Phase: "failed", StartedAt: &start, FinishedAt: &finish}}
+	if seconds := forecastSeconds(task, []v1alpha1.Task{past}); seconds != 0 {
+		t.Errorf("failed task supplied a forecast of %d", seconds)
+	}
+	past.Spec.Labels = []string{"b", "a"}
+	past.Status.Phase = "done"
+	if seconds := forecastSeconds(task, []v1alpha1.Task{past}); seconds != 60 {
+		t.Errorf("matching labels in reverse order supplied a forecast of %d", seconds)
 	}
 }
 

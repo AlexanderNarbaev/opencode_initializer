@@ -2,14 +2,17 @@
 # tests/unit/test_context_selector.sh — Context selector tests
 # Tests that context selection and MCP/LSP loading works correctly.
 set -euo pipefail
+export NPM_CONFIG_LOCATION=user
 
 PASS=0; FAIL=0; TOTAL=0
 _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# shellcheck source=/dev/null
-source "$_script_dir/src/lib/helpers.sh" 2>/dev/null || true
-# shellcheck source=/dev/null
-source "$_script_dir/src/lib/00-core.sh" 2>/dev/null || true
+test_home="$(mktemp -d "${TMPDIR:-/tmp}/oc-context_selector.XXXXXXXX")"
+export HOME="$test_home" XDG_CONFIG_HOME="$test_home/.config" SKIP_MIRROR_RESOLVE=true
+unset SETUP_CONF SECRETS_FILE CONTEXT_SELECTOR_DIR CONTEXT_SELECTOR_CONFIG ROUTING_SSOT
+source "$_script_dir/src/lib/helpers.sh"
+trap 'rm -rf "$test_home"' EXIT
+source "$_script_dir/src/lib/00-core.sh"
 
 assert_eq() {
   TOTAL=$((TOTAL + 1))
@@ -89,66 +92,32 @@ assert_contains "maps .py files" ".py" "$mcp_profiles_content"
 assert_contains "maps .rs files" ".rs" "$mcp_profiles_content"
 assert_contains "maps .sh files" ".sh" "$mcp_profiles_content"
 
-# ── Test 5: Context selector script exists ──────────────────────────────────
-echo
-echo "5. Context selector script"
-if [ -d "$HOME/.config/opencode/context-selector" ]; then
-  assert_exit "context-selector directory exists" "0" "[ -d $HOME/.config/opencode/context-selector ]"
-  assert_exit "select.sh exists" "0" "[ -f $HOME/.config/opencode/context-selector/select.sh ]"
-  assert_exit "config.json exists" "0" "[ -f $HOME/.config/opencode/context-selector/config.json ]"
-else
-  echo "  SKIP: context-selector directory not found"
-fi
+# Generate the runtime files on a clean home without reaching npm.
+(
+  export MODE=ci
+  mkdir -p "$XDG_CONFIG_HOME/opencode"
+  printf '%s\n' '{"plugin":[]}' > "$XDG_CONFIG_HOME/opencode/opencode.json"
+  npm() { return 1; }
+  _npm_install_global() { return 1; }
+  _spin_start() { :; }
+  _spin_stop() { :; }
+  source "$_script_dir/src/lib/52-context-selector.sh"
+  source "$_script_dir/src/lib/54-task-distributor.sh"
+  source "$_script_dir/src/lib/55-context-bundle.sh"
+  source "$_script_dir/src/lib/57-context-guard.sh"
+) >/dev/null
 
-# ── Test 6: Context selector config structure ───────────────────────────────
-echo
-echo "6. Context selector config"
-if [ -f "$HOME/.config/opencode/context-selector/config.json" ]; then
-  config_content="$(cat "$HOME/.config/opencode/context-selector/config.json")"
-  assert_contains "config has task_categories" "task_categories" "$config_content"
-  assert_contains "config has coding" "coding" "$config_content"
-  assert_contains "config has reasoning" "reasoning" "$config_content"
-else
-  echo "  SKIP: config.json not found"
-fi
-
-# ── Test 7: Context selector can be sourced ─────────────────────────────────
-echo
-echo "7. Context selector syntax"
-if [ -f "$HOME/.config/opencode/context-selector/select.sh" ]; then
-  assert_exit "select.sh has valid syntax" "0" "bash -n $HOME/.config/opencode/context-selector/select.sh"
-else
-  echo "  SKIP: select.sh not found"
-fi
-
-# ── Test 8: Task distributor exists ─────────────────────────────────────────
-echo
-echo "8. Task distributor"
-if [ -d "$HOME/.config/opencode/task-distributor" ]; then
-  assert_exit "task-distributor directory exists" "0" "[ -d $HOME/.config/opencode/task-distributor ]"
-  assert_exit "distribute.sh exists" "0" "[ -f $HOME/.config/opencode/task-distributor/distribute.sh ]"
-  assert_exit "config.json exists" "0" "[ -f $HOME/.config/opencode/task-distributor/config.json ]"
-else
-  echo "  SKIP: task-distributor directory not found"
-fi
-
-# ── Test 9: Context guard exists ────────────────────────────────────────────
-echo
-echo "9. Context guard"
-if [ -f "$HOME/.config/opencode/context-guard.json" ]; then
-  assert_exit "context-guard.json exists" "0" "[ -f $HOME/.config/opencode/context-guard.json ]"
-else
-  echo "  SKIP: context-guard.json not found"
-fi
-
-# ── Test 10: Bundle config exists ───────────────────────────────────────────
-echo
-echo "10. Bundle config"
-if [ -f "$HOME/.config/opencode/bundle.json" ]; then
-  assert_exit "bundle.json exists" "0" "[ -f $HOME/.config/opencode/bundle.json ]"
-else
-  echo "  SKIP: bundle.json not found"
-fi
+config="$XDG_CONFIG_HOME/opencode"
+for tool in context-selector/select.sh task-distributor/distribute.sh; do
+  test -x "$config/$tool"
+  bash -n "$config/$tool"
+  echo "PASS: executable $tool"
+done
+for file in context-selector/config.json task-distributor/config.json context-guard.json bundle.json; do
+  jq -e 'type == "object" and length > 0' "$config/$file" >/dev/null
+  echo "PASS: generated $file"
+done
+jq -e '.task_categories.coding and .task_categories.reasoning' "$config/context-selector/config.json" >/dev/null
 
 # ── Summary ─────────────────────────────────────────────────────────────────
 echo

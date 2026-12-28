@@ -122,9 +122,9 @@ _corporate_proxy_setup() {
   # npm reads "proxy" and "https-proxy" from its own configuration and
   # does not look at the environment. The setting is per user.
   if [ -n "$proxy_url" ] && command -v npm >/dev/null 2>&1; then
-    npm config set proxy "$proxy_url" >/dev/null 2>&1 || true
-    npm config set https-proxy "$proxy_url" >/dev/null 2>&1 || true
-    npm config set strict-ssl true >/dev/null 2>&1 || true
+    npm config set --location=user proxy "$proxy_url" >/dev/null 2>&1 || true
+    npm config set --location=user https-proxy "$proxy_url" >/dev/null 2>&1 || true
+    npm config set --location=user strict-ssl true >/dev/null 2>&1 || true
   fi
 
   # ── cargo ────────────────────────────────────────────────────────────

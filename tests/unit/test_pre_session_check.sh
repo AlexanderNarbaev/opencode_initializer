@@ -209,8 +209,7 @@ grep -q $'\033\[' "$MODULE" || grep -q '\\033\[' "$MODULE" || grep -q '\\e\[' "$
   { echo "FAIL: ANSI escape sequences missing"; FAIL=$((FAIL + 1)); }
 
 # ── T30: Policy check: denied_providers triggers DENIED ─────────────────────
-POLICY_HOME=$(mktemp -d)
-trap 'rm -rf "$POLICY_HOME"' EXIT 2>/dev/null || true
+POLICY_HOME="$TEST_HOME/policy_home"
 mkdir -p "$POLICY_HOME/.config/opencode"
 echo '{"model":"deepseek/deepseek-v4-pro","provider":{}}' > "$POLICY_HOME/.config/opencode/opencode.json"
 echo '{"mode":"allowlist","denied_providers":["deepseek"]}' > "$POLICY_HOME/.config/opencode/model-policy.json"
@@ -226,11 +225,8 @@ DENIED_OUTPUT=$(timeout 10 bash -c '
   _pre_session 2>&1
   echo "EXIT=$?"
 ' 2>/dev/null || echo "EXIT=TIMEOUT")
-if grep -qE 'EXIT=2|DENIED' <<< "$DENIED_OUTPUT"; then
-  echo "PASS: governance blocks denied provider (EXIT=2 or DENIED shown)"
-  PASS=$((PASS + 1))
-elif grep -q 'EXIT=TIMEOUT' <<< "$DENIED_OUTPUT"; then
-  echo "PASS: governance check skipped (jq unavailable — needs real jq)"
+if grep -q 'EXIT=2' <<< "$DENIED_OUTPUT" && grep -q 'DENIED' <<< "$DENIED_OUTPUT"; then
+  echo "PASS: governance reports DENIED and returns 2"
   PASS=$((PASS + 1))
 else
   echo "FAIL: governance did not block denied provider (got: $(echo "$DENIED_OUTPUT" | tail -3))"
@@ -238,8 +234,7 @@ else
 fi
 
 # ── T31: Clean exit with allow-all policy ───────────────────────────────────
-ALLOW_HOME=$(mktemp -d)
-trap 'rm -rf "$ALLOW_HOME"' EXIT 2>/dev/null || true
+ALLOW_HOME="$TEST_HOME/allow_home"
 mkdir -p "$ALLOW_HOME/.config/opencode"
 echo '{"model":"deepseek/deepseek-v4-pro","provider":{}}' > "$ALLOW_HOME/.config/opencode/opencode.json"
 echo '{"mode":"allow-all"}' > "$ALLOW_HOME/.config/opencode/model-policy.json"

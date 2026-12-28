@@ -257,11 +257,18 @@ func Verify(request Request) types.Verdict {
 	// The acceptance is checked by the artifacts of the task: the files
 	// that the task says it leaves behind. A task that leaves what it
 	// promised has met its acceptance; a task that does not has not.
-	if !request.DeferCriteria {
-		verdict.Checks = append(verdict.Checks, cycle.CheckCriteria(cycle.Request{Context: request.Context, Root: request.Root, Task: request.Task, Requirement: request.Requirement, Timeout: timeout})...)
-	}
 	if len(request.Task.Artifacts) > 0 {
 		verdict.Checks = append(verdict.Checks, checkAcceptance(request))
+	}
+
+	if !request.DeferCriteria {
+		req := cycle.Request{Context: request.Context, Root: request.Root, Task: request.Task, Requirement: request.Requirement, Timeout: timeout}
+		if request.Pod {
+			req.PodCheck = func(ctx context.Context, root, script string) ([]byte, error) {
+				return podCheck(ctx, root, filepath.Join(root, script))
+			}
+		}
+		verdict.Checks = append(verdict.Checks, cycle.CheckCriteria(req)...)
 	}
 
 	// The verdict says what the work left behind.
@@ -432,10 +439,7 @@ func runCheck(request Request, check gate, timeout time.Duration) types.CheckRes
 		args = append(args, check.Arg)
 	}
 	if request.Pod {
-		command := exec.CommandContext(ctx, "bash", append([]string{script}, args...)...)
-		command.Dir = root
-		command.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "AIPDLC_CHECK=1", "AIPDLC_ROOT=" + root}
-		output, err = command.CombinedOutput()
+		output, err = podCheck(ctx, root, script, args...)
 	} else {
 		output, err = executor.RunCheck(ctx, root, check.Script, args...)
 	}
@@ -607,4 +611,11 @@ func rulesFromTree(root string) []rule {
 		out = append(out, rule{Name: name, Script: record.Script})
 	}
 	return out
+}
+
+func podCheck(ctx context.Context, root, script string, args ...string) ([]byte, error) {
+	command := exec.CommandContext(ctx, "bash", append([]string{script}, args...)...)
+	command.Dir = root
+	command.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "AIPDLC_CHECK=1", "AIPDLC_ROOT=" + root}
+	return command.CombinedOutput()
 }

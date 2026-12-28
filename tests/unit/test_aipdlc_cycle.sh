@@ -763,18 +763,16 @@ else
   fail "the machine does not say the outcome: $out"
 fi
 
-if grep -qE 'the machine (did not pay|paid)' <<< "$out"; then
-  pass "the machine says whether it paid"
+if grep -qi 'return unknown' <<< "$out"; then
+  pass "a missing price and business value leave return unknown"
 else
-  fail "the machine does not say whether it paid: $out"
+  fail "the machine claimed an unsupported return: $out"
 fi
 
-# The work of the machine was not accepted by anybody in this test, so
-# the machine must say that it did not pay.
-if grep -q 'the machine did not pay' <<< "$out"; then
-  pass "the machine says that it did not pay"
+if "$CORE" measure --json | python3 -c 'import sys,json; m=json.load(sys.stdin); assert m["paid"] is None and "money" not in m["cost"]'; then
+  pass "the JSON report distinguishes unknown and zero"
 else
-  fail "the machine did not say that it did not pay: $out"
+  fail "the JSON report manufactured a cost or a return"
 fi
 
 # ── The comparison of the ways of working ──────────────────────────────────
@@ -794,31 +792,28 @@ else
   fail "the second way of working is not written down: $out"
 fi
 
-out="$("$CORE" experiment record --variant V-OLD --case CASE-001 --task T-CYC-001 2>&1)"
-if grep -q 'is written down' <<< "$out"; then
-  pass "the run of the case in the way is written down"
+if "$CORE" experiment record --variant V-OLD --case CASE-001 >/dev/null; then
+  pass "an unreviewed observation can be recorded"
 else
-  fail "the run of the case in the way is not written down: $out"
+  fail "the observation could not be recorded"
 fi
 
-out="$("$CORE" experiment record --variant V-NEW --case CASE-001 --task T-CYC-001 --accepted 2>&1)"
-if grep -q 'is written down' <<< "$out"; then
-  pass "the run of the second way is written down"
+if "$CORE" experiment record --variant V-NEW --case CASE-001 --task T-CYC-001 --accepted >/dev/null 2>&1; then
+  fail "a different route borrowed an approval"
 else
-  fail "the run of the second way is not written down: $out"
+  pass "a review is bound to the attempt and its route"
 fi
 
-out="$("$CORE" experiment show 2>&1)"
-if grep -q 'the winner' <<< "$out"; then
-  pass "the comparison says who won"
+if "$CORE" experiment record --variant V-NEW --case CASE-002 --accepted >/dev/null 2>&1; then
+  fail "the flag invented a review"
 else
-  fail "the comparison does not say who won: $out"
+  pass "a review requires a task and a verified attempt"
 fi
 
-if grep -q 'V-NEW' <<< "$out"; then
-  pass "the way that was accepted won"
+if "$CORE" experiment show --json | python3 -c 'import sys,json; r=json.load(sys.stdin); assert not r["decisive"] and not r.get("winner")'; then
+  pass "a comparison without paired reviews has no winner"
 else
-  fail "the way that was accepted did not win: $out"
+  fail "a comparison without paired reviews declared a winner"
 fi
 
 # ── The machine answers through the protocol of the tools ─────────────────

@@ -807,34 +807,40 @@ bound that is written down; the tokens are fewer. *(FR-007, FR-008)*
 
 | # | Criterion | Requirement | Check | State |
 |---|---|---|---|---|
-| C1 | One core, one set of contracts, one registry | FR-015 | parity, gate of the contracts | holds |
-| C2 | The order, the walls and the forecast are visible | FR-004 | the plan, the card of the panel | holds |
-| C3 | A change of the priority re-plans at once | FR-004 | the test of the planner | holds |
-| C4 | An incident becomes a confirmed lesson, and the lesson becomes a check that runs | FR-003 | the test of the cycle | holds |
-| C5 | The system releases what it built, and names the release | FR-001 | `aipdlc release list` | **open** |
-| C6 | The system watches what it released, and opens an incident | FR-002 | the incident names the release | **open** |
-| C7 | The incident names the release it came from | FR-002 | the references of the incident | **open** |
-| C8 | The system develops itself | FR-006 | project plan, registry and execution receipt | holds locally |
-| C9 | The parity runs on every push | FR-005 | the cluster in CI | **open** |
-| C10 | Every part is observed, and an alarm is a task | FR-010 | the rules of the alarms | **open** |
-| C11 | The context stays clean, the rules survive, the quality holds | FR-007 | the run of a long task | **open** |
-| C12 | The system knows its cost and knows whether it got better | FR-008 | the comparison of two ways | **open** |
-| C13 | The system is ready for the models of tomorrow | FR-009 | two models, one core | **open** |
-| C14 | The system works with the products around it | FR-011 | the answer of the MCP | **open** |
-| C15 | One person can use the system with no server and no cluster | FR-012 | standalone CLI | holds locally |
-| C16 | The team mode is the same product, not a second one | FR-012 | shared contracts and kind | holds locally |
-| C17 | The state of the machine survives a crash and a concurrent writer | FR-013 | locked single-registry updates and crash recovery | holds locally |
-| C18 | Every acceptance criterion is bound to a check that runs | FR-014 | criterion verdicts and exact answers | holds locally |
-| C19 | One engineering cycle runs completely without a paid service | FR-016 | offline Git lifecycle | holds locally |
-| C20 | The autonomy is a matrix, and the risk decides the row | FR-017 | rights and operation risk | holds locally |
-| C21 | The execution is isolated, and it can be called off | FR-017 | Linux sandbox and cancellation | holds locally |
-| C22 | The system stands on the work of others and works without them | FR-018 | the system works with no integration | **open** |
-| C23 | The state of the readiness names the checks that are missing | FR-019 | the missing checks are named | **open** |
-| C24 | The system measures the result, and not the amount of the work | FR-020 | reviewed outcomes and bounded comparisons | holds locally |
+| C1 | One core, one set of contracts, one registry | FR-015 | parity, gate of the contracts | `dev aipdlc readiness` |
+| C2 | The order, the walls and the forecast are visible | FR-004 | the plan, the card of the panel | `dev aipdlc readiness` |
+| C3 | A change of the priority re-plans at once | FR-004 | the test of the planner | `dev aipdlc readiness` |
+| C4 | An incident becomes a confirmed lesson, and the lesson becomes a check that runs | FR-003 | the test of the cycle | `dev aipdlc readiness` |
+| C5 | The system releases what it built, and names the release | FR-001 | `aipdlc release list` | `dev aipdlc readiness` |
+| C6 | The system watches what it released, and opens an incident | FR-002 | the incident names the release | `dev aipdlc readiness` |
+| C7 | The incident names the release it came from | FR-002 | the references of the incident | `dev aipdlc readiness` |
+| C8 | The system develops itself | FR-006 | project plan, registry and execution receipt | `dev aipdlc readiness` |
+| C9 | The parity runs on every push | FR-005 | the cluster in CI | `dev aipdlc readiness` |
+| C10 | Every part is observed, and an alarm is a task | FR-010 | the rules of the alarms | `dev aipdlc readiness` |
+| C11 | The context stays clean, the rules survive, the quality holds | FR-007 | the run of a long task | `dev aipdlc readiness` |
+| C12 | The system knows its cost and knows whether it got better | FR-008 | the comparison of two ways | `dev aipdlc readiness` |
+| C13 | The system is ready for the models of tomorrow | FR-009 | two models, one core | `dev aipdlc readiness` |
+| C14 | The system works with the products around it | FR-011 | the answer of the MCP | `dev aipdlc readiness` |
+| C15 | One person can use the system with no server and no cluster | FR-012 | standalone CLI | `dev aipdlc readiness` |
+| C16 | The team mode is the same product, not a second one | FR-012 | shared contracts and kind | `dev aipdlc readiness` |
+| C17 | The state of the machine survives a crash and a concurrent writer | FR-013 | locked single-registry updates and crash recovery | `dev aipdlc readiness` |
+| C18 | Every acceptance criterion is bound to a check that runs | FR-014 | criterion verdicts and exact answers | `dev aipdlc readiness` |
+| C19 | One engineering cycle runs completely without a paid service | FR-016 | offline Git lifecycle | `dev aipdlc readiness` |
+| C20 | The autonomy is a matrix, and the risk decides the row | FR-017 | rights and operation risk | `dev aipdlc readiness` |
+| C21 | The execution is isolated, and it can be called off | FR-017 | Linux sandbox and cancellation | `dev aipdlc readiness` |
+| C22 | The system stands on the work of others and works without them | FR-018 | the system works with no integration | `dev aipdlc readiness` |
+| C23 | The state of the readiness names the checks that are missing | FR-019 | the missing checks are named | `dev aipdlc readiness` |
+| C24 | The system measures the result, and not the amount of the work | FR-020 | reviewed outcomes and bounded comparisons | `dev aipdlc readiness` |
 
 Four are closed. Twenty are open, and they are in eight waves.
 
 ---
+
+### FR-021 — Show the scope of each finding and run the project through its own cycle
+
+- Wave: **W8**.
+
+Use the [W8 acceptance specification](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-w8.en.md). Read the current state with `dev aipdlc readiness`. The project registry keeps local checks, historical CI jobs and external observations separate.
 
 ## Part 4 — The waves
 
@@ -891,3 +897,4 @@ The CLI reads priorities and decisions from `knowledge/tasks.jsonl`. The executi
 | W5 | T-W5-001, T-W5-002, T-W5-003 |
 | W6 | T-W6-001, T-W6-002, T-W6-003, T-W6-004 |
 | W7 | T-W7-001, T-W7-002, T-W7-003 |
+| W8 | T-W8-001, T-W8-002, T-W8-003, T-W8-004 |

@@ -2,14 +2,6 @@
 
 # OpenCode Initializer v17.0.0
 
-> Линия релизов: **v16.x** — точная патч-версия хранится в `package.json`.
-
-> **Рабочая модель:** Multi-Agent Framework v3.0 | **Волна:** [current_wave.md](./current_wave.md) | **Чекпоинт:** [session_checkpoint.json](./session_checkpoint.json)
-<p align="center">
-  <b>AI-Native SDD Harness — среда разработки с ИИ-усилением в одну команду для WSL2, Linux и macOS.</b><br>
-  <sub>Среда разработки · конфигурация OpenCode · профили развёртывания · CI</sub>
-</p>
-
 <p align="center">
   <a href="https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/AlexanderNarbaev/opencode_initializer/test.yml?branch=main&label=tests" alt="Tests"></a>
   <a href="https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/shellcheck.yml"><img src="https://img.shields.io/github/actions/workflow/status/AlexanderNarbaev/opencode_initializer/shellcheck.yml?branch=main&label=shellcheck" alt="ShellCheck"></a>
@@ -20,144 +12,74 @@
   <a href="https://gitverse.ru/AlexandrNarbaev/opencode_initializer"><img src="https://img.shields.io/badge/gitverse-mirror-8b5cf6.svg" alt="GitVerse Mirror"></a>
 </p>
 
----
+**OpenCode Initializer готовит рабочую среду для разработки на Linux и WSL2.** Установщик проверяет доступные инструменты, настраивает языки, Docker и OpenCode, сохраняет ход установки и помогает продолжить работу после сбоя.
 
-## Быстрый старт
+После установки можно вести задачи в том же проекте. **AIPDLC** (Adaptive AI-native Engineering Lifecycle Platform) хранит требования, попытки, результаты проверок и решения людей. Для локального цикла достаточно Git, ядра на Go и изолированного исполнителя. Подписка на модель и кластер не требуются.
 
-Проверьте исходный код установщика в зафиксированной ревизии. Команды проверяют синтаксис и выводят справку. Перед установкой проверьте выбранный режим, ревизии подмодулей и версии внешних зависимостей.
+## С чего начать
+
+| Задача | Команда | Что проверить |
+|---|---|---|
+| Осмотреть установщик | `bash setup.sh --help` | Режимы и параметры для своей системы |
+| Подготовить новую машину | `bash setup.sh --dry-run --full` | Список действий до установки |
+| Найти причину сбоя | `bash setup.sh --health` | Неисправные компоненты и доступность сервисов |
+| Подготовить новый каталог | `bash setup.sh --new ~/Projects/example` | Созданные файлы проекта |
+| Посмотреть план работ | `bash dev.sh aipdlc plan --explain` | Порядок, зависимости и основания прогноза |
+| Проверить готовность | `bash dev.sh aipdlc readiness` | Источники, область проверки, оставшиеся пробелы |
+
+### Установка
+
+Откройте терминал Linux под своей учётной записью. В WSL2 выберите каталог в файловой системе Linux. Запомните ревизию, чтобы повторить установку с тем же исходным кодом.
 
 ```bash
-git clone --no-checkout https://github.com/AlexanderNarbaev/opencode_initializer.git
+git clone https://github.com/AlexanderNarbaev/opencode_initializer.git
 cd opencode_initializer
-git checkout --detach a0d86bb75bc5c4871f5073003afb0b697c2ad8dc
-git submodule status
-less setup.sh
+git rev-parse HEAD
 bash -n setup.sh
-sed -n '/^Usage: bash setup.sh/,/^USAGE$/p' setup.sh
+bash setup.sh --help
+bash setup.sh --dry-run --full
 ```
 
-Состав установки определяется выбранным режимом. См. [инвентаризацию](docs/portfolio-inventory.ru.md).
+Проверьте план и локальные настройки. Полная установка может менять системные пакеты, конфигурацию оболочки и сервисы. Выполняйте её только на машине, которую хотите настроить.
 
-[Полная документация](https://alexandernarbaev.github.io/opencode_initializer/)
-
-> **Пользователям macOS:** Требуется `bash>=4` и `grep` с поддержкой `-E` (GNU grep). Установка: `brew install bash grep`.
-> Ассоциативные массивы (`declare -A`) требуют bash>=4; стандартный bash 3.2 в macOS требует `brew install bash`.
-
-Состав и способ подсчёта описаны в [инвентаризации](docs/portfolio-inventory.ru.md).
-
-## Матрица возможностей
-
-| Категория | Возможность | Состав |
-|-----------|-------------|--------|
-| Языки | Тулчейны | Java 25, Node.js 24, Python 3.14, Go 1.26, Rust (stable), .NET 10 |
-| LSP-серверы | Языковые серверы | typescript, pyright, gopls, bash, yaml, json, css, html, dockerfile, markdown |
-| AI-провайдеры | Облачные и локальные | DeepSeek, **z.ai GLM-5.2**, **OpenRouter**, OpenAI, Anthropic Claude 4, Google Gemini, xAI Grok 4, MiniMax, Moonshot Kimi, **Alibaba Qwen3**, **DeepInfra**, Groq, Together, Fireworks, Perplexity, Mistral, Cohere, Cerebras, OpenCode (Go), MiMo + 3 локальных (Ollama, vLLM, SGLang) — **включены: MiniMax + DeepSeek** |
-| Model Router | Профили задач | coding, reasoning, fast, agentic, budget, vision, isolated, ru_cn, testing |
-| Режимы CLI | Режимы | full, reinit, new, health, update, upgrade, interactive, ci, fix-config, fix-zshrc, dry-run, airgap |
-| Инфраструктура | Сервисы | PostgreSQL, Qdrant, Redis, Prometheus, Grafana, Node Exporter, MemoryLayer |
-| Тесты | Наборы unit, integration и e2e | запуск: `bash tests/run_tests.sh` |
-| TOML конфиг | ✅ | Декларативный конфиг через setup.toml (приоритет: CLI > env > toml > defaults) |
-| Отказоустойчивость | ✅ | Пошаговое восстановление ошибок с PARTIAL state tracking |
-| WAL Race Fix | ✅ | Атомарные записи через flock с mkdir fallback |
-| Наблюдаемость | Полный стек | Метрики Prometheus, дашборды Grafana, экспортёр метрик OpenCode, системные метрики Node Exporter |
-| GUI | Веб | Статус провайдеров, менеджер моделей, model router, управление MCP/LSP, мониторинг инфраструктуры, Grafana iframe, бэкап, переключатель Isolated Circuit |
-| Пакетные менеджеры | Кросс-дистрибутивно | apt, dnf, pacman, apk, zypper, brew |
-
-## Документация по архитектуре
-
-Исчерпывающая документация по архитектуре: основы LLM, методология AIPDLC, роли агентов, модель безопасности и организация навыков:
-
-- [Основы LLM 2026](docs/architecture/llm-fundamentals-2026.md) — трансформеры, attention, MoE, спекулятивное декодирование, KV-кэш, ландшафт GPU, ценообразование
-- [Руководство по интеграции AIPDLC](docs/architecture/aipdlc-integration-guide.md) — методология AI-Powered Development Lifecycle, Control Plane, роли агентов, изоляция, MCP
-- [Система машины (AIPDLC)](docs/architecture/aipdlc.ru.md) — контракты, ядро, два исполнителя и память машины
-- [Как пользуются системой машины](docs/guides/aipdlc-usage.ru.md) — от бага в продакшене до урока, который машина сохраняет
-- [ADR: ядро системы написано на Go](docs/architecture/adr/aipdlc-core-language.ru.md) — почему ядро не программа на shell
-- [ADR: память машины принадлежит проекту](docs/architecture/adr/aipdlc-memory-in-project.ru.md) — почему память не внутри harness'а
-- [Роли агентов 2026](docs/architecture/agent-roles-2026.md) — иерархия Commander/Planner/Worker/Reviewer, возможности, протокол коммуникации
-- [Модель безопасности 2026](docs/architecture/security-model-2026.md) — OWASP AST10, изоляция, управление секретами, политики OPA, Zero Trust
-- [Организация навыков 2026](docs/architecture/skills-organization-2026.md) — категории навыков, маппинг AIPDLC, композиция, производительность
-
-### Новые интеграции
-
-- **DeepSeek Harness** (`49-deepseek-harness.sh`): agent-харнесс `dsh` — «всё — плагин» (Cordis), Web UI на порту 3080
-- **Sandcastle** (`50-sandcastle.sh`): изолированные AI-агенты кодинга (Docker/Podman/Vercel) через API `sandcastle.run()`
-- **OpenCode Desktop** (`51-opencode-desktop.sh`): десктопный GUI для OpenCode (.deb/.rpm/AppImage)
-- **Навыки Matt Pocock**: 17 инженерных навыков (TDD, code review, проектирование кодовой базы, доменное моделирование, отладка, wayfinder, wizard и другие) в `.opencode/skills/matt-pocock/`
-
-### v2.0.0 — Инфраструктура как код + Isolated Circuit + Наблюдаемость
-
-- **Инфраструктура как код**: PostgreSQL + Qdrant + Redis + Prometheus + Grafana + Node Exporter + MemoryLayer через Docker Compose
-- **Cockpit TUI**: терминальный интерфейс (Services, Plugins, GPU/Models, Sessions, Tasks, Logs, Infra, Grafana)
-- **Web GUI**: Полная панель управления на порту 4200 с Metrics iframe, переключением моделей, управлением инфраструктурой
-- **Isolated Circuit Mode**: Air-gapped работа LLM с локальными OpenAI-совместимыми бэкендами (Ollama, vLLM, SGLang)
-- **z.ai GLM-5.2**: Основной провайдер для рынков RU/CN, OpenAI-совместимый API, бесплатный тариф
-- **OpenRouter**: Агрегатор доступа к 100+ моделям через единый API-ключ
-- **OpenCode Metrics**: Экспортёр Prometheus в реальном времени на порту 9464 — сессии, записи WAL, состояние контейнеров, модели Ollama, активная конфигурация
-- **Node Exporter**: Системные метрики (CPU, RAM, диск, uptime), собираемые Prometheus
-- **Grafana Dashboards**: Обзор инфраструктуры + Производительность агентов — авто-предоставление
-- **Авто-определение портов**: Автоматическое разрешение конфликтов портов со сдвигом — переопределение через env var для всех сервисов
-- **Профили развёртывания**: personal / corporate / airgapped / hybrid с контролем режимов сервисов (local/external/disabled)
-- **Unified Service Layer**: Единая точка конфигурации для всех 18 инфраструктурных сервисов через `setup.conf`
-- **Поддержка внешних сервисов**: Подключение любого компонента к внешним URL — корпоративный OTel, существующий Grafana, управляемые БД
-- **MemoryLayer**: Система памяти ИИ с Ollama embed proxy (mxbai-embed-large, 1024-мерный)
-
-### v3.0.0 — SDD-ориентированная среда: Аудит и Управление
-
-- **Model Governance** (`43-governance.sh`): `model-policy.json` — разрешительные/запретительные списки для проектов, 3 режима (allow-all/allowlist/corporate)
-- **PII Sanitizer** (`45-pii-guard.sh`): 9 детекторов (email, телефон, ИНН, СНИЛС, паспорт, кредитная карта, IP, API-ключ) — фильтрация перед отправкой в LLM
-- **Audit Trail** (`44-audit.sh`): 7 типов событий WAL (model_call, tool_call, provider_switch, pii_redacted, checkpoint, error, session_boundary), цепочка хешей SHA-256, ротация >10MB → gzip+Qdrant
-- **Constitution + Spec Format** (`41-constitution.sh`): Генератор `memory/constitution.md`, SDD-воркфлоу (constitution→specify→clarify→plan→tasks→implement→verify→converge)
-- **Lifecycle Hooks** (`42-hooks.sh`): Фреймворк хуков pre-request, post-response, pre-commit, on-error
-- **Offline Bundle** (`46-offline-bundle.sh`): `dev bundle create` для полностью автономной установки, манифест SHA-256
-- **Укрепление цепочки поставок**: `curl|sh` → загрузка+проверка SHA256 для всех 6 затронутых модулей (mise, devbox, WasmEdge, Shokunin, Oh My Zsh, Qodana)
-- **SOC2/ISO27001 Ready**: Чек-листы соответствия (CC5.2/CC7.2/CC8.2, A.9/A.12/A.14/A.16/A.17/A.18 + GDPR Art.32/35)
-- **Плановые проверки безопасности**: Systemd-таймер для ежедневного Trivy + Qodana сканирования, генерация SBOM (CycloneDX), pre-commit хук
-
-## Архитектура
-
+```bash
+bash setup.sh --full
+bash setup.sh --health
+bash dev.sh list
 ```
-opencode_initializer/
-├── setup.sh                  # Оркестратор
-├── dev.sh                    # CLI: dev install|remove|update|health|metrics|observability|isolated|...
-├── opencode.json             # Генерируемый мульти-провайдерный конфиг OpenCode
-├── src/
-│   ├── lib/                  # библиотеки shell
-│   │   ├── helpers.sh        # Инфраструктура: _curl, _retry, _npm_install
-│   │   ├── 00-core.sh        # Определение OS/PKG/ARCH, зеркала, прогресс, ISOLATED_CIRCUIT, разрешение портов
-│   │   ├── 01-system.sh      # Системные пакеты (кросс-дистрибутив: apt/dnf/pacman/apk/zypper/brew)
-│   │   ├── ...               # 02-29: Языки, инструменты, инфраструктура
-│   │   ├── 30-infra.sh       # Инфраструктура: PostgreSQL + Qdrant + Redis + Prometheus + Grafana + Node Exporter + MemoryLayer
-│   │   ├── 31-cockpit.sh     # Демон управления Cockpit TUI
-│   │   ├── 32-isolated.sh    # Isolated Circuit Mode — автономный LLM
-│   │   ├── 33-services.sh    # Unified Service Layer — разрешение портов, режимы сервисов, профили развёртывания
-│   │   ├── 34-observability.sh  # Стек наблюдаемости Prometheus + Grafana + OTel
-│   │   ├── 35-gui.sh         # Web GUI (Node.js, порт 4200)
-│   │   ├── 36-model-router.sh   # Интеллектуальная маршрутизация моделей (9 профилей задач, таблица стоимости)
-│   │   ├── 37-wal.sh         # Write-Ahead Log — журнал установки + сессий агентов
-│   │   ├── version-check.sh  # Сравнение версий (8+ инструментов)
-│   │   └── pre-session-check.sh  # Предсессионная проверка провайдеров/моделей
-│   ├── cockpit/               # Исходники Go TUI (фреймворк BubbleTea)
-│   ├── gui/                   # Web GUI (сервер Node.js + HTML панель)
-│   ├── grafana/               # Предоставление Grafana (источники данных + дашборды)
-│   ├── systemd/               # Пользовательские unit'ы systemd (opencode-metrics.service)
-│   └── modes/                 # 6 скриптов режимов (ci, fix-zshrc, health, interactive, new, upgrade)
-├── scripts/                   # Утилиты (provider-check, embed-proxy, ai-router, oc-*)
-│   ├── oc-metrics.py          # Экспортёр метрик OpenCode Prometheus (:9464)
-│   ├── oc-sdk.py              # Python SDK
-│   ├── embed-proxy.py         # Мост Ollama → MemoryLayer embedding
-│   └── ai-router.sh           # Интеллектуальная маршрутизация моделей (+ конфиг ai-router.json)
-├── tests/                     # Unit (122), интеграционные (11), E2E (6) — 139 файла
-├── migrations/                # Временные метки, идемпотентные миграции
-├── docs/                      # Сайт документации MkDocs Material (EN/RU)
-├── .github/                   # CI воркфлоу (test, shellcheck, build, security, docs)
-└── CHANGELOG.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, LICENSE
+
+Для существующего проекта сначала сохраните изменения в Git и сделайте резервную копию локальных настроек, которые Git игнорирует. После сбоя изучите журнал в `~/.cache/opencode-setup/`, устраните причину и повторите исходную команду. Установщик сверяется с файлом `progress`. Перед восстановлением через `--fix-config` сохраните свои настройки OpenCode, поскольку этот режим пересобирает конфигурацию.
+
+### От задачи до результата
+
+Пройдите [автономный пример](docs/guides/aipdlc-usage.ru.md) во временном репозитории. Исполнитель работает без сети в Linux-песочнице. Критерий задаёт проверяемый результат и команду. После успешной проверки задача ждёт решения человека. Подтверждение урока с исполняемой проверкой меняет последующие проверки проекта.
+
+```bash
+bash dev.sh aipdlc readiness --profile demo
+bash dev.sh aipdlc measure --json
+bash dev.sh aipdlc readiness --profile production --require
 ```
+
+Последняя команда возвращает ненулевой код, пока отсутствуют обязательные подтверждения. Для запуска установленной панели выполните `bash dev.sh gui start` и откройте раздел **Readiness and evidence**. У CLI и панели [единый реестр](knowledge/readiness.json). Прохождение локального профиля или проверки kind не подтверждает развёртывание на внешней площадке. Отчёт об измерениях отдельно показывает ожидание приёмки, переделки и стоимость, если её можно установить.
+
+## Как устроен проект
+
+| Компонент | Ответственность |
+|---|---|
+| `setup.sh` и `src/lib/` | Установка, повторный запуск, инфраструктура и профили |
+| `dev.sh` | Диагностика, управление средой и команды AIPDLC |
+| `src/data/` | Каталоги провайдеров, политики, выбор маршрута и проверки |
+| `contracts/`, `core/`, `operator/` | Контракты, планирование и исполнение локально или в Kubernetes |
+| `knowledge/` | Задачи, инциденты, подтверждения и история проекта |
+| `src/gui/` | Представление плана, измерений и доказательств |
+
+[Архитектура AIPDLC](docs/architecture/aipdlc.ru.md) · [Критерии W8](docs/requirements/aipdlc-w8.ru.md) · [История решений](docs/guides/project-origins.ru.md) · [Автономная установка](docs/guides/airgap-offline.ru.md) · [Документация](https://alexandernarbaev.github.io/opencode_initializer/ru/)
 
 ## Режимы
 
 | Режим | Флаг | Описание |
 |--------|------|-----------|
-| Full | `--full` (по умолч.) | Полный цикл — все модули |
+| Full | `--full` (по умолч.) | Установка выбранных инструментов и сервисов |
 | Reinit | `--reinit` | Переустановка инструментов, данные сохраняются |
 | New Project | `--new <dir>` | Только инициализация нового проекта |
 | CI/CD | `--ci` | Headless CI: OpenCode CLI + основные MCP |
@@ -170,53 +92,11 @@ opencode_initializer/
 | Dry Run | `--dry-run` | Режим предпросмотра, без изменений |
 | Air Gap | `--airgap` | Полностью автономная установка из локального пакета |
 
-## Установка
+## Ключи и релизы
 
-### Из релиза
+Параметр `--keys-file` принимает путь к файлу вне репозитория. Ограничьте доступ владельцем командой `chmod 600`. Храните ключи отдельно от истории команд, журналов и конфигурации проекта. Перед подключением внешнего маршрута проверьте политику провайдеров.
 
-Релиз проекта несёт архив проекта, его сумму и его подпись. Сумма
-проверяется до того, как архив открыт, а подпись — программой
-подписи:
-
-```bash
-VERSION=16.2.0
-curl -fsSLO "https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v${VERSION}/opencode_initializer-${VERSION}.tar.gz"
-curl -fsSLO "https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v${VERSION}/opencode_initializer-${VERSION}.tar.gz.sha256"
-sha256sum --check "opencode_initializer-${VERSION}.tar.gz.sha256"
-tar -xzf "opencode_initializer-${VERSION}.tar.gz"
-cd "opencode_initializer-${VERSION}"
-bash setup.sh --full
-```
-
-Подпись релиза — подпись без ключа, который может прочитать кто угодно:
-лицо подписавшего — лицо workflow'а проекта:
-
-```bash
-cosign verify-blob \
-  --certificate "opencode_initializer-${VERSION}.tar.gz.pem" \
-  --signature "opencode_initializer-${VERSION}.tar.gz.sig" \
-  --certificate-identity-regexp ".*" \
-  --certificate-oidc-issuer-regexp ".*" \
-  "opencode_initializer-${VERSION}.tar.gz"
-```
-
-### Полная установка
-
-```bash
-bash setup.sh --full
-```
-
-### С API-ключами
-
-```bash
-bash setup.sh --full \
-  --deepseek-key "sk-..." \
-  --zai-key "..." \
-  --openrouter-key "sk-or-..." \
-  --xai-key "xai-..." \
-  --github-token "ghp_..." \
-  --gitlab-token "glpat-..."
-```
+Для установки из архива откройте [релизы](https://github.com/AlexanderNarbaev/opencode_initializer/releases). До распаковки проверьте контрольную сумму и сверьте удостоверение подписанта с [процессом выпуска](.github/workflows/release.yml).
 
 ### Профили развёртывания
 
@@ -230,7 +110,7 @@ DEPLOYMENT_PROFILE=corporate \
   bash setup.sh --full
 
 # Автономный режим — только локальные LLM
-bash setup.sh --full --isolated
+bash setup.sh --isolated --full
 ```
 
 ### Интерактивный режим
@@ -251,7 +131,7 @@ dev version-check       # Сравнение установленных и ак�
 dev config              # Редактирование файла конфигурации
 dev provider-check      # Проверка связи с AI-провайдерами
 dev autoupdate          # Запуск полного обновления системы через topgrade
-dev remove java         # Удаление компонента
+# dev remove java       # Удаление компонента по выбору
 dev plugins list        # Показать установленные плагины
 dev stability           # Диагностика зависаний: GPU, egress контейнеров, хранилище
 dev credentials         # Проверка ключей провайдеров во всех хранилищах
@@ -358,22 +238,9 @@ REDIS_MODE=disabled
 | `--gitlab-token <token>` | Персональный токен GitLab |
 | `--google-maps-key <key>` | API-ключ Google Maps |
 | `-s, --sudo-pass <pass>` | **[УСТАРЕЛО]** Используйте `SUDO_PASS` или интерактивный `read -s` |
-| `-p, --project-dir <dir>` | Директория проектов (по умолчанию: ~/projects) |
+| `-p, --project-dir <dir>` | Директория проектов (по умолчанию: ~/Projects) |
 | `-n, --git-name <name>` | Имя пользователя Git |
 | `-e, --git-email <email>` | Email пользователя Git |
-
-## Отказоустойчивость
-
-- **Отслеживание прогресса**: `~/.cache/opencode-setup/progress` записывает выполненные шаги — повторные запуски идемпотентны
-- **Логика повторных попыток**: Все загрузки curl используют 5 повторов с экспоненциальной задержкой
-- **Резервные зеркала**: Авто-определение недоступных сервисов и переключение на зеркала (ghproxy.com, npmmirror.com, yandex.ru, goproxy.cn)
-- **npm pack кэш**: MCP `.tgz` файлы кэшируются локально, переживают очистку npm cache
-- **Bun binary paths**: Абсолютные пути к `~/.bun/bin/` — холодный старт 0.5с против 5-15с с npx
-- **Авто-определение портов**: Безопасное назначение портов с автоматическим сдвигом при конфликтах
-- **Оптимизация WSL2**: Исправление DNS, лимиты памяти, mirrored networking, настройка .wslconfig
-- **Режим dry-run**: Предпросмотр всех изменений без выполнения
-- **Isolated Circuit**: Автономная работа LLM с авто-определением локальных бэкендов
-- **Профили развёртывания**: Преднастроенное поведение для персональной, корпоративной, автономной и гибридной сред
 
 ## Поддержка платформ
 
@@ -385,17 +252,6 @@ REDIS_MODE=disabled
 | apk | Alpine Linux | amd64, arm64 |
 | zypper | openSUSE | amd64 |
 | brew | macOS, Linuxbrew | amd64, arm64 |
-
-## Безопасность
-
-- Все секреты в `~/.config/opencode/secrets.env` (chmod 600)
-- `opencode-dcp` + `opencode-vibeguard`: обрезка контекста, фильтрация PII/секретов
-- Никаких жёстко зашитых учётных данных в исходниках
-- Все API-ключи только через аргументы CLI
-- ShellCheck CI при каждом push и PR
-- Экспортёр метрик привязан к 127.0.0.1 (только локально)
-- Systemd-сервисы работают от пользователя (не root)
-- Лицензия MIT
 
 ## Документация
 

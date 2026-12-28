@@ -10,13 +10,18 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMANDS = {
-    "core": ("core", ["go", "test", "-race", "-count=1", "./..."]),
-    "operator": ("operator", ["go", "test", "-count=1", "./..."]),
+    "core": ("core", ["go", "test", "-json", "-race", "-count=1", "./..."]),
+    "operator": ("operator", ["go", "test", "-json", "-count=1", "./..."]),
     "policy": ("core", ["go", "test", "-count=1", "-run", "TestSelectionUses|TestComparisonReservations",
                         "-v", "./cmd/aipdlc"]),
     "writers": (".", ["bash", "tests/integration/test_aipdlc_writers.sh"]),
     "standalone": (".", ["bash", "tests/integration/test_aipdlc_standalone.sh"]),
     "git-cycle": (".", ["bash", "tests/e2e/test_aipdlc.sh"]),
+    "coverage": (".", ["bash", "tests/unit/test_ci_coverage.sh"]),
+    "services": (".", ["python3", "tests/ci/services.py"]),
+    "study": (".", ["python3", "-I", "tests/ci/study_controls.py"]),
+    "lifecycle": (".", ["bash", "tests/unit/test_aipdlc_cycle.sh"]),
+    "lesson": (".", ["bash", "tests/unit/test_aipdlc.sh"]),
     "kind": (".", ["bash", "tests/ci/run_aipdlc_kind.sh"]),
 }
 
@@ -25,6 +30,10 @@ def inputs():
     patterns = ("core/**/*.go", "core/go.mod", "operator/**/*.go", "operator/go.*",
                 "operator/config/**/*.yaml", "operator/Dockerfile*", "contracts/*.schema.json",
                 "scripts/aipdlc.py", "dev.sh", "scripts/check-aipdlc-evidence.sh",
+                "scripts/check-w8-*.sh", "knowledge/readiness.json", "knowledge/route-study.json",
+                "scripts/aipdlc-study.py", "src/gui/server.js", "src/gui/index.html",
+                "tests/unit/test_aipdlc*.sh", "tests/unit/test_aipdlc_parity.py", "tests/unit/test_ci_coverage.sh", "tests/check_pytest.py",
+                "tests/integration/test_infra_containers.py", "tests/run_tests.sh", ".github/workflows/test.yml",
                 "tests/ci/*", "tests/integration/*aipdlc*", "tests/integration/Dockerfile.parity",
                 "tests/e2e/test_aipdlc.sh", "tests/fixtures/aipdlc-parity/**/*")
     paths = sorted({p for pattern in patterns for p in ROOT.glob(pattern) if p.is_file()})
@@ -44,12 +53,19 @@ def main():
         # Record stable result lines only. All other output stays off the registry.
         lines = [line.strip() for line in result.stdout.splitlines()
                  if line.startswith(("ok\t", "ok  ", "--- PASS: Test", "PASS: local/", "Public Git lifecycle",
-                                     "Offline CLI", "PASS:", "RESULTS:", "PASS "))]
+                                     "Offline CLI", "PASS:", "RESULTS:", "Results:", "PASS "))]
+        if name in ("core", "operator"):
+            events = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
+            if any(e["Action"] == "skip" and e.get("Test") for e in events):
+                raise SystemExit(f"skipped test in {name}")
+            lines = sorted(e["Test"] for e in events if e["Action"] == "pass" and e.get("Test"))
         if not lines:
             raise SystemExit(f"missing test result for {name}")
         results[name] = {"command": command, "cwd": cwd, "exit": result.returncode, "output": lines}
-    if files != inputs():
-        raise SystemExit("implementation changed during verification")
+    after = inputs()
+    if files != after:
+        changed = sorted(k for k in set(files) | set(after) if files.get(k) != after.get(k))
+        raise SystemExit(f"implementation changed during verification: {changed}")
     receipt = {"version": "1.0.0", "checked_at": datetime.now(timezone.utc).isoformat(),
                "checks": results, "files": files, "external_installations": False}
     dest = ROOT / "knowledge/execution-proof.json"

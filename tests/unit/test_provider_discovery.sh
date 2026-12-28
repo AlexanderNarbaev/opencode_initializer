@@ -2,14 +2,17 @@
 # tests/unit/test_provider_discovery.sh — Provider discovery tests
 # Tests that provider detection and configuration works correctly.
 set -euo pipefail
+export NPM_CONFIG_LOCATION=user
 
 PASS=0; FAIL=0; TOTAL=0
 _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# shellcheck source=/dev/null
-source "$_script_dir/src/lib/helpers.sh" 2>/dev/null || true
-# shellcheck source=/dev/null
-source "$_script_dir/src/lib/00-core.sh" 2>/dev/null || true
+test_home="$(mktemp -d "${TMPDIR:-/tmp}/oc-provider_discovery.XXXXXXXX")"
+export HOME="$test_home" XDG_CONFIG_HOME="$test_home/.config" SKIP_MIRROR_RESOLVE=true
+unset SETUP_CONF SECRETS_FILE CONTEXT_SELECTOR_DIR CONTEXT_SELECTOR_CONFIG ROUTING_SSOT
+source "$_script_dir/src/lib/helpers.sh"
+trap 'rm -rf "$test_home"' EXIT
+source "$_script_dir/src/lib/00-core.sh"
 
 assert_eq() {
   TOTAL=$((TOTAL + 1))
@@ -123,11 +126,12 @@ assert_exit "provider-check.sh exists" "0" "[ -f $_script_dir/scripts/provider-c
 # ── Test 10: Model router exists ────────────────────────────────────────────
 echo
 echo "10. Model router"
-if [ -d "$_script_dir/src/data/../model-router" ] || [ -d "$HOME/.config/opencode/model-router" ]; then
-  assert_exit "model-router directory exists" "0" "[ -d $_script_dir/src/data/../model-router ] || [ -d $HOME/.config/opencode/model-router ]"
-else
-  echo "  SKIP: model-router directory not found"
-fi
+source "$_script_dir/src/lib/36-model-router.sh"
+router="$XDG_CONFIG_HOME/opencode/model-router"
+test -x "$router/recommend.sh"
+jq -se '.[0].task_profiles == .[1] and .[0].cost_table == .[2]' \
+  "$routing_file" "$router/task-profiles.json" "$router/cost-table.json" >/dev/null
+echo "PASS: generated router matches the provider registry"
 
 # ── Summary ─────────────────────────────────────────────────────────────────
 echo

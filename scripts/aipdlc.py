@@ -12,8 +12,8 @@ not considered before is written down as a candidate.
 
 A candidate is a guess. It stays a guess until a person reads it and says
 "yes, this is what the machine keeps". Only then it enters the registry of
-the lessons, and only then it changes what the machine does next time: a
-new item of a checklist, a new rule, a new check in the gauntlet.
+the lessons. Checklist items and rules can be manual. A rule with a
+script configures a check whose result belongs to a later verdict.
 
 The tasks are the other half: what has to be done, in what order, and who
 does it. The priority is the order — the smaller the number, the earlier
@@ -643,6 +643,16 @@ def lesson_propose(args: argparse.Namespace) -> int:
     return 0
 
 
+def lesson_automation(lesson: dict) -> str:
+    """Report what was configured. Only a verdict can prove execution."""
+    script = (lesson.get("script") or "").strip()
+    if not script or not lesson.get("rules"):
+        return "no automated check (requires both --rules and --script)"
+    if lesson.get("status") != "approved":
+        return f"check inactive ({script})"
+    return f"check configured ({script}), execution requires a separate verdict"
+
+
 def lesson_list(args: argparse.Namespace) -> int:
     rows = all_lessons()
 
@@ -665,10 +675,8 @@ def lesson_list(args: argparse.Namespace) -> int:
         mark = "approved" if row.get("status") == "approved" else row.get("status", "candidate")
         who = row.get("approved_by") or row.get("proposed_by") or ""
         where = "cluster" if row.get("in_cluster") else ""
-        script = row.get("script") or ""
-        runs = f"  runs {script}" if script else ""
         print(f"{row['id']:<8} {mark:<10} {row.get('incident_ref', '-'):<10} {row['title']}"
-              f"  ({who}){' [' + where + ']' if where else ''}{runs}")
+              f"  ({who}){' [' + where + ']' if where else ''}  {lesson_automation(row)}")
 
 
 def lesson_show(args: argparse.Namespace) -> int:
@@ -753,6 +761,7 @@ def lesson_approve(args: argparse.Namespace) -> int:
         write_jsonl(INCIDENTS, incidents)
 
         print(f"{lesson['id']} approved by {args.by}")
+        print(f"  {lesson_automation(lesson)}")
         added = len(lesson.get("checklist", [])) + len(lesson.get("rules", []))
         print(f"  the machine keeps it: {added} item(s) added to the checklist and the rules")
         return 0
@@ -802,13 +811,10 @@ def rules_show(args: argparse.Namespace) -> int:
     if rules:
         print("rules")
         for rule in rules:
-            # The rule that names a check is a rule that the machine runs
-            # with every verdict, and the person has to see which rules
-            # are such.
-            script = rule.get("script") or ""
+            script = (rule.get("script") or "").strip()
             if script:
                 print(f"  - {rule.get('text')}   [{rule.get('lesson_ref', '-')}]"
-                      f"   runs {script}")
+                      f"   check configured ({script})")
             else:
                 print(f"  - {rule.get('text')}   [{rule.get('lesson_ref', '-')}]"
                       f"   names no check")
@@ -955,11 +961,7 @@ def build_parser() -> argparse.ArgumentParser:
     propose.add_argument("--applies-to", nargs="*", action="extend")
     propose.add_argument("--checklist", nargs="*", action="extend")
     propose.add_argument("--rules", nargs="*", action="extend")
-    # The check of the project that the rule of the lesson is.
-    #
-    # A rule that names a check is a rule that the machine runs with
-    # every verdict — the lesson is applied, and not only written down.
-    propose.add_argument("--script", help="the check of the project that the rule is")
+    propose.add_argument("--script", help="configure a project check together with --rules after approval")
     llist = lesson_sub.add_parser("list", help="the candidates and the confirmed lessons")
     llist.add_argument("--json", action="store_true")
     lshow = lesson_sub.add_parser("show", help="one lesson")
@@ -1068,11 +1070,14 @@ def approve_in_cluster(args: argparse.Namespace) -> int:
     # of the cluster is the incident of the machine, and an incident
     # that gave a confirmed lesson is not an incident that is open.
     incident_ref = ""
+    automation = "check configuration unknown"
     read = subprocess.run(prefix + ["get", "lesson", name, "-n", namespace, "-o", "json"],
                           capture_output=True, text=True, check=False)
     if read.returncode == 0:
         try:
-            incident_ref = ((json.loads(read.stdout).get("spec") or {}).get("incidentRef") or "")
+            spec = json.loads(read.stdout).get("spec") or {}
+            incident_ref = spec.get("incidentRef") or ""
+            automation = lesson_automation({**spec, "status": "approved"})
         except json.JSONDecodeError:
             incident_ref = ""
 
@@ -1098,6 +1103,7 @@ def approve_in_cluster(args: argparse.Namespace) -> int:
             print(f"the incident {incident_ref} is not marked resolved: {patch_incident.stderr.strip()}")
 
     print(f"{args.id} approved in the cluster by {args.by}")
+    print(f"  {automation}")
     return 0
 
 

@@ -210,3 +210,32 @@ func TestTheAnswerIsAJSON(t *testing.T) {
 		t.Fatalf("the answer must hold the task, got %d", len(parsed))
 	}
 }
+
+func TestMCPResultIncludesCompletedPlan(t *testing.T) {
+	root := mcpTree(t)
+	t.Setenv("AIPDLC_KUBECTL", "/bin/false")
+	file := filepath.Join(root, "knowledge", "tasks.jsonl")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(file, []byte(strings.Replace(string(data), "proposed", "done", 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := openStoreAt(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	answerMCP(s, bufio.NewWriter(&b), `{"jsonrpc":"2.0","method":"tools/call","id":"q","params":{"name":"aipdlc_plan"}}`)
+	var msg struct {
+		Result struct{ Content []struct{ Text string } }
+	}
+	if err = json.Unmarshal([]byte(b.String()), &msg); err != nil || len(msg.Result.Content) != 1 {
+		t.Fatal(b.String(), err)
+	}
+	var plan map[string]json.RawMessage
+	if err = json.Unmarshal([]byte(msg.Result.Content[0].Text), &plan); err != nil || !strings.Contains(string(plan["positions"]), "T-MCP-001") {
+		t.Fatal(plan, err)
+	}
+}

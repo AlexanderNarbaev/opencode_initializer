@@ -270,3 +270,15 @@ func TestRequiredProofCannotBeReplacedWithAFile(t *testing.T) {
 		t.Fatal("invalid gates passed")
 	}
 }
+
+func TestUnboundAcceptanceBlocksGreenScript(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "green.sh"), []byte("echo green\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	task := types.Task{ID: "T-unbound", Checks: []string{"green.sh"}, Acceptance: []string{"missing report"}}
+	v := Verify(Request{Root: root, Task: task})
+	if v.Status != "unverified" || len(v.Checks) < 2 || v.Checks[0].Status != "pass" {
+		t.Fatal(v)
+	}
+}

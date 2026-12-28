@@ -25,11 +25,12 @@ import (
 // read by the panel and by the console, and they are the same words in
 // both.
 type Position struct {
-	Task       types.Task `json:"task"`
-	WaitingFor []string   `json:"waiting_for,omitempty"`
-	Blocked    bool       `json:"blocked"`
-	Forecast   int        `json:"forecast_seconds"`
-	Known      bool       `json:"known"`
+	Task                types.Task `json:"task"`
+	WaitingFor          []string   `json:"waiting_for,omitempty"`
+	InvalidDependencies []string   `json:"invalid_dependencies,omitempty"`
+	Blocked             bool       `json:"blocked"`
+	Forecast            int        `json:"forecast_seconds"`
+	Known               bool       `json:"known"`
 	// ForecastLow and ForecastHigh are the spread of the history around
 	// the forecast.
 	ForecastLow  int `json:"forecast_low_seconds,omitempty"`
@@ -55,21 +56,16 @@ type Plan struct {
 // the work that is still ahead. The order is the priority, and the walls
 // hold a task back until the wall is taken.
 //
-// A task whose wall is not taken yet waits where the priority put it —
-// it is not pushed to the end, because the person of the machine decides
-// what matters, and a task that is pushed to the end is a task that is
-// forgotten. The plan shows the wall, and the person of the machine
-// decides whether to lower the priority of the wall.
+// Ready tasks come first. A missing dependency is a registry error.
+// Keep its dependent blocked until the reference is repaired.
 func Build(tasks []types.Task, history []types.HistoryEntry) Plan {
 	forecast := History(history)
 
 	open := make([]types.Task, 0, len(tasks))
-	settled := map[string]bool{}
+	states := make(map[string]string, len(tasks))
 	for _, task := range tasks {
-		switch task.Status {
-		case "done", "cancelled":
-			settled[task.ID] = true
-		default:
+		states[task.ID] = task.Status
+		if task.Status != "done" && task.Status != "cancelled" {
 			open = append(open, task)
 		}
 	}
@@ -85,30 +81,18 @@ func Build(tasks []types.Task, history []types.HistoryEntry) Plan {
 	})
 
 	plan := Plan{Complete: true}
-	placed := map[string]bool{}
-	for key := range settled {
-		placed[key] = true
-	}
-
-	// A wall is a task that is not done yet.
-	//
-	// The task is in the plan and the wall is not: the wall is placed
-	// in the plan, but it is not taken. The plan says where the task
-	// waits and what it waits for — and the person of the machine
-	// decides whether that is right.
-	var waiting []types.Task
+	var waiting []Position
 	for _, task := range open {
-		var walls []string
-		for _, wall := range task.DependsOn {
-			if !settled[wall] {
-				walls = append(walls, wall)
+		position := Position{Task: task}
+		for _, dep := range task.DependsOn {
+			state, found := states[dep]
+			if !found {
+				position.InvalidDependencies = append(position.InvalidDependencies, dep)
+			} else if state != "done" {
+				position.WaitingFor = append(position.WaitingFor, dep)
 			}
 		}
-		if len(walls) > 0 {
-			waiting = append(waiting, task)
-			continue
-		}
-		position := Position{Task: task}
+		position.Blocked = len(position.InvalidDependencies) > 0 || len(position.WaitingFor) > 0
 		position.Forecast, position.Known = forecast.Of(task)
 		position.ForecastLow, position.ForecastHigh, _ = forecast.Range(task)
 		if position.Known {
@@ -116,22 +100,13 @@ func Build(tasks []types.Task, history []types.HistoryEntry) Plan {
 		} else {
 			plan.Complete = false
 		}
-		plan.Positions = append(plan.Positions, position)
-		placed[task.ID] = true
-	}
-
-	for _, task := range waiting {
-		var walls []string
-		for _, wall := range task.DependsOn {
-			if !settled[wall] {
-				walls = append(walls, wall)
-			}
+		if position.Blocked {
+			waiting = append(waiting, position)
+		} else {
+			plan.Positions = append(plan.Positions, position)
 		}
-		position := Position{Task: task, WaitingFor: walls, Blocked: true}
-		position.Forecast, position.Known = forecast.Of(task)
-		plan.Positions = append(plan.Positions, position)
 	}
-
+	plan.Positions = append(plan.Positions, waiting...)
 	plan.Cycles = findCycles(open)
 	return plan
 }
@@ -236,17 +211,18 @@ func (f ForecastByLabel) Range(task types.Task) (int, int, bool) {
 	return 0, 0, false
 }
 
-// labelKeys returns the keys of the forecast that speak about a task,
-// from the most specific to the least: the labels of the task, then the
-// labels without the last word, and finally the tasks of every kind.
+// A matching label set or the same task ID provides comparable history.
+// Unrelated tasks cannot supply a default duration.
 func labelKeys(task types.Task) []string {
-	labels := append([]string{}, task.Labels...)
-	sort.Strings(labels)
-	keys := []string{}
-	for i := len(labels); i > 0; i-- {
-		keys = append(keys, strings.Join(labels[:i], ","))
+	var keys []string
+	if len(task.Labels) > 0 {
+		labels := append([]string{}, task.Labels...)
+		sort.Strings(labels)
+		keys = append(keys, "labels:"+strings.Join(labels, "\x00"))
 	}
-	keys = append(keys, "*")
+	if task.ID != "" {
+		keys = append(keys, "task:"+task.ID)
+	}
 	return keys
 }
 
@@ -257,13 +233,9 @@ func History(entries []types.HistoryEntry) ForecastByLabel {
 		if entry.Seconds <= 0 {
 			continue
 		}
-		labels := append([]string{}, entry.Labels...)
-		sort.Strings(labels)
-		for i := len(labels); i > 0; i-- {
-			key := strings.Join(labels[:i], ",")
+		for _, key := range labelKeys(types.Task{ID: entry.TaskRef, Labels: entry.Labels}) {
 			out[key] = append(out[key], entry.Seconds)
 		}
-		out["*"] = append(out["*"], entry.Seconds)
 	}
 	return out
 }

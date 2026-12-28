@@ -107,7 +107,7 @@ func taskOf(t *testing.T, root string) types.Task {
 		Title:      "the task of the cycle",
 		Priority:   10,
 		Status:     "proposed",
-		Acceptance: []string{"the work is done"},
+		Acceptance: []string{"the check is green"},
 		Criteria: []types.AcceptanceCriterion{{
 			ID: "AC-001", Text: "the check is green", Required: true,
 			Check: "scripts/green.sh", Expected: "green",

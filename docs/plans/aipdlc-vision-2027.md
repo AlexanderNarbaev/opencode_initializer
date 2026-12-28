@@ -176,16 +176,16 @@ places.
 
 | # | Criterion | How it is checked | State |
 |---|---|---|---|
-| C1 | One core, one set of contracts, one registry | the parity test of both places; the gate of the registry | **holds** |
-| C2 | The order, the walls and the forecast are visible for every task | `aipdlc plan`, the card of the panel | **holds** |
-| C3 | A change of the priority re-plans at once | the test of the planner | **holds** |
-| C4 | An incident becomes a confirmed lesson, and the lesson becomes a check that runs | the test of the cycle of the lesson | **holds** |
-| C5 | A release names the artifact | digest, attestation and rollback tests | external rollout unverified |
-| C6 | An observation can open an incident | watch tests | continuous monitoring depends on integration |
-| C7 | The incident names the release | registry references | local checks |
-| C8 | The system develops itself | project tasks, verdicts and execution proof | local checks |
-| C9 | The parity job runs on pushes | required kind test in the test workflow | inspect the run for the target commit |
-| C10 | An alarm can create work | alarm rules and registry | coverage depends on integration |
+| C1 | One core, one set of contracts, one registry | the parity test of both places; the gate of the registry | `dev aipdlc readiness` |
+| C2 | The order, the walls and the forecast are visible for every task | `aipdlc plan`, the card of the panel | `dev aipdlc readiness` |
+| C3 | A change of the priority re-plans at once | the test of the planner | `dev aipdlc readiness` |
+| C4 | An incident becomes a confirmed lesson, and the lesson becomes a check that runs | the test of the cycle of the lesson | `dev aipdlc readiness` |
+| C5 | A release names the artifact | digest, attestation and rollback tests | `dev aipdlc readiness` |
+| C6 | An observation can open an incident | watch tests | `dev aipdlc readiness` |
+| C7 | The incident names the release | registry references | `dev aipdlc readiness` |
+| C8 | The system develops itself | project tasks, verdicts and execution proof | `dev aipdlc readiness` |
+| C9 | The parity job runs on pushes | required kind test in the test workflow | `dev aipdlc readiness` |
+| C10 | An alarm can create work | alarm rules and registry | `dev aipdlc readiness` |
 
 The [requirements](../requirements/aipdlc-requirements.md) give the full
 criterion list. The registry records human decisions separately from test results.
@@ -513,6 +513,10 @@ is not done.
 The plan lives in the registry: `knowledge/tasks.jsonl` holds the tasks of
 the waves, and `aipdlc plan` prints them in the order they are taken.
 
+### W8 — Evidence of readiness (C1, C2, C3, C4, C5, C6, C7, C8, C9, C10, C11, C12, C13, C14, C15, C16, C17, C18, C19, C20, C21, C22, C23, C24)
+
+Use the [W8 acceptance specification](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-w8.en.md). Read the current state with `dev aipdlc readiness`. The project registry keeps local checks, historical CI jobs and external observations separate.
+
 ## Executable wave registry
 
 The CLI reads priorities and decisions from `knowledge/tasks.jsonl`. The execution specification describes the [acceptance checks](https://github.com/AlexanderNarbaev/opencode_initializer/blob/main/docs/requirements/aipdlc-execution.en.md).
@@ -527,3 +531,4 @@ The CLI reads priorities and decisions from `knowledge/tasks.jsonl`. The executi
 | W5 | T-W5-001, T-W5-002, T-W5-003 |
 | W6 | T-W6-001, T-W6-002, T-W6-003, T-W6-004 |
 | W7 | T-W7-001, T-W7-002, T-W7-003 |
+| W8 | T-W8-001, T-W8-002, T-W8-003, T-W8-004 |

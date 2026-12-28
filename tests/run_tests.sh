@@ -31,6 +31,7 @@ RUN_CONTAINER="${RUN_CONTAINER:-0}"
 RUN_PRIVILEGED="${RUN_PRIVILEGED:-0}"
 TEST_TIMEOUT="${TEST_TIMEOUT:-300}"
 ONLY_SECTION=""
+REQUIRE_ALL=0
 
 usage() {
   cat <<'USAGE'
@@ -45,6 +46,7 @@ Options:
                       WARNING: tests may install packages and change the host
   --timeout N         per-test timeout in seconds (default: 300)
   --section NAME      run only one section: syntax|unit|integration|e2e|container
+  --require-all       fail on skipped cases, missing required files or an empty run
   -h, --help          show this help
 
 Environment: RUN_E2E, RUN_CONTAINER, RUN_PRIVILEGED, TEST_TIMEOUT are honoured as defaults.
@@ -58,6 +60,7 @@ while [ $# -gt 0 ]; do
     --e2e)          RUN_E2E=1 ;;
     --container)    RUN_CONTAINER=1 ;;
     --privileged)   RUN_PRIVILEGED=1 ;;
+    --require-all)  REQUIRE_ALL=1 ;;
     --timeout)      shift; TEST_TIMEOUT="${1:?--timeout needs a value}" ;;
     --timeout=*)    TEST_TIMEOUT="${1#*=}" ;;
     --section)      shift; ONLY_SECTION="${1:?--section needs a value}" ;;
@@ -67,6 +70,11 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+case "$ONLY_SECTION" in
+  ''|syntax|unit|integration|e2e|container) ;;
+  *) echo "Unknown section: $ONLY_SECTION" >&2; exit 2 ;;
+esac
 
 export RUN_E2E RUN_PRIVILEGED TEST_TIMEOUT
 
@@ -86,6 +94,9 @@ if [ "$RUN_PRIVILEGED" != 1 ]; then
   test_home="$(mktemp -d "${TMPDIR:-/tmp}/oc-tests-home.XXXXXXXX")"
   trap 'sandbox_cleanup; rm -rf "$test_home"' EXIT
   export HOME="$test_home"
+  # npm 9 may default to project-level writes even with a temporary HOME.
+  unset npm_config_location npm_config_userconfig NPM_CONFIG_USERCONFIG
+  export NPM_CONFIG_LOCATION=user
   unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME
   unset SECRETS_FILE SETUP_CONF AIPDLC_ROOT AIPDLC_HARNESS AIPDLC_EXECUTION_POLICY
 fi
@@ -164,6 +175,34 @@ _test_file_timeout() {
   fi
 }
 
+check_case_report() {
+  local name="$1" report="$2" marker scope="local/corporate/cloud"
+  local markers=()
+  case "$name" in
+    test_aipdlc_parity.sh)
+      if [ "${AIPDLC_PARITY_LOCAL_ONLY:-0}" != 1 ]; then scope="$scope/kind"; fi
+      markers=("$scope pass awaiting_approval$" "$scope fail failed$")
+      ;;
+    test_clean_install.sh)
+      markers=('health ' '--ci ' 'preview ' '--fix-config ')
+      ;;
+    test_containers.sh)
+      markers=('PostgreSQL ' 'Redis ' 'Qdrant ' 'Compose ')
+      ;;
+    test_infra_services.sh)
+      markers=('postgres port ' 'redis port ' 'qdrant port ' 'prometheus port ' 'grafana port '
+        'service configuration persisted POSTGRES_PORT=' 'service configuration persisted REDIS_PORT=')
+      ;;
+    *) return 0 ;;
+  esac
+  for marker in "${markers[@]}"; do
+    if ! grep -Eq "^PASS: $marker" <<< "$report"; then
+      echo "Missing required case: $marker" >&2
+      return 1
+    fi
+  done
+}
+
 run_test_file() {
   local name="$1" file="$2"
   TOTAL=$((TOTAL + 1))
@@ -172,6 +211,27 @@ run_test_file() {
   file_timeout="$(_test_file_timeout "$file")"
   before="$(sandbox_log_lines)"
   output=$(run_with_timeout "$file_timeout" bash "$file" 2>&1) && rc=0 || rc=$?
+  # Some scripts used to return zero even when an entire group was skipped.
+  if [ "$REQUIRE_ALL" = 1 ] && [ "$rc" -eq 0 ]; then
+    if [ -z "$output" ]; then
+      echo "FAIL (empty report)"
+      FAIL=$((FAIL + 1))
+      return
+    fi
+    if grep -Eq -e '^[[:space:]]*\(?SKIP:|(^|[^0-9])[1-9][0-9]* skipped|\(skipped\)| skipped \(' \
+        -e 'skipping (container tests|checks)|(^|[^0-9])0 passed, 0 failed' <<< "$output"; then
+      echo "FAIL (skipped cases)"
+      FAIL=$((FAIL + 1))
+      grep -Ei 'skip|0 passed' <<< "$output" | tail -10 | sed 's/^/    /' >&2
+      return
+    fi
+    check_case_report "$name" "$output" || rc=1
+    case "$file" in
+      */integration/*|*/container/*|*/e2e/*)
+        grep -Eiq 'passed|[1-9][0-9]* pass,|^PASS:' <<< "$output" || rc=1
+        ;;
+    esac
+  fi
   if [ "$rc" -eq 77 ] && [[ "${output##*$'\n'}" == 'SKIP: '* ]]; then
     # A test may explicitly report an unavailable optional environment.
     echo "SKIP"
@@ -179,6 +239,13 @@ run_test_file() {
     printf '    %s\n' "${output##*$'\n'}"
   elif [ "$rc" -eq 0 ]; then
     echo "PASS"
+    if [ "$REQUIRE_ALL" = 1 ]; then
+      case "$file" in
+        */integration/*|*/container/*|*/e2e/*)
+          grep -Ei '^(PASS:|RESULTS:)|[0-9] passed, [0-9] failed' <<< "$output" | sed 's/^/    /' || true
+          ;;
+      esac
+    fi
     PASS=$((PASS + 1))
   elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
     echo "TIMEOUT (${TEST_TIMEOUT}s)"
@@ -195,6 +262,19 @@ run_test_file() {
 want_section() {
   [ -z "$ONLY_SECTION" ] && return 0
   [ "$ONLY_SECTION" = "$1" ]
+}
+
+# Discovery alone cannot detect deletion of a required scenario.
+require_files() {
+  [ "$REQUIRE_ALL" = 1 ] || return 0
+  local directory=$1 name
+  shift
+  for name in "$@"; do
+    if [ ! -s "$SCRIPT_DIR/$directory/test_$name.sh" ]; then
+      echo "Missing required test: $directory/test_$name.sh" >&2
+      exit 1
+    fi
+  done
 }
 
 echo "============================================================"
@@ -249,6 +329,9 @@ fi
 if want_section unit; then
 echo
 echo "=== Unit Tests ==="
+require_files unit aipdlc aipdlc_cycle ci_coverage context_selector corporate_proxy daytona helpers logging mirrors \
+  model_limits opencode_json_diff parallel_engine pre_session_check property provider_discovery routing \
+  security_workflow state_detection
 
 for f in "$SCRIPT_DIR/unit/"*.sh; do
   [ -f "$f" ] || continue
@@ -269,6 +352,8 @@ fi
 if want_section integration; then
 echo
 echo "=== Integration Tests ==="
+require_files integration agentic_mode aipdlc_parity aipdlc_standalone aipdlc_writers airgap_bundle args \
+  containers dry_run help infra_services modes modules opencode_json_gen
 
 for f in "$SCRIPT_DIR/integration/"*.sh; do
   [ -f "$f" ] || continue
@@ -281,6 +366,7 @@ if want_section e2e; then
 echo
 if [ "$RUN_E2E" = "1" ]; then
   echo "=== End-to-End Tests (RUN_E2E=1) ==="
+  require_files e2e aipdlc critical_path deployment_profiles dev_cli finalize full_install smoke_ci
   for f in "$SCRIPT_DIR/e2e/"*.sh; do
     [ -f "$f" ] || continue
     run_test_file "$(basename "$f")" "$f"
@@ -303,6 +389,7 @@ if want_section container; then
 echo
 if [ "$RUN_CONTAINER" = "1" ]; then
   echo "=== Container Tests (RUN_CONTAINER=1) ==="
+  require_files container clean_install
   for f in "$SCRIPT_DIR/container/"*.sh; do
     [ -f "$f" ] || continue
     run_test_file "$(basename "$f")" "$f"
@@ -328,3 +415,7 @@ if [ "$TEST_SANDBOX_ACTIVE" = "1" ] && [ -s "$TEST_SANDBOX_LOG" ]; then
 fi
 
 [ "$FAIL" -eq 0 ] || exit 1
+if [ "$REQUIRE_ALL" = 1 ] && { [ "$SKIP" -ne 0 ] || [ "$PASS" -eq 0 ]; }; then
+  echo "Required checks were skipped or no tests passed" >&2
+  exit 1
+fi

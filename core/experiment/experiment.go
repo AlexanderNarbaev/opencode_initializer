@@ -208,6 +208,11 @@ func Compare(experiment Experiment) Result {
 		return result
 	}
 
+	if len(experiment.Variants) > 1 && !matched(experiment) {
+		result.Reason = "insufficient evidence: compare the same reviewed cases with equal replication"
+		return result
+	}
+
 	// The ways are told apart.
 	//
 	// The best is the one that was accepted most often; the ways that
@@ -226,7 +231,6 @@ func Compare(experiment Experiment) Result {
 	})
 
 	best := sorted[0]
-	result.Winner = best.ID
 
 	if len(sorted) == 1 {
 		result.Reason = "there is only one way — nothing was compared"
@@ -253,7 +257,42 @@ func Compare(experiment Experiment) Result {
 			best.Accepted, best.Total, second.Accepted, second.Total)
 		result.Decisive = false
 	}
+	if result.Decisive {
+		result.Winner = best.ID
+	}
 	return result
+}
+
+// Every declared case must be represented equally in every arm.
+func matched(e Experiment) bool {
+	counts := map[string]map[string]int{}
+	for _, v := range e.Variants {
+		if v.ID == "" || counts[v.ID] != nil {
+			return false
+		}
+		counts[v.ID] = map[string]int{}
+		for _, c := range e.Cases {
+			if _, ok := counts[v.ID][c.ID]; ok || c.ID == "" {
+				return false
+			}
+			counts[v.ID][c.ID] = 0
+		}
+	}
+	for _, r := range e.Runs {
+		if _, ok := counts[r.VariantRef][r.CaseRef]; !ok || r.Outcome.Status == "unverified" {
+			return false
+		}
+		counts[r.VariantRef][r.CaseRef]++
+	}
+	for _, c := range e.Cases {
+		n := counts[e.Variants[0].ID][c.ID]
+		for _, m := range counts {
+			if n == 0 || m[c.ID] != n {
+				return false
+			}
+		}
+	}
+	return len(e.Cases) > 0
 }
 
 // Say writes the result in words.
@@ -279,7 +318,7 @@ func Say(result Result) string {
 	if result.Reason != "" {
 		b.WriteString("  " + result.Reason + "\n")
 	}
-	if !result.Decisive && result.Winner != "" {
+	if !result.Decisive && len(result.Variants) > 1 && !strings.HasPrefix(result.Reason, "insufficient evidence") {
 		b.WriteString("  the difference is inside the noise — it is not a difference.\n")
 	}
 	return b.String()

@@ -173,11 +173,29 @@ func recordRun(root, variantID, caseRef, taskRef string, accepted bool, asJSON b
 		fmt.Fprintln(os.Stderr, "aipdlc: provide --variant and --case")
 		return 2
 	}
-	outcome := outcomeOf(root, taskRef, accepted)
+	outcome := measure.Outcome{Status: "unverified", TaskRef: taskRef}
+	if accepted || taskRef != "" {
+		var err error
+		outcome, err = reviewedOutcome(root, taskRef, variantID)
+		if err != nil {
+			return failCycle(err)
+		}
+		if accepted && !outcome.Accepted {
+			return failCycle(fmt.Errorf("--accepted requires an approved attempt"))
+		}
+	}
 	err := updateExperiment(root, func(latest []experiment.Experiment) (experiment.Experiment, error) {
 		for _, e := range latest {
 			if e.Name == pairedName || !holdsVariant(e, variantID) {
 				continue
+			}
+			for _, prior := range e.Runs {
+				if prior.Outcome.Business != "" && prior.Outcome.Business == outcome.Business {
+					return e, fmt.Errorf("duplicate attempt")
+				}
+				if prior.CaseRef == caseRef && prior.Outcome.TaskRef != taskRef {
+					return e, fmt.Errorf("case has a different task")
+				}
 			}
 			found := false
 			for _, c := range e.Cases {
@@ -211,34 +229,49 @@ func holdsVariant(value experiment.Experiment, variantID string) bool {
 	return false
 }
 
-// outcomeOf reads the outcome of the task out of the machine.
-//
-// The outcome of the task is the outcome of the work: the duration of
-// the work, the volume it took and what it cost.
-func outcomeOf(root, taskRef string, accepted bool) measure.Outcome {
-	outcome := measure.Outcome{TaskRef: taskRef, Accepted: accepted}
-
+// Only a reviewed, proof-bound attempt can supply a manual comparison.
+func reviewedOutcome(root, taskID, way string) (measure.Outcome, error) {
+	var empty measure.Outcome
+	s, err := openStoreAt(root)
+	if err != nil {
+		return empty, err
+	}
+	reviews, err := s.Approvals()
+	if err != nil {
+		return empty, err
+	}
 	rows, err := types.LoadJSONL(types.KnowledgePath(root, "runs.jsonl"))
 	if err != nil {
-		return outcome
+		return empty, err
 	}
-	for _, row := range rows {
-		run, err := types.FromMap[types.Run](row)
+	for i := len(rows) - 1; i >= 0; i-- {
+		r, err := types.FromMap[types.Run](rows[i])
 		if err != nil {
+			return empty, err
+		}
+		if taskID == "" || r.TaskRef != taskID || r.Way != way {
 			continue
 		}
-		if run.TaskRef != taskRef {
-			continue
+		proof, err := historicalProof(s, r)
+		if err != nil {
+			return empty, err
 		}
-		outcome.CycleSeconds = secondsBetween(run.StartedAt, run.FinishedAt)
-		outcome.Cost.TokensIn += run.TokensIn
-		outcome.Cost.TokensOut += run.TokensOut
-		if run.CostPer1k > 0 {
-			outcome.Cost.Money += float64(run.TokensIn+run.TokensOut) / 1000.0 * run.CostPer1k
-			outcome.Cost.Currency = run.Currency
+		for j := len(reviews) - 1; j >= 0; j-- {
+			a := reviews[j]
+			if a.By == "" || a.SubjectKind != "task" || a.SubjectRef != taskID || a.RunRef != r.ID || a.VerdictRef != r.VerdictRef {
+				continue
+			}
+			accepted := a.Decision == "approved" && r.Status == "succeeded" && proof.verdict.Status == "pass"
+			if !accepted && a.Decision != "rejected" {
+				break
+			}
+			return measure.Outcome{TaskRef: taskID, Accepted: accepted, Status: "reviewed", Business: r.ID,
+				CycleSeconds: secondsBetween(r.StartedAt, r.FinishedAt), Model: r.Model,
+				Cost: measure.AttemptCost(r)}, nil
 		}
+		break
 	}
-	return outcome
+	return empty, fmt.Errorf("no reviewed attempt for this task and variant")
 }
 
 // showExperiment says what the comparison came to.

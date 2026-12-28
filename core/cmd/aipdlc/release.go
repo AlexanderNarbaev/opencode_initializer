@@ -6,24 +6,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"opencode-initializer/core/release"
 	"opencode-initializer/core/types"
 )
 
-// runRelease makes the work go out.
-//
-// A release is a task: the same work of the machine as everything else.
-// What is different is that the release carries what goes out into the
-// world, and that what goes out can be taken back.
-//
-// Nothing goes out without a person. The release waits, and the person
-// approves it — and the machine says before the release goes out that
-// the way back is not written down.
+// runRelease records release decisions. It does not deploy or inspect a target.
 func runRelease(args []string) int {
 	flags := flag.NewFlagSet("release", flag.ExitOnError)
-	action := flags.String("action", "show", "what to do: prepare, show, verify, approve, rollback")
+	action := flags.String("action", "show", "registry actions: prepare, list, show, verify, approve, rollback")
 	title := flags.String("title", "", "what goes out, in one line")
 	version := flags.String("version", "", "the version of the thing that goes out")
 	artifacts := flags.String("artifacts", "", "the things that go out, separated by commas")
@@ -42,10 +35,7 @@ func runRelease(args []string) int {
 	words, flagsOf := splitWordsAndFlags(args)
 	flags.Parse(flagsOf)
 	if len(words) > 0 {
-		switch words[0] {
-		case "prepare", "show", "verify", "approve", "rollback":
-			*action = words[0]
-		}
+		*action = words[0]
 	}
 
 	s := openStore()
@@ -57,6 +47,8 @@ func runRelease(args []string) int {
 			*requirementRef, *rollbackMethod, *rollbackRef, *rollbackCommand, *asJSON)
 	case "show":
 		return showRelease(root, *releaseID, *asJSON)
+	case "list":
+		return listReleases(root, *asJSON)
 	case "verify":
 		return verifyRelease(root, *releaseID, *asJSON)
 	case "approve":
@@ -64,7 +56,7 @@ func runRelease(args []string) int {
 	case "rollback":
 		return rollbackRelease(root, *releaseID, *by, *reason, *asJSON)
 	default:
-		fmt.Fprintln(os.Stderr, "aipdlc: what to do with the release? prepare, show, verify, approve or rollback")
+		fmt.Fprintln(os.Stderr, "aipdlc: what to do with the release? prepare, list, show, verify, approve or rollback")
 		return 2
 	}
 }
@@ -74,21 +66,48 @@ func releasesPath(root string) string {
 	return filepath.Join(root, "knowledge", "releases.jsonl")
 }
 
-// readReleases reads the releases of the machine.
+// readReleases keeps the latest revision per ID in registry order. The last
+// entry is still the default for operations without an explicit ID.
 func readReleases(root string) ([]types.Release, error) {
 	rows, err := types.LoadJSONL(releasesPath(root))
 	if err != nil {
 		return nil, err
 	}
 	out := make([]types.Release, 0, len(rows))
-	for _, row := range rows {
-		value, err := types.FromMap[types.Release](row)
+	seen := make(map[string]bool)
+	for i := len(rows) - 1; i >= 0; i-- {
+		value, err := types.FromMap[types.Release](rows[i])
 		if err != nil {
+			return nil, fmt.Errorf("release revision %d: %w", i+1, err)
+		}
+		if seen[value.ID] {
 			continue
 		}
+		seen[value.ID] = true
 		out = append(out, value)
 	}
+	slices.Reverse(out)
 	return out, nil
+}
+
+func listReleases(root string, asJSON bool) int {
+	releases, err := readReleases(root)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "aipdlc: cannot read releases: %v\n", err)
+		return 1
+	}
+	if asJSON {
+		if err := json.NewEncoder(os.Stdout).Encode(releases); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	}
+	fmt.Println("Release registry (deployment state is not verified):")
+	for _, r := range releases {
+		fmt.Printf("%s  %s  %s  %s  tasks: %s\n", r.ID, r.Version, r.Status, r.Title, strings.Join(r.TaskRefs, ", "))
+	}
+	return 0
 }
 
 // writeRelease writes the release into the registry.
@@ -262,6 +281,11 @@ func approveRelease(root, id, by, reason string, refuse, asJSON bool) int {
 		return 1
 	}
 
+	if value.Status != types.ReleasePreparing && value.Status != types.ReleaseAwaitingApprove {
+		fmt.Fprintf(os.Stderr, "aipdlc: release %s is already %s, prepare a new revision first\n", value.ID, value.Status)
+		return 1
+	}
+
 	// The release whose things changed is not approved.
 	//
 	// The check is made on the file, and not on the record: the file is
@@ -320,7 +344,7 @@ func approveRelease(root, id, by, reason string, refuse, asJSON bool) int {
 
 	fmt.Printf("%s: %s by %s\n", value.ID, decision, by)
 	if decision == "approved" {
-		fmt.Println("  the release went out")
+		fmt.Println("  The registry records that the release went out. Deployment was not run or verified.")
 	}
 	return 0
 }
@@ -363,7 +387,7 @@ func rollbackRelease(root, id, by, reason string, asJSON bool) int {
 		return 0
 	}
 
-	fmt.Printf("%s: taken back by %s\n", value.ID, by)
+	fmt.Printf("%s: recorded as taken back by %s. No rollback command was executed.\n", value.ID, by)
 	fmt.Printf("  the way back: %s %s\n", value.Rollback.Method, value.Rollback.Ref)
 	if value.Rollback.Command != "" {
 		fmt.Printf("  the command: %s\n", value.Rollback.Command)

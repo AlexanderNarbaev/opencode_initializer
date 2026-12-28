@@ -612,7 +612,8 @@ unset _sysdir
 
 export PATH="$CORE_PATH:$PATH"
 export N_PREFIX="$N_PREFIX"
-npm config set prefix "$NPM_GLOBAL" 2>/dev/null || true
+# Loading a module must never persist a test HOME or alter a project .npmrc.
+export NPM_CONFIG_PREFIX="${NPM_CONFIG_PREFIX:-$NPM_GLOBAL}"
 
 # npm is given a bound for the network.
 #
@@ -623,9 +624,9 @@ npm config set prefix "$NPM_GLOBAL" 2>/dev/null || true
 #
 # The bound is the answer of the machine: a machine with a slow
 # answer can say so.
-npm config set fetch-timeout "${NPM_FETCH_TIMEOUT:-30000}" 2>/dev/null || true
-npm config set fetch-retries "${NPM_FETCH_RETRIES:-1}" 2>/dev/null || true
-npm config set fetch-retry-maxtimeout "${NPM_FETCH_RETRY_MAXTIMEOUT:-10000}" 2>/dev/null || true
+export NPM_CONFIG_FETCH_TIMEOUT="${NPM_CONFIG_FETCH_TIMEOUT:-${NPM_FETCH_TIMEOUT:-30000}}"
+export NPM_CONFIG_FETCH_RETRIES="${NPM_CONFIG_FETCH_RETRIES:-${NPM_FETCH_RETRIES:-1}}"
+export NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT="${NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT:-${NPM_FETCH_RETRY_MAXTIMEOUT:-10000}}"
 # ── Version pinning (R13: Reproducibility) ──────────────────────────────────
 # All tool versions are pinned here for reproducible installs.
 # Override via env vars or setup.conf if needed.

@@ -45,10 +45,13 @@ class ParityTest(unittest.TestCase):
     def test_artifact_name_and_passing_verdict_are_insufficient(self):
         sha = parity.digest(b"42\n")
         checks = [{"name": parity.CHECK, "status": "pass", "detail": "wrong content"},
-                  {"name": "acceptance", "status": "pass"}]
+                  {"name": "acceptance", "status": "pass"},
+                  {"name": "AC-PARITY", "status": "pass", "detail": sha}]
         with self.assertRaisesRegex(AssertionError, "digest read"):
             parity.observation("awaiting_approval", "pass", checks, ["answer.txt"], sha, 41)
         checks[0]["detail"] = sha
+        with self.assertRaisesRegex(AssertionError, "executed checks"):
+            parity.observation("awaiting_approval", "pass", checks[:-1], ["answer.txt"], sha, 41)
         with self.assertRaisesRegex(AssertionError, "task phase"):
             parity.observation("done", "pass", checks, ["answer.txt"], sha, 41)
 

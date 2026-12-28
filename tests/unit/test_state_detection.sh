@@ -5,6 +5,7 @@
 #   _state_check_file, _state_check_service
 # Run: bash tests/unit/test_state_detection.sh
 set -euo pipefail
+export NPM_CONFIG_LOCATION=user
 export SKIP_MIRROR_RESOLVE=true
 
 PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -63,7 +64,7 @@ echo
 echo "=== Test 5: runtime behavior of _port_listening_owner ==="
 # Use a temp HOME so the test is hermetic
 TMPDIR_TEST="$(mktemp -d /tmp/opencode-state-test.XXXXXX)"
-HOME_BACKUP="$HOME"
+
 export HOME="$TMPDIR_TEST"
 mkdir -p "$HOME/.cache/opencode-setup" "$HOME/.config/opencode-setup"
 
@@ -71,27 +72,38 @@ mkdir -p "$HOME/.cache/opencode-setup" "$HOME/.config/opencode-setup"
 source "$PROJECT_DIR/src/lib/helpers.sh" >/dev/null
 # shellcheck disable=SC1091
 source "$CORE" >/dev/null
+trap 'rm -rf "$TMPDIR_TEST"' EXIT
 set +e  # state checks return non-zero intentionally
 
-# Free port → empty
-out=$(_port_listening_owner 9999)
-[ -z "$out" ] && pass "free port 9999 returns empty string" || fail "free port 9999 returned '$out'"
+# Let the OS choose an unused loopback port and hold it through the bound check.
+export -f _port_is_free _port_listening_owner
+if python3 - "$TMPDIR_TEST" <<'PYPORT'
+import socket, subprocess, sys
+from pathlib import Path
 
-# Bound port (we hope at least one canonical port is bound on the test host;
-# if none is, fall back to bound-on-factory-test check below)
-if ! _port_is_free 5432 2>/dev/null; then
-  out=$(_port_listening_owner 5432)
-  [ -n "$out" ] && pass "bound port 5432 returns non-empty: $out" || fail "bound port 5432 returned empty"
+with socket.socket() as listener:
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    port = listener.getsockname()[1]
+    Path(sys.argv[1], "port").write_text(str(port))
+    subprocess.run(["bash", "-c", '_port_is_free "$1" && exit 1; test -n "$(_port_listening_owner "$1")"',
+                    "port-test", str(port)], check=True)
+PYPORT
+then
+  pass "a bound loopback port has an owner"
 else
-  echo "  SKIP: no bound port detected on test host (5432 free); skipping bound-port assertion"
+  fail "the bound-port probe failed"
 fi
+port="$(cat "$TMPDIR_TEST/port")"
+out=$(_port_listening_owner "$port")
+[ -n "$port" ] && [ -z "$out" ] && pass "released port is free" || fail "port still bound"
 
 # Helper must not crash on bad input
 out=$(_port_listening_owner 99999)
 [ -z "$out" ] && pass "high free port 99999 returns empty" || fail "high free port 99999 returned '$out'"
 
 set -e
-export HOME="$HOME_BACKUP"
+
 
 echo
 echo "=== Test 6: dev state runs end-to-end ==="
@@ -130,8 +142,8 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     fail "dev state output missing docker status"
   fi
 else
-  pass "port-binding section skipped (docker not installed)"
-  pass "docker-status section skipped (docker not installed)"
+  echo "SKIP: Docker is unavailable for service state checks"
+  if [ "${CI:-false}" = true ]; then fail "CI requires Docker"; fi
 fi
 
 # Unadorned dev state should always exit 0 (informational)

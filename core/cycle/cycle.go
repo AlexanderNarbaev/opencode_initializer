@@ -30,6 +30,8 @@ import (
 // Request is what the cycle is asked to do.
 type Request struct {
 	Context context.Context
+	// Only the verifier running in an isolated verification pod supplies this.
+	PodCheck func(context.Context, string, string) ([]byte, error)
 	// Task is the task the cycle is for.
 	Task types.Task
 
@@ -248,6 +250,19 @@ func Criteria(request Request) []types.AcceptanceCriterion {
 			out = append(out, c)
 		}
 	}
+	// Legacy text is an obligation too. Never let an unrelated green script satisfy it.
+	for i, text := range request.Task.Acceptance {
+		bound := false
+		for _, c := range out {
+			if c.Required && c.Text == text {
+				bound = true
+				break
+			}
+		}
+		if !bound {
+			out = append(out, types.AcceptanceCriterion{ID: fmt.Sprintf("unbound-%d", i+1), Text: text, Required: true})
+		}
+	}
 	return out
 }
 
@@ -296,7 +311,7 @@ func checkCriteria(request Request, criteria []types.AcceptanceCriterion, place 
 // is not a proof of absence.
 func runCriterionCheck(request Request, criterion types.AcceptanceCriterion, place string) (string, string) {
 	path := filepath.Join(place, criterion.Check)
-	if _, err := os.Stat(path); err != nil {
+	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
 		return "the check of the criterion is not in this tree: " + criterion.Check, "unverified"
 	}
 
@@ -526,9 +541,9 @@ func riskFloorOf(request Request) int {
 	for _, label := range request.Task.Labels {
 		switch label {
 		case "production", "security", "secrets":
-			floor = 70
+			floor = max(floor, 70)
 		case "infra":
-			floor = 50
+			floor = max(floor, 50)
 		}
 	}
 	return floor
@@ -589,7 +604,12 @@ func runScript(request Request, path string, place string) (string, int, error) 
 	if err != nil {
 		return "", -1, err
 	}
-	output, err := executor.RunCheck(ctx, place, rel)
+	var output []byte
+	if request.PodCheck != nil {
+		output, err = request.PodCheck(ctx, place, rel)
+	} else {
+		output, err = executor.RunCheck(ctx, place, rel)
+	}
 	if err == nil {
 		return string(output), 0, nil
 	}

@@ -718,6 +718,7 @@ func taskManifest(task types.Task, namespace string) map[string]any {
 		"description": task.Description,
 		"priority":    task.Priority,
 		"acceptance":  task.Acceptance,
+		"criteria":    task.Criteria,
 		"labels":      task.Labels,
 		"artifacts":   task.Artifacts,
 		"executor":    "k8s",

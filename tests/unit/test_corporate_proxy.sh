@@ -44,13 +44,16 @@ SANDBOX="$(mktemp -d)"
 cleanup() { rm -rf "$SANDBOX"; }
 trap cleanup EXIT
 
-export HOME="$SANDBOX/home"
+export HOME="$SANDBOX/home" NPM_CONFIG_LOCATION=user
+unset npm_config_location npm_config_userconfig NPM_CONFIG_USERCONFIG
 mkdir -p "$HOME"
+cd "$HOME"
 
 # shellcheck source=/dev/null
 source "$PROJECT_DIR/src/lib/helpers.sh" 2>/dev/null || true
 # shellcheck source=/dev/null
 source "$MODULE"
+trap 'rm -rf "$SANDBOX"' EXIT
 set +e
 
 # ── T1: the module exists and parses ──────────────────────────────────────
@@ -139,13 +142,15 @@ fi
 if command -v npm >/dev/null 2>&1; then
   export HTTPS_PROXY="http://proxy.corp.example:3128"
   _corporate_proxy_setup >/dev/null 2>&1
-  if [ "$(npm config get proxy 2>/dev/null)" = "http://proxy.corp.example:3128" ]; then
+  # npm versions differ in how they render the root path of a URL.
+  actual_proxy="$(npm config get proxy 2>/dev/null)"
+  if [ "${actual_proxy%/}" = "http://proxy.corp.example:3128" ]; then
     pass "npm is told about the proxy"
   else
     fail "npm was not told about the proxy"
   fi
 else
-  pass "npm is not installed here, so it cannot be checked"
+  fail "npm is required to verify proxy configuration"
 fi
 
 # ── T8: the module is reachable from an entrypoint ───────────────────────

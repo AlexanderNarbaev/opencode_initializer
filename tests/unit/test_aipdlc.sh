@@ -48,6 +48,8 @@ cat > "$WORK/tree/knowledge/rules/default.checklist.json" <<'CLEARCHECK'
 CLEARCHECK
 
 cd "$WORK/tree" || exit 1
+export AIPDLC_ROOT="$WORK/tree" AIPDLC_KUBECTL=/bin/false
+unset AIPDLC_RULES AIPDLC_TASK_ID AIPDLC_TASK_TITLE
 
 aipdlc() { python3 scripts/aipdlc.py "$@"; }
 
@@ -137,6 +139,11 @@ else
 fi
 
 after="$(python3 -c "import json;print(json.load(open('knowledge/rules/default.checklist.json'))['version'])")"
+if [[ "$out" == *"no automated check"* ]] && aipdlc lesson list | grep -q 'L-001.*no automated check'; then
+  pass "approval of a text-only lesson reports the missing automated check"
+else
+  fail "a text-only lesson needs an automation warning: $out"
+fi
 if [ "$after" -gt "$before" ]; then
   pass "the checklist of the machine grows by the lesson"
 else
@@ -173,6 +180,75 @@ if [[ "$out" == *already* ]]; then
   pass "a lesson is not confirmed twice"
 else
   fail "a lesson was confirmed twice: $out"
+fi
+
+# A script needs a rule. Neither approval nor listing executes the check.
+printf '#!/usr/bin/env bash\necho "lesson control fired"\nexit 1\n' > scripts/lesson-probe.sh
+chmod +x scripts/lesson-probe.sh
+aipdlc lesson propose --incident INC-001 --title 'Script only' --lesson 'Missing rule' \
+  --script scripts/lesson-probe.sh >/dev/null
+out="$(aipdlc lesson approve L-002 --by reviewer 2>&1)"
+if [[ "$out" == *"no automated check"* ]] && ! grep -q 'L-002' knowledge/rules.jsonl; then
+  pass "a script without a rule is not an automated lesson"
+else
+  fail "a script alone was presented as a check: $out"
+fi
+aipdlc lesson propose --incident INC-001 --title 'Script and rule' --lesson 'Use project check' \
+  --rules 'Check output' --script scripts/lesson-probe.sh >/dev/null
+if aipdlc lesson list | grep -q 'L-003.*check inactive' && ! grep -q 'L-003' knowledge/rules.jsonl; then
+  pass "a proposed rule remains inactive"
+else
+  fail "a proposed rule was treated as active"
+fi
+cp knowledge/rules.jsonl "$WORK/proposed.jsonl"
+out="$(aipdlc lesson approve L-003 --by reviewer 2>&1)"
+if [[ "$out" == *"check configured"* && "$out" != *"lesson control fired"* ]] && python3 - <<'PY'
+import json
+with open('knowledge/rules.jsonl') as stream:
+    rules = [row for row in map(json.loads, stream) if row['lesson_ref'] == 'L-003']
+assert len(rules) == 1 and rules[0]['script'] == 'scripts/lesson-probe.sh'
+PY
+then
+  pass "approval configures the check without claiming a verdict"
+else
+  fail "approval did not distinguish configuration from execution: $out"
+fi
+
+# Compare the actual verifier on the same task before and after confirmation.
+if command -v go >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1; then
+  probe="$WORK/probe"
+  mkdir -p "$probe"/{knowledge,scripts,contracts}
+  cp contracts/task.schema.json "$probe/contracts/"
+  cp scripts/lesson-probe.sh "$probe/scripts/"
+  printf '#!/usr/bin/env bash\necho green\n' > "$probe/scripts/green.sh"
+  printf '%s\n' '{"id":"T-check","title":"Verify","priority":10,"status":"proposed","checks":["scripts/green.sh"]}' \
+    > "$probe/knowledge/tasks.jsonl"
+  if (cd "$PROJECT_DIR/core" && go build -o "$WORK/verify" ./cmd/aipdlc); then
+    cp "$WORK/proposed.jsonl" "$probe/knowledge/rules.jsonl"
+    AIPDLC_ROOT="$probe" "$WORK/verify" verify --task T-check --json > "$WORK/before.json"
+    before_code=$?
+    cp knowledge/rules.jsonl "$probe/knowledge/rules.jsonl"
+    AIPDLC_ROOT="$probe" "$WORK/verify" verify --task T-check --json > "$WORK/after.json"
+    after_code=$?
+    if [ "$before_code" -eq 0 ] && [ "$after_code" -eq 1 ] && python3 - "$WORK" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+before, after = (json.loads((root / name).read_text()) for name in ("before.json", "after.json"))
+assert before["status"] == "pass" and after["status"] == "fail"
+assert all(check["name"] != "Check output" for check in before["checks"])
+assert any(check["name"] == "Check output" and check["status"] == "fail"
+           and check["detail"] == "lesson control fired" for check in after["checks"])
+PY
+    then
+      pass "only the approved rule executes and changes the verdict"
+    else
+      fail "the approved rule did not change the verdict"
+    fi
+  else
+    fail "could not build the verifier"
+  fi
+else
+  echo "SKIP: lesson execution requires Go and bubblewrap"
 fi
 
 # ── The marked lines of the text are the acceptance ────────────────────────
@@ -278,6 +354,7 @@ else
   fail "the gate is red on a consistent registry"
 fi
 
+cp knowledge/entries.jsonl "$WORK/entries.clean"
 printf '{"id":"L-777","title":"x","lesson":"y","status":"approved","version":"1.0.0","approved_by":"","approved_at":"","incident_ref":"INC-NOPE"}\n' >> knowledge/entries.jsonl
 if bash scripts/check-knowledge-consistency.sh >/dev/null 2>&1; then
   fail "the gate is green on a contradictory registry"
@@ -286,6 +363,7 @@ else
 fi
 
 # The same for a task that waits for a task that is not there.
+cp "$WORK/entries.clean" knowledge/entries.jsonl
 printf '{"id":"T-777","title":"x","priority":1,"status":"proposed","version":"1.0.0","depends_on":["T-NOPE"]}\n' >> knowledge/tasks.jsonl
 if bash scripts/check-knowledge-consistency.sh >/dev/null 2>&1; then
   fail "the gate is green on a task that waits for a wall that is not there"
