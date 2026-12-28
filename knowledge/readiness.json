@@ -1,8 +1,15 @@
 {
   "version": "1.0.0",
-  "baseline": "e94a1059b936e14e13c4f8e43157d4c622bc03a6",
+  "baseline": "efe1a0ded57ef4f2fa3ef68994987d6296f71c77",
   "jobs": {
-    "parity": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52226460689/job/161504100899"
+    "unit-tests": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52229632310/job/161514254659",
+    "core-tests": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52229632310/job/161514254873",
+    "aipdlc-parity": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52229632310/job/161514254905",
+    "integration-tests": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52229632310/job/161515395887",
+    "python-tests": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52229632310/job/161515395983",
+    "e2e-tests": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52229632310/job/161515945671",
+    "go": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52229632296/job/161514255117",
+    "consistency": "https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52229632296/job/161514255178"
   },
   "profiles": {
     "demo": [
@@ -79,7 +86,7 @@
     {
       "id": "C1",
       "scope": "partial",
-      "finding": "The shared core and operator check artifact content and explicit criteria in positive and negative cases. The baseline CI job predates explicit pod criteria.",
+      "finding": "The same core and operator check artifact content and explicit criteria in passing and failing cases. CI validated registry records against the contracts.",
       "gap": "The corporate and cloud profiles run locally. External installations and complete cross-environment schema semantics remain unverified.",
       "evidence": [
         "scripts/check-contracts.sh",
@@ -94,7 +101,9 @@
         "operator::TestCriteriaReachAgentAndVerifier"
       ],
       "ci": [
-        "parity"
+        "go",
+        "aipdlc-parity",
+        "python-tests"
       ],
       "external": []
     },
@@ -116,7 +125,10 @@
         "core::TestInvalidDependenciesBlockWithoutInventingTasks",
         "operator::TestJobRequiresCompletedDependencies"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests",
+        "go"
+      ],
       "external": []
     },
     {
@@ -135,7 +147,10 @@
         "core::TestTheChangeOfThePriorityIsTheChangeOfTheOrder",
         "operator::TestTheOrderIsReadOutOfThePriorities"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests",
+        "go"
+      ],
       "external": []
     },
     {
@@ -157,7 +172,11 @@
         "core::TestTheRuleWithoutACheckIsNotRun",
         "operator::TestTheRulesOfTheMachineTravelWithTheChecks"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests",
+        "go",
+        "unit-tests"
+      ],
       "external": []
     },
     {
@@ -176,7 +195,9 @@
         "core::TestReleaseListAndRollbackUseLatestRevision",
         "core::TestTheThingThatChangedIsNotTheThingThatWasChecked"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": []
     },
     {
@@ -194,7 +215,9 @@
       "local": [
         "core::TestWatchEnforcesReleaseAndRegistryThreshold"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": []
     },
     {
@@ -213,7 +236,9 @@
         "core::TestWatchEnforcesReleaseAndRegistryThreshold",
         "core::TestTheDegradationOpensAnIncidentThatNamesTheRelease"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": []
     },
     {
@@ -236,7 +261,10 @@
         "git-cycle",
         "lifecycle"
       ],
-      "ci": [],
+      "ci": [
+        "unit-tests",
+        "e2e-tests"
+      ],
       "external": []
     },
     {
@@ -255,7 +283,7 @@
         "kind"
       ],
       "ci": [
-        "parity"
+        "aipdlc-parity"
       ],
       "external": []
     },
@@ -276,7 +304,9 @@
         "core::TestNumericAlarmThresholds",
         "core::TestTheAlarmBecomesATask"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": []
     },
     {
@@ -296,7 +326,9 @@
         "core::TestTheRulesOfTheMachineAreNeverDropped",
         "core::TestTheCompactionIsRecoverable"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": []
     },
     {
@@ -318,7 +350,9 @@
         "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
         "core::TestTheDifferenceInsideTheNoiseIsNotADifference"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": [
         "knowledge/route-study.json"
       ]
@@ -326,7 +360,7 @@
     {
       "id": "C13",
       "scope": "partial",
-      "finding": "The broker requested both configured models on the same public inputs. The external observations are limited to the recorded attempts.",
+      "finding": "Both models processed identical public inputs. The fixed arm passed two checks and the W7 default passed one. No switch was made.",
       "gap": "The study checks code comprehension. It does not measure delivered changes, generalization to new models or an adaptive advantage.",
       "evidence": [
         "core/model/model_test.go::TestTheNewModelIsUsableByTheChangeOfAConfiguration",
@@ -340,7 +374,9 @@
         "core::TestTheNewModelIsUsableByTheChangeOfAConfiguration",
         "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": [
         "knowledge/route-study.json"
       ]
@@ -363,7 +399,9 @@
         "core::TestTheSourceThatIsOffIsSaid",
         "core::TestTheLessonFromTheClusterIsApplied"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": []
     },
     {
@@ -382,7 +420,10 @@
         "standalone",
         "core::TestTheWholeCycle"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests",
+        "integration-tests"
+      ],
       "external": []
     },
     {
@@ -402,7 +443,8 @@
         "core::TestTheWorkOfTheClusterIsTheWorkOfTheMachine"
       ],
       "ci": [
-        "parity"
+        "core-tests",
+        "aipdlc-parity"
       ],
       "external": []
     },
@@ -425,7 +467,10 @@
         "core::TestDamagedRegistryRejectsAllWrites",
         "core::TestReplacementPreservesModeAndRejectsDuplicateIdentity"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests",
+        "integration-tests"
+      ],
       "external": []
     },
     {
@@ -449,7 +494,10 @@
         "core::TestTheExpectedAnswerOfTheCriterionIsChecked",
         "core::TestApprovalRequiresProofOfLatestAttempt"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests",
+        "go"
+      ],
       "external": []
     },
     {
@@ -468,7 +516,10 @@
         "git-cycle",
         "core::TestTheWholeCycle"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests",
+        "e2e-tests"
+      ],
       "external": []
     },
     {
@@ -489,7 +540,9 @@
         "core::TestTheDangerousOperationWaitsForAPerson",
         "core::TestTheTaskThatTouchesTheProductionWaitsForAPerson"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": []
     },
     {
@@ -513,7 +566,9 @@
         "core::TestTheBoundsOfTheWorkReallyHold",
         "core::TestScopedSessionUsesOnlyPrivateBrokerSocket"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": []
     },
     {
@@ -533,7 +588,10 @@
         "standalone",
         "core::TestTheForgeThatIsNotThereIsNotAFailure"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests",
+        "integration-tests"
+      ],
       "external": []
     },
     {
@@ -554,7 +612,11 @@
         "core::TestReadinessRejectsStaleOrMissingEvidence",
         "core::TestTheCheckThatWasNeededAndWasSkippedIsUnverified"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests",
+        "consistency",
+        "go"
+      ],
       "external": []
     },
     {
@@ -580,7 +642,9 @@
         "core::TestSelectionUsesReviewedAttemptsAndNeverDeliversControls",
         "core::TestComparisonReservationsAreBoundedAcrossWriters"
       ],
-      "ci": [],
+      "ci": [
+        "core-tests"
+      ],
       "external": [
         "knowledge/route-study.json"
       ]

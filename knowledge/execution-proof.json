@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "checked_at": "2026-12-28T05:08:42.700347+00:00",
+  "checked_at": "2026-12-28T05:18:20.663959+00:00",
   "checks": {
     "core": {
       "command": [
@@ -360,9 +360,9 @@
       "cwd": "core",
       "exit": 0,
       "output": [
-        "--- PASS: TestComparisonReservationsAreBoundedAcrossWriters (0.20s)",
-        "--- PASS: TestSelectionUsesReviewedAttemptsAndNeverDeliversControls (0.23s)",
-        "ok  \topencode-initializer/core/cmd/aipdlc\t0.441s"
+        "--- PASS: TestComparisonReservationsAreBoundedAcrossWriters (0.18s)",
+        "--- PASS: TestSelectionUsesReviewedAttemptsAndNeverDeliversControls (0.21s)",
+        "ok  \topencode-initializer/core/cmd/aipdlc\t0.394s"
       ]
     },
     "writers": {
@@ -582,7 +582,7 @@
     "core/watch/watch.go": "5965aed8a09434be2dfaf546972c9163a5c791d0f8d4662c5ae25d1adb83c0f4",
     "core/watch/watch_test.go": "173ff84e29ae4cfb6f57acda08e664c0fbd5ee93aad90ec694e397ffea011090",
     "dev.sh": "d871ce072ea4ec96802dbcbe069f1aa3bc3cd276d7dc39cd258c9a64ca4a12f7",
-    "knowledge/readiness.json": "b1fbd22f05009ca93dcdf6a8214a37352aab90a940621a21cce0d11ea5ae5f46",
+    "knowledge/readiness.json": "8d412befb2baafc2c44977a0640f799c501c80193d536fd2255b73dd1ed65c4d",
     "knowledge/route-study.json": "a73d2177ed0c661c98b47ddefb828e40fd4fff3fdf6ca5b6b72a900dc9ed139d",
     "operator/Dockerfile": "cf31218537737a4d93818e4cd1ec8a7b9139c3c0545d434fd48a3da5b8c1b73e",
     "operator/Dockerfile.agent": "8c9f88bac07e59a8e63dc8c1e6e850c621d7ca940d844df1cdade137dbd353fa",

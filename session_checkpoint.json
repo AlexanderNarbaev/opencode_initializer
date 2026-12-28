@@ -1,7 +1,7 @@
 {
   "version": "17.0.0",
   "wave": "W8",
-  "timestamp": "2026-12-28T05:08:01Z",
+  "timestamp": "2026-12-28T05:12:04Z",
   "branch": "main",
   "opencode": {
     "binary": "2.1.4",
@@ -103,7 +103,9 @@
       ".github/workflows/lint.yml",
       ".pre-commit-config.yaml"
     ],
-    "module_reachability": "scripts/audit-module-reachability.sh (baseline intentionally empty)"
+    "module_reachability": "scripts/audit-module-reachability.sh (baseline intentionally empty)",
+    "readiness": "scripts/check-w8-readiness.sh",
+    "execution_proof": "scripts/check-aipdlc-evidence.sh"
   },
   "cleanup": {
     "removed_trash_gb": 115,
@@ -112,19 +114,13 @@
     "recovery_dir": "~/.cache/opencode-recovery/"
   },
   "known_issues": [
-    "the release, the run and the operate phases are missing — the system does not put what it built anywhere and watches nothing (waves W1, W2)",
-    "the parity is checked by hand, not on every push (wave W4)",
-    "the core of the system does not use the modules of the context that the project has, and measures nothing: the run carries no tokens, no cost and no quality (wave W7)",
-    "the measuring of the quality exists (scripts/eval-runner.sh) but is called only from the tests",
-    "the operational state of the machine is a JSONL that two writers rewrite — a lost update and a damaged record that is skipped in silence (wave W0, FR-013)",
-    "the acceptance of a task is proved by the presence of a file and not by a check that runs (wave W0, FR-014)",
-    "the python implementation of the console (scripts/aipdlc.py) always works in the root of the repository and does not know AIPDLC_ROOT — the two implementations read different roots",
-    "the webhook of the operator did not work at all until 2026-12-25: the bundle of the certificate was empty, and then it was DER while the cluster reads PEM",
-    "the tests of the operator did not run in CI until 2026-12-25",
+    "Read knowledge/readiness.json for current evidence and gaps by criterion.",
+    "The production profile lacks external integration, independent security assessment, load, rollout and operational evidence.",
+    "The route study covers short public code tasks and cannot establish adaptive benefit or business value.",
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
-  "status": "W8 implementation and evidence review. Read human decisions from knowledge/approvals.jsonl.",
-  "last_commit": "e94a1059",
+  "status": "W8 accepted by AlexanderNarbaev. The approved scope is recorded in the task registry.",
+  "last_commit": "efe1a0ded57ef4f2fa3ef68994987d6296f71c77",
   "modules": {
     "live": 97,
     "removed": 64,
@@ -171,9 +167,8 @@
       "W7 intelligence and optimization",
       "W8 readiness audit, mandatory CI coverage, local delivery measurements and a paired route study"
     ],
-    "requirements": 20,
     "whereabouts_api": "/api/aipdlc/whereabouts",
-    "audience": "C: both — the individual developer first and completely, the team afterwards, one core and one set of contracts in both",
+    "audience": "Individual developers and teams share the core and contracts.",
     "formulation": "AIPDLC — Adaptive AI-native Engineering Lifecycle Platform",
     "principles": [
       "integration over replacement",
@@ -193,7 +188,8 @@
       "Subscription study limited to code comprehension, without human acceptance or business valuation."
     ],
     "readiness_registry": "knowledge/readiness.json",
-    "route_study": "knowledge/route-study.json"
+    "route_study": "knowledge/route-study.json",
+    "acceptance_registry": "knowledge/approvals.jsonl"
   },
-  "notes": "The engineering cycle runs end to end: requirement with criteria, task, plan, execution in an isolated workspace, the checks of the project, the check of every criterion by its own check, the evidence with its digest and its trustworthiness, the decision of a person, and the state of the task. The reference test walks the whole path with no model, no cluster and no paid service. The Go tests of the core run in the pipeline for the first time."
+  "notes": "The review covers W8 deliverables. It is separate from acceptance of model answers, production readiness and evidence of business return."
 }

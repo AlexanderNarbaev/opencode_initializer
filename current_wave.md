@@ -1,8 +1,8 @@
 # W8. Evidence of readiness
 
-Updated 2026-12-28T05:08:01Z
+Updated 2026-12-28T05:12:04Z
 
-The owner accepted T-W2-006 and T-W7-003 in [the published registry](https://github.com/AlexanderNarbaev/opencode_initializer/commit/e94a1059b936e14e13c4f8e43157d4c622bc03a6). New work requires its own verification and review. Read [W8 acceptance](docs/requirements/aipdlc-w8.en.md) and the [wave plan](docs/plans/aipdlc-vision-2027.md).
+The owner accepted T-W2-006 and T-W7-003 in [the published registry](https://github.com/AlexanderNarbaev/opencode_initializer/commit/e94a1059b936e14e13c4f8e43157d4c622bc03a6). AlexanderNarbaev also accepted T-W8-001 through T-W8-004 after their local cycles passed. See [the decisions](knowledge/approvals.jsonl) and [the implementation](https://github.com/AlexanderNarbaev/opencode_initializer/commit/efe1a0ded57ef4f2fa3ef68994987d6296f71c77). Product readiness still depends on the evidence required for each profile. Read [W8 acceptance](docs/requirements/aipdlc-w8.en.md) and the [wave plan](docs/plans/aipdlc-vision-2027.md).
 
 ```bash
 bash dev.sh aipdlc plan --explain
