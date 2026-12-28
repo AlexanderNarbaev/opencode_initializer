@@ -1,6 +1,6 @@
 [EN](README.md) | [RU](README.ru.md)
 
-# OpenCode Initializer v17.0.0
+# OpenCode Initializer v17.1.0
 
 <p align="center">
   <a href="https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/AlexanderNarbaev/opencode_initializer/test.yml?branch=main&label=tests" alt="Tests"></a>
@@ -19,6 +19,7 @@ You can also use the engineering workflow independently of the installer. **AIPD
 ## Evaluate a change with your team
 
 **Start with one change your team already knows how to check.** The [corporate pilot](docs/guides/corporate-pilot.en.md) runs in a separate directory. It needs no workstation installation, cloud account or model key. Keep the test result, human decision and business value separate.
+[Download the Linux x86-64 W10 kit](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip) · [SHA-256](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip.sha256) · Open `README.en.md` after extraction.
 
 | I want to | Start here | What to look for |
 |---|---|---|

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,7 +97,9 @@ def populate(dest, revision):
     proof = json.loads((ROOT / 'knowledge/execution-proof.json').read_text())
     evidence = dict(revision=revision, platform='linux-amd64', binary_sha256=sha(kit / 'aipdlc'),
                     manifest_sha256=sha(kit / 'SHA256SUMS'), external_installations=False,
-                    owner_scope='T-W9-001 through T-W9-006 accepted at 49deb9678c. Excludes external sites and ROI.',
+                    owner_scope=('T-W9-001 through T-W9-006 accepted at 49deb9678c. '
+                                 'T-W10-001 through T-W10-006 accepted at b5f0e82387fb. '
+                                 'Excludes external sites, production approval, model ranking and ROI.'),
                     host_receipt=proof, readiness=json.loads((ROOT / 'knowledge/readiness.json').read_text()))
     (dest / 'evidence.json').write_text(json.dumps(evidence, ensure_ascii=False, indent=2)+'\n')
     manifest = ''.join(f'{sha(p)}  {p.relative_to(dest)}\n' for p in sorted(dest.rglob('*')) if p.is_file())
@@ -148,6 +151,7 @@ def instructions(output, revision, digest):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('destination', type=Path, help='new directory outside the checkout')
+    parser.add_argument('--zip', action='store_true', help='also build a portable release ZIP with both guides')
     parser.add_argument('--preview', action='store_true', help='allow local edits and mark the result as a preview')
     args = parser.parse_args()
     os.umask(0o077)
@@ -173,6 +177,13 @@ def main():
         archive(folder, output)
         (dest / (output.name+'.sha256')).write_text(f'{sha(output)}  {output.name}\n')
         instructions(output, revision, sha(output))
+        if args.zip:
+            zipped = dest / f'{BUNDLE}-linux-amd64.zip'
+            with zipfile.ZipFile(zipped, 'x', compression=zipfile.ZIP_STORED) as zf:
+                for name in ('README.en.md', 'README.ru.md', output.name, output.name+'.sha256'):
+                    zf.writestr(zipfile.ZipInfo(name), (dest / name).read_bytes())
+            (dest / (zipped.name+'.sha256')).write_text(f'{sha(zipped)}  {zipped.name}\n')
+            print(revision, sha(zipped), zipped.name)
         print(revision, sha(output), output.name)
 
 

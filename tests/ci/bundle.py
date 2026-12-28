@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PYTHON = [sys.executable, '-I', '-B']
@@ -16,6 +17,7 @@ PYTHON = [sys.executable, '-I', '-B']
 def exercise(directory):
     binary = directory / 'aipdlc-pilot/aipdlc'
     evidence = json.loads((directory / 'evidence.json').read_text())
+    assert "T-W10-001 through T-W10-006" in evidence["owner_scope"] and "b5f0e82387fb" in evidence["owner_scope"]
     assert evidence['binary_sha256'] == hashlib.sha256(binary.read_bytes()).hexdigest()
     assert evidence['manifest_sha256'] == hashlib.sha256((binary.parent / 'SHA256SUMS').read_bytes()).hexdigest()
     for page in directory.rglob('*.md'):
@@ -98,5 +100,14 @@ if __name__ == '__main__':
         check(Path(sys.argv[1]).resolve(strict=True))
     else:
         with tempfile.TemporaryDirectory() as work:
-            subprocess.run([*PYTHON, ROOT / 'scripts/aipdlc-bundle.py', Path(work) / 'dist', '--preview'], check=True)
-            check(next((Path(work) / 'dist').glob('*.tar.gz')))
+            subprocess.run([*PYTHON, ROOT / 'scripts/aipdlc-bundle.py', Path(work) / 'dist', '--preview', '--zip'], check=True)
+            folder = Path(work) / 'dist'
+            zip_path = folder / 'aipdlc-w10-linux-amd64.zip'
+            subprocess.run(['sha256sum', '-c', zip_path.name + '.sha256'], cwd=folder, check=True)
+            with zipfile.ZipFile(zip_path) as archive:
+                tar = next(folder.glob('*.tar.gz')).name
+                assert sorted(archive.namelist()) == sorted(['README.ru.md', 'README.en.md', tar, tar+'.sha256'])
+                for name in archive.namelist():
+                    assert archive.read(name) == (folder / name).read_bytes()
+                archive.extractall(Path(work) / 'from-zip')
+            check(Path(work) / 'from-zip' / tar)

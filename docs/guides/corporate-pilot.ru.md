@@ -4,7 +4,16 @@
 
 ## Комплект W10 для Linux x86-64
 
-Получите ZIP и отдельно сверенную контрольную сумму у сборщика. Для опубликованной сборки откройте [запуски Tests](https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml) и найдите успешный запуск нужной ревизии с артефактом `aipdlc-w10-linux-amd64`. Сравните SHA-256 внутреннего архива с журналом задания `pilot` или доверенным протоколом сборки. При расхождении остановитесь.
+[Скачать комплект W10 для Linux x86-64](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip) · [SHA-256](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip.sha256)
+
+Для переноса в компанию достаточно ZIP. Получите файл суммы по доверенному каналу, поместите оба файла в пустой каталог и выполните команды ниже. При несовпадении суммы остановитесь. Откройте `W10/README.ru.md`. Для распаковки здесь используется unzip.
+
+```bash
+sha256sum -c aipdlc-w10-linux-amd64.zip.sha256 &&
+unzip aipdlc-w10-linux-amd64.zip -d W10
+```
+
+Для проверки другой ревизии можно использовать временную сборку. Получите ZIP и отдельно сверенную контрольную сумму у сборщика. Для опубликованной сборки откройте [запуски Tests](https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml) и найдите успешный запуск нужной ревизии с артефактом `aipdlc-w10-linux-amd64`. Сравните SHA-256 внутреннего архива с журналом задания `pilot` или доверенным протоколом сборки. При расхождении остановитесь.
 
 Распакуйте ZIP в пустой каталог. Начните с `README.ru.md`. После `ready / awaiting_approval` откройте `aipdlc-w10/START.ru.md` и [руководство по оценке](outcomes.ru.md). Для повтора нужна новая копия. Передайте обеим площадкам один и тот же архив. Для C1 запустите `bash site.sh` из каталога `aipdlc-w10`. Оставьте протоколы внутри площадки.
 

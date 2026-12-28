@@ -4,7 +4,16 @@ Use an isolated directory to test dispatch, output, tamper detection and review.
 
 ## W10 kit for Linux x86-64
 
-Obtain the ZIP and an independently verified checksum from the builder. For a published build, open [Tests runs](https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml) and find a successful run of the intended revision with the `aipdlc-w10-linux-amd64` artifact. Compare the inner archive SHA-256 with the `pilot` log or trusted build record. Stop on mismatch.
+[Download the Linux x86-64 W10 kit](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip) · [SHA-256](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip.sha256)
+
+Only the ZIP is needed for transfer. Obtain the checksum over a trusted channel, place both files in an empty directory and run the commands below. Stop on mismatch. Open `W10/README.en.md`. This example uses unzip.
+
+```bash
+sha256sum -c aipdlc-w10-linux-amd64.zip.sha256 &&
+unzip aipdlc-w10-linux-amd64.zip -d W10
+```
+
+For a different revision, a temporary build may be available. Obtain the ZIP and an independently verified checksum from the builder. For a published build, open [Tests runs](https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml) and find a successful run of the intended revision with the `aipdlc-w10-linux-amd64` artifact. Compare the inner archive SHA-256 with the `pilot` log or trusted build record. Stop on mismatch.
 
 Unzip into an empty directory. Start with `README.en.md`. After `ready / awaiting_approval` see `aipdlc-w10/START.en.md` and the [outcome guide](outcomes.en.md). Extract a fresh copy to repeat. Use the same archive at both sites. Run `bash site.sh` from `aipdlc-w10` for C1. Keep records inside each site.
 

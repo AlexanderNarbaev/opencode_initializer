@@ -1,4 +1,4 @@
-# OpenCode Initializer v17.0.0
+# OpenCode Initializer v17.1.0
 
 **OpenCode Initializer prepares a development environment on Linux and WSL2.** The installer checks available tools, sets up language toolchains, Docker and OpenCode, and records progress so you can resume after an interruption.
 
@@ -7,11 +7,12 @@ You can also use the engineering workflow independently of the installer. **AIPD
 ## Evaluate a change with your team
 
 **Start with one change your team already knows how to check.** The [corporate pilot](guides/corporate-pilot.en.md) runs in a separate directory. It needs no workstation installation, cloud account or model key. Keep the test result, human decision and business value separate.
+[Download the Linux x86-64 W10 kit](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip) · [SHA-256](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip.sha256) · Open `README.en.md` after extraction.
 
 | I want to | Start here | What to look for |
 |---|---|---|
 | Try the process | [Offline walkthrough](guides/aipdlc-usage.en.md) | Which changes reach a reviewer |
-| Compare assistants | [Cost and quality](guides/ai-evaluation.en.md) | Rework and cost per accepted result |
+| Compare assistants | [Cost and quality](guides/ai-evaluation.en.md) · [Team outcomes](guides/outcomes.en.md) | Rework and cost per accepted result |
 | Work together | [PostgreSQL registry](guides/aipdlc-team.en.md) · [Integrations](guides/integrations.en.md) | Who can publish, how conflicts are handled |
 | Practice recovery | [Isolated release](guides/aipdlc-release.en.md) | Which build is running and how to roll it back |
 | Decide what to keep | [Alternatives and integrations](comparison.en.md) | Which tools already solve the problem |

@@ -1,6 +1,6 @@
 [EN](README.md) | [RU](README.ru.md)
 
-# OpenCode Initializer v17.0.0
+# OpenCode Initializer v17.1.0
 
 <p align="center">
   <a href="https://github.com/AlexanderNarbaev/opencode_initializer/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/AlexanderNarbaev/opencode_initializer/test.yml?branch=main&label=tests" alt="Tests"></a>
@@ -19,6 +19,7 @@
 ## Как опробовать систему в команде
 
 **Выберите одно изменение, которое команда уже умеет проверять.** [Корпоративный пилот](docs/guides/corporate-pilot.ru.md) работает в отдельном каталоге. Полная установка, облачная учётная запись и ключ модели не требуются. Отдельно оцените результат проверки, решение человека и пользу для проекта.
+[Скачать комплект W10 для Linux x86-64](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip) · [SHA-256](https://github.com/AlexanderNarbaev/opencode_initializer/releases/download/v17.1.0/aipdlc-w10-linux-amd64.zip.sha256) · После распаковки откройте `README.ru.md`.
 
 | Моя задача | С чего начать | Что оценивать |
 |---|---|---|

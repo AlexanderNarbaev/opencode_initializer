@@ -1,10 +1,14 @@
-# W9. Corporate pilot
+# W10. Local operational validation
 
-Updated 2026-12-28T07:40:29Z
+Updated 2026-12-28T10:19:49Z
 
-AlexanderNarbaev accepted T-W9-001 through T-W9-006 at [49deb9678c](https://github.com/AlexanderNarbaev/opencode_initializer/commit/49deb9678c1c551755c81c427f84943dd603a9b2) after [CI passed](https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52247356290). The decision covers the verified pilot scope. External installations and economic return are still open. See the [English guide](docs/guides/corporate-pilot.en.md), [русское руководство](docs/guides/corporate-pilot.ru.md) and [acceptance criteria](docs/requirements/aipdlc-w9.en.md).
+AlexanderNarbaev accepted T-W10-001 through T-W10-006 at [b5f0e82387fb](https://github.com/AlexanderNarbaev/opencode_initializer/commit/b5f0e82387fbc543bb3e8310cabeae5b39ccc468) after the local checks passed. The [decisions](knowledge/approvals.jsonl) identify each task, run and verdict. The decision excludes external placement, production authorization, model ranking and economic return.
+
+Read the [W10 criteria](docs/requirements/aipdlc-w10.en.md), [team outcomes](docs/guides/outcomes.en.md) and [руководство пилота](docs/guides/corporate-pilot.ru.md). External C1 reports remain at each site. The owner reviews each permitted anonymized summary separately.
 
 ## Previous decisions
+
+AlexanderNarbaev accepted T-W9-001 through T-W9-006 at [49deb9678c](https://github.com/AlexanderNarbaev/opencode_initializer/commit/49deb9678c1c551755c81c427f84943dd603a9b2) after [CI passed](https://github.com/AlexanderNarbaev/opencode_initializer/actions/runs/52247356290). The decision covers the verified pilot scope. External installations and economic return are still open. See the [English guide](docs/guides/corporate-pilot.en.md), [русское руководство](docs/guides/corporate-pilot.ru.md) and [acceptance criteria](docs/requirements/aipdlc-w9.en.md).
 
 The owner accepted T-W2-006 and T-W7-003 in [the published registry](https://github.com/AlexanderNarbaev/opencode_initializer/commit/e94a1059b936e14e13c4f8e43157d4c622bc03a6). AlexanderNarbaev also accepted T-W8-001 through T-W8-004 after their local cycles passed. See [the decisions](knowledge/approvals.jsonl) and [the implementation](https://github.com/AlexanderNarbaev/opencode_initializer/commit/efe1a0ded57ef4f2fa3ef68994987d6296f71c77). Product readiness still depends on the evidence required for each profile. Read [W8 acceptance](docs/requirements/aipdlc-w8.en.md) and the [wave plan](docs/plans/aipdlc-vision-2027.md).
 

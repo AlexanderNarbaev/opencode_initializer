@@ -33,7 +33,8 @@ COMMANDS = {
 def inputs():
     patterns = ("core/**/*.go", "core/go.mod", "operator/**/*.go", "operator/go.*",
                 "operator/config/**/*.yaml", "operator/Dockerfile*", "contracts/*.schema.json",
-                ".github/workflows/lint.yml", "mkdocs.yml", "scripts/pii-guard.py", "tests/unit/test_pii_output.py", "docs/guides/ai-evaluation.*.md",
+                ".github/workflows/lint.yml", ".github/workflows/release.yml",
+                "scripts/build-release-archive.sh", "scripts/release-notes.sh", "mkdocs.yml", "scripts/pii-guard.py", "tests/unit/test_pii_output.py", "docs/guides/ai-evaluation.*.md",
                 "scripts/aipdlc.py", "dev.sh", "scripts/check-aipdlc-evidence.sh",
                 "scripts/check-w8-*.sh", "scripts/check-w9-*.sh", "scripts/check-w10-*.sh", "scripts/aipdlc-*.py",
                 "knowledge/change-study.json", "knowledge/tracker-study.json", "deploy/aipdlc/*", "deploy/aipdlc/w9/**/*", "deploy/aipdlc/w10/**/*", "docs/guides/outcomes.*.md", "docs/requirements/aipdlc-w10.*.md", "LICENSE",

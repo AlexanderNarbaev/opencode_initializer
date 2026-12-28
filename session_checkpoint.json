@@ -1,7 +1,7 @@
 {
-  "version": "17.0.0",
-  "wave": "W9",
-  "timestamp": "2026-12-28T07:40:29Z",
+  "version": "17.1.0",
+  "wave": "W10",
+  "timestamp": "2026-12-28T10:19:49Z",
   "branch": "feature/w9-corporate-pilot",
   "opencode": {
     "binary": "2.1.4",
@@ -120,8 +120,8 @@
     "The route study covers short public code tasks and cannot establish adaptive benefit or business value.",
     "the macOS run on a physical machine, the KVM run, the CII badge, the marketplace and the production-grade operator for a real cluster are out of the plan by the decision of the person of the machine"
   ],
-  "status": "AlexanderNarbaev accepted T-W9-001 through T-W9-006 in the verified scope. External C1 and economic return remain open.",
-  "last_commit": "524909ca809809b3bbdd4bd6d944d98e5f6271b2",
+  "status": "AlexanderNarbaev accepted T-W10-001 through T-W10-006 in the verified local scope. External C1 and economic return remain open.",
+  "last_commit": "b5f0e82387fbc543bb3e8310cabeae5b39ccc468",
   "modules": {
     "live": 97,
     "removed": 64,
@@ -167,7 +167,8 @@
       "W6 distributed and team engineering",
       "W7 intelligence and optimization",
       "W8 readiness audit, mandatory CI coverage, local delivery measurements and a paired route study",
-      "W9 isolated corporate pilot and measured public change trials"
+      "W9 isolated corporate pilot and measured public change trials",
+      "W10 local operational tests, safe delivery, learning and paired evaluation"
     ],
     "whereabouts_api": "/api/aipdlc/whereabouts",
     "audience": "Individual developers and teams share the core and contracts.",
@@ -213,7 +214,25 @@
         "economic return",
         "production readiness"
       ]
+    },
+    "w10_acceptance": {
+      "revision": "b5f0e82387fbc543bb3e8310cabeae5b39ccc468",
+      "by": "AlexanderNarbaev",
+      "tasks": [
+        "T-W10-001",
+        "T-W10-002",
+        "T-W10-003",
+        "T-W10-004",
+        "T-W10-005",
+        "T-W10-006"
+      ],
+      "excluded": [
+        "external C1 installations",
+        "economic return",
+        "production readiness",
+        "model superiority"
+      ]
     }
   },
-  "notes": "The last_commit field identifies the pre-W9 baseline. Verify CI for the delivered Git revision separately. A task decision is independent of model acceptance, production readiness and economic return."
+  "notes": "The last_commit field identifies the accepted W10 implementation. See the release tag and CI for packaging and publication."
 }

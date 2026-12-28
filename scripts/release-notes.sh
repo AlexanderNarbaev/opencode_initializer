@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 # scripts/release-notes.sh — the notes of the release.
 #
-# The notes of the release are the part of the changelog that is not
-# released yet: the section that is called "Unreleased" is what the
-# next release carries.
-#
-# The notes are written by a person, in the words of the project, and
-# the program of the release does not write them: the program knows
-# which commits were made, and it does not know why they were made.
+# Read the section named by the exact package version. Avoid concatenating
+# older Unreleased headings from the imported historical changelog.
 #
 # Usage: bash scripts/release-notes.sh [--out FILE]
 set -euo pipefail
@@ -30,26 +25,18 @@ if [ ! -f "$CHANGELOG" ]; then
   exit 1
 fi
 
-# The section that is not released yet.
-#
-# The section is read with the program of the lines and not with a
-# pipeline into "head": a pipeline into "head" ends the reader as soon
-# as the reader has what it wants, and the writer is killed by SIGPIPE
-# for it — and with "pipefail" that becomes the status of the whole
-# command.
-notes="$(awk '
-  /^## \[Unreleased\]/ { inside = 1; next }
-  inside && /^## / { inside = 0 }
+version="$(python3 scripts/version-tool.py show)"
+notes="$(awk -v heading="[${version}]" '
+  $1 == "##" && $2 == heading { inside = 1; next }
+  inside && /^## / { exit }
   inside { print }
 ' "$CHANGELOG")"
-
-# The heading of the notes is the version of the release.
-version="$(python3 scripts/version-tool.py show 2>/dev/null || echo '')"
-header="## ${version}"
-if [ -n "$version" ]; then
-  notes="${header}
-$(printf '%s\n' "$notes" | sed '/./,$!d')"
+if [ -z "$notes" ]; then
+  echo "Missing release notes for $version" >&2
+  exit 1
 fi
+notes="## ${version}
+$notes"
 
 if [ -n "$OUTPUT" ]; then
   printf '%s\n' "$notes" > "$OUTPUT"
